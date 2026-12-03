@@ -194,6 +194,7 @@ select essais.doit_echouer($$update public.stats_concurrents set valeurs = '{"ab
 -- Agents : propositions de légende et passages écrits par les fonctions (service), lus par Lili
 reset role;
 insert into public.propositions_legende (id, publication_id, espace_id, texte) values ('70000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'Légende proposée');
+insert into public.propositions_legende (id, publication_id, espace_id, texte, media_ids, media_raison) values ('70000000-0000-4000-a000-000000000002', '20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', null, array['30000000-0000-4000-a000-000000000001'::uuid], 'Photo de la vitrine');
 insert into public.agents_passages (agent, resume) values ('legendes', '1 légende proposée');
 set local role authenticated;
 select essais.verifier(exists (select 1 from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') and exists (select 1 from public.agents_passages where resume = '1 légende proposée'), 'Lili lit les légendes proposées et les passages des agents');
@@ -201,6 +202,8 @@ update public.propositions_legende set statut = 'retenue', traitee_le = now() wh
 select essais.verifier((select statut from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') = 'retenue', 'Lili retient une légende proposée');
 select essais.doit_echouer($$update public.propositions_legende set texte = 'réécrite par le navigateur' where id = '70000000-0000-4000-a000-000000000001'$$, 'le navigateur réécrit une proposition de l''agent');
 select essais.doit_echouer($$insert into public.propositions_legende (publication_id, espace_id, texte) values ('20000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'fausse')$$, 'le navigateur invente une proposition');
+select essais.verifier((select media_ids from public.propositions_legende where id = '70000000-0000-4000-a000-000000000002') = array['30000000-0000-4000-a000-000000000001'::uuid] and (select texte from public.propositions_legende where id = '70000000-0000-4000-a000-000000000002') is null, 'Lili lit les visuels proposés par l''agent');
+select essais.doit_echouer($$update public.propositions_legende set media_ids = '{}' where id = '70000000-0000-4000-a000-000000000002'$$, 'le navigateur change les visuels proposés par l''agent');
 select essais.doit_echouer($$insert into public.agents_passages (agent, resume) values ('legendes', 'faux passage')$$, 'le navigateur invente un passage d''agent');
 select essais.doit_echouer('select public.rappels_compta_passage()', 'le navigateur lance les rappels à la place de la tâche planifiée');
 -- Audit du 22/11 : Lili commente une idée interne sans cocher « Lili seule » : rien ne sort vers le client

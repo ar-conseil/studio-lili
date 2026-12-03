@@ -1545,6 +1545,12 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 .prop-carte textarea { width: 100%; font: 14.5px/1.5 var(--sans); padding: 10px 12px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier); color: var(--encre); resize: vertical; }
 .prop-idee { margin: 0; font: italic 15px/1.4 var(--titres); color: var(--encre-2); }
 .prop-idee b { font: 600 12px var(--sans); font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--encre-3); }
+.prop-visuels { display: grid; gap: 6px; }
+.prop-vignettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.prop-vignette { width: 86px; height: 86px; padding: 0; border: 2px solid var(--cf, var(--terre)); border-radius: 10px; overflow: hidden; background: var(--papier); cursor: pointer; }
+.prop-vignette[aria-pressed="false"] { border-color: var(--filet); opacity: .35; }
+.prop-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.prop-raison { margin: 0; font-size: 13px; color: var(--encre-2); }
 .prop-tags { margin: 0; font: 12.5px var(--mono); color: var(--encre-2); }
 .prop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .prop-actions .aside { margin-left: auto; font-size: 12px; }

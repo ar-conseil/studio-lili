@@ -22,8 +22,8 @@
     S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; }).forEach(function (f) {
       L.push({ niveau: 2, ordre: 5, texte: "Facture du mois à relire et envoyer", sous: (St.espace(f.espace_id) || {}).nom, lien: "#compta", espace: St.espace(f.espace_id) });
     });
-    var props = (S.propositions || []).filter(function (x) { var p = St.publication(x.publication_id); return x.statut === "proposee" && p && !p.corbeille_le && !String(p.legende || "").trim(); });
-    if (props.length) L.push({ niveau: 2, ordre: 5.5, texte: props.length + " légende" + (props.length > 1 ? "s" : "") + " préparée" + (props.length > 1 ? "s" : "") + " par votre agent", sous: "À relire : un clic pour les reprendre, les refaire ou les écarter", lien: "#agents" });
+    var props = (S.propositions || []).filter(function (x) { var p = St.publication(x.publication_id); return St.propositionUtile ? St.propositionUtile(x) : x.statut === "proposee" && p && !p.corbeille_le; });
+    if (props.length) L.push({ niveau: 2, ordre: 5.5, texte: props.length + " proposition" + (props.length > 1 ? "s" : "") + " de votre agent (légendes et visuels)", sous: "À relire : un clic pour les reprendre, les refaire ou les écarter", lien: "#agents" });
     (o.rdvs || []).filter(function (r) { return St.memeJour(r.debut, o.maintenant); }).forEach(function (r) {
       L.push({ niveau: 2, ordre: 6, texte: r.titre, sous: "Rendez-vous · " + St.libelleRdv(r), action: function () { St.editerRdv(r); }, espace: r.espace_id && St.espace(r.espace_id) });
     });
