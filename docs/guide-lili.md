@@ -258,6 +258,20 @@ transforme en idée de publication d'un clic. Les clientes ne voient jamais cett
 - **Créer une tâche** depuis un mail (« Répondre : … », pour aujourd'hui).
 - Toutes les touches : **?** sur la page Mails (J/K pour descendre et monter, E archiver, R répondre, etc.).
 
+**Le tri automatique** : toutes les 15 minutes, un agent range tes nouveaux mails avec des libellés Gmail :
+**Clientes**, **Factures**, **Administratif**, **Réseaux sociaux**, **Publicités**. Les publicités sortent de la
+boîte de réception (elles restent sous le libellé « Publicités »). Le bandeau en haut de la page Mails dit ce qu'il a
+rangé :
+
+- **Voir les publicités** ouvre leur libellé, pour un coup d'œil ;
+- **Tout mettre à la corbeille** les jette après ta confirmation (récupérables 30 jours dans la corbeille de Gmail) ;
+- **Trier maintenant** lance un passage sans attendre.
+
+Un mail mal rangé ? Ouvre-le : sous l'objet, « Changer » le remet à la bonne place (une publicité sortie par erreur
+revient dans la boîte de réception) et l'agent retient ton choix pour cet expéditeur. Il ne touche jamais aux mails
+suivis (étoile), aux conversations auxquelles tu as répondu, ni à rien de plus de 3 jours. Pour le couper : Réglages >
+Mails et vacances > Tri automatique.
+
 Les images des mails sont bloquées jusqu'à ton clic. Les e-mails aux clients (invitations, à valider, devis, nouveau
 message) partent de ton adresse, regroupés, et **seulement après un geste de ta part**. Les e-mails « mot de passe
 oublié » et « lien de connexion », demandés par la personne elle-même, partent aussi de ta boîte.
