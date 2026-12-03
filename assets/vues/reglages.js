@@ -274,7 +274,18 @@
     };
     return carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
       return el("button", { type: "button", class: "theme-carte t-" + t[0] + (actuel === t[0] ? " actif" : ""), "aria-pressed": actuel === t[0] ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("span", { class: "theme-apercu" }), el("b", { text: t[1] })]);
-    }))]);
+    })), ligneMode()]);
+  }
+  // Mode simple (par défaut) ou complet : menu et page Aujourd'hui, sur cet appareil
+  function ligneMode() {
+    var simple = St.modeSimple();
+    var choisir = function (m) { try { if (m === "simple") localStorage.removeItem("studio-mode"); else localStorage.setItem("studio-mode", m); } catch (x) { /* stockage indisponible */ } St.dessiner(false); };
+    return el("div", { class: "pile-serree", style: { "margin-top": "18px" } }, [el("b", { text: "Affichage" }),
+      el("p", { class: "aide", text: "Le mode simple garde l'essentiel dans le menu (le reste est sous « Plus ») et résume Aujourd'hui en une liste « À faire en priorité »." }),
+      el("div", { class: "choix-theme" }, [["simple", "Simple"], ["complet", "Complet"]].map(function (t) {
+        var actif = (t[0] === "simple") === simple;
+        return el("button", { type: "button", class: "theme-carte" + (actif ? " actif" : ""), "aria-pressed": actif ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("b", { text: t[1] })]);
+      }))]);
   }
 
   // ======================================================================

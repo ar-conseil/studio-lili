@@ -150,6 +150,10 @@ window.Studio = (function () {
   function commentairesDe(pubId) { return S.commentaires.filter(function (c) { return c.publication_id === pubId; }).sort(function (a, b) { return String(a.cree_le).localeCompare(String(b.cree_le)); }); }
   function comptesDe(espaceId) { return S.comptes.filter(function (c) { return c.espace_id === espaceId; }).sort(function (a, b) { return a.rang - b.rang; }); }
   function estLili() { return S.role === "proprietaire"; }
+  // Mode simple (03/12/2026, Lili trouvait la première version trop chargée) : menu court, le reste sous « Plus »,
+  // Aujourd'hui = une seule liste « À faire en priorité ». Par défaut ; « Mode complet » dans Réglages › Apparence
+  // (sur cet appareil).
+  function modeSimple() { var m = null; try { m = localStorage.getItem("studio-mode"); } catch (x) { /* stockage indisponible */ } return estLili() && m !== "complet"; }
   // Côté client, la base ne renvoie déjà que ses publications ; le filtre sert aussi à la démonstration (« Voir comme »)
   function publicationsVisibles() {
     var ids = estLili() ? null : espacesClient().map(function (e) { return e.id; });
@@ -523,7 +527,22 @@ window.Studio = (function () {
     var tete = lili
       ? el("a", { class: "cote-tete", href: "#" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
-    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
+    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
+    var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
+    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
+      lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
+      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
+      lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
+      lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
+      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
+      el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
+        el("summary", { class: "cote-lien" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
+        el("div", { class: "cote-plus-liens" }, [
+          lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
+          lTaches(),
+          lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
+          lienCote("#actualites", "Actualités", "lien", r.nom === "actualites")])])
+    ] : lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
@@ -845,7 +864,7 @@ window.Studio = (function () {
     RESERVES: RESERVES, STATUTS: STATUTS, ORDRE_STATUTS: ORDRE_STATUTS, RESEAUX: RESEAUX, FORMATS: FORMATS, ETAPES: ETAPES, HEURES: HEURES,
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
-    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
+    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, modeSimple: modeSimple, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
     espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer

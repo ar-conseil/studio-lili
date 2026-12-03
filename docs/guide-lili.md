@@ -49,6 +49,11 @@ et chaque rendez-vous s'ouvre d'un clic pour le modifier ou le supprimer). Ils n
 
 ## 2. Ta journée : la page Aujourd'hui
 
+**Mode simple** (par défaut) : la page Aujourd'hui tient en une liste « À faire en priorité », de la plus urgente
+(point terre cuite) à la moins urgente (point gris). Chaque ligne t'emmène là où agir. Le menu de gauche garde
+l'essentiel ; Publications, Tâches, Prospects et Actualités sont sous « Plus ». Pour revenir à l'affichage complet :
+Réglages › Apparence › Complet.
+
 C'est la page d'ouverture (touche **0**). De haut en bas :
 
 - **Brief du jour** : quelques lignes préparées chaque matin à 6 h par l'assistant (ce qui presse, ce qui part

@@ -3,6 +3,41 @@
   "use strict";
   var el = St.el, S = St.S, V = St.V;
 
+  // Mode simple : une seule liste, triée (1 urgent, 2 aujourd'hui, 3 bientôt), où chaque ligne mène à l'endroit où agir
+  function priorites(o) {
+    var L = [], auj = St.iso(o.maintenant), dans7 = St.iso(St.ajouterJours(St.debutJour(o.maintenant), 7));
+    var titre = function (p) { return "« " + (p.titre || "Sans titre") + " »"; };
+    o.modifs.forEach(function (p) { L.push({ niveau: 1, ordre: 0, texte: "Reprendre " + titre(p), sous: (St.espace(p.espace_id) || {}).nom + " demande une modification", lien: "#p/" + p.id, espace: St.espace(p.espace_id) }); });
+    o.enRetard.forEach(function (p) { L.push({ niveau: 1, ordre: 1, texte: "En retard : " + titre(p), sous: (St.STATUTS[p.statut] || p.statut) + " · prévue " + St.quand(p.date_prevue), lien: "#p/" + p.id, espace: St.espace(p.espace_id) }); });
+    o.duJour.filter(function (p) { return ["idee", "en-creation", "a-valider", "modifs-demandees"].indexOf(p.statut) >= 0; }).forEach(function (p) {
+      L.push({ niveau: 1, ordre: 2, texte: "Aujourd'hui : " + titre(p) + " n'est pas prête", sous: (St.STATUTS[p.statut] || p.statut) + " · " + St.hm(p.date_prevue), lien: "#p/" + p.id, espace: St.espace(p.espace_id) });
+    });
+    (St.echeancesCompta ? St.echeancesCompta(7) : []).forEach(function (x) {
+      var j = Math.round((x.date - St.debutJour(o.maintenant)) / 86400000);
+      L.push({ niveau: j <= 2 ? 1 : 3, ordre: 3, texte: x.titre + " : ≈ " + St.aides.euros(x.montant), sous: "Avant le " + St.fmt(x.date, { day: "numeric", month: "long" }) + " · " + x.detail, lien: x.lien });
+    });
+    S.factures.filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < auj; }).forEach(function (f) {
+      L.push({ niveau: 2, ordre: 4, texte: "Facture " + (f.numero || "") + " pas encore payée", sous: (St.espace(f.espace_id) || {}).nom + " · échéance " + St.quand(f.echeance + "T12:00:00"), lien: "#compta", espace: St.espace(f.espace_id) });
+    });
+    S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; }).forEach(function (f) {
+      L.push({ niveau: 2, ordre: 5, texte: "Facture du mois à relire et envoyer", sous: (St.espace(f.espace_id) || {}).nom, lien: "#compta", espace: St.espace(f.espace_id) });
+    });
+    (o.rdvs || []).filter(function (r) { return St.memeJour(r.debut, o.maintenant); }).forEach(function (r) {
+      L.push({ niveau: 2, ordre: 6, texte: r.titre, sous: "Rendez-vous · " + St.libelleRdv(r), action: function () { St.editerRdv(r); }, espace: r.espace_id && St.espace(r.espace_id) });
+    });
+    o.taches.filter(function (t) { return t.echeance && t.echeance <= dans7; }).forEach(function (t) {
+      L.push({ niveau: t.echeance <= auj ? 2 : 3, ordre: 7, texte: t.titre, sous: "Tâche · " + (t.echeance < auj ? "en retard" : t.echeance === auj ? "aujourd'hui" : St.quand(t.echeance + "T12:00:00")), lien: "#taches", espace: t.espace_id && St.espace(t.espace_id) });
+    });
+    var il3j = Date.now() - 3 * 86400000;
+    o.aValider.filter(function (p) { return p.envoye_le && new Date(p.envoye_le) < il3j; }).forEach(function (p) {
+      L.push({ niveau: 3, ordre: 8, texte: "Relancer " + (St.espace(p.espace_id) || {}).nom, sous: titre(p) + " attend sa validation depuis " + St.ilya(p.envoye_le).replace(/^il y a /, ""), lien: "#p/" + p.id, espace: St.espace(p.espace_id) });
+    });
+    o.comms.slice(0, 5).forEach(function (c) {
+      var p = St.publication(c.publication_id) || {}, a = St.personne(c.auteur_id) || {};
+      L.push({ niveau: 3, ordre: 9, texte: "Répondre à " + ((a.nom || "").split(" ")[0] || "un commentaire"), sous: "« " + String(c.contenu || "").slice(0, 70) + " » · " + titre(p), lien: "#p/" + p.id, espace: St.espace(p.espace_id) });
+    });
+    return L.sort(function (a, b) { return a.niveau - b.niveau || a.ordre - b.ordre; });
+  }
   function phraseDuJour(duJour, aValider, modifs) {
     var m = [];
     m.push(duJour.length ? duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " aujourd'hui" : "Aucune publication aujourd'hui");
@@ -90,6 +125,22 @@
       ]);
     }).concat([el("button", { type: "button", class: "carte-client carte-nouveau", onclick: function () { St.nouveauClient(); } }, [St.icone("plus"), el("b", { text: "Nouveau client" }), el("small", { text: "Créer l'espace d'une marque" })])]))]);
 
+    if (St.modeSimple && St.modeSimple()) {
+      var prios = priorites({ pubs: pubs, duJour: duJour, aValider: aValider, modifs: modifs, enRetard: enRetard, comms: comms, taches: taches, rdvs: rdvs, maintenant: maintenant });
+      return el("div", { class: "vue-aujourdhui simple" }, [
+        St.entete(St.fmt(maintenant, { weekday: "long", day: "numeric", month: "long" }), (h < 5 || h >= 18 ? "Bonsoir" : "Bonjour") + (prenom ? " " + prenom : ""),
+          prios.length ? (prios.length > 1 ? prios.length + " choses à faire, de la plus urgente à la moins urgente." : "Une seule chose à faire aujourd'hui.") : "Rien d'urgent. Bonne journée !"),
+        St.bloc("À faire en priorité", prios.length, prios.length ? el("ol", { class: "priorites" }, prios.slice(0, 12).map(function (x) {
+          var contenu = [el("i", { class: "prio-niveau n" + x.niveau, "aria-label": ["", "Urgent", "Aujourd'hui", "Bientôt"][x.niveau] }), x.espace ? St.logoEspace(x.espace, "petit") : el("span", { class: "prio-vide" }),
+            el("span", { class: "prio-texte" }, [el("b", { text: x.texte }), x.sous ? el("small", { text: x.sous }) : null]), St.icone("fleche", "prio-fleche")];
+          return el("li", {}, [x.lien ? el("a", { href: x.lien }, contenu) : el("button", { type: "button", onclick: x.action }, contenu)]);
+        })) : St.vide("Tout est à jour. Profitez-en pour avancer le calendrier de la semaine prochaine."), { classe: "bloc-priorites" }),
+        semaine,
+        St.bloc("Publications du jour", duJour.length, duJour.length ? el("div", { class: "liste-pubs" }, duJour.map(function (p) { return St.lignePublication(p); }))
+          : St.vide("Rien n'est prévu aujourd'hui.", el("button", { type: "button", class: "btn-texte", text: "Prévoir une publication", onclick: function () { St.nouvellePublication(null, new Date()); } }))),
+        cartes
+      ]);
+    }
     return el("div", { class: "vue-aujourdhui" }, [
       St.entete(St.fmt(maintenant, { weekday: "long", day: "numeric", month: "long" }), (h < 5 || h >= 18 ? "Bonsoir" : "Bonjour") + (prenom ? " " + prenom : ""), phraseDuJour(duJour, aValider, modifs)),
       semaine,

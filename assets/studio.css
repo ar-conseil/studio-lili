@@ -1433,3 +1433,21 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 .conv-ligne.moi .conv-doc { background: rgb(255 255 255 / .16); }
 .conv-doc .doc-ext { width: 34px; height: 40px; font-size: 9.5px; } .conv-doc > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .filtres-actus { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Mode simple : « Plus » dans la barre latérale */
+.cote-plus > summary { list-style: none; }
+.cote-plus > summary::-webkit-details-marker { display: none; }
+.cote-plus > summary > svg { transition: transform .2s ease; }
+.cote-plus[open] > summary > svg { transform: rotate(45deg); }
+.cote-plus-liens { display: grid; gap: 1px; padding-left: 12px; }
+/* Mode simple : Aujourd'hui = une liste « À faire en priorité » */
+.vue-aujourdhui.simple { display: grid; gap: 22px; }
+.priorites { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.priorites a, .priorites button { width: 100%; display: grid; grid-template-columns: 8px auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.priorites a:hover, .priorites button:hover { background: var(--survol); }
+.priorites li + li { border-top: 1px solid var(--filet); }
+.prio-niveau { width: 8px; height: 8px; border-radius: 50%; background: var(--filet-fort); }
+.prio-niveau.n1 { background: var(--terre); } .prio-niveau.n2 { background: #B98A52; }
+.prio-texte { display: grid; gap: 2px; min-width: 0; }
+.prio-texte b { font-weight: 500; font-size: 15px; } .prio-texte small { font-size: 12.5px; color: var(--encre-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prio-fleche { color: var(--encre-3); }
+.prio-vide { width: 30px; }
