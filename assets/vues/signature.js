@@ -12,6 +12,7 @@
   // Adresse publique du site (le logo doit être lisible par les messageries, même quand Lili travaille en local)
   var SITE = /^https:/.test(location.href) ? new URL(".", location.href).href : "https://ar-conseil.github.io/studio-lili/";
   var LOGO = SITE + "assets/marque/signature-lr.png";
+  var SITE_LOCAL = new URL(".", location.href).href;   // fichiers servis par le site lui-même (détecteur de visages)
   var DEGRADE = "background:" + TERRE + ";background-image:linear-gradient(135deg," + TERRE + "," + TERRE_F + ");";
   var LARGEUR = 560;
 
@@ -71,9 +72,71 @@
     return new Promise(function (ok, ko) { var i = new Image(); i.crossOrigin = "anonymous"; i.onload = function () { ok(i); }; i.onerror = function () { ko(new Error("Image illisible")); }; i.src = src; });
   }
   function toile(l, h, k) { var c = document.createElement("canvas"); c.width = Math.round(l * k); c.height = Math.round(h * k); var x = c.getContext("2d"); x.scale(k, k); return { c: c, x: x }; }
-  function carrePhoto(img) {   // recadrée au carré (centre), 360 × 360, en JPEG : rien d'autre du fichier n'est gardé
-    var t = toile(360, 360, 1), cote = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
-    t.x.drawImage(img, ((img.naturalWidth || img.width) - cote) / 2, ((img.naturalHeight || img.height) - cote) / 2, cote, cote, 0, 0, 360, 360);
+  // ---------- Recadrage automatique sur le visage (03/12/2026) ----------
+  // Le détecteur de visages du navigateur quand il existe (FaceDetector), sinon pico.js (détecteur léger, licence MIT,
+  // hébergé sur le site : assets/vendeur/pico/, chargé seulement ici), essayé droit et la tête un peu penchée.
+  // Cadre carré « tête et épaules » : visage au tiers haut, centré. La photo ne quitte pas le navigateur.
+  function dims(img) { return { l: img.naturalWidth || img.width, h: img.naturalHeight || img.height }; }
+  var pico = null;
+  function chargerPico() {
+    if (pico) return pico;
+    var base = SITE_LOCAL + "assets/vendeur/pico/";
+    pico = new Promise(function (ok, ko) {
+      if (window.pico) return ok();
+      var sc = document.createElement("script"); sc.src = base + "pico.js?v=1"; sc.onload = ok; sc.onerror = function () { ko(new Error("pico")); }; document.head.appendChild(sc);
+    }).then(function () { return fetch(base + "facefinder?v=1"); }).then(function (rep) { if (!rep.ok) throw new Error("cascade"); return rep.arrayBuffer(); })
+      .then(function (buf) { return window.pico.unpack_cascade(new Int8Array(buf)); });
+    pico.catch(function () { pico = null; });
+    return pico;
+  }
+  function visagePico(img) {
+    return chargerPico().then(function (classer) {
+      var d = dims(img), k = Math.min(1, 640 / Math.max(d.l, d.h)), L = Math.round(d.l * k), H = Math.round(d.h * k), meilleur = null;
+      [0, -0.35, 0.35].forEach(function (angle) {
+        var t = toile(L, H, 1);
+        t.x.fillStyle = "#808080"; t.x.fillRect(0, 0, L, H);
+        t.x.translate(L / 2, H / 2); t.x.rotate(angle); t.x.drawImage(img, -L / 2, -H / 2, L, H);
+        var rgba = t.x.getImageData(0, 0, L, H).data, gris = new Uint8Array(L * H);
+        for (var i = 0; i < L * H; i++) gris[i] = (2 * rgba[i * 4] + 7 * rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 10;
+        var dets = window.pico.run_cascade({ pixels: gris, nrows: H, ncols: L, ldim: L }, classer,
+          { shiftfactor: 0.08, minsize: Math.max(24, Math.min(L, H) * 0.06), maxsize: Math.min(L, H), scalefactor: 1.1 });
+        window.pico.cluster_detections(dets, 0.2).forEach(function (v) {
+          if (v[3] < 8 || (meilleur && meilleur.q >= v[3] * (angle ? 1.15 : 1))) return;
+          // centre ramené dans la photo droite (rotation inverse autour du centre)
+          var dx = v[1] - L / 2, dy = v[0] - H / 2, co = Math.cos(-angle), si = Math.sin(-angle);
+          meilleur = { q: v[3], cx: (L / 2 + dx * co - dy * si) / k, cy: (H / 2 + dx * si + dy * co) / k, s: v[2] / k };
+        });
+      });
+      return meilleur && { x: meilleur.cx - meilleur.s / 2, y: meilleur.cy - meilleur.s / 2, l: meilleur.s, h: meilleur.s };
+    });
+  }
+  function trouverVisage(img) {
+    var secours = function () { return visagePico(img).catch(function () { return null; }); };
+    if (typeof window.FaceDetector === "function") {
+      try {
+        return new window.FaceDetector({ fastMode: false, maxDetectedFaces: 5 }).detect(img).then(function (v) {
+          if (!v || !v.length) return secours();
+          v.sort(function (a, b) { return b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height; });
+          var b = v[0].boundingBox; return { x: b.x, y: b.y, l: b.width, h: b.height };
+        }).catch(secours);
+      } catch (err) { /* détecteur présent mais indisponible */ }
+    }
+    return secours();
+  }
+  // Cadre carré { x, y, cote } en pixels de la photo d'origine
+  function bornerCadre(img, c) {
+    var d = dims(img), cote = Math.max(16, Math.min(c.cote, d.l, d.h));
+    return { cote: cote, x: Math.max(0, Math.min(d.l - cote, c.x)), y: Math.max(0, Math.min(d.h - cote, c.y)) };
+  }
+  function cadreAuto(img, v) {
+    var d = dims(img), petit = Math.min(d.l, d.h);
+    if (!v) return bornerCadre(img, { cote: petit, x: (d.l - petit) / 2, y: d.h > d.l ? (d.h - petit) * 0.2 : 0 });   // portrait : plutôt le haut
+    var cote = Math.min(petit, Math.max(v.l, v.h) * 2.8);
+    return bornerCadre(img, { cote: cote, x: v.x + v.l / 2 - cote / 2, y: v.y + v.h * 0.5 - cote * 0.44 });
+  }
+  function carrePhoto(img, c) {   // le cadre choisi, 360 × 360, en JPEG : rien d'autre du fichier n'est gardé
+    var t = toile(360, 360, 1); t.x.imageSmoothingQuality = "high";
+    t.x.drawImage(img, c.x, c.y, c.cote, c.cote, 0, 0, 360, 360);
     return t.c;
   }
   function degrade(x, x0, y0, x1, y1) { var g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, TERRE); g.addColorStop(1, TERRE_F); return g; }
@@ -269,22 +332,83 @@
       });
     }, "C'est la signature des nouveaux messages écrits dans le studio (onglet ci-dessous pour changer).");
 
-    // Ma photo
+    // Ma photo : recadrée automatiquement sur le visage, puis ajustable (glisser pour déplacer, curseur pour zoomer)
+    var cad = { img: null, c: null, ouvert: false }, VUE = 240;
+    var vue = el("canvas", { class: "sig-cadrage-vue", width: VUE * 2, height: VUE * 2, tabindex: "0", role: "img",
+      "aria-label": "Cadrage de la photo : glissez pour déplacer, flèches du clavier aussi" });
+    var zoom = el("input", { type: "range", min: "0", max: "100", step: "1", value: "0", "aria-label": "Zoom" });
+    var panneau = el("div", { class: "sig-cadrage", hidden: true }, [vue, el("div", { class: "sig-cadrage-outils" }, [
+      el("label", { class: "sig-zoom" }, [el("span", { text: "Zoom" }), zoom]),
+      el("p", { class: "aide", text: "Glissez la photo pour la déplacer dans le rond." }),
+      el("div", { class: "actions-ligne" }, [
+        el("button", { type: "button", class: "btn-ligne", onclick: function () { centrer(true); } }, ["Recentrer sur le visage"]),
+        el("button", { type: "button", class: "btn-plein", onclick: function () { fermerCadrage(); } }, [St.icone("valider"), "Terminé"])])])]);
+    function petit() { var d = dims(cad.img); return Math.min(d.l, d.h); }
+    function dessinerVue() {
+      var x = vue.getContext("2d"), W = VUE * 2, c = cad.c; x.clearRect(0, 0, W, W);
+      x.imageSmoothingQuality = "high"; x.drawImage(cad.img, c.x, c.y, c.cote, c.cote, 0, 0, W, W);
+      x.save(); x.beginPath(); x.rect(0, 0, W, W); x.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2, true); x.fillStyle = "rgba(251,248,243,.72)"; x.fill("evenodd"); x.restore();
+      x.beginPath(); x.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); x.lineWidth = 3; x.strokeStyle = TERRE; x.stroke();
+      zoom.value = String(Math.round(Math.min(100, Math.max(0, (petit() / c.cote - 1) * 25))));
+    }
+    var minuterie = null;
+    function appliquer(vite) {   // la photo carrée et l'anneau suivent le cadre (un peu après le dernier geste)
+      clearTimeout(minuterie);
+      minuterie = setTimeout(function () { local.photo = carrePhoto(cad.img, cad.c); local.change = true; refaireAvatar(); }, vite ? 0 : 180);
+    }
+    function centrer(signal) {
+      return trouverVisage(cad.img).then(function (v) {
+        cad.c = cadreAuto(cad.img, v); dessinerVue(); appliquer(true);
+        if (signal) St.signaler(v ? "Photo recentrée sur le visage" : "Visage introuvable : photo centrée, ajustez-la à la main");
+        return v;
+      });
+    }
+    function ouvrirCadrage() { panneau.hidden = false; cad.ouvert = true; dessinerVue(); }
+    function fermerCadrage() { panneau.hidden = true; cad.ouvert = false; St.signaler("Cadrage gardé : « Enregistrer » pour le garder dans la signature"); }
+    function deplacer(dx, dy) { var c = cad.c; cad.c = bornerCadre(cad.img, { cote: c.cote, x: c.x + dx, y: c.y + dy }); dessinerVue(); appliquer(); }
+    var tire = null;
+    vue.addEventListener("pointerdown", function (ev) { if (!cad.img) return; tire = { x: ev.clientX, y: ev.clientY }; vue.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+    vue.addEventListener("pointermove", function (ev) {
+      if (!tire) return; var k = cad.c.cote / vue.getBoundingClientRect().width;
+      deplacer(-(ev.clientX - tire.x) * k, -(ev.clientY - tire.y) * k); tire = { x: ev.clientX, y: ev.clientY };
+    });
+    ["pointerup", "pointercancel"].forEach(function (t) { vue.addEventListener(t, function () { tire = null; }); });
+    vue.addEventListener("keydown", function (ev) {
+      var pas = cad.c.cote / 24, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[ev.key];
+      if (f) { ev.preventDefault(); ev.stopPropagation(); deplacer(f[0], f[1]); }
+    });
+    zoom.addEventListener("input", function () {
+      var c = cad.c, cote = petit() / (1 + Number(zoom.value) / 25), cx = c.x + c.cote / 2, cy = c.y + c.cote / 2;
+      cad.c = bornerCadre(cad.img, { cote: cote, x: cx - cote / 2, y: cy - cote / 2 }); dessinerVue(); appliquer();
+    });
+    vue.addEventListener("wheel", function (ev) {
+      if (!cad.img) return; ev.preventDefault();
+      zoom.value = String(Math.min(100, Math.max(0, Number(zoom.value) - Math.sign(ev.deltaY) * 4))); zoom.dispatchEvent(new Event("input"));
+    }, { passive: false });
+    function bRecadrer() {
+      return el("button", { type: "button", class: "btn-ligne", hidden: !r.photo_url && !cad.img, onclick: function () {
+        if (cad.img) return ouvrirCadrage();
+        chargerImage(r.photo_url).then(function (img) { cad.img = img; cad.c = bornerCadre(img, { cote: petit(), x: 0, y: 0 }); ouvrirCadrage(); },
+          function () { St.signaler("Photo illisible : choisissez-la de nouveau", true); });
+      } }, ["Recadrer"]);
+    }
+    var recadrer = bRecadrer();
     var fichier = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp,image/heic", capture: null, hidden: true, onchange: function () {
       var f = fichier.files && fichier.files[0]; fichier.value = ""; if (!f) return;
       if (f.size > 15 * 1024 * 1024) return St.signaler("Photo trop lourde (15 Mo au plus)", true);
       var u = URL.createObjectURL(f);
-      chargerImage(u).then(function (img) { URL.revokeObjectURL(u); local.photo = carrePhoto(img); local.change = true; return refaireAvatar(); })
-        .then(function () { St.signaler("Photo recadrée : « Enregistrer » pour la garder"); }, function () { St.signaler("Cette image ne se lit pas : essayez un JPEG ou un PNG", true); });
+      chargerImage(u).then(function (img) { URL.revokeObjectURL(u); cad.img = img; recadrer.hidden = false; return centrer(false); })
+        .then(function (v) { ouvrirCadrage(); St.signaler(v ? "Photo recadrée sur le visage : ajustez si besoin, puis « Enregistrer »" : "Visage introuvable : photo centrée, ajustez-la à la main"); },
+          function () { St.signaler("Cette image ne se lit pas : essayez un JPEG ou un PNG", true); });
     } });
     var retirer = el("button", { type: "button", class: "btn-texte", text: "Retirer", onclick: function () {
-      local.photo = null; r.photo_url = null; r.avatar_url = null; local.change = true; refaireAvatar();
+      local.photo = null; r.photo_url = null; r.avatar_url = null; local.change = true; cad.img = null; panneau.hidden = true; recadrer.hidden = true; refaireAvatar();
     } });
 
     var blocPhoto = carte("personnes", "Ma photo", "Elle s'affiche dans votre signature. Sans photo, ce sont vos initiales.", [
       el("div", { class: "sig-photo-ligne" }, [rond90, fichier,
         el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), r.photo_url ? "Changer de photo" : "Ajouter ma photo"]),
-        retirer, el("p", { class: "aide", text: "Sur téléphone, vous pouvez la prendre directement. Elle est recadrée au carré." })])]);
+        recadrer, retirer, el("p", { class: "aide", text: "Sur téléphone, vous pouvez la prendre directement. Elle est cadrée toute seule sur votre visage ; «\u00a0Recadrer\u00a0» pour ajuster." })]), panneau]);
     var blocInfos = carte("plume", "Mes informations", "Proposées depuis Réglages › Entreprise ; modifiables ici.", [
       saisie("nom", "Prénom NOM"), saisie("fonction", "Fonction", { aide: "Community manager" }), saisie("telephone", "Téléphone", { attrs: { inputmode: "tel", autocomplete: "tel" } }),
       saisie("email", "E-mail", { type: "email" }), saisie("site", "Site ou Instagram", { aide: "https://…" }), saisie("phrase", "Phrase sous la carte", { aide: "Vos réseaux, racontés avec soin." }),
