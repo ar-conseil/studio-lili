@@ -8,7 +8,7 @@ window.Studio = (function () {
   var S = {
     moi: null, role: "proprietaire", espaces: [], prives: [], comptes: [], membres: [], personnes: [], medias: [], publications: [],
     pubMedias: [], commentaires: [], versions: [], operations: [], tempsForts: [], taches: [], journal: [], notes: [], notifications: [], boitesMail: [],
-    briefs: [], messages: [], rapports: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [],
+    briefs: [], messages: [], rapports: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [], propositions: [], passages: [],
     urls: {}, route: { nom: "", param: "", rubrique: "", query: {} }, voirCommeEspace: null
   };
   var X = { db: null, demo: false, quitter: null, verrouiller: null, coquille: null, page: null, demarre: false };
@@ -126,7 +126,7 @@ window.Studio = (function () {
     instagram: { court: "IG", nom: "Instagram" }, facebook: { court: "FB", nom: "Facebook" }, linkedin: { court: "in", nom: "LinkedIn" },
     tiktok: { court: "TT", nom: "TikTok" }, pinterest: { court: "P", nom: "Pinterest" }, google: { court: "G", nom: "Google Business" }
   };
-  var FORMATS = { post: "Post", carrousel: "Carrousel", reel: "Reel", story: "Story", article: "Article", couverture: "Couverture", video: "Vidéo" };
+  var FORMATS = { post: "Post", carrousel: "Carrousel", reel: "Reel", story: "Story", article: "Article", couverture: "Couverture", video: "Vidéo", evenement: "Événement" };
   var ETAPES = { rediger: "Rédiger", tourner: "Tourner", monter: "Monter", visuel: "Créer le visuel" };
   // Heure par défaut d'une nouvelle publication (décision du 21/11/2026 : selon le réseau, réglable par espace)
   var HEURES = { instagram: "12:30", facebook: "12:30", tiktok: "12:30", story: "09:00", linkedin: "08:30", pinterest: "20:00", google: "10:00" };
@@ -181,7 +181,8 @@ window.Studio = (function () {
     ["securite_alertes", "alertesSecurite"], ["rendez_vous", "rdv"], ["temps", "temps"], ["prospects", "prospects"], ["reglages", "reglages"], ["briefs_jour", "briefsJour"],
     ["banque_liaisons", "banqueLiaisons", "id, fournisseur, nom, derniere_synchro, derniere_erreur, cree_le"], ["banque_operations", "banqueOps"],
     ["meta_liaison", "metaLiaison", "id, personne_id, meta_user_id, nom, expire_le, derniere_erreur, cree_le, modifie_le"],
-    ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, modifie_le"]];
+    ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, modifie_le"],
+    ["propositions_legende", "propositions"], ["agents_passages", "passages"]];
   function charger(seules) {
     if (X.demo) {
       if (!X.donneesDemo) {
@@ -194,7 +195,8 @@ window.Studio = (function () {
         S.rdv = d.rendez_vous || [];
         S.banqueOps = d.banque_operations || []; S.banqueLiaisons = d.banque_liaisons || [];
         S.metaLiaison = d.meta_liaison || []; S.metaComptes = d.meta_comptes || []; S.diffusions = d.diffusions || [];
-        S.signaturesDevis = d.devis_signatures || [];
+        S.signaturesDevis = d.devis_signatures || []; S.propositions = d.propositions_legende || []; S.passages = d.agents_passages || [];
+        if (window.Studio && window.Studio.demoAgents) window.Studio.demoAgents();
         S.notifications = d.journal.map(function (j, i) { return { id: i + 1, personne_id: d.lili, journal_id: j.id, lue_le: null, cree_le: j.cree_le }; });
         S.medias.forEach(function (m) { S.urls[m.chemin] = m.url; if (m.apercu_url) S.urls[m.chemin + "#apercu"] = m.apercu_url; });
         // ?demo=maison-ondine : ouvre directement la démonstration comme la cliente de cette marque
@@ -214,6 +216,8 @@ window.Studio = (function () {
       if (t[0] === "messages") q = q.order("cree_le", { ascending: false }).limit(500);
       if (t[0] === "briefs_jour") q = q.order("jour", { ascending: false }).limit(7);
       if (t[0] === "banque_operations") q = q.order("date", { ascending: false }).limit(1500);
+      if (t[0] === "agents_passages") q = q.order("debut", { ascending: false }).limit(200);
+      if (t[0] === "propositions_legende") q = q.order("cree_le", { ascending: false }).limit(300);
       if (t[0] === "securite_alertes") q = q.order("cree_le", { ascending: false }).limit(50);
       return q.then(function (r) { if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || []; });
     }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
@@ -269,7 +273,7 @@ window.Studio = (function () {
   var LOCALE = { publications: "publications", medias: "medias", commentaires: "commentaires", taches: "taches", espaces: "espaces", espaces_prive: "prives",
     notes_internes: "notes", operations: "operations", temps_forts: "tempsForts", comptes: "comptes", publication_medias: "pubMedias", versions: "versions",
     briefs: "briefs", messages: "messages", rapports: "rapports", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
-    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes" };
+    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions" };
   // Tables sans colonne « cree_le » (la base refuserait une colonne inconnue)
   var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "temps", "reglages"];
   function maj(table, id, champs) {
@@ -530,13 +534,16 @@ window.Studio = (function () {
       ? el("a", { class: "cote-tete", href: "#" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
+    var lienProg = function () { return lienCote("#programmation", "Programmation", "horloge", r.nom === "programmation"); };
     var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
+      lienProg(),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
+      lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
         el("summary", { class: "cote-lien" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
@@ -549,12 +556,14 @@ window.Studio = (function () {
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
+      lienProg(),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
+      lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null)
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
@@ -638,7 +647,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -698,7 +707,7 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
@@ -722,7 +731,7 @@ window.Studio = (function () {
     if (r.nom === "publications") return V.publications(r);
     if (r.nom === "mediatheque") return V.mediatheque(r);
     if (r.nom === "mails") return estLili() ? V.mails(r) : introuvable();
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }
@@ -825,7 +834,7 @@ window.Studio = (function () {
     if (X.demo || X.canal) return;
     X.canal = X.db.channel("studio");
     ["publications", "publication_medias", "commentaires", "medias", "versions", "espaces", "taches", "journal", "operations", "notifications", "comptes_mail",
-      "briefs", "messages", "rapports", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].forEach(function (t) {
+      "briefs", "messages", "rapports", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages"] : []).forEach(function (t) {
       // Les suppressions ne passent pas par les règles de la base (Supabase envoie l'identifiant de toute ligne
       // effacée) : seule Lili les écoute ; chez un client, la corbeille est une modification, et le reste se voit
       // au retour sur l'onglet.

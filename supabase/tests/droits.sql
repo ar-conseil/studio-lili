@@ -93,6 +93,7 @@ select essais.doit_echouer($q$insert into public.espaces (slug, nom) values ('es
 select essais.verifier((select count(*) from public.banque_operations) = 0, 'Lili sans code ne voit pas son compte pro');
 select essais.verifier((select count(*) from public.meta_comptes) = 0 and (select count(*) from public.diffusions) = 0, 'Lili sans code ne voit ni ses comptes Instagram ni ses diffusions');
 select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0, 'Lili sans code ne voit pas les statistiques');
+select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'Lili sans code ne voit ni les légendes proposées ni les passages des agents');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'Lili sans code programme une publication');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'Lili sans code prépare les factures du mois');
 select essais.doit_echouer($$insert into public.mails_regles (expediteur, categorie) values ('x@x.invalid', 'publicites')$$, 'Lili sans code change le tri de ses mails');
@@ -180,13 +181,31 @@ insert into public.stats_jours (compte_id, jour, valeurs) values ('50000000-0000
 insert into public.stats_medias (media_id, compte_id, espace_id, reseau, genre, valeurs) values ('m-essai-1', '50000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a', 'instagram', 'reel', '{"views": 900}');
 insert into public.stats_audience (compte_id, valeurs) values ('50000000-0000-4000-a000-0000000000a1', '{"pays": {"FR": 900}}');
 set local role authenticated;
-select essais.verifier((select (valeurs ->> 'abonnes')::int from public.stats_jours) = 1200 and (select count(*) from public.stats_medias) = 1 and (select count(*) from public.stats_audience) = 1, 'Lili lit les statistiques de ses clientes');
-select essais.doit_echouer($$update public.stats_jours set valeurs = '{"abonnes": 99999}'$$, 'le navigateur modifie un chiffre relevé chez Meta');
+select essais.verifier(exists (select 1 from public.stats_jours where compte_id = '50000000-0000-4000-a000-0000000000a1' and (valeurs ->> 'abonnes')::int = 1200) and exists (select 1 from public.stats_medias where media_id = 'm-essai-1') and exists (select 1 from public.stats_audience where compte_id = '50000000-0000-4000-a000-0000000000a1'), 'Lili lit les statistiques de ses clientes');
+select essais.doit_echouer($$update public.stats_jours set valeurs = '{"abonnes": 99999}' where compte_id = '50000000-0000-4000-a000-0000000000a1'$$, 'le navigateur modifie un chiffre relevé chez Meta');
 select essais.doit_echouer($$insert into public.stats_medias (media_id, compte_id, reseau, genre) values ('faux', '50000000-0000-4000-a000-0000000000a1', 'instagram', 'post')$$, 'le navigateur invente une publication dans les statistiques');
+select essais.verifier((select rattrapage_fini from public.meta_comptes where meta_id = '1789') = false, 'Lili voit où en est le rattrapage de l''historique');
+select essais.doit_echouer($$update public.meta_comptes set rattrapage_fini = true where meta_id = '1789'$$, 'le navigateur change le rattrapage de l''historique');
+select essais.doit_echouer('select rattrapage_medias from public.meta_comptes', 'le navigateur lit le curseur de rattrapage');
 insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'concurrent.essai');
 select essais.verifier(exists (select 1 from public.stats_concurrents where identifiant = 'concurrent.essai'), 'Lili suit un concurrent pour une cliente');
 select essais.doit_echouer($$insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'pas un nom@')$$, 'un nom de concurrent invalide est accepté');
-select essais.doit_echouer($$update public.stats_concurrents set valeurs = '{"abonnes": 1}'$$, 'le navigateur modifie les chiffres d''un concurrent');
+select essais.doit_echouer($$update public.stats_concurrents set valeurs = '{"abonnes": 1}' where identifiant = 'concurrent.essai'$$, 'le navigateur modifie les chiffres d''un concurrent');
+-- Agents : propositions de légende et passages écrits par les fonctions (service), lus par Lili
+reset role;
+insert into public.propositions_legende (id, publication_id, espace_id, texte) values ('70000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'Légende proposée');
+insert into public.propositions_legende (id, publication_id, espace_id, texte, media_ids, media_raison) values ('70000000-0000-4000-a000-000000000002', '20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', null, array['30000000-0000-4000-a000-000000000001'::uuid], 'Photo de la vitrine');
+insert into public.agents_passages (agent, resume) values ('legendes', '1 légende proposée');
+set local role authenticated;
+select essais.verifier(exists (select 1 from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') and exists (select 1 from public.agents_passages where resume = '1 légende proposée'), 'Lili lit les légendes proposées et les passages des agents');
+update public.propositions_legende set statut = 'retenue', traitee_le = now() where id = '70000000-0000-4000-a000-000000000001';
+select essais.verifier((select statut from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') = 'retenue', 'Lili retient une légende proposée');
+select essais.doit_echouer($$update public.propositions_legende set texte = 'réécrite par le navigateur' where id = '70000000-0000-4000-a000-000000000001'$$, 'le navigateur réécrit une proposition de l''agent');
+select essais.doit_echouer($$insert into public.propositions_legende (publication_id, espace_id, texte) values ('20000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'fausse')$$, 'le navigateur invente une proposition');
+select essais.verifier((select media_ids from public.propositions_legende where id = '70000000-0000-4000-a000-000000000002') = array['30000000-0000-4000-a000-000000000001'::uuid] and (select texte from public.propositions_legende where id = '70000000-0000-4000-a000-000000000002') is null, 'Lili lit les visuels proposés par l''agent');
+select essais.doit_echouer($$update public.propositions_legende set media_ids = '{}' where id = '70000000-0000-4000-a000-000000000002'$$, 'le navigateur change les visuels proposés par l''agent');
+select essais.doit_echouer($$insert into public.agents_passages (agent, resume) values ('legendes', 'faux passage')$$, 'le navigateur invente un passage d''agent');
+select essais.doit_echouer('select public.rappels_compta_passage()', 'le navigateur lance les rappels à la place de la tâche planifiée');
 -- Audit du 22/11 : Lili commente une idée interne sans cocher « Lili seule » : rien ne sort vers le client
 insert into public.commentaires (publication_id, contenu, visibilite) values ('20000000-0000-4000-a000-000000000002', 'Idée à creuser, budget serré', 'partage');
 select essais.verifier((select visibilite from public.publications where id = '20000000-0000-4000-a000-000000000002') = 'interne', 'l''idée du décor est interne');
@@ -259,6 +278,8 @@ select essais.doit_echouer('select public.preparer_factures_du_mois()', 'A prép
 select essais.verifier((select count(*) from public.meta_comptes) = 0 and (select count(*) from public.diffusions) = 0, 'A ne voit ni les comptes Meta ni les diffusions');
 select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.stats_audience) = 0 and (select count(*) from public.stats_concurrents) = 0, 'A ne voit pas les statistiques (seulement le rapport que Lili partage)');
 select essais.doit_echouer($$insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'intrus')$$, 'A ajoute un concurrent');
+select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'A ne voit ni les légendes proposées par l''agent ni les passages des agents');
+update public.propositions_legende set statut = 'ecartee' where id = '70000000-0000-4000-a000-000000000001';
 select essais.verifier((select count(*) from public.meta_application) = 0, 'A ne voit pas l''application Meta de Lili');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'A programme une publication');
 select essais.verifier(exists (select 1 from public.factures where objet = 'Facture A'), 'A voit sa facture émise');
@@ -327,6 +348,7 @@ select essais.verifier(public.repondre_publication('20000000-0000-4000-a000-0000
 reset role;
 
 select essais.verifier((select statut from public.publications where id = '20000000-0000-4000-a000-000000000001') = 'valide', 'la publication est validée (et pas publiée par A)');
+select essais.verifier((select statut from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') = 'retenue', 'A n''a pas pu écarter une légende proposée par l''agent');
 select essais.verifier((select valide_par from public.publications where id = '20000000-0000-4000-a000-000000000001') = '00000000-0000-4000-a000-0000000000a1', 'la validation est au nom de A');
 select essais.verifier((select numero from public.commentaires where contenu = 'Plus de lumière ici') = 1, 'la bulle sur le visuel porte le numéro 1');
 select essais.verifier((select auteur_id from public.commentaires where contenu = 'Plus de lumière ici') = '00000000-0000-4000-a000-0000000000a1', 'le commentaire est au nom de A');

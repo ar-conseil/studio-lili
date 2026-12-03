@@ -22,6 +22,8 @@
     S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; }).forEach(function (f) {
       L.push({ niveau: 2, ordre: 5, texte: "Facture du mois à relire et envoyer", sous: (St.espace(f.espace_id) || {}).nom, lien: "#compta", espace: St.espace(f.espace_id) });
     });
+    var props = (S.propositions || []).filter(function (x) { var p = St.publication(x.publication_id); return St.propositionUtile ? St.propositionUtile(x) : x.statut === "proposee" && p && !p.corbeille_le; });
+    if (props.length) L.push({ niveau: 2, ordre: 5.5, texte: props.length + " proposition" + (props.length > 1 ? "s" : "") + " de votre agent (légendes et visuels)", sous: "À relire : un clic pour les reprendre, les refaire ou les écarter", lien: "#agents" });
     (o.rdvs || []).filter(function (r) { return St.memeJour(r.debut, o.maintenant); }).forEach(function (r) {
       L.push({ niveau: 2, ordre: 6, texte: r.titre, sous: "Rendez-vous · " + St.libelleRdv(r), action: function () { St.editerRdv(r); }, espace: r.espace_id && St.espace(r.espace_id) });
     });
@@ -136,6 +138,7 @@
           return el("li", {}, [x.lien ? el("a", { href: x.lien }, contenu) : el("button", { type: "button", onclick: x.action }, contenu)]);
         })) : St.vide("Tout est à jour. Profitez-en pour avancer le calendrier de la semaine prochaine."), { classe: "bloc-priorites" }),
         semaine,
+        St.blocAgents ? St.blocAgents() : null,
         St.bloc("Publications du jour", duJour.length, duJour.length ? el("div", { class: "liste-pubs" }, duJour.map(function (p) { return St.lignePublication(p); }))
           : St.vide("Rien n'est prévu aujourd'hui.", el("button", { type: "button", class: "btn-texte", text: "Prévoir une publication", onclick: function () { St.nouvellePublication(null, new Date()); } }))),
         cartes

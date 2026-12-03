@@ -188,6 +188,28 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `#<slug>/statistiques?periode&reseau&tri` (tuiles comparées à la période d'avant, courbes, meilleures publications,
   formats, stories, public, meilleurs moments en heure de Paris, concurrents, « Rapport du mois »). Temps réel sur
   `stats_jours` et `stats_medias`. La cliente ne voit que le rapport que Lili partage.
+  **Rattrapage de l'historique** (04/12/2026, migration `20261204110000_rattrapage_stats.sql`, testée) : à chaque
+  passage horaire (cron seulement, pas « Actualiser »), dans le temps qui reste (~100 s), chaque compte remonte
+  20 jours de plus (jusqu'à 2 ans, arrêt après 21 jours de suite sans chiffre) et une page d'anciennes publications ;
+  abonnés d'un jour passé recalculés à rebours (`abonnes_estime`). Colonnes `meta_comptes.rattrapage_*` (Lili lit
+  le jour atteint et `rattrapage_fini`). Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+- **Agents** (04/12/2026, plan des besoins de Lili, étapes 3 et 4 ; migration `20261204100000_agents.sql`, testée) :
+  fonction `legendes` (pg_cron « legendes » 2 h UTC ; Claude Opus 5.5) : pour chaque « étiquette » (publication,
+  story, événement Facebook (format `evenement`), photo de couverture) des 10 prochains jours en idée ou en création
+  et sans légende, une légende proposée dans le ton de la cliente, rangée dans `propositions_legende` (Lili seule ;
+  jamais écrite dans la publication sans son clic). Réglages `reglages.agents.legendes {actif, jours}`.
+  `agents_passages` : trace de chaque passage (légendes, tri des mails, statistiques, brief du jour, rappels compta ;
+  `noterPassage` dans `_partage/commun.ts`, `rappels_compta_passage()`). Interface : `assets/vues/agents.js`,
+  page `#agents` (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
+  « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
+  d'Aujourd'hui (`St.blocAgents`).
+  **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,
+  l'agent regarde jusqu'à 20 vignettes de la médiathèque de la cliente (pas encore utilisées d'abord, envoyées en
+  base64 à Claude) et propose `media_ids` + `media_raison` ; `texte` vide si l'étiquette a déjà sa légende. Lili
+  retire une photo d'un clic sur sa vignette, puis « Utiliser » rattache les visuels (`St.lierMedias`, publication.js).
+- **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
+  tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
+  et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
   dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
   Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,

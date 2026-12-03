@@ -23,6 +23,8 @@
     });
   }
 
+  St.lierMedias = lierMedias;
+
   V.publication = function (r) {
     var p = St.publication(r.param), e = St.espace(p.espace_id) || {}, lili = St.estLili();
     if (etat.id !== p.id) { etat = { id: p.id, reseau: (p.reseaux || [])[0] || "instagram", index: 0, commenter: false, bulle: null }; }
@@ -140,6 +142,7 @@
         groupe("Réseaux", reseaux), groupe("Format", formats),
         St.blocDiffusion ? groupe("Publication en ligne", St.blocDiffusion(p)) : null,
         groupe("Visuels", editeurVisuels()),
+        St.blocProposition ? St.blocProposition(p, function () { dessinerFiche(); dessinerApercu(); }) : null,
         groupe("Légende", el("div", {}, [legende, el("div", { class: "sous-champ" }, [compteur])])),
         groupe("Hashtags et mentions", el("div", { class: "pile-serree" }, [tags, mentions])),
         p.format === "reel" || p.format === "video" ? groupe("Voix off / script", champTexte("script", { multi: true, rows: 3, label: "Script", placeholder: "Ce qui est dit ou montré, plan par plan" })) : null,

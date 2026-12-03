@@ -179,6 +179,27 @@ suivre). Les chiffres en vert ou rouge comparent à la période d'avant. **Actua
 **Rapport du mois** prépare le rapport du mois dernier dans Rapports (il se prépare aussi seul le 1er du mois) :
 relis-le, ajoute ton commentaire, puis partage-le. Ta cliente ne voit rien d'autre.
 
+L'historique arrive aussi : dès qu'un compte est associé à sa cliente, le studio récupère petit à petit le passé que
+Meta garde (les chiffres jour par jour, jusqu'à deux ans, et les anciennes publications). Tant que c'est en cours, la
+page l'indique. Les anciennes stories, elles, sont perdues (Meta les efface au bout de 24 heures). Choisis « 6 mois »
+ou « 1 an » en haut de la page pour voir loin en arrière.
+
+## 7 ter. Tes agents et la programmation
+
+**Agents** (barre de gauche) : ce que tes assistants automatiques ont fait, passage par passage. La nuit, l'agent des
+légendes écrit une proposition de légende pour chaque étiquette des 10 prochains jours qui n'en a pas (publication,
+story, événement Facebook, photo de couverture), dans le ton de la cliente. Tu la retrouves dans Agents et dans la
+fiche : **Utiliser** la recopie (tu peux la retoucher), **Refaire** en demande une autre, **Écarter** la retire.
+Quand l'étiquette n'a pas encore de visuel, l'agent choisit aussi une ou plusieurs photos dans la médiathèque de la
+cliente (celles pas encore utilisées d'abord) et dit pourquoi. Clique une vignette pour la retirer du choix avant
+d'utiliser.
+Rien ne part chez la cliente ni sur les réseaux sans toi. Chaque agent a son interrupteur et un bouton « Lancer
+maintenant ».
+
+**Programmation** : tout ce qui doit partir sur les réseaux dans les 7, 14 ou 30 prochains jours, toutes clientes
+ensemble, avec l'état de chaque réseau. « Programmer » ouvre la même confirmation que la fiche. LinkedIn, TikTok,
+Pinterest et Google restent à publier à la main.
+
 ## 8. Temps et factures
 
 1. **Une fois pour toutes** : **Réglages** (en bas à gauche) > Entreprise : la fiche de ton entreprise (nom,
