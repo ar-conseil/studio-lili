@@ -228,10 +228,14 @@ window.Studio = (function () {
       if (t[0] === "agents_passages") q = q.order("debut", { ascending: false }).limit(200);
       if (t[0] === "propositions_legende") q = q.order("cree_le", { ascending: false }).limit(300);
       if (t[0] === "securite_alertes") q = q.order("cree_le", { ascending: false }).limit(50);
-      return q.then(function (r) { if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || []; });
+      return q.then(function (r) {
+        // Une table toute neuve, pas encore créée dans la base (site publié avant le déploiement) : vide, sans bloquer
+        if (r.error && FACULTATIVES.indexOf(t[0]) >= 0) { console.warn("Table pas encore créée : " + t[0]); r = { data: [] }; }
+        if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || []; });
     }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
   }
   var generations = {};
+  var FACULTATIVES = ["rapports_mois"];
   // Fichiers privés : adresses signées (1 h), par lots. Celles qui expirent dans moins de 15 min sont renouvelées
   // (au rechargement et toutes les 5 min) ; les images déjà affichées reçoivent la nouvelle adresse sans redessiner.
   var DUREE_URL = 3600, MARGE_URL = 15 * 60 * 1000, expirations = {};
