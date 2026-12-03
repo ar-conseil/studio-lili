@@ -331,6 +331,37 @@
       ]);
     })) : St.vide("Rien en veille pour " + e.nom + ".")]);
   };
+  // ======================================================================
+  // Actualités (#actualites, Lili seule) : tous ses liens repérés au même endroit, généraux ou pour une cliente.
+  // Même table que la veille ; un lien sans cliente (espace_id nul) n'est lisible que par Lili.
+  // ======================================================================
+  V.actualites = function (r) {
+    var q = r.query || {}, filtre = q.client || "";
+    var clientes = S.espaces.filter(function (e) { return e.statut !== "archive"; });
+    var tous = S.veille.slice().sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
+    var vs = tous.filter(function (v) { return !filtre || (filtre === "general" ? !v.espace_id : v.espace_id === filtre); });
+    var lien = texte("", { aide: "Collez le lien (article, publication, vidéo…)", attrs: { inputmode: "url", autocomplete: "off" } }), note = texte("", { lignes: 2, aide: "Pourquoi c'est intéressant (facultatif)" });
+    var pour = choix([["", "Pour moi, sans cliente"]].concat(clientes.map(function (e) { return [e.id, e.nom]; })), filtre && filtre !== "general" ? filtre : "");
+    var ajout = el("form", { class: "bloc formulaire ajout-veille", onsubmit: function (ev) {
+      ev.preventDefault(); var l = lien.value.trim(); if (!l && !note.value.trim()) { lien.focus(); return; }
+      if (l && !/^https?:\/\//.test(l)) l = "https://" + l;
+      St.creer("veille", { espace_id: pour.value || null, lien: l || null, compte: l ? l.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : null, note: note.value.trim() || null, visibilite: "interne" })
+        .then(function () { St.dessiner(false); });
+    } }, [champ("Lien", lien), el("div", { class: "deux-colonnes" }, [champ("Note", note), champ("Pour", pour)]), el("div", {}, [el("button", { type: "submit", class: "btn-plein", text: "Garder ce lien" })])]);
+    var filtres = el("div", { class: "filtres-actus" }, [["", "Tout"], ["general", "Pour moi"]].concat(clientes.filter(function (e) { return tous.some(function (v) { return v.espace_id === e.id; }); }).map(function (e) { return [e.id, e.nom]; }))
+      .map(function (f) { return el("a", { class: "puce" + (filtre === f[0] ? " active" : ""), href: "#actualites" + (f[0] ? "?client=" + f[0] : ""), text: f[1] }); }));
+    return el("div", { class: "vue-actualites pile" }, [St.entete(null, "Actualités", "Les liens à garder : tendances, actualités du métier, idées pour vos clientes."),
+      el("div", { class: "rubrique-etroite pile" }, [ajout, filtres, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
+        var e = v.espace_id && St.espace(v.espace_id), p = v.publication_id && St.publication(v.publication_id);
+        return el("li", { class: "bloc" }, [
+          el("div", {}, [el("b", { text: v.compte || "Lien" }), el("small", { text: " · " + (e ? e.nom : "pour moi") + " · " + St.ilya(v.cree_le) }),
+            v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, 70) }) : null,
+            v.note ? el("p", { text: v.note }) : null]),
+          el("div", { class: "actions-ligne" }, [
+            p ? el("a", { class: "btn-texte", href: "#p/" + p.id, text: "Voir la publication" }) : e ? el("button", { type: "button", class: "btn-texte", onclick: function () { versPublication(e, v); } }, [St.icone("plus"), "En faire une publication"]) : null,
+            el("button", { type: "button", class: "btn-icone", "aria-label": "Supprimer", onclick: function () { confirmer("Supprimer ce lien ?", "Il disparaît des actualités.", "Supprimer", function () { St.supprimer("veille", { id: v.id }).then(function () { St.dessiner(false); }); }); } }, [St.icone("corbeille")])])]);
+      })) : St.vide(filtre ? "Aucun lien ici pour l'instant." : "Aucun lien gardé pour l'instant. Collez-en un ci-dessus.")])]);
+  };
   function versPublication(e, v) {
     St.creer("publications", { espace_id: e.id, titre: (v.note || ("Inspiration : " + (v.compte || ""))).split("\n")[0].slice(0, 100), legende: "", statut: "idee", visibilite: "interne",
       reseaux: (e.reseaux || []).slice(0, 1).concat((e.reseaux || []).length ? [] : ["instagram"]), format: "post", hashtags: [], mentions: [], etapes: [], etiquettes: ["veille"] }).then(function (p) {

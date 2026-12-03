@@ -360,5 +360,32 @@ insert into public.devis_codes (devis_id, personne_id, code_hash, email, expire_
 select essais.verifier((select array_agg(public.devis_prendre_essai((select id from public.devis where objet = 'Devis B'), '00000000-0000-4000-a000-0000000000a1')) from generate_series(1, 7))
   = array[1, 2, 3, 4, 5, null, null]::smallint[], 'le code accepte 5 essais, pas un de plus');
 
+-- ---------- Rappels URSSAF et TVA : pour Lili seule, jamais pour un client ----------
+select set_config('request.jwt.claims', '', true);
+update public.factures set payee_le = '2026-11-10', total_ht = 1000, total_tva = 200 where objet = 'Octobre';
+insert into public.veille (espace_id, lien, note) values (null, 'https://exemple.invalid/tendances', 'Lien général de Lili');
+select essais.verifier(public.rappels_compta('2026-12-24') = 1, 'rappel URSSAF 7 jours avant la fin du mois');
+select essais.verifier(public.rappels_compta('2026-12-24') = 0, 'le même rappel ne part pas deux fois');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'urssaf-2026-12-31-j7') like '%1000,00 € encaissés, environ 258,00 €%', 'montant URSSAF du mois précédent');
+select essais.verifier(public.rappels_compta('2026-12-08') = 1, 'rappel TVA de décembre 7 jours avant');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2026-12-15-j7') like '%200,00 € à reverser%', 'montant de TVA du semestre');
+select essais.verifier((select count(*) from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'compta.rappel') = 2, 'une notification par rappel, pour Lili seule');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.journal where action = 'compta.rappel') = 2, 'Lili lit ses rappels');
+select essais.verifier(exists (select 1 from public.veille where espace_id is null), 'Lili lit ses actualités générales');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.journal where action = 'compta.rappel') = 0, 'sans son code, Lili ne lit pas ses rappels');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.journal where action = 'compta.rappel') = 0, 'un client ne lit pas les rappels de Lili');
+select essais.doit_echouer($q$select public.rappels_compta('2026-12-24')$q$, 'un client lance les rappels');
+select essais.verifier(not exists (select 1 from public.veille where espace_id is null), 'un client ne lit pas les actualités générales de Lili');
+select essais.doit_echouer($q$insert into public.veille (espace_id, lien) values (null, 'https://x.invalid')$q$, 'un client ajoute une actualité générale');
+reset role;
+
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;

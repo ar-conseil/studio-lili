@@ -155,6 +155,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Pleine largeur** (23/11/2026, à la demande d'Antonin) : plus de largeur maximale sur `.page` ni `.rubrique-etroite`
   (seuls les éléments eux-mêmes gardent une taille : aperçus, bulles…). Messages (`V.rub_messages`) : conversation
   sur toute la hauteur (`.conv-*`), jours séparés, bulles groupées, photos jointes (médiathèque, dossier « Messages »).
+- **Rappels URSSAF et TVA, Actualités** (03/12/2026, plan des besoins de Lili, étape 1) : fonction SQL
+  `rappels_compta(jour)` (pg_cron « rappels-compta » 6 h UTC) : 7 j et 1 j avant la fin du mois (URSSAF du mois
+  précédent) et avant chaque date de `reglages.compta.echeances_tva` (défaut 15 mai, 15 décembre, 15 février
+  « validation de l'année »), une ligne `journal` sans espace (`compta.rappel`, `details.texte`) + notification à
+  Lili ; `notifier` la pousse et l'écrit, même en vacances. `St.echeancesCompta(jours)`, bloc « À payer bientôt »
+  d'Aujourd'hui (`St.blocEcheances`). Page `#actualites` (`V.actualites`, rubriques.js) : table `veille`, `espace_id`
+  nul = lien général (Lili seule). Migration `20261203100000_rappels_compta.sql`, testée.
+- **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
+  dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
+  Calendrier, Médiathèque, Mails, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
+  Actualités). Aujourd'hui : une liste « À faire en priorité » (`priorites()` dans lili.js : modifications demandées,
+  retards, publications du jour pas prêtes, URSSAF/TVA, factures, rendez-vous, tâches, relances, commentaires), la
+  semaine, les publications du jour, les clients.
 - Espace « Lili Rouzier » (`#lili-rouzier`, 22/11/2026) : sa propre marque ; ses portraits (dossier Portraits, internes). HTML des mails dans un iframe isolé,
   images distantes bloquées jusqu'au clic ; le HTML envoyé est nettoyé côté serveur (`nettoyerHtml`).
 - **Ma signature** (22/11/2026, comme Evoalys) : `assets/vues/signature.js`, en tête de Réglages › Signatures de mail.

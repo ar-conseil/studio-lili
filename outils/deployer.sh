@@ -134,6 +134,9 @@ select cron.schedule('brief-du-jour', '0 5 * * *', \$\$ select net.http_post(url
 select cron.unschedule('factures-du-mois') where exists (select 1 from cron.job where jobname = 'factures-du-mois');
 select cron.schedule('factures-du-mois', '0 6 28-31 * *', \$\$ select public.preparer_factures_du_mois(current_date)
   where current_date = (date_trunc('month', current_date) + interval '1 month - 1 day')::date \$\$);
+-- Rappels URSSAF et TVA : chaque matin à 6 h UTC, 7 jours puis 1 jour avant chaque date limite (notification à Lili)
+select cron.unschedule('rappels-compta') where exists (select 1 from cron.job where jobname = 'rappels-compta');
+select cron.schedule('rappels-compta', '0 6 * * *', \$\$ select public.rappels_compta() \$\$);
 -- Publications programmées par Lili sur Instagram et Facebook : la file est relue toutes les 5 minutes
 select cron.unschedule('meta') where exists (select 1 from cron.job where jobname = 'meta');
 select cron.schedule('meta', '*/5 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/meta',
@@ -147,7 +150,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « banque » (1 h), « meta » (5 min) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « banque » (1 h), « meta » (5 min) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"
