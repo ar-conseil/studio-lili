@@ -11,6 +11,8 @@
 //  { action: "envoyer" | "brouillon", mode, origine?, a, cc?, cci?, objet, html?, texte?, pieces?, brouillon_id? }
 //       mode : nouveau | repondre | repondre_tous | transferer. Envoi seulement sur clic de Lili ; jamais d'effacement définitif.
 //  { action: "programmer", envoyer_le, …comme envoyer }   -> envoi différé (table mails_programmes)
+//  { action: "contacts" }                                  -> carnet Google (contacts et « autres contacts »), lecture seule :
+//                                                             [{ nom, email, carnet }] ; droit:false si la boîte n'a pas encore donné l'accord
 //  { action: "vacances_lire" } · { action: "vacances", actif, debut, fin, objet, message, bandeau, pause }
 //  Tâche planifiée (x-cle-synchro) : { action: "programmes" } -> envoie les mails programmés arrivés à l'heure
 // deno-lint-ignore-file no-explicit-any
@@ -41,6 +43,38 @@ async function composer(g: any, c: CompteMail, nomExp: string, b: any, envoyer: 
   return g.ecrire(raw, o && mode !== "transferer" ? o.fil : null, envoyer, b.brouillon_id ? String(b.brouillon_id) : null);
 }
 
+// Carnet d'adresses Google, pour proposer les destinataires en écrivant. Rien n'est enregistré côté studio.
+async function contactsGoogle(c: CompteMail, jeton: string) {
+  const droits = c.droits ?? "";
+  if (!/contacts\.readonly/.test(droits)) return { contacts: [], droit: false };
+  const out: { nom: string; email: string; carnet: string }[] = [], vus = new Set<string>();
+  const lire = async (chemin: string, cle: string, carnet: string) => {
+    let suite = "";
+    for (let i = 0; i < 4; i++) {
+      const r = await fetch(`https://people.googleapis.com/v1/${chemin}&pageSize=1000${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`, { headers: { Authorization: `Bearer ${jeton}` } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`contacts Google : ${j?.error?.message || r.status}`);
+      for (const p of j[cle] ?? []) {
+        const nom = String(p.names?.[0]?.displayName ?? "").slice(0, 120);
+        for (const e of p.emailAddresses ?? []) {
+          const email = String(e.value ?? "").trim().toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+$/.test(email) || vus.has(email)) continue;
+          vus.add(email); out.push({ nom, email, carnet });
+        }
+      }
+      suite = j.nextPageToken ?? "";
+      if (!suite) break;
+    }
+  };
+  try {
+    await lire("people/me/connections?personFields=names,emailAddresses", "connections", "contacts");
+    if (/contacts\.other\.readonly/.test(droits)) await lire("otherContacts?readMask=names,emailAddresses", "otherContacts", "autres");
+  } catch (e) {
+    return { contacts: out, droit: true, erreur: (e as Error).message.slice(0, 300) };
+  }
+  return { contacts: out, droit: true };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base();
@@ -69,9 +103,10 @@ Deno.serve(async (req) => {
   if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
   try {
     const { data: comptes } = await db.from("comptes_mail").select("*").eq("personne_id", a!.id).order("cree_le");
-    if (b.action === "etat") return json({ boites: (comptes ?? []).map((c: any) => ({ email: c.email, erreur: c.derniere_erreur, vacances_possible: /gmail\.settings\.basic/.test(c.droits ?? "") })) });
+    if (b.action === "etat") return json({ boites: (comptes ?? []).map((c: any) => ({ email: c.email, erreur: c.derniere_erreur, vacances_possible: /gmail\.settings\.basic/.test(c.droits ?? ""), contacts_possible: /contacts\.readonly/.test(c.droits ?? "") })) });
     const c = (comptes ?? []).find((x: any) => !b.boite || x.email === b.boite) as CompteMail | undefined;
     if (!c) return json({ erreur: "aucune boîte reliée" }, 404);
+    if (b.action === "contacts") return json(await contactsGoogle(c, await jetonAcces(db, c)));
     const g = gmail(c, await jetonAcces(db, c));
     const id = String(b.id ?? "");
     const ids: string[] = (Array.isArray(b.ids) ? b.ids : id ? [id] : []).map(String).slice(0, 100);
