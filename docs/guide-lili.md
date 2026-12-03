@@ -282,6 +282,9 @@ colle-le dans Actualités.
 - **Onglets** de la boîte de réception : Tout, Clientes, Factures, Administratif, Réseaux sociaux (rangés par le
   tri automatique, avec le nombre de non lus).
 - **Pages** de 40 conversations : « 1–40 sur … » et les flèches, en haut à droite de la liste.
+- **Destinataires** : dès la première lettre tapée dans « À », « Cc » ou « Cci », le studio propose tes clientes
+  et les personnes à qui tu as écrit récemment (les plus fréquentes en premier). Flèches pour choisir, Entrée ou Tab
+  pour ajouter.
 - **Conversations** : chaque échange est regroupé ; les anciens messages se replient, le dernier est ouvert.
 - **Dossiers** : Réception, Suivis (étoile), Programmés, Envoyés, Brouillons, Tous les messages, Indésirables,
   Corbeille, tes libellés Gmail, et **un raccourci par client** (tous les mails échangés avec ses membres).
