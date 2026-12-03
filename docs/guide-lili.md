@@ -206,7 +206,18 @@ Lien **Comptabilité** dans la barre de gauche (une pastille quand des factures 
   (CSV), choisis la période, puis dépose le fichier. À refaire chaque mois ; rien n'est importé deux fois. Les
   virements de tes clients se rapprochent de tes factures en un clic. (Un compte Revolut Business pourrait être relié
   directement, par clé API en lecture seule : bouton « J'ai un compte Revolut Business ».)
-- **Taux et régime** : vérifie les taux chaque année (2026 : 25,6 % + 0,2 % de formation).
+- **Taux et régime** : vérifie les taux chaque année (2026 : 25,6 % + 0,2 % de formation). Tu y règles aussi les
+  dates limites de la TVA (par défaut le 15 mai, le 15 décembre, et le 15 février pour valider l'année).
+- **Rappels** : 7 jours puis 1 jour avant chaque date limite (URSSAF chaque fin de mois, TVA aux dates réglées), tu
+  reçois une notification et un mail avec le montant estimé. Dans les 15 jours qui précèdent, le bloc « À payer
+  bientôt » apparaît sur Aujourd'hui. Les rappels arrivent même pendant tes vacances. Rien n'est payé ni déclaré à ta
+  place.
+
+## 8 ter. Actualités
+
+Lien **Actualités** dans la barre de gauche : colle un lien (article, publication, vidéo), une note si tu veux, et
+choisis « Pour moi » ou une cliente. Tout est rangé au même endroit, avec des filtres. Un lien pour une cliente se
+transforme en idée de publication d'un clic. Les clientes ne voient jamais cette page.
 
 ## 9. Tâches et prospects
 

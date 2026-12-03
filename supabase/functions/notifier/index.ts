@@ -50,6 +50,7 @@ function phrase(j: any, acteur: string, titre: string, pourClient: boolean) {
     case "publication.idee": return `${acteur} propose une idée : ${titre || ""}`;
     case "devis.envoye": return `Un devis vous attend${j.details?.objet ? " : " + j.details.objet : ""}, à signer en ligne`;
     case "devis.signe": return `${acteur} a signé le devis ${j.details?.numero || ""}${j.details?.objet ? " (" + j.details.objet + ")" : ""}`;
+    case "compta.rappel": return j.details?.texte || "Rappel URSSAF ou TVA";
     default: return `${acteur} : nouveauté dans l'espace`;
   }
 }
@@ -118,16 +119,24 @@ Deno.serve(async (req) => {
   const bilan = { push: 0, mails: 0, personnes: parPersonne.size };
   const maintenant = new Date().toISOString();
 
-  for (const [pid, ns] of parPersonne) {
+  for (const [pid, liste] of parPersonne) {
+    let ns = liste;
     const dest = P.get(pid) as any; if (!dest) continue;
     const pourClient = dest.role !== "proprietaire";
-    if (!pourClient && enPause) { await db.from("notifications").update({ push_le: maintenant, mail_le: maintenant }).in("id", ns.map((n: any) => n.id)); continue; }
+    // Vacances : rien n'est poussé ni écrit à Lili, sauf les rappels URSSAF et TVA (une date limite ne prend pas de vacances)
+    if (!pourClient && enPause) {
+      const rappel = (n: any) => (J.get(n.journal_id) as any)?.action === "compta.rappel";
+      const enAttente = ns.filter((n: any) => !rappel(n));
+      if (enAttente.length) await db.from("notifications").update({ push_le: maintenant, mail_le: maintenant }).in("id", enAttente.map((n: any) => n.id));
+      ns = ns.filter(rappel);
+      if (!ns.length) continue;
+    }
     const lignes = ns.map((n: any) => {
       const j: any = J.get(n.journal_id); if (!j) return null;
       const acteur = ((P.get(j.acteur_id) as any)?.nom || "Quelqu'un").split(" ")[0];
       const titre = (T.get(j.objet_id) as string) || j.details?.titre || "";
       const esp: any = E.get(j.espace_id);
-      const lien = j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
+      const lien = j.action === "compta.rappel" ? `${SITE}#compta` : j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
         : j.objet_type === "message" ? (pourClient ? `${SITE}#messages` : `${SITE}#${esp?.slug ?? ""}/messages`) : esp && !pourClient ? `${SITE}#${esp.slug}` : SITE;
       return { n, j, texte: phrase(j, pourClient ? (acteur === "Lili" ? "Lili" : acteur) : acteur, titre, pourClient), lien };
     }).filter(Boolean) as any[];

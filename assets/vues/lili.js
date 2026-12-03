@@ -58,6 +58,7 @@
         el("span", { class: "agenda-quoi" }, [el("b", { text: r.titre }), el("small", { text: [e && e.nom, r.lieu].filter(Boolean).join(" · ") })])])]);
     })) : el("p", { class: "vide" }, ["Aucun rendez-vous cette semaine. ", el("button", { type: "button", class: "btn-texte petit", text: "En ajouter un", onclick: function () { St.editerRdv(); } })]));
     var colDroite = el("div", { class: "pile" }, [
+      St.blocEcheances ? St.blocEcheances() : null,
       blocAgenda,
       St.bloc("En attente des clients", aValider.length, aValider.length ? el("ul", { class: "attente" }, aValider.map(function (p) {
         var e = St.espace(p.espace_id) || {};
