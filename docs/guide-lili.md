@@ -79,6 +79,11 @@ C'est la page d'ouverture (touche **0**). De haut en bas :
    Tant qu'une publication est une idée ou en création, le client ne la voit pas.
 4. **Envoyer au client** fige une version : c'est elle que le client valide. Il est prévenu par une notification, et
    par un e-mail groupé si ta boîte Gmail est reliée (voir 10).
+   **Tout envoyer d'un coup** : « Envoyer à valider » (page du client, page Programmation, ou la ligne « Envoyer à … »
+   d'Aujourd'hui) liste ce qui est prêt pour les 7, 14 ou 30 prochains jours. Décoche ce que tu gardes, puis
+   « Envoyer » : la cliente reçoit un seul e-mail pour tout.
+   **Relancer** : quand une cliente n'a rien validé depuis 3 jours, Aujourd'hui propose « Relancer … ». Un message
+   tout prêt s'ouvre, tu le modifies si tu veux, il part dans ses Messages (et par e-mail) seulement sur ton clic.
 5. **Sa réponse** : il valide, ou demande une modification avec un mot. Tu le vois dans « Modifications demandées ».
    Corrige, puis « Renvoyer au client » : une nouvelle version est figée, et « Comparer les versions » montre les
    deux côte à côte.

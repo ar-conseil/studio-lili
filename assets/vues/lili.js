@@ -32,9 +32,16 @@
     o.taches.filter(function (t) { return t.echeance && t.echeance <= dans7; }).forEach(function (t) {
       L.push({ niveau: t.echeance <= auj ? 2 : 3, ordre: 7, texte: t.titre, sous: "Tâche · " + (t.echeance < auj ? "en retard" : t.echeance === auj ? "aujourd'hui" : St.quand(t.echeance + "T12:00:00")), lien: "#taches", espace: t.espace_id && St.espace(t.espace_id) });
     });
-    var il3j = Date.now() - 3 * 86400000;
-    o.aValider.filter(function (p) { return p.envoye_le && new Date(p.envoye_le) < il3j; }).forEach(function (p) {
-      L.push({ niveau: 3, ordre: 8, texte: "Relancer " + (St.espace(p.espace_id) || {}).nom, sous: titre(p) + " attend sa validation depuis " + St.ilya(p.envoye_le).replace(/^il y a /, ""), lien: "#p/" + p.id, espace: St.espace(p.espace_id) });
+    // Envoi groupé : les publications prêtes de la semaine, une ligne par cliente ; relance : une ligne par cliente
+    S.espaces.filter(function (e) { return e.statut !== "archive"; }).forEach(function (e) {
+      var pr = St.pretesAEnvoyer ? St.pretesAEnvoyer(e.id, 7) : [];
+      if (pr.length) L.push({ niveau: 2, ordre: 5.2, texte: "Envoyer à " + e.nom + " : " + pr.length + " publication" + (pr.length > 1 ? "s" : "") + " prête" + (pr.length > 1 ? "s" : "") + " à valider",
+        sous: "Cette semaine · un seul e-mail pour la cliente", action: function () { St.envoiGroupe(e); }, espace: e });
+    });
+    (St.aRelancer ? St.aRelancer() : []).forEach(function (x) {
+      var plusVieille = x.pubs.reduce(function (m, p) { return !m || p.envoye_le < m ? p.envoye_le : m; }, null);
+      L.push({ niveau: 3, ordre: 8, texte: "Relancer " + x.espace.nom, sous: (x.pubs.length > 1 ? x.pubs.length + " publications attendent" : titre(x.pubs[0]) + " attend") + " sa validation depuis " + St.ilya(plusVieille).replace(/^il y a /, ""),
+        action: function () { St.relancer(x.espace); }, espace: x.espace });
     });
     o.comms.slice(0, 5).forEach(function (c) {
       var p = St.publication(c.publication_id) || {}, a = St.personne(c.auteur_id) || {};
@@ -242,6 +249,7 @@
       el("header", { class: "entete-client" }, [St.logoEspace(e, "grand"), el("div", {}, [el("p", { class: "surtitre", text: [e.metier, (e.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(" · ")].filter(Boolean).join(" · ") }), el("h1", { class: "titre-page", text: e.nom }),
         el("p", { class: "phrase", text: membres.length ? "Avec " + membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return p.nom + (m.fonction ? " (" + m.fonction.toLowerCase() + ")" : ""); }).join(", ") : "Aucun membre invité pour l'instant." }, membres.length ? [] : [" ", el("a", { href: "#" + e.slug + "/equipe", text: "Inviter le client" })])]),
         el("div", { class: "entete-actions" }, [el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerEspace(e); } }, [St.icone("reglages"), "Fiche"]),
+          St.envoiGroupe ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.envoiGroupe(e); } }, [St.icone("envoyer"), "Envoyer à valider"]) : null,
           el("button", { type: "button", class: "btn-plein", onclick: function () { St.nouvellePublication(e.id); } }, [St.icone("plus"), "Nouvelle publication"])])]),
       el("div", { class: "chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
       sommaire(e, pubs, prochaines),

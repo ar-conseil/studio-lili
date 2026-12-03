@@ -264,6 +264,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
+- **Envoi groupé en validation et relances** (04/12/2026, « tout automatiser ») : `assets/vues/validation.js`.
+  `St.envoiGroupe(espace|null, jours)` : publications en création ou à reprendre des 7, 14 ou 30 prochains jours
+  (cochées si visuel ou légende), passées « à valider » d'un clic ; notifier regroupe en un e-mail par cliente.
+  `St.relancer(espace)` : message prérempli et modifiable dans la conversation de la cliente (rubrique Messages,
+  donc e-mail), pour ce qui attend depuis 3 jours ; plus proposée si Lili a écrit à la cliente depuis 3 jours.
+  Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
+  (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
+  `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
   dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
   Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,

@@ -113,7 +113,7 @@ window.DEMO_DONNEES = function () {
   pub({ espace_id: E.sable, titre: "Exposition de décembre", format: "post", reseaux: ["instagram", "linkedin"], date_prevue: jour(2, 12, 30), statut: "programme", legende: "Douze pièces, une seule cuisson au bois. Vernissage jeudi 18 h." }, [M.cadres, M.poterie]);
   pub({ espace_id: E.sable, titre: "Portrait d'artisan", format: "article", reseaux: ["linkedin"], date_prevue: jour(-4, 8, 30), statut: "publie", legende: "Ce que j'ai appris en ouvrant mon atelier." }, [M.poterie]);
   // Studio Écrin
-  pub({ espace_id: E.ecrin, titre: "Tendance noir laqué", format: "reel", reseaux: ["instagram", "tiktok"], date_prevue: jour(0, 19), statut: "a-valider", envoye_le: jour(-2, 11),
+  pub({ espace_id: E.ecrin, titre: "Tendance noir laqué", format: "reel", reseaux: ["instagram", "tiktok"], date_prevue: jour(0, 19), statut: "a-valider", envoye_le: jour(-4, 11),
     legende: "Noir laqué et reflets dorés : la pose qui va tout changer cet hiver.", hashtags: ["nailart", "ongles", "studioecrin"] }, [M.ongles]);
   pub({ espace_id: E.ecrin, titre: "Soin du mois", format: "post", date_prevue: jour(8, 12, 30), statut: "en-creation", etapes: ["visuel"], legende: "Le soin hydratant qui sauve les mains en décembre." }, [M.serum]);
   pub({ espace_id: E.ecrin, titre: "Nos plus belles poses de novembre", format: "carrousel", date_prevue: jour(-2, 12, 30), statut: "publie", legende: "Merci pour ce mois de novembre !" }, [M.ongles, M.cheveux]);
