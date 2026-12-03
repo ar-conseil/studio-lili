@@ -1532,22 +1532,32 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 
 /* ---------- Programmation (04/12/2026) ---------- */
 .prog-liste { list-style: none; margin: 0; padding: 0; display: grid; }
-.prog-ligne { display: grid; grid-template-columns: 52px minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--filet); }
+.prog-ligne { display: grid; grid-template-columns: 64px minmax(0, 1fr) 130px 250px 190px; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--filet); }
 .prog-ligne:first-child { border-top: 0; }
-.prog-ligne time { font: 13px var(--mono); color: var(--encre-2); }
-.prog-quoi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; color: inherit; text-decoration: none; min-width: 0; }
+.prog-ligne time { font: 13px var(--mono); color: var(--encre-2); white-space: nowrap; }
+.prog-quoi { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; color: inherit; text-decoration: none; min-width: 0; }
 .prog-quoi b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prog-quoi small { color: var(--encre-3); font-size: 12.5px; }
-.prog-reseaux { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.prog-etat { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 8px; font-size: 12.5px; background: var(--creme); color: var(--encre-2); max-width: 100%; }
+.prog-quoi small { display: block; color: var(--encre-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-quoi:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.prog-statut { display: flex; }
+.prog-reseaux { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; justify-items: start; }
+.prog-etat { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px 0 4px; border-radius: 8px; font-size: 12.5px; background: var(--creme); color: var(--encre-2); max-width: 100%; }
 .prog-etat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prog-etat.e-programmee, .prog-etat.e-publiee { background: color-mix(in srgb, #3F8A66 12%, var(--blanc)); color: #2F6B4F; }
 .prog-etat.e-a-programmer { background: color-mix(in srgb, var(--terre) 12%, var(--blanc)); color: var(--terre); }
 .prog-etat.e-erreur, .prog-etat.e-sans-compte { background: color-mix(in srgb, var(--rouge) 12%, var(--blanc)); color: var(--rouge); }
-.prog-action { justify-self: end; }
+.prog-action { display: flex; justify-content: flex-end; }
+.prog-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 34px; padding: 0 12px; border: 1px solid var(--filet-fort); border-radius: 10px;
+  background: var(--blanc); color: var(--encre); font: 500 13px var(--sans); text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.prog-bouton:hover { background: var(--survol); border-color: var(--encre-3); }
+.prog-bouton.pret { background: var(--encre); border-color: var(--encre); color: var(--papier); }
+.prog-bouton.pret:hover { background: color-mix(in srgb, var(--encre) 85%, var(--blanc)); }
+@media (max-width: 1100px) { .prog-ligne { grid-template-columns: 56px minmax(0, 1fr) 120px 210px 170px; gap: 12px; } }
 @media (max-width: 900px) {
-  .prog-ligne { grid-template-columns: 44px minmax(0, 1fr); }
-  .prog-reseaux, .prog-action { grid-column: 2; justify-self: start; }
+  .prog-ligne { grid-template-columns: 60px minmax(0, 1fr); gap: 8px 10px; } .prog-ligne time { font-size: 12px; }
+  .prog-statut, .prog-reseaux, .prog-action { grid-column: 2; }
+  .prog-reseaux { display: flex; flex-wrap: wrap; }
+  .prog-action { justify-content: flex-start; } .prog-bouton { width: auto; min-width: 170px; height: 40px; }
 }
 
 /* Actualités : titre et résumé lus sur la page, lien reçu depuis le téléphone */
