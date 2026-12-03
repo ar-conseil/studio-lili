@@ -12,7 +12,6 @@
   // Adresse publique du site (le logo doit être lisible par les messageries, même quand Lili travaille en local)
   var SITE = /^https:/.test(location.href) ? new URL(".", location.href).href : "https://ar-conseil.github.io/studio-lili/";
   var LOGO = SITE + "assets/marque/signature-lr.png";
-  var SITE_LOCAL = new URL(".", location.href).href;   // fichiers servis par le site lui-même (détecteur de visages)
   var DEGRADE = "background:" + TERRE + ";background-image:linear-gradient(135deg," + TERRE + "," + TERRE_F + ");";
   var LARGEUR = 560;
 
@@ -74,55 +73,11 @@
   function toile(l, h, k) { var c = document.createElement("canvas"); c.width = Math.round(l * k); c.height = Math.round(h * k); var x = c.getContext("2d"); x.scale(k, k); return { c: c, x: x }; }
   // ---------- Recadrage automatique sur le visage (03/12/2026) ----------
   // Le détecteur de visages du navigateur quand il existe (FaceDetector), sinon pico.js (détecteur léger, licence MIT,
-  // hébergé sur le site : assets/vendeur/pico/, chargé seulement ici), essayé droit et la tête un peu penchée.
+  // hébergé sur le site : assets/vendeur/pico/, chargé à la demande), dans cadrage.js.
   // Cadre carré « tête et épaules » : visage au tiers haut, centré. La photo ne quitte pas le navigateur.
   function dims(img) { return { l: img.naturalWidth || img.width, h: img.naturalHeight || img.height }; }
-  var pico = null;
-  function chargerPico() {
-    if (pico) return pico;
-    var base = SITE_LOCAL + "assets/vendeur/pico/";
-    pico = new Promise(function (ok, ko) {
-      if (window.pico) return ok();
-      var sc = document.createElement("script"); sc.src = base + "pico.js?v=1"; sc.onload = ok; sc.onerror = function () { ko(new Error("pico")); }; document.head.appendChild(sc);
-    }).then(function () { return fetch(base + "facefinder?v=1"); }).then(function (rep) { if (!rep.ok) throw new Error("cascade"); return rep.arrayBuffer(); })
-      .then(function (buf) { return window.pico.unpack_cascade(new Int8Array(buf)); });
-    pico.catch(function () { pico = null; });
-    return pico;
-  }
-  function visagePico(img) {
-    return chargerPico().then(function (classer) {
-      var d = dims(img), k = Math.min(1, 640 / Math.max(d.l, d.h)), L = Math.round(d.l * k), H = Math.round(d.h * k), meilleur = null;
-      [0, -0.35, 0.35].forEach(function (angle) {
-        var t = toile(L, H, 1);
-        t.x.fillStyle = "#808080"; t.x.fillRect(0, 0, L, H);
-        t.x.translate(L / 2, H / 2); t.x.rotate(angle); t.x.drawImage(img, -L / 2, -H / 2, L, H);
-        var rgba = t.x.getImageData(0, 0, L, H).data, gris = new Uint8Array(L * H);
-        for (var i = 0; i < L * H; i++) gris[i] = (2 * rgba[i * 4] + 7 * rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 10;
-        var dets = window.pico.run_cascade({ pixels: gris, nrows: H, ncols: L, ldim: L }, classer,
-          { shiftfactor: 0.08, minsize: Math.max(24, Math.min(L, H) * 0.06), maxsize: Math.min(L, H), scalefactor: 1.1 });
-        window.pico.cluster_detections(dets, 0.2).forEach(function (v) {
-          if (v[3] < 8 || (meilleur && meilleur.q >= v[3] * (angle ? 1.15 : 1))) return;
-          // centre ramené dans la photo droite (rotation inverse autour du centre)
-          var dx = v[1] - L / 2, dy = v[0] - H / 2, co = Math.cos(-angle), si = Math.sin(-angle);
-          meilleur = { q: v[3], cx: (L / 2 + dx * co - dy * si) / k, cy: (H / 2 + dx * si + dy * co) / k, s: v[2] / k };
-        });
-      });
-      return meilleur && { x: meilleur.cx - meilleur.s / 2, y: meilleur.cy - meilleur.s / 2, l: meilleur.s, h: meilleur.s };
-    });
-  }
-  function trouverVisage(img) {
-    var secours = function () { return visagePico(img).catch(function () { return null; }); };
-    if (typeof window.FaceDetector === "function") {
-      try {
-        return new window.FaceDetector({ fastMode: false, maxDetectedFaces: 5 }).detect(img).then(function (v) {
-          if (!v || !v.length) return secours();
-          v.sort(function (a, b) { return b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height; });
-          var b = v[0].boundingBox; return { x: b.x, y: b.y, l: b.width, h: b.height };
-        }).catch(secours);
-      } catch (err) { /* détecteur présent mais indisponible */ }
-    }
-    return secours();
-  }
+  // Détection partagée avec le cadrage des visuels (cadrage.js)
+  function trouverVisage(img) { return St.trouverVisage(img).catch(function () { return null; }); }
   // Cadre carré { x, y, cote } en pixels de la photo d'origine
   function bornerCadre(img, c) {
     var d = dims(img), cote = Math.max(16, Math.min(c.cote, d.l, d.h));

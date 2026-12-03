@@ -11,7 +11,11 @@
   function lierMedias(p, ids) {
     var avant = S.pubMedias.filter(function (x) { return x.publication_id === p.id; });
     S.pubMedias = S.pubMedias.filter(function (x) { return x.publication_id !== p.id; });
-    var lignes = ids.map(function (id, i) { return { publication_id: p.id, media_id: id, rang: i }; });
+    var lignes = ids.map(function (id, i) {
+      var l = { publication_id: p.id, media_id: id, rang: i }, ancien = avant.filter(function (x) { return x.media_id === id; })[0];
+      if (ancien && ancien.cadrage) l.cadrage = ancien.cadrage;   // le cadrage suit le visuel quand l'ordre change
+      return l;
+    });
     S.pubMedias = S.pubMedias.concat(lignes);
     if (St.X.demo) return Promise.resolve();
     var db = St.X.db;
@@ -188,6 +192,7 @@
       var liste = el("ol", { class: "visuels-liste" }, ms.map(function (m, i) {
         var li = el("li", { draggable: "true", "data-id": m.id }, [St.image(m), el("span", { class: "visuels-rang", text: String(i + 1) }),
           el("span", { class: "visuels-outils" }, [
+            m.type === "image" ? el("button", { type: "button", "aria-label": "Cadrage selon les réseaux", title: "Cadrage selon les réseaux", onclick: function () { St.ouvrirCadrage(p, m, function () { etat.index = i; dessinerApercu(); }); } }, [St.icone("cadrage")]) : null,
             i > 0 ? el("button", { type: "button", "aria-label": "Avancer", onclick: function () { deplacer(i, i - 1); } }, [St.icone("retour")]) : null,
             i < ms.length - 1 ? el("button", { type: "button", "aria-label": "Reculer", onclick: function () { deplacer(i, i + 1); } }, [St.icone("fleche")]) : null,
             el("button", { type: "button", "aria-label": "Retirer de la publication", onclick: function () { var ids = ms.map(function (x) { return x.id; }); ids.splice(i, 1); lierMedias(p, ids).then(maj); } }, [St.icone("fermer")])

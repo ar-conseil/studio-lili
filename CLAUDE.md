@@ -252,6 +252,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   opérations, la médiathèque, puis crée les publications manquantes des 3 semaines à venir : statut `idee`, interne,
   étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
+- **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
+  réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
+  1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
+  dans le navigateur (`St.sujet` : visages par `St.visages`, FaceDetector ou pico.js, sinon zone la plus nette),
+  gardé par Lili dans `publication_medias.cadrage` ({point, formats} ; migration `20261204140000_cadrage.sql`,
+  testée : le client lit, ne change pas). Aperçus cadrés (`St.cadrerImage` dans `zoneVisuel`), réglage à la main
+  par format (`St.ouvrirCadrage`, bouton sur chaque vignette des Visuels : glisser, zoom, « Recadrer
+  automatiquement »), et image publiée identique (`St.imageCadree` : diffusion.js prépare un jeu d'images par réseau
+  et appelle `meta` une fois par réseau). Signature : même détecteur (`St.trouverVisage`).
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
