@@ -29,11 +29,14 @@
 
   // ---------- Lecture des chiffres ----------
   function charger(force) {
-    if (T.charge || (T.pret && !force && Date.now() - T.chargeLe < 5 * 60000)) return Promise.resolve();
+    // Un relevé demandé pendant une lecture en cours (temps réel, « Actualiser ») est relu juste après :
+    // sinon la page gardait les chiffres et le message d'erreur d'avant jusqu'au rechargement.
+    if (T.charge) return force ? (T.suite = T.suite || T.encours.then(function () { T.suite = null; return charger(true); })) : T.encours;
+    if (T.pret && !force && Date.now() - T.chargeLe < 5 * 60000) return Promise.resolve();
     if (St.X.demo) { demo(); T.pret = true; T.chargeLe = Date.now(); return Promise.resolve(); }
     T.charge = true;
     var db = St.X.db, debut = moins(jourIso(new Date()), 740), debutPubs = moins(jourIso(new Date()), 740);
-    return Promise.all([
+    return T.encours = Promise.all([
       db.from("stats_jours").select("compte_id, jour, valeurs").gte("jour", debut).order("jour").limit(30000),
       db.from("stats_medias").select("*").gte("publie_le", debutPubs).order("publie_le", { ascending: false }).limit(8000),
       db.from("stats_audience").select("*"),
