@@ -1545,23 +1545,28 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
   .cote { transition: width .22s var(--doux), padding .22s var(--doux); }
   .barre, .page, .squelette { transition: margin-left .22s var(--doux); }
   html.cote-replie { --l-cote: 64px; }
-  html.cote-replie:not(.cote-survol) .cote { padding-left: 8px; padding-right: 8px; overflow-x: hidden; scrollbar-width: none; }
-  html.cote-replie:not(.cote-survol) .cote-haut { flex-direction: column; gap: 8px; padding: 2px 0 10px; }
-  html.cote-replie:not(.cote-survol) .cote-tete > span, html.cote-replie:not(.cote-survol) .cote-texte, html.cote-replie:not(.cote-survol) .cote-sous, html.cote-replie:not(.cote-survol) .cote-titre,
-  html.cote-replie:not(.cote-survol) .cote-ajout, html.cote-replie:not(.cote-survol) .cote-nouveau > span:not(.ic), html.cote-replie:not(.cote-survol) .cote-nouveau kbd, html.cote-replie:not(.cote-survol) .voir-comme-zone,
-  html.cote-replie:not(.cote-survol) .cote-bas .installer { display: none !important; }
-  html.cote-replie:not(.cote-survol) .cote-titre-ligne { height: 1px; margin: 10px 6px; background: var(--filet); padding: 0; }
-  html.cote-replie:not(.cote-survol) .cote-nouveau { justify-content: center; padding: 10px 0; }
-  html.cote-replie:not(.cote-survol) .cote-lien { justify-content: center; padding: 9px 0; gap: 0; }
-  html.cote-replie:not(.cote-survol) .cote-lien > .pastille-client { width: 12px; height: 12px; }
-  html.cote-replie:not(.cote-survol) .cote-compte { position: absolute; top: 2px; right: 3px; padding: 0 5px; font-size: 10px; line-height: 15px; }
-  html.cote-replie:not(.cote-survol) .cote-plus-liens { padding-left: 0; }
+  /* Mêmes hauteurs replié ou déployé : rien ne monte ni ne descend quand le menu s'ouvre au survol, et les icônes
+     restent à la même place ; seuls les noms apparaissent. */
+  html.cote-replie .cote { padding-left: 8px; padding-right: 8px; overflow-x: hidden; scrollbar-width: none; }
+  html.cote-replie .cote-sous, html.cote-replie .voir-comme-zone, html.cote-replie .cote-bas .installer { display: none !important; }
+  html.cote-replie .cote-lien { justify-content: flex-start; padding-left: 16px; padding-right: 10px; }
+  html.cote-replie .cote-lien > .pastille-client { width: 12px; height: 12px; margin-left: 2px; }
+  html.cote-replie .cote-nouveau { justify-content: flex-start; height: 40px; padding: 0 12px 0 16px; }
+  html.cote-replie .cote-plus-liens { padding-left: 0; }
   html.cote-replie .cote-plus[open] > summary { box-shadow: inset 0 -1px 0 var(--filet); border-radius: 9px 9px 0 0; }
+  html.cote-replie:not(.cote-survol) .cote-tete > span, html.cote-replie:not(.cote-survol) .cote-texte, html.cote-replie:not(.cote-survol) .replier-menu,
+  html.cote-replie:not(.cote-survol) .cote-nouveau > span:not(.ic), html.cote-replie:not(.cote-survol) .cote-nouveau kbd { display: none !important; }
+  html.cote-replie:not(.cote-survol) .cote-lien { gap: 0; }
+  html.cote-replie:not(.cote-survol) .cote-titre-ligne { position: relative; }
+  html.cote-replie:not(.cote-survol) .cote-titre-ligne > * { visibility: hidden; }
+  html.cote-replie:not(.cote-survol) .cote-titre-ligne::before { content: ""; position: absolute; left: 6px; right: 6px; top: 60%; height: 1px; background: var(--filet); }
+  html.cote-replie:not(.cote-survol) .cote-compte { position: absolute; top: 2px; left: 30px; padding: 0 5px; font-size: 10px; line-height: 15px; }
+
   /* Survol du menu replié : il se déploie par-dessus la page (rien ne bouge dessous), les noms apparaissent en fondu */
-  html.cote-replie.cote-survol .cote { width: 248px; padding-left: 10px; padding-right: 10px; box-shadow: 0 0 0 1px var(--filet), 18px 0 44px -22px rgb(30 26 23 / .45); z-index: 40; }
-  html.cote-replie.cote-survol .cote-texte, html.cote-replie.cote-survol .cote-tete > span, html.cote-replie.cote-survol .cote-titre-ligne,
-  html.cote-replie.cote-survol .cote-nouveau > span:not(.ic), html.cote-replie.cote-survol .cote-nouveau kbd, html.cote-replie.cote-survol .cote-sous,
-  html.cote-replie.cote-survol .cote-compte, html.cote-replie.cote-survol .voir-comme-zone { animation: cote-fondu .32s var(--doux) both; }
+  html.cote-replie.cote-survol .cote { width: 248px; box-shadow: 0 0 0 1px var(--filet), 18px 0 44px -22px rgb(30 26 23 / .45); z-index: 40; }
+  html.cote-replie.cote-survol .cote-texte, html.cote-replie.cote-survol .cote-tete > span, html.cote-replie.cote-survol .cote-titre-ligne > *,
+  html.cote-replie.cote-survol .cote-nouveau > span:not(.ic), html.cote-replie.cote-survol .cote-nouveau kbd, html.cote-replie.cote-survol .replier-menu,
+  html.cote-replie.cote-survol .cote-compte { animation: cote-fondu .32s var(--doux) both; }
   @keyframes cote-fondu { from { opacity: 0; transform: translateX(-6px); } }
 }
 @media (max-width: 900px) { .replier-menu { display: none; } }
