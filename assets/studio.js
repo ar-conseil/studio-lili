@@ -228,7 +228,11 @@ window.Studio = (function () {
       if (t[0] === "agents_passages") q = q.order("debut", { ascending: false }).limit(200);
       if (t[0] === "propositions_legende") q = q.order("cree_le", { ascending: false }).limit(300);
       if (t[0] === "securite_alertes") q = q.order("cree_le", { ascending: false }).limit(50);
-      return q.then(function (r) { if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || []; });
+      return q.then(function (r) {
+        // Table pas encore créée dans la base (nouveau code mis en ligne avant sa migration) : le studio s'ouvre quand même
+        if (r.error && (r.error.code === "PGRST205" || /could not find the table/i.test(r.error.message || ""))) { console.warn("Table absente : " + t[0]); r = { data: [] }; }
+        if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || [];
+      });
     }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
   }
   var generations = {};
