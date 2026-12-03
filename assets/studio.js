@@ -436,11 +436,13 @@ window.Studio = (function () {
     } }, [
       o.titre ? el("h2", { text: o.titre }) : null,
       o.sous ? el("p", { class: "fenetre-sous", text: o.sous }) : null
-    ].concat(o.corps || []).concat([el("div", { class: "fenetre-actions" }, (o.actions || []).map(function (a) {
+    ].concat(o.corps || []).concat([el("button", { type: "button", class: "fenetre-fermer", "aria-label": "Fermer", title: "Fermer (Échap)", onclick: fermer }, [icone("fermer")]),
+      el("div", { class: "fenetre-actions" }, (o.actions || []).map(function (a) {
       return el("button", { type: a.principal ? "submit" : "button", class: a.principal ? "btn-plein" : a.danger ? "btn-texte danger" : "btn-texte", text: a.texte,
         onclick: a.principal ? null : function () { (a.action || fermer)(fermer); } });
     }))])));
     d.addEventListener("close", function () { d.remove(); });
+    if (o.fermerDehors) d.addEventListener("click", function (ev) { if (ev.target === d) fermer(); });   // clic à côté : fermer
     document.body.appendChild(d); d.showModal();
     var champ = d.querySelector("textarea, input:not([type=hidden])"); if (champ) setTimeout(function () { champ.focus(); }, 30);
     return d;

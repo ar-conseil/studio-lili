@@ -181,7 +181,7 @@
     var couleur = (e && St.foncee(e.couleur)) || "#1E1A17";
     var pub = m.lien ? (S.publications || []).filter(function (p) { return p.lien_en_ligne && p.lien_en_ligne === m.lien; })[0] : null;
     var reseau = m.reseau === "facebook" ? "Facebook" : "Instagram";
-    St.fenetre({ classe: "large fiche-media", titre: (GENRES[m.genre] || "Publication") + " du " + (m.publie_le ? St.fmt(m.publie_le, { day: "numeric", month: "long", year: "numeric" }) : "—"),
+    St.fenetre({ classe: "large fiche-media", fermerDehors: true, titre: (GENRES[m.genre] || "Publication") + " du " + (m.publie_le ? St.fmt(m.publie_le, { day: "numeric", month: "long", year: "numeric" }) : "—"),
       sous: [e ? e.nom : null, reseau + (compte.identifiant ? " · @" + compte.identifiant : compte.nom ? " · " + compte.nom : ""), m.publie_le ? St.fmt(m.publie_le, { weekday: "long" }) + " à " + St.hm(m.publie_le).replace(":", " h ") : null].filter(Boolean).join(" · "),
       corps: [el("div", { class: "fiche-media-grille", style: { "--c": couleur } }, [
         el("div", { class: "fiche-media-image" + (story ? " story" : "") }, [apercu(m)]),
