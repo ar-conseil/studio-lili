@@ -92,8 +92,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   de l'expéditeur, rédaction mise en forme (`St.editeurRiche`) avec signature et réponses types, pièces jointes
   glissées, brouillon auto (Gmail), annulation d'envoi (délai réglable), envoi programmé (table `mails_programmes`,
   cron « mails-programmes » chaque minute -> `messagerie` {action: programmes}), « Créer une tâche », raccourcis
-  façon Gmail (`V.toucheMails`, prioritaire sur la page Mails ; ? pour la liste) ; bouton « Actualiser » (flèche qui
-  tourne) au bout du champ de recherche, comme Evoalys.
+  façon Gmail (`V.toucheMails`, prioritaire sur la page Mails ; ? pour la liste ; G puis I/S/T/D/A, [ et ], !, L) ;
+  bouton « Actualiser » (flèche qui tourne) au-dessus de la liste.
+  **Disposition de Gmail** (03/12/2026, demande d'Antonin) : page sans marges (`html.page-mails`), colonne des
+  dossiers `.mx-rail` (« Nouveau message », dossiers, clients, libellés, « Plus » pour les libellés techniques
+  [Gmail]/[Imap], vacances ; repliable en icônes, `studio-mails-rail`), recherche en pilule (`.mx-haut`, recherche
+  avancée), liste d'une ligne par conversation (`.mx-fil` en grille : expéditeur, puce client et libellés, objet,
+  extrait, date ; actions au survol), pages de 40 (`M.jetons`, `charger("suivante" | "precedente" | "meme")`),
+  onglets de la réception tirés des libellés du tri (`onglets()`, libellé + `in:inbox`), conversation en plein écran
+  (`lecteur(false)`) ou volet à droite (`studio-mails-volet`), précédent / suivant. Téléphone : dossiers en tiroir,
+  liste sur trois lignes, bouton « Écrire ».
+- **Menu du studio repliable en icônes** (03/12/2026, comme Evoalys) : bouton `.replier-menu` en haut de la barre
+  latérale ou Cmd+\ (`basculerCote`, studio.js ; classe `html.cote-replie`, `--l-cote: 64px`). Deux réglages de
+  l'appareil : `studio-cote-mails` (replié par défaut sur la page Mails) et `studio-cote` (déplié par défaut ailleurs).
   Pièces jointes reçues -> médiathèque d'un client (`versMediatheque`, dossier « Reçu par mail », visible du client au
   choix ; `M.ranges` marque ce qui est rangé) ; « Joindre depuis le studio » dans la rédaction (`St.choisirDocuments`).
 - **Documents** (22/11/2026) : `assets/vues/documents.js` = rubrique `#<slug>/documents` (fichiers `medias.type =

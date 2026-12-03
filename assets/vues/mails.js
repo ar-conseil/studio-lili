@@ -7,8 +7,13 @@
 (function (St) {
   "use strict";
   var el = St.el, S = St.S, V = St.V, MARQUE = window.MARQUE || {};
-  var M = { ranges: {}, dossier: "INBOX", q: "", filtre: "", client: "", fils: [], suite: null, ouvert: null, fil: null, sel: {}, dossiers: [], boites: null,
-    charge: false, erreur: "", images: false, curseur: -1, programmes: [], etendus: {}, minute: null, tries: {} };
+  var M = { ranges: {}, dossier: "INBOX", q: "", filtre: "", client: "", onglet: "", fils: [], suite: null, page: 0, jetons: [""], estimation: null, ouvert: null, fil: null, sel: {},
+    dossiers: [], boites: null, charge: false, erreur: "", images: false, curseur: -1, programmes: [], etendus: {}, minute: null, tries: {}, railTel: false, autresLibelles: false };
+  // Préférences de cet appareil : volet de lecture à droite (sinon la conversation remplace la liste, comme Gmail par défaut)
+  // et colonne des dossiers repliée en icônes
+  function pref(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (x) { /* stockage indisponible */ } return null; }
+  M.volet = pref("studio-mails-volet") === "droite"; M.rail = pref("studio-mails-rail") === "replie";
+  var PAR_PAGE = 40;
   var CATS = [["clientes", "Clientes"], ["factures", "Factures"], ["administratif", "Administratif"], ["reseaux", "Réseaux sociaux"], ["publicites", "Publicités"], ["autre", "Autre (sans libellé)"]];
   var POLICE = "font-family:Arial,sans-serif;font-size:14px;line-height:1.5";
 
@@ -115,23 +120,35 @@
     if (M.filtre === "clients") { var toutes = St.espacesActifs().reduce(function (l, e) { return l.concat(adressesClient(e)); }, []); if (toutes.length) q += " {" + toutes.map(function (x) { return "from:" + x; }).join(" ") + "}"; }
     return q.trim();
   }
-  function charger(plus) {
+  // Onglets de la boîte de réception, tirés des libellés posés par le tri automatique
+  var ONGLETS = ["clientes", "factures", "administratif", "reseaux"];
+  function libelleCat(c) { var n = nomCat(c); return M.dossiers.filter(function (x) { return x.nom === n || x.id === "tri-" + c; })[0] || null; }
+  function enReception() { return M.dossier === "INBOX" && !M.client && !M.q; }
+  // Recharger la liste. o : "suivante" / "precedente" (pages de 40), "meme" (relire la page en cours), sinon retour en page 1.
+  function charger(o) {
+    if (o === "suivante" && M.suite) { M.jetons[M.page + 1] = M.suite; M.page++; }
+    else if (o === "precedente" && M.page > 0) M.page--;
+    else if (o !== "meme") { M.page = 0; M.jetons = [""]; }
     if (St.X.demo) {
       if (!M.demo) { M.demo = demoFils(); M.boites = [{ email: "lili@demo.exemple", vacances_possible: true }]; }
-      M.dossiers = [{ id: "INBOX", nom: "Boîte de réception", type: "reception", non_lus: M.demo.filter(function (f) { return !f.lu; }).length }, { id: "STARRED", nom: "Suivis", type: "etoile" },
+      M.dossiers = [{ id: "INBOX", nom: "Boîte de réception", type: "reception", non_lus: M.demo.filter(function (f) { return !f.lu && !f.corbeille && !f.archive; }).length }, { id: "STARRED", nom: "Suivis", type: "etoile" },
         { id: "SENT", nom: "Envoyés", type: "envoyes" }, { id: "DRAFT", nom: "Brouillons", type: "brouillons" }, { id: "TRASH", nom: "Corbeille", type: "corbeille" },
         { id: "Label_1", nom: "Factures", type: "perso" }].concat(CATS.slice(0, 5).filter(function (c) { return c[0] !== "factures"; }).map(function (c) { return { id: "tri-" + c[0], nom: c[1], type: "perso" }; }));
       var q = (M.q || "").toLowerCase();
       M.fils = M.demo.filter(function (f) {
+        var cat = (M.tries[f.id] || {}).categorie;
         if (M.dossier === "STARRED" && !f.suivi) return false; if (M.dossier === "TRASH") return !!f.corbeille; if (f.corbeille) return false;
         if (M.dossier === "INBOX" && f.archive) return false; if (M.dossier === "SENT") return f.de.some(moi);
-        if (M.dossier.indexOf("tri-") === 0) return (M.tries[f.id] || {}).categorie === M.dossier.slice(4);
-        if (M.dossier === "DRAFT" || M.dossier === "Label_1") return false;
+        if (M.dossier.indexOf("tri-") === 0) return cat === M.dossier.slice(4);
+        if (M.dossier === "Label_1") return cat === "factures";
+        if (M.dossier === "DRAFT" || M.dossier === "SPAM") return false;
+        if (enReception() && M.onglet && cat !== M.onglet) return false;
         if (M.filtre === "non_lus" && f.lu) return false; if (M.filtre === "pieces" && !f.pieces) return false; if (M.filtre === "clients" && !clientDuFil(f)) return false;
         if (M.client && (clientDuFil(f) || {}).id !== M.client) return false;
         return !q || (f.objet + " " + f.extrait + " " + f.de.join(" ")).toLowerCase().indexOf(q) >= 0;
       });
-      M.suite = null; return Promise.resolve();
+      M.dossiers.forEach(function (d) { if (d.id.indexOf("tri-") === 0 || d.id === "Label_1") { var c = d.id === "Label_1" ? "factures" : d.id.slice(4); d.non_lus = M.demo.filter(function (f) { return !f.lu && !f.corbeille && (M.tries[f.id] || {}).categorie === c; }).length; } });
+      M.suite = null; M.estimation = M.fils.length; return Promise.resolve();
     }
     M.charge = true; M.erreur = ""; M.chargeLe = Date.now(); M.hashCharge = location.hash;
     var p = M.boites ? Promise.resolve() : appel({ action: "etat" }).then(function (r) { M.boites = r.boites || []; });
@@ -139,9 +156,15 @@
       if (!M.boites.length) return;
       var q = requete(), dossier = M.dossier === "TOUS" || M.client || M.dossier === "PROGRAMMES" ? "" : M.dossier;
       if (M.dossier === "TOUS" && !q) q = "-in:trash -in:spam";
+      // Onglet de la réception : le libellé du tri, limité à ce qui est encore dans la boîte de réception
+      // Les dossiers (compteurs) sont relus à chaque fois ; au premier passage, la liste les attend (onglets du tri)
+      var listes = appel({ action: "dossiers" }).then(majDossiers), avant = M.dossiers.length ? Promise.resolve() : listes;
       return Promise.all([
-        appel({ action: "dossiers" }).then(function (r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }),
-        M.dossier === "PROGRAMMES" ? null : appel({ action: "fils", dossier: dossier, q: q, suite: plus ? M.suite : "" }).then(function (r) { M.fils = (plus ? M.fils : []).concat(r.fils || []); M.suite = r.suite; }),
+        listes,
+        M.dossier === "PROGRAMMES" ? null : avant.then(function () {
+          if (enReception() && M.onglet) { var lab = libelleCat(M.onglet); if (lab) { dossier = lab.id; q = (q + " in:inbox").trim(); } }
+          return appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "" });
+        }).then(function (r) { if (!r) return; M.fils = r.fils || []; M.suite = r.suite; M.estimation = r.estimation; }),
         St.X.db.from("mails_tries").select("*").gte("trie_le", new Date(Date.now() - 14 * 86400000).toISOString()).order("trie_le", { ascending: false }).limit(1000).then(function (r) {
           if (r.error) return; M.tries = {}; (r.data || []).forEach(function (x) { M.tries[x.fil_id] = x; });
         }),
@@ -151,68 +174,94 @@
       ]);
     }).catch(function (e) { M.erreur = e.message; }).then(function () { M.charge = false; });
   }
-  function redessiner() { var z = document.getElementById("vue-mails"); if (z) { var y = (z.querySelector(".mx-liste") || {}).scrollTop; z.replaceWith(V.mails(S.route, true)); var l = document.querySelector("#vue-mails .mx-liste"); if (l && y) l.scrollTop = y; } }
-  function dateCourte(d) { return St.memeJour(d, new Date()) ? St.hm(d) : (new Date(d).getFullYear() === new Date().getFullYear() ? St.fmt(d, { day: "numeric", month: "short" }) : St.fmt(d, { day: "numeric", month: "short", year: "2-digit" })); }
+  function majDossiers(r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }
+  function redessiner() {
+    var z = document.getElementById("vue-mails"); if (!z) return;
+    var l = z.querySelector(".mx-liste"), y = l ? l.scrollTop : 0, r = z.querySelector(".mx-rail"), yr = r ? r.scrollTop : 0;
+    var lu = z.querySelector(".mx-lecteur"), yl = lu && lu.dataset.fil === String(M.ouvert) ? lu.scrollTop : 0;
+    z.replaceWith(V.mails(S.route, true));
+    var n = document.getElementById("vue-mails");
+    if (y && n.querySelector(".mx-liste")) n.querySelector(".mx-liste").scrollTop = y;
+    if (yr && n.querySelector(".mx-rail")) n.querySelector(".mx-rail").scrollTop = yr;
+    if (yl && n.querySelector(".mx-lecteur")) n.querySelector(".mx-lecteur").scrollTop = yl;
+  }
+  function dateCourte(d) { return St.memeJour(d, new Date()) ? St.hm(d) : (new Date(d).getFullYear() === new Date().getFullYear() ? St.fmt(d, { day: "numeric", month: "short" }) : St.fmt(d, { day: "2-digit", month: "2-digit", year: "numeric" })); }
+  function etroit() { return window.matchMedia("(max-width: 900px)").matches; }
+  function aller(o) {   // changer de dossier, de client ou d'onglet : on repart d'une liste propre
+    M.dossier = o.dossier || "INBOX"; M.client = o.client || ""; M.q = o.q || ""; M.filtre = ""; M.onglet = o.onglet || "";
+    M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; M.railTel = false; charger().then(redessiner); redessiner();
+  }
 
   // ======================================================================
-  // La page
+  // La page : colonne des dossiers à gauche, liste ou lecture à droite (disposition de Gmail)
   // ======================================================================
   V.mails = function (r, sansCharger) {
     var q = (r && r.query) || {};
     if (q.message) { St.signaler(q.message, /impossible|refusée|expiré/i.test(q.message)); history.replaceState(null, "", "#mails"); M.boites = null; M.dossiers = []; }
     // Recherche lancée depuis la barre du haut : #mails?q=… cherche dans toute la boîte Gmail
-    if (q.q) { M.q = q.q; M.dossier = "TOUS"; M.client = ""; M.filtre = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; M.chargeLe = 0; M.hashCharge = null; history.replaceState(null, "", "#mails"); }
-    var page = el("div", { class: "vue-mails", id: "vue-mails" });
+    if (q.q) { M.q = q.q; M.dossier = "TOUS"; M.client = ""; M.filtre = ""; M.onglet = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; M.chargeLe = 0; M.hashCharge = null; history.replaceState(null, "", "#mails"); }
+    var page = el("div", { class: "vue-mails" + (M.rail ? " rail-replie" : "") + (M.railTel ? " rail-ouvert" : "") + (M.volet && !etroit() ? " avec-volet" : "") + (M.ouvert ? " en-lecture" : ""), id: "vue-mails" });
     // Gmail n'est interrogé qu'en arrivant sur la page (ou après une minute), pas à chaque rafraîchissement du studio
-    if (!sansCharger && !M.charge && (M.hashCharge !== location.hash || Date.now() - (M.chargeLe || 0) > 60000)) { charger().then(redessiner); }
-    var vac = St.vacancesActives();
-    page.appendChild(St.entete(null, "Mails", M.boites && M.boites[0] ? M.boites[0].email + (St.X.demo ? " (démonstration)" : "") : null,
-      M.boites && M.boites.length ? [
-        el("button", { type: "button", class: "bascule" + (vac ? " active" : ""), title: "Réponse automatique, bandeau chez les clients, pause des notifications", onclick: function () { St.vacances(); } },
-          [St.icone("soleil"), vac ? "En vacances jusqu'au " + St.fmt(vac.fin + "T12:00:00", { day: "numeric", month: "short" }) : "En vacances"]),
-        el("button", { type: "button", class: "btn-plein", title: "Nouveau message (touche C)", onclick: function () { ecrire({}); } }, [St.icone("plume"), "Nouveau message"])] : null));
+    if (!sansCharger && !M.charge && (M.hashCharge !== location.hash || Date.now() - (M.chargeLe || 0) > 60000)) { charger("meme").then(redessiner); }
     if (M.boites && !M.boites.length) {
+      page.classList.add("mx-seul");
       page.appendChild(el("div", { class: "relier-boite" }, [St.icone("mail", "grande-ic"), el("h2", { text: "Reliez votre boîte Gmail" }),
         el("p", { text: "Vos mails arrivent ici, à côté de vos clients : lire, répondre, archiver, programmer, sans quitter le studio. Google vous demandera l'accès à Gmail ; rien n'est jamais effacé définitivement." }),
         el("button", { type: "button", class: "btn-plein", onclick: relier }, ["Relier ma boîte Gmail"])]));
       return page;
     }
-    if (!M.boites) { page.appendChild(el("p", { class: "aside", text: "Ouverture de la boîte…" })); return page; }
-    if (M.boites[0] && M.boites[0].erreur) page.appendChild(el("p", { class: "alerte-texte" }, ["La connexion à Gmail a un souci : " + M.boites[0].erreur + " ", el("button", { type: "button", class: "btn-texte", text: "Relier à nouveau", onclick: relier })]));
-    page.appendChild(bandeauTri());
-    page.appendChild(el("div", { class: "mx-cadre" + (M.ouvert ? " lecture" : "") }, [colonneDossiers(), colonneListe(), colonneLecture()]));
+    if (!M.boites) { page.classList.add("mx-seul"); page.appendChild(el("p", { class: "aside", text: "Ouverture de la boîte…" })); return page; }
+    page.appendChild(rail());
+    page.appendChild(el("div", { class: "mx-voile", onclick: function () { M.railTel = false; redessiner(); } }));
+    page.appendChild(principal());
+    if (!M.ouvert || !etroit()) page.appendChild(el("button", { type: "button", class: "mx-ecrire-flottant", "aria-label": "Nouveau message", onclick: function () { ecrire({}); } }, [St.icone("plume"), el("span", { text: "Écrire" })]));
     return page;
   };
 
-  function colonneDossiers() {
-    var nav = el("nav", { class: "mx-dossiers", "aria-label": "Dossiers" });
-    var lien = function (id, nomD, ic, compte, actif) {
-      return el("button", { type: "button", class: "mx-dossier", "aria-current": actif ? "true" : null, onclick: function () {
-        M.dossier = id; M.client = ""; M.q = ""; M.filtre = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; charger().then(redessiner);
-      } }, [St.icone(ic), el("span", { text: nomD }), compte ? el("b", { text: String(compte) }) : null]);
+  // ---------- Colonne des dossiers ----------
+  var SYSTEMES = /^(\[gmail\]|\[imap\]|deleted messages|sent messages|notes$|drafts$|junk$)/i;
+  function rail() {
+    var nav = el("aside", { class: "mx-rail", "aria-label": "Dossiers" });
+    var bouton = function (o, nomD, ic, compte, actif, couleur) {
+      return el("button", { type: "button", class: "mx-dossier", title: nomD, "aria-current": actif ? "true" : null, style: couleur ? { "--c": couleur } : null, onclick: function () { aller(o); } },
+        [typeof ic === "string" ? St.icone(ic) : ic, el("span", { class: "mx-dossier-nom", text: nomD }), compte ? el("b", { text: compte > 999 ? "999+" : String(compte) }) : null]);
     };
     var d = function (id) { return M.dossiers.filter(function (x) { return x.id === id; })[0] || {}; };
     var cur = function (id) { return !M.client && !M.q && M.dossier === id; };
-    nav.appendChild(lien("INBOX", "Réception", "mail", d("INBOX").non_lus, cur("INBOX")));
-    nav.appendChild(lien("STARRED", "Suivis", "etoile", null, cur("STARRED")));
-    nav.appendChild(lien("PROGRAMMES", "Programmés", "horloge", M.programmes.filter(function (p) { return p.statut === "prevu"; }).length || null, cur("PROGRAMMES")));
-    nav.appendChild(lien("SENT", "Envoyés", "envoyer", null, cur("SENT")));
-    nav.appendChild(lien("DRAFT", "Brouillons", "plume", null, cur("DRAFT")));
-    nav.appendChild(lien("TOUS", "Tous les messages", "archiver", null, cur("TOUS")));
-    nav.appendChild(lien("SPAM", "Indésirables", "fermer", null, cur("SPAM")));
-    nav.appendChild(lien("TRASH", "Corbeille", "corbeille", null, cur("TRASH")));
+    nav.appendChild(el("button", { type: "button", class: "mx-ecrire", title: "Nouveau message (touche C)", onclick: function () { ecrire({}); } }, [St.icone("plume"), el("span", { text: "Nouveau message" })]));
+    var base = el("nav", { class: "mx-groupe-dossiers" }, [
+      bouton({ dossier: "INBOX" }, "Boîte de réception", "boite", d("INBOX").non_lus, cur("INBOX")),
+      bouton({ dossier: "STARRED" }, "Suivis", "etoile", null, cur("STARRED")),
+      bouton({ dossier: "PROGRAMMES" }, "Programmés", "horloge", M.programmes.filter(function (p) { return p.statut === "prevu"; }).length || null, cur("PROGRAMMES")),
+      bouton({ dossier: "SENT" }, "Envoyés", "envoyer", null, cur("SENT")),
+      bouton({ dossier: "DRAFT" }, "Brouillons", "plume", null, cur("DRAFT")),
+      bouton({ dossier: "TOUS" }, "Tous les messages", "archiver", null, cur("TOUS")),
+      bouton({ dossier: "SPAM" }, "Indésirables", "alerte", null, cur("SPAM")),
+      bouton({ dossier: "TRASH" }, "Corbeille", "corbeille", null, cur("TRASH"))]);
+    nav.appendChild(base);
     var clients = St.espacesActifs().filter(function (e) { return St.X.demo || adressesClient(e).length; });
     if (clients.length) {
       nav.appendChild(el("p", { class: "mx-titre", text: "Clients" }));
-      clients.forEach(function (e) {
-        nav.appendChild(el("button", { type: "button", class: "mx-dossier", "aria-current": M.client === e.id ? "true" : null, onclick: function () {
-          M.client = e.id; M.dossier = "TOUS"; M.q = ""; M.filtre = ""; M.ouvert = null; M.fil = null; M.sel = {}; charger().then(redessiner);
-        } }, [el("i", { class: "pastille-client", style: { "--c": e.couleur } }), el("span", { text: e.nom })]));
-      });
+      nav.appendChild(el("nav", { class: "mx-groupe-dossiers" }, clients.map(function (e) {
+        return bouton({ client: e.id, dossier: "TOUS" }, e.nom, el("i", { class: "pastille-client", style: { "--c": e.couleur } }), null, M.client === e.id, e.couleur);
+      })));
     }
     var perso = M.dossiers.filter(function (x) { return x.type === "perso"; });
-    nav.appendChild(el("p", { class: "mx-titre" }, ["Libellés", el("button", { type: "button", class: "btn-icone petit", title: "Nouveau libellé", "aria-label": "Nouveau libellé", onclick: nouveauLibelle }, [St.icone("plus")])]));
-    perso.forEach(function (x) { nav.appendChild(lien(x.id, x.nom, "etiquette", x.non_lus || null, cur(x.id))); });
+    var principaux = perso.filter(function (x) { return !SYSTEMES.test(x.nom); }), autres = perso.filter(function (x) { return SYSTEMES.test(x.nom); });
+    nav.appendChild(el("p", { class: "mx-titre" }, [el("span", { text: "Libellés" }), el("button", { type: "button", class: "btn-icone petit", title: "Nouveau libellé", "aria-label": "Nouveau libellé", onclick: nouveauLibelle }, [St.icone("plus")])]));
+    var libelle = function (x) {
+      var parts = x.nom.split("/"), b = bouton({ dossier: x.id }, parts[parts.length - 1], "etiquette", x.non_lus || null, cur(x.id));
+      b.title = x.nom; if (parts.length > 1) b.style.paddingLeft = (12 + 14 * (parts.length - 1)) + "px"; return b;
+    };
+    nav.appendChild(el("nav", { class: "mx-groupe-dossiers mx-libelles" }, principaux.map(libelle).concat(autres.length ? [
+      el("button", { type: "button", class: "mx-dossier mx-plus-libelles", "aria-expanded": M.autresLibelles ? "true" : "false", onclick: function () { M.autresLibelles = !M.autresLibelles; redessiner(); } },
+        [St.icone(M.autresLibelles ? "haut" : "bas"), el("span", { class: "mx-dossier-nom", text: M.autresLibelles ? "Moins" : "Plus (" + autres.length + ")" })])
+    ].concat(M.autresLibelles ? autres.map(libelle) : []) : [])));
+    var vac = St.vacancesActives();
+    nav.appendChild(el("div", { class: "mx-rail-bas" }, [
+      el("button", { type: "button", class: "mx-dossier mx-vacances" + (vac ? " actif" : ""), title: "Réponse automatique, bandeau chez les clients, pause des notifications", onclick: function () { St.vacances(); } },
+        [St.icone("soleil"), el("span", { class: "mx-dossier-nom", text: vac ? "En vacances jusqu'au " + St.fmt(vac.fin + "T12:00:00", { day: "numeric", month: "short" }) : "En vacances" })]),
+      M.boites[0] ? el("small", { class: "mx-compte", title: M.boites[0].email, text: M.boites[0].email + (St.X.demo ? " (démonstration)" : "") }) : null]));
     return nav;
   }
   function nouveauLibelle(cb) {
@@ -224,77 +273,145 @@
     } }] });
   }
 
-  // ---------- La liste des conversations ----------
-  function colonneListe() {
-    var ids = Object.keys(M.sel).filter(function (k) { return M.sel[k]; });
-    var recherche = el("form", { class: "mx-recherche", role: "search", onsubmit: function (ev) { ev.preventDefault(); M.q = champ.value.trim(); M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; charger().then(redessiner); } },
-      [St.icone("oeil"), el("input", { type: "search", id: "mx-cherche", placeholder: "Rechercher (touche /) : mots, de:inès, has:attachment, after:2026/11/01…", value: M.q, "aria-label": "Rechercher dans les mails" }),
-       el("button", { type: "button", class: "btn-icone petit mx-actualiser" + (M.charge ? " tourne" : ""), title: "Actualiser la boîte", "aria-label": "Actualiser la boîte", onclick: actualiser }, [St.icone("rafraichir")])]);
-    var champ = recherche.querySelector("input");
-    var filtres = el("div", { class: "mx-filtres" }, [["", "Tout"], ["non_lus", "Non lus"], ["pieces", "Pièces jointes"], ["clients", "Clients"]].map(function (f) {
-      return el("button", { type: "button", class: "puce" + (M.filtre === f[0] ? " active" : ""), onclick: function () { M.filtre = f[0]; M.sel = {}; charger().then(redessiner); } }, [f[1]]);
-    }));
-    var tous = M.fils.length && ids.length === M.fils.length;
-    var outils = el("div", { class: "mx-outils" }, [
-      el("input", { type: "checkbox", class: "coche", "aria-label": "Tout sélectionner", checked: !!tous, onchange: function (ev) { M.sel = {}; if (ev.target.checked) M.fils.forEach(function (f) { M.sel[f.id] = true; }); redessiner(); } }),
-      ids.length ? el("span", { class: "mx-groupe" }, [
-        el("small", { text: ids.length + " sélectionnée" + (ids.length > 1 ? "s" : "") }),
-        outil("archiver", "Archiver (E)", function () { ranger(ids, "archiver"); }), outil("corbeille", "Corbeille (#)", function () { ranger(ids, "corbeille"); }),
-        outil("lu", "Marquer comme lu (Maj+I)", function () { ranger(ids, "lu"); }), outil("mail", "Marquer comme non lu (Maj+U)", function () { ranger(ids, "non_lu"); }),
-        outil("etoile", "Suivre (S)", function () { ranger(ids, "suivi"); }), outil("etiquette", "Libellé", function () { libeller(ids); }),
-        outil("fermer", "Indésirable", function () { ranger(ids, "indesirable"); })
-      ]) : el("span", { class: "mx-groupe" }, [el("small", { text: M.charge ? "Chargement…" : M.fils.length ? M.fils.length + (M.suite ? "+" : "") + " conversation" + (M.fils.length > 1 ? "s" : "") : "" })]),
-      el("button", { type: "button", class: "btn-icone petit", title: "Raccourcis clavier (?)", "aria-label": "Raccourcis clavier", onclick: aideClavier }, ["?"])
-    ]);
-    var corps;
-    if (M.dossier === "PROGRAMMES") corps = listeProgrammes();
-    else if (M.erreur) corps = el("p", { class: "alerte-texte mx-vide", text: M.erreur });
-    else if (!M.fils.length) corps = M.charge ? el("p", { class: "aside mx-vide", text: "Chargement…" }) : St.vide(M.q || M.filtre || M.client ? "Aucune conversation ne correspond." : M.dossier === "INBOX" ? "Boîte de réception vide. Bravo !" : "Rien ici.");
-    else corps = el("ul", { class: "mx-liste", role: "listbox", "aria-label": "Conversations" }, M.fils.map(function (f, i) { return ligneFil(f, i); }));
-    return el("div", { class: "mx-colonne" }, [recherche, filtres, outils, corps,
-      M.suite && M.dossier !== "PROGRAMMES" ? el("button", { type: "button", class: "btn-texte mx-plus", text: "Plus de conversations", onclick: function () { charger(true).then(redessiner); } }) : null]);
+  // ---------- Partie droite : recherche, outils, liste ou lecture ----------
+  function principal() {
+    var zone = el("section", { class: "mx-principal" });
+    zone.appendChild(barreHaut());
+    if (M.boites[0] && M.boites[0].erreur) zone.appendChild(el("p", { class: "alerte-texte mx-alerte" }, ["La connexion à Gmail a un souci : " + M.boites[0].erreur + " ", el("button", { type: "button", class: "btn-texte", text: "Relier à nouveau", onclick: relier })]));
+    var volet = M.volet && !etroit();
+    if (M.ouvert && !volet) { zone.appendChild(lecteur(false)); return zone; }
+    var gauche = el("div", { class: "mx-colonne" }, [barreOutils(), enReception() ? onglets() : null, enReception() ? bandeauTri() : null, liste()]);
+    zone.appendChild(volet ? el("div", { class: "mx-scinde" }, [gauche, lecteur(true)]) : gauche);
+    return zone;
   }
-  // Bouton « Actualiser » (comme Evoalys) : relit Gmail tout de suite ; la flèche tourne le temps de la lecture
+  function barreHaut() {
+    var champ = el("input", { type: "search", id: "mx-cherche", placeholder: "Rechercher dans les mails", value: M.q, "aria-label": "Rechercher dans les mails", autocomplete: "off" });
+    var form = el("form", { class: "mx-recherche", role: "search", onsubmit: function (ev) { ev.preventDefault(); var t = champ.value.trim(); champ.blur(); aller(t ? { dossier: "TOUS", q: t } : { dossier: "INBOX" }); } }, [
+      el("button", { type: "submit", class: "btn-icone petit", title: "Rechercher", "aria-label": "Rechercher" }, [St.icone("recherche")]), champ,
+      M.q ? el("button", { type: "button", class: "btn-icone petit", title: "Effacer la recherche", "aria-label": "Effacer la recherche", onclick: function () { aller({ dossier: "INBOX" }); } }, [St.icone("fermer")]) : null,
+      el("button", { type: "button", class: "btn-icone petit mx-astuces", title: "Recherche avancée", "aria-label": "Recherche avancée", onclick: astucesRecherche }, [St.icone("reglage")])]);
+    return el("div", { class: "mx-haut" }, [
+      el("button", { type: "button", class: "btn-icone mx-burger", title: etroit() ? "Dossiers" : (M.rail ? "Déplier les dossiers" : "Replier les dossiers"), "aria-label": "Dossiers", onclick: function () {
+        if (etroit()) { M.railTel = !M.railTel; redessiner(); return; }
+        M.rail = !M.rail; pref("studio-mails-rail", M.rail ? "replie" : "ouvert"); redessiner();
+      } }, [St.icone("menu")]),
+      form,
+      el("button", { type: "button", class: "btn-icone mx-volet" + (M.volet ? " actif" : ""), title: M.volet ? "Lecture en plein écran (comme Gmail)" : "Volet de lecture à droite", "aria-label": "Volet de lecture", "aria-pressed": M.volet ? "true" : "false", onclick: function () {
+        M.volet = !M.volet; pref("studio-mails-volet", M.volet ? "droite" : "aucun"); redessiner();
+      } }, [St.icone("volet")]),
+      el("button", { type: "button", class: "btn-icone", title: "Raccourcis clavier (?)", "aria-label": "Raccourcis clavier", onclick: aideClavier }, [el("b", { class: "mx-kbd-aide", text: "?" })])
+    ]);
+  }
+  function astucesRecherche() {
+    var champs = [["de", "De", "ines@… ou un nom"], ["a", "À", ""], ["objet", "Objet", ""], ["mots", "Contient les mots", ""]], entrees = {};
+    var piece = el("input", { type: "checkbox" }), apres = el("input", { type: "date" });
+    St.fenetre({ titre: "Recherche avancée", corps: champs.map(function (c) { entrees[c[0]] = el("input", { type: "text", placeholder: c[2] }); return St.aides.champ(c[1], entrees[c[0]]); })
+      .concat([St.aides.champ("Reçu après le", apres), el("label", { class: "case-option" }, [piece, el("span", {}, [el("b", { text: "Avec pièce jointe" })])])]),
+      actions: [{ texte: "Annuler" }, { texte: "Rechercher", principal: true, action: function (f) {
+        var v = function (k) { return entrees[k].value.trim(); }, q = [];
+        if (v("de")) q.push("from:" + v("de").replace(/\s+/g, "")); if (v("a")) q.push("to:" + v("a").replace(/\s+/g, "")); if (v("objet")) q.push("subject:(" + v("objet") + ")");
+        if (v("mots")) q.push(v("mots")); if (piece.checked) q.push("has:attachment"); if (apres.value) q.push("after:" + apres.value.replace(/-/g, "/"));
+        f(); if (q.length) aller({ dossier: "TOUS", q: q.join(" ") });
+      } }] });
+  }
+  function barreOutils() {
+    var ids = Object.keys(M.sel).filter(function (k) { return M.sel[k]; }), tous = M.fils.length && ids.length === M.fils.length;
+    var coche = el("input", { type: "checkbox", class: "coche", title: "Tout sélectionner", "aria-label": "Tout sélectionner", checked: !!tous, onchange: function (ev) { M.sel = {}; if (ev.target.checked) M.fils.forEach(function (f) { M.sel[f.id] = true; }); redessiner(); } });
+    if (ids.length && !tous) coche.indeterminate = true;
+    var actions = ids.length ? [
+      el("small", { class: "mx-nb-sel", text: ids.length + " sélectionnée" + (ids.length > 1 ? "s" : "") }),
+      outil("archiver", "Archiver (E)", function () { ranger(ids, "archiver"); }), outil("alerte", "Indésirable (!)", function () { ranger(ids, "indesirable"); }),
+      outil("corbeille", "Corbeille (#)", function () { ranger(ids, "corbeille"); }), el("span", { class: "mx-sep" }),
+      outil("lu", "Marquer comme lu (Maj+I)", function () { ranger(ids, "lu"); }), outil("mail", "Marquer comme non lu (Maj+U)", function () { ranger(ids, "non_lu"); }),
+      outil("etoile", "Suivre (S)", function () { ranger(ids, "suivi"); }), outil("etiquette", "Libellé (L)", function () { libeller(ids); }),
+      M.dossier !== "INBOX" ? outil("boite", "Remettre dans la boîte de réception", function () { ranger(ids, "reception"); }) : null
+    ] : [
+      el("button", { type: "button", class: "btn-icone petit mx-actualiser" + (M.charge ? " tourne" : ""), title: "Actualiser", "aria-label": "Actualiser", onclick: actualiser }, [St.icone("rafraichir")]),
+      M.dossier === "PROGRAMMES" ? null : el("span", { class: "mx-filtres" }, [["non_lus", "Non lus"], ["pieces", "Pièces jointes"], ["clients", "Clientes"]].map(function (f) {
+        return el("button", { type: "button", class: "mx-filtre" + (M.filtre === f[0] ? " actif" : ""), "aria-pressed": M.filtre === f[0] ? "true" : "false", onclick: function () { M.filtre = M.filtre === f[0] ? "" : f[0]; M.sel = {}; charger().then(redessiner); } }, [f[1]]);
+      }))];
+    var debut = M.page * PAR_PAGE + 1, fin = M.page * PAR_PAGE + M.fils.length;
+    var total = !M.fils.length ? "" : debut + "–" + fin + " sur " + (M.suite ? (M.estimation && M.estimation > fin ? "environ " + M.estimation.toLocaleString("fr-FR") : "plusieurs") : fin);
+    return el("div", { class: "mx-outils" }, [M.dossier === "PROGRAMMES" ? null : coche].concat(actions).concat([el("span", { class: "espace" }),
+      M.dossier === "PROGRAMMES" ? null : el("span", { class: "mx-pages" }, [el("small", { text: M.charge && !M.fils.length ? "Chargement…" : total }),
+        el("button", { type: "button", class: "btn-icone petit", title: "Plus récents", "aria-label": "Plus récents", disabled: M.page === 0 || M.charge, onclick: function () { charger("precedente").then(redessiner); } }, [St.icone("gauche")]),
+        el("button", { type: "button", class: "btn-icone petit", title: "Plus anciens", "aria-label": "Plus anciens", disabled: !M.suite || M.charge, onclick: function () { charger("suivante").then(redessiner); } }, [St.icone("droite")])])]));
+  }
+  function onglets() {
+    if (!triActif()) return null;
+    var l = ONGLETS.map(function (c) { return [c, libelleCat(c)]; }).filter(function (x) { return x[1]; });
+    if (!l.length) return null;
+    var tout = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0] || {};
+    var onglet = function (c, nomO, ic, n) {
+      return el("button", { type: "button", role: "tab", class: "mx-onglet", "aria-selected": M.onglet === c ? "true" : "false", onclick: function () { if (M.onglet !== c) aller({ dossier: "INBOX", onglet: c }); } },
+        [St.icone(ic), el("span", { text: nomO }), n ? el("b", { text: String(n) }) : null]);
+    };
+    var ic = { clientes: "personnes", factures: "euro", administratif: "brief", reseaux: "publications" };
+    return el("div", { class: "mx-onglets", role: "tablist", "aria-label": "Rangement du tri automatique" }, [onglet("", "Tout", "boite", tout.non_lus)]
+      .concat(l.map(function (x) { return onglet(x[0], nomCat(x[0]), ic[x[0]], x[1].non_lus); })));
+  }
+  function liste() {
+    if (M.dossier === "PROGRAMMES") return listeProgrammes();
+    if (M.erreur) return el("p", { class: "alerte-texte mx-vide", text: M.erreur });
+    if (!M.fils.length) return M.charge ? el("div", { class: "mx-vide" }, [el("p", { class: "aside", text: "Chargement…" })]) : el("div", { class: "mx-vide" }, [St.icone(M.dossier === "INBOX" && !M.q && !M.filtre ? "boite" : "recherche", "grande-ic"),
+      el("p", { text: M.q || M.filtre || M.client ? "Aucune conversation ne correspond." : M.dossier === "INBOX" ? (M.onglet ? "Rien dans cet onglet." : "Boîte de réception vide. Bravo !") : "Rien ici." })]);
+    return el("ul", { class: "mx-liste", role: "listbox", "aria-label": "Conversations", "aria-multiselectable": "true" }, M.fils.map(function (f, i) { return ligneFil(f, i); }));
+  }
+  // Bouton « Actualiser » : relit Gmail tout de suite ; la flèche tourne le temps de la lecture
   function actualiser(ev) {
     var b = ev && ev.currentTarget; if (b) { b.classList.add("tourne"); b.disabled = true; }
-    Promise.all([charger(), new Promise(function (r) { setTimeout(r, 500); })]).then(function () {
+    Promise.all([charger("meme"), new Promise(function (r) { setTimeout(r, 500); })]).then(function () {
       redessiner(); St.signaler("Boîte à jour");
     }, function () { redessiner(); });
   }
   function outil(ic, titre, f) { return el("button", { type: "button", class: "btn-icone petit", title: titre, "aria-label": titre, onclick: f }, [St.icone(ic)]); }
+  function chipsFil(f, e) {
+    var l = [], t = M.tries[f.id];
+    if (t && t.categorie !== "autre" && t.categorie !== M.onglet && !(e && t.categorie === "clientes") && !(t.categorie === "publicites" && t.corbeille_le && M.dossier === "TRASH")) l.push(nomCat(t.categorie));
+    (f.libelles || []).forEach(function (id) { var d = M.dossiers.filter(function (x) { return x.id === id; })[0]; if (d && d.id !== M.dossier && l.indexOf(d.nom) < 0 && !SYSTEMES.test(d.nom)) l.push(d.nom); });
+    return l.slice(0, 2);
+  }
   function ligneFil(f, i) {
     var e = clientDuFil(f), autres = f.de.filter(function (x) { return !moi(x); });
     var qui = (autres.length ? autres : f.de).slice(-3).map(function (x) { return moi(x) ? "moi" : nom(x).split(" ")[0]; });
     if (autres.length !== f.de.length && autres.length) qui.push("moi");
-    var li = el("li", { class: "mx-fil" + (f.lu ? "" : " non-lu") + (M.ouvert === f.id ? " ouvert" : "") + (M.sel[f.id] ? " choisi" : "") + (M.curseur === i ? " curseur" : ""), role: "option", "aria-selected": M.ouvert === f.id ? "true" : "false" }, [
-      el("input", { type: "checkbox", class: "coche", "aria-label": "Sélectionner", checked: !!M.sel[f.id], onclick: function (ev) { ev.stopPropagation(); }, onchange: function (ev) { M.sel[f.id] = ev.target.checked; redessiner(); } }),
-      el("button", { type: "button", class: "mx-etoile" + (f.suivi ? " oui" : ""), "aria-label": f.suivi ? "Ne plus suivre" : "Suivre", "aria-pressed": f.suivi ? "true" : "false", onclick: function (ev) { ev.stopPropagation(); ranger([f.id], f.suivi ? "non_suivi" : "suivi"); } }, [St.icone("etoile")]),
-      el("button", { type: "button", class: "mx-ouvrir", onclick: function () { M.curseur = i; ouvrir(f); } }, [
-        el("span", { class: "mx-qui" }, [e ? el("i", { class: "pastille-client", style: { "--c": e.couleur }, title: e.nom }) : null,
-          el("span", { text: Array.from(new Set(qui)).join(", ") }), f.nb > 1 ? el("small", { text: String(f.nb) }) : null]),
-        el("span", { class: "mx-date" }, [f.pieces ? St.icone("trombone") : null, dateCourte(f.date)]),
-        el("span", { class: "mx-sujet" }, [el("b", { text: f.objet || "(sans objet)" }), el("span", { text: " – " + (f.extrait || "") })])
-      ]),
-      el("span", { class: "mx-survol" }, [outil("archiver", "Archiver", function (ev) { ev.stopPropagation(); ranger([f.id], "archiver"); }),
-        outil("corbeille", "Corbeille", function (ev) { ev.stopPropagation(); ranger([f.id], "corbeille"); }),
-        outil(f.lu ? "mail" : "lu", f.lu ? "Marquer non lu" : "Marquer lu", function (ev) { ev.stopPropagation(); ranger([f.id], f.lu ? "non_lu" : "lu"); })])
+    if (M.dossier === "SENT") qui = ["À : " + nom((f.messages && f.messages[0] && f.messages[0].a) || f.de.filter(function (x) { return !moi(x); })[0] || "")];
+    var li = el("li", { class: "mx-fil" + (f.lu ? "" : " non-lu") + (M.ouvert === f.id ? " ouvert" : "") + (M.sel[f.id] ? " choisi" : "") + (M.curseur === i ? " curseur" : ""),
+      role: "option", "aria-selected": M.sel[f.id] ? "true" : "false", onclick: function (ev) {
+        if (ev.target.closest("input, .mx-etoile, .mx-survol")) return;
+        if (ev.metaKey || ev.ctrlKey) { M.sel[f.id] = !M.sel[f.id]; redessiner(); return; }
+        M.curseur = i; ouvrir(f);
+      } }, [
+      el("input", { type: "checkbox", class: "coche", "aria-label": "Sélectionner « " + (f.objet || "sans objet") + " »", checked: !!M.sel[f.id], onchange: function (ev) { M.sel[f.id] = ev.target.checked; M.curseur = i; redessiner(); } }),
+      el("button", { type: "button", class: "mx-etoile" + (f.suivi ? " oui" : ""), title: f.suivi ? "Suivi" : "Non suivi", "aria-label": f.suivi ? "Ne plus suivre" : "Suivre", "aria-pressed": f.suivi ? "true" : "false", onclick: function () { ranger([f.id], f.suivi ? "non_suivi" : "suivi"); } }, [St.icone("etoile")]),
+      el("span", { class: "mx-qui" }, [e ? el("i", { class: "pastille-client mx-qui-pastille", style: { "--c": e.couleur }, title: e.nom }) : null, el("span", { class: "mx-qui-nom", text: Array.from(new Set(qui)).join(", ") }), f.nb > 1 ? el("small", { text: String(f.nb) }) : null]),
+      el("span", { class: "mx-sujet" }, [
+        e ? el("a", { class: "mx-puce mx-puce-client", href: "#" + e.slug, title: "Ouvrir la page de " + e.nom, style: { "--c": e.couleur }, onclick: function (ev) { ev.stopPropagation(); } }, [el("i", { class: "pastille-client" }), e.nom]) : null]
+        .concat(chipsFil(f, e).map(function (c) { return el("span", { class: "mx-puce", text: c }); }))
+        .concat([el("b", { class: "mx-objet-ligne", text: f.objet || "(sans objet)" }), el("span", { class: "mx-extrait", text: f.extrait || "" })])),
+      f.pieces ? el("span", { class: "mx-pj", title: "Pièce jointe" }, [St.icone("trombone")]) : el("span"),
+      el("span", { class: "mx-date", title: St.fmt(f.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " · " + St.hm(f.date), text: dateCourte(f.date) }),
+      el("span", { class: "mx-survol" }, [outil("archiver", "Archiver (E)", function () { ranger([f.id], "archiver"); }),
+        outil("corbeille", "Corbeille (#)", function () { ranger([f.id], "corbeille"); }),
+        outil(f.lu ? "mail" : "lu", f.lu ? "Marquer comme non lu" : "Marquer comme lu", function () { ranger([f.id], f.lu ? "non_lu" : "lu"); }),
+        outil("taches", "Créer une tâche", function () { tache(f.objet || "(sans objet)", e, null); })])
     ]);
     return li;
   }
   function listeProgrammes() {
-    if (!M.programmes.length) return St.vide("Aucun envoi programmé. Dans un message : flèche à côté d'Envoyer, puis « Programmer l'envoi ».");
+    if (!M.programmes.length) return el("div", { class: "mx-vide" }, [St.icone("horloge", "grande-ic"), el("p", { text: "Aucun envoi programmé." }), el("small", { class: "aside", text: "Dans un message : flèche à côté d'Envoyer, puis « Programmer l'envoi »." })]);
     return el("ul", { class: "mx-liste" }, M.programmes.map(function (p) {
       return el("li", { class: "mx-fil programme" }, [St.icone("horloge"),
-        el("div", { class: "mx-ouvrir statique" }, [el("span", { class: "mx-qui", text: "À " + (Array.isArray(p.a) ? p.a.join(", ") : p.a || "") }),
-          el("span", { class: "mx-date", text: p.statut === "erreur" ? "Échec" : St.fmt(p.envoyer_le, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(p.envoyer_le) }),
-          el("span", { class: "mx-sujet" }, [el("b", { text: p.objet || "(sans objet)" }), p.erreur ? el("span", { class: "alerte-texte", text: " – " + p.erreur }) : null])]),
-        el("span", { class: "mx-survol visible" }, [el("button", { type: "button", class: "btn-texte petit", text: "Annuler l'envoi", onclick: function () {
+        el("span", { class: "mx-qui" }, [el("span", { class: "mx-qui-nom", text: "À " + (Array.isArray(p.a) ? p.a.join(", ") : p.a || "") })]),
+        el("span", { class: "mx-sujet" }, [el("b", { class: "mx-objet-ligne", text: p.objet || "(sans objet)" }), p.erreur ? el("span", { class: "alerte-texte", text: " – " + p.erreur }) : null]),
+        el("span", { class: "mx-date", text: p.statut === "erreur" ? "Échec" : St.fmt(p.envoyer_le, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(p.envoyer_le) }),
+        el("button", { type: "button", class: "btn-texte petit", text: "Annuler l'envoi", onclick: function () {
           St.X.db.from("mails_programmes").update({ statut: "annule" }).eq("id", p.id).then(function (r) {
             if (r.error) return St.signaler(r.error.message, true);
             M.programmes = M.programmes.filter(function (x) { return x.id !== p.id; }); St.signaler("Envoi programmé annulé");
             ecrire({ a: Array.isArray(p.a) ? p.a.join(", ") : p.a, cc: p.cc, objet: p.objet, html: p.html, sansSignature: true }); redessiner();
           });
-        } })])]);
+        } })]);
     }));
   }
 
@@ -316,26 +433,25 @@
       .then(function () { St.signaler(actif ? "Le tri automatique est en route" : "Le tri automatique est coupé"); redessiner(); });
   };
   function bandeauTri() {
-    if (!triActif()) return el("div", { class: "mx-tri coupe" }, [St.icone("etiquette"), el("span", { text: "Le tri automatique de vos mails est coupé." }),
+    if (!triActif()) return el("div", { class: "mx-tri coupe" }, [St.icone("etiquette"), el("span", { class: "mx-tri-texte", text: "Le tri automatique de vos mails est coupé." }),
       el("button", { type: "button", class: "btn-texte petit", text: "Le remettre en route", onclick: function () { St.basculerTriMails(true); } })]);
     var semaine = Date.now() - 7 * 86400000, liste = Object.keys(M.tries).map(function (k) { return M.tries[k]; }).filter(function (x) { return new Date(x.trie_le).getTime() > semaine; });
     var ranges = liste.filter(function (x) { return x.categorie !== "autre" && x.categorie !== "publicites"; }).length, pubs = pubsEnAttente();
     var jetees = liste.filter(function (x) { return x.categorie === "publicites" && x.corbeille_le; }).length;
     var dernier = reglage("tri_mails").dernier_passage;
-    var texte = ranges ? ranges + " mail" + (ranges > 1 ? "s" : "") + " rangé" + (ranges > 1 ? "s" : "") + " cette semaine (ils restent dans la boîte de réception)" : "Rien à ranger pour l'instant";
-    if (jetees) texte += (ranges ? ", et " : ", ") + jetees + " publicité" + (jetees > 1 ? "s" : "") + " mise" + (jetees > 1 ? "s" : "") + " à la corbeille";
-    return el("div", { class: "mx-tri" }, [St.icone("etiquette"),
-      el("span", { class: "mx-tri-texte" }, [el("b", { text: "Tri automatique" }), " · " + texte + ".", dernier ? el("small", { text: " Dernier passage à " + St.hm(dernier) + "." }) : null]),
+    var texte = ranges ? ranges + " mail" + (ranges > 1 ? "s" : "") + " rangé" + (ranges > 1 ? "s" : "") + " cette semaine" : "Rien à ranger pour l'instant";
+    if (jetees) texte += (ranges ? ", " : ", ") + jetees + " publicité" + (jetees > 1 ? "s" : "") + " à la corbeille";
+    return el("div", { class: "mx-tri", title: "Les mails triés restent dans la boîte de réception ; les publicités vont à la corbeille (30 jours)." }, [St.icone("etiquette"),
+      el("span", { class: "mx-tri-texte" }, [el("b", { text: "Tri automatique" }), " · " + texte, dernier ? el("small", { text: " · passage à " + St.hm(dernier) }) : null]),
       el("span", { class: "mx-tri-actions" }, [
-        jetees ? el("button", { type: "button", class: "btn-texte petit", text: "Voir la corbeille", title: "Les publicités y restent 30 jours : « Changer » en remet une dans la boîte", onclick: function () {
-          M.dossier = "TRASH"; M.client = ""; M.q = ""; M.filtre = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; charger().then(redessiner); } }) : null,
+        jetees ? el("button", { type: "button", class: "btn-texte petit", text: "Voir la corbeille", title: "Les publicités y restent 30 jours : « Changer » en remet une dans la boîte", onclick: function () { aller({ dossier: "TRASH" }); } }) : null,
         pubs.length ? el("button", { type: "button", class: "btn-texte petit", text: "Voir les publicités", onclick: function () { voirCategorie("publicites"); } }) : null,
         pubs.length ? el("button", { type: "button", class: "btn-texte petit", text: "Tout mettre à la corbeille", onclick: viderPublicites }) : null,
         el("button", { type: "button", class: "btn-texte petit", text: "Trier maintenant", onclick: function (ev) {
           var b = ev.currentTarget; b.disabled = true; b.textContent = "Tri en cours…";
           (St.X.demo ? Promise.resolve({ tries: 0 }) : appel({ action: "trier" }, "tri-mails")).then(function (r) {
             St.signaler(r.boite === false ? "Aucune boîte Gmail reliée" : r.tries ? r.tries + " mail" + (r.tries > 1 ? "s" : "") + " rangé" + (r.tries > 1 ? "s" : "") : "Rien de nouveau à ranger");
-            M.chargeLe = 0; return charger();
+            M.chargeLe = 0; return charger("meme");
           }).catch(function (e) { St.signaler(e.message, true); }).then(redessiner);
         } })])]);
   }
@@ -367,45 +483,71 @@
 
   // ---------- Lecture d'une conversation ----------
   function ouvrir(f) {
-    M.ouvert = f.id; M.images = false; M.etendus = {};
+    M.ouvert = f.id; M.images = false; M.etendus = {}; var i = M.fils.indexOf(f); if (i >= 0) M.curseur = i;
     if (!f.lu) { f.lu = true; if (S.mailsNonLus) S.mailsNonLus--; }
-    if (St.X.demo) { M.fil = { id: f.id, messages: f.messages.map(function (m) { return Object.assign({}, m, { objet: f.objet }); }), lien: "#" }; f.messages.forEach(function (m) { m.lu = true; }); redessiner(); return; }
-    M.fil = { chargement: true, id: f.id, objet: f.objet }; redessiner();
+    if (St.X.demo) { M.fil = { id: f.id, messages: f.messages.map(function (m) { return Object.assign({}, m, { objet: f.objet }); }), lien: "#" }; f.messages.forEach(function (m) { m.lu = true; }); redessiner(); haut(); return; }
+    M.fil = { chargement: true, id: f.id, objet: f.objet }; redessiner(); haut();
     appel({ action: "fil", id: f.id }).then(function (l) { if (M.ouvert === f.id) { M.fil = l; redessiner(); } })
-      .catch(function (e) { M.fil = null; St.signaler(e.message, true); redessiner(); });
+      .catch(function (e) { M.fil = null; M.ouvert = null; St.signaler(e.message, true); redessiner(); });
   }
+  function haut() { var z = document.querySelector("#vue-mails .mx-lecteur"); if (z) z.scrollTop = 0; }
+  function fermerLecture() { M.ouvert = null; M.fil = null; redessiner(); var li = document.querySelector(".mx-fil.curseur"); if (li) li.scrollIntoView({ block: "nearest" }); }
+  function voisin(d) { var f = filCourant(), i = f ? M.fils.indexOf(f) + d : -1; if (M.fils[i]) { M.curseur = i; ouvrir(M.fils[i]); return true; } return false; }
   function filCourant() { return M.fils.filter(function (f) { return f.id === M.ouvert; })[0] || null; }
-  function colonneLecture() {
-    var zone = el("section", { class: "mx-lecteur", "aria-label": "Lecture" });
-    if (!M.fil) { zone.appendChild(el("div", { class: "mx-accueil" }, [St.icone("mail", "grande-ic"), el("p", { text: "Choisissez une conversation." }),
+  function lecteur(volet) {
+    var zone = el("section", { class: "mx-lecteur", "aria-label": "Lecture", "data-fil": M.ouvert || "" });
+    if (!M.fil) { zone.appendChild(el("div", { class: "mx-accueil" }, [St.icone("mail", "grande-ic"), el("p", { text: "Aucune conversation ouverte." }),
       el("small", { text: "J et K pour descendre et monter, Entrée pour ouvrir, C pour écrire, ? pour tous les raccourcis." })])); return zone; }
-    if (M.fil.chargement) { zone.appendChild(el("p", { class: "aside", text: "Ouverture de « " + (M.fil.objet || "") + " »…" })); return zone; }
     var f = filCourant() || { id: M.fil.id, suivi: false }, ms = M.fil.messages || [], dernier = ms[ms.length - 1] || {};
-    var objet = (ms[0] || {}).objet || f.objet || "(sans objet)";
+    var idx = M.fils.indexOf(filCourant());
+    var objet = (ms[0] || {}).objet || f.objet || M.fil.objet || "(sans objet)";
     var e = null; ms.forEach(function (m) { if (!e && !moi(m.de)) e = clientDe(m.de); });
     zone.appendChild(el("div", { class: "mx-barre-lecture" }, [
-      el("button", { type: "button", class: "btn-icone mobile-seul", "aria-label": "Revenir à la liste", onclick: function () { M.ouvert = null; M.fil = null; redessiner(); } }, [St.icone("retour")]),
-      outil("archiver", "Archiver (E)", function () { ranger([f.id], "archiver"); }), outil("corbeille", "Corbeille (#)", function () { ranger([f.id], "corbeille"); }),
-      outil("mail", "Marquer non lu (Maj+U)", function () { ranger([f.id], "non_lu"); }),
-      el("button", { type: "button", class: "btn-icone petit mx-etoile" + (f.suivi ? " oui" : ""), title: "Suivre (S)", "aria-label": "Suivre", onclick: function () { ranger([f.id], f.suivi ? "non_suivi" : "suivi"); } }, [St.icone("etoile")]),
-      outil("etiquette", "Libellé", function () { libeller([f.id]); }),
+      volet ? outil("fermer", "Fermer (U)", fermerLecture) : outil("gauche", "Revenir à la liste (U)", fermerLecture), el("span", { class: "mx-sep" }),
+      outil("archiver", "Archiver (E)", function () { ranger([f.id], "archiver"); }), outil("alerte", "Indésirable (!)", function () { ranger([f.id], "indesirable"); }),
+      outil("corbeille", "Corbeille (#)", function () { ranger([f.id], "corbeille"); }), el("span", { class: "mx-sep" }),
+      outil("mail", "Marquer comme non lu (Maj+U)", function () { ranger([f.id], "non_lu"); }),
+      el("button", { type: "button", class: "btn-icone petit mx-etoile" + (f.suivi ? " oui" : ""), title: "Suivre (S)", "aria-label": "Suivre", "aria-pressed": f.suivi ? "true" : "false", onclick: function () { ranger([f.id], f.suivi ? "non_suivi" : "suivi"); } }, [St.icone("etoile")]),
+      outil("etiquette", "Libellé (L)", function () { libeller([f.id]); }),
       outil("taches", "Créer une tâche", function () { tache(objet, e, M.fil.lien); }),
+      M.dossier !== "INBOX" ? outil("boite", "Remettre dans la boîte de réception", function () { ranger([f.id], "reception"); }) : null,
       el("span", { class: "espace" }),
-      M.fil.lien && M.fil.lien !== "#" ? el("a", { class: "btn-texte petit", href: M.fil.lien, target: "_blank", rel: "noopener", text: "Ouvrir dans Gmail" }) : null
+      idx >= 0 ? el("span", { class: "mx-pages" }, [el("small", { text: (M.page * PAR_PAGE + idx + 1) + " sur " + (M.page * PAR_PAGE + M.fils.length) + (M.suite ? "+" : "") }),
+        el("button", { type: "button", class: "btn-icone petit", title: "Plus récent (K)", "aria-label": "Plus récent", disabled: idx <= 0, onclick: function () { voisin(-1); } }, [St.icone("gauche")]),
+        el("button", { type: "button", class: "btn-icone petit", title: "Plus ancien (J)", "aria-label": "Plus ancien", disabled: idx >= M.fils.length - 1, onclick: function () { voisin(1); } }, [St.icone("droite")])]) : null,
+      M.fil.lien && M.fil.lien !== "#" ? el("a", { class: "btn-icone petit", href: M.fil.lien, target: "_blank", rel: "noopener", title: "Ouvrir dans Gmail", "aria-label": "Ouvrir dans Gmail" }, [St.icone("lien")]) : null
     ]));
-    zone.appendChild(el("h2", { class: "mx-objet", text: objet }));
-    if (M.tries[f.id]) zone.appendChild(ligneTri(M.tries[f.id]));
-    if (e) zone.appendChild(carteClient(e));
+    var corps = el("div", { class: "mx-lecture-corps" });
+    zone.appendChild(corps);
+    var t = M.tries[f.id];
+    corps.appendChild(el("div", { class: "mx-objet-ligne-haut" }, [el("h2", { class: "mx-objet", text: objet }),
+      e ? el("a", { class: "mx-puce mx-puce-client", href: "#" + e.slug, style: { "--c": e.couleur } }, [el("i", { class: "pastille-client" }), e.nom]) : null,
+      t && t.categorie !== "autre" && !(e && t.categorie === "clientes") ? el("span", { class: "mx-puce", text: nomCat(t.categorie) }) : null]));
+    if (M.fil.chargement) { corps.appendChild(el("p", { class: "aside", text: "Ouverture de la conversation…" })); return zone; }
+    if (t) corps.appendChild(ligneTri(t));
+    if (e) corps.appendChild(carteClient(e));
     var dernierOuvert = ms.length - 1;
-    ms.forEach(function (m, i) {
-      var ouvert = i === dernierOuvert || !m.lu || M.etendus[m.id];
-      zone.appendChild(ouvert ? messageComplet(m) : el("button", { type: "button", class: "mx-message replie", onclick: function () { M.etendus[m.id] = true; redessiner(); } }, [
-        avatar(m.de), el("b", { text: moi(m.de) ? "Moi" : nom(m.de) }), el("span", { class: "mx-extrait", text: m.extrait || "" }), el("small", { text: dateCourte(m.date) })]));
-    });
-    zone.appendChild(el("div", { class: "mx-repondre" }, [
-      el("button", { type: "button", class: "btn-texte", onclick: function () { ecrire({ mode: "repondre", origine: dernier }); } }, [St.icone("retour"), "Répondre"]),
-      el("button", { type: "button", class: "btn-texte", onclick: function () { ecrire({ mode: "repondre_tous", origine: dernier }); } }, ["Répondre à tous"]),
-      el("button", { type: "button", class: "btn-texte", onclick: function () { ecrire({ mode: "transferer", origine: dernier }); } }, [St.icone("fleche"), "Transférer"])
+    // Plus de trois messages repliés d'affilée : un seul bouton « n messages plus anciens », comme Gmail
+    var replies = ms.map(function (m, i) { return !(i === dernierOuvert || !m.lu || M.etendus[m.id]); });
+    var i = 0;
+    while (i < ms.length) {
+      var m = ms[i];
+      if (replies[i] && i > 0) {
+        var j = i; while (j < ms.length && replies[j]) j++;
+        if (j - i >= 3 && !M.tousEtendus) {
+          var n = j - i;
+          corps.appendChild(el("button", { type: "button", class: "mx-plus-messages", onclick: function () { M.tousEtendus = true; redessiner(); } }, [el("span", { text: n + " messages plus anciens" })]));
+          i = j; continue;
+        }
+      }
+      corps.appendChild(!replies[i] ? messageComplet(m) : (function (m) { return el("button", { type: "button", class: "mx-message replie", onclick: function () { M.etendus[m.id] = true; redessiner(); } }, [
+        avatar(m.de), el("b", { text: moi(m.de) ? "Moi" : nom(m.de) }), el("span", { class: "mx-extrait", text: m.extrait || "" }), el("small", { text: dateCourte(m.date) })]); })(m));
+      i++;
+    }
+    corps.appendChild(el("div", { class: "mx-repondre" }, [
+      el("button", { type: "button", class: "btn-texte", title: "Répondre (R)", onclick: function () { ecrire({ mode: "repondre", origine: dernier }); } }, [St.icone("repondre"), "Répondre"]),
+      el("button", { type: "button", class: "btn-texte", title: "Répondre à tous (A)", onclick: function () { ecrire({ mode: "repondre_tous", origine: dernier }); } }, [St.icone("personnes"), "Répondre à tous"]),
+      el("button", { type: "button", class: "btn-texte", title: "Transférer (F)", onclick: function () { ecrire({ mode: "transferer", origine: dernier }); } }, [St.icone("transferer"), "Transférer"])
     ]));
     return zone;
   }
@@ -438,7 +580,7 @@
         e ? el("a", { class: "puce-client", href: "#" + e.slug, style: { "--c": e.couleur } }, [el("i", { class: "pastille-client" }), e.nom]) : null,
         el("br"), el("small", { text: "à " + (m.a || "") + (m.cc ? " · cc " + m.cc : "") })]),
         el("small", { class: "mx-date-long", text: St.fmt(m.date, { weekday: "short", day: "numeric", month: "short" }) + " · " + St.hm(m.date) }),
-        el("span", { class: "mx-actions-message" }, [outil("retour", "Répondre", function () { ecrire({ mode: "repondre", origine: m }); }), outil("fleche", "Transférer", function () { ecrire({ mode: "transferer", origine: m }); })])]),
+        el("span", { class: "mx-actions-message" }, [outil("repondre", "Répondre", function () { ecrire({ mode: "repondre", origine: m }); }), outil("transferer", "Transférer", function () { ecrire({ mode: "transferer", origine: m }); })])]),
       corps,
       (m.pieces || []).length ? el("div", { class: "mx-pieces" }, m.pieces.map(function (p) {
         var range = M.ranges[m.id + "/" + p.id];
@@ -710,36 +852,58 @@
   // ======================================================================
   // Raccourcis clavier façon Gmail (page Mails seulement)
   // ======================================================================
-  var RACCOURCIS = [["C", "Nouveau message"], ["/", "Rechercher"], ["J / K", "Conversation suivante / précédente"], ["Entrée ou O", "Ouvrir"], ["U", "Revenir à la liste"],
-    ["E", "Archiver"], ["#", "Corbeille"], ["R", "Répondre"], ["A", "Répondre à tous"], ["F", "Transférer"], ["S", "Suivre"], ["X", "Sélectionner"],
-    ["Maj+I / Maj+U", "Marquer lu / non lu"], ["Cmd+Entrée", "Envoyer (dans un message)"], ["?", "Cette aide"]];
+  var RACCOURCIS = [["C", "Nouveau message"], ["/", "Rechercher"], ["J / K", "Conversation suivante / précédente (aussi dans une conversation ouverte)"], ["Entrée ou O", "Ouvrir"],
+    ["U ou Échap", "Revenir à la liste"], ["E", "Archiver"], ["!", "Indésirable"], ["#", "Corbeille"], ["[ / ]", "Archiver puis ouvrir la plus récente / la plus ancienne"],
+    ["R", "Répondre"], ["A", "Répondre à tous"], ["F", "Transférer"], ["S", "Suivre (étoile)"], ["L", "Libellé"], ["X", "Sélectionner"], ["Maj+I / Maj+U", "Marquer lu / non lu"],
+    ["G puis I", "Boîte de réception"], ["G puis S", "Suivis"], ["G puis T", "Envoyés"], ["G puis D", "Brouillons"], ["G puis A", "Tous les messages"],
+    ["Cmd+Entrée", "Envoyer (dans un message)"], ["Cmd+\\", "Replier ou déplier le menu du studio"], ["?", "Cette aide"]];
   function aideClavier() {
     St.fenetre({ titre: "Raccourcis clavier", classe: "large", corps: [el("div", { class: "table-defile" }, [el("table", { class: "table-chiffres" }, [el("tbody", {}, RACCOURCIS.map(function (r) { return el("tr", {}, [el("td", {}, [el("kbd", { text: r[0] })]), el("td", { text: r[1] })]); }))])])], actions: [{ texte: "Fermer" }] });
   }
+  var prefixeG = 0;
   V.toucheMails = function (ev) {
     if (redaction && document.querySelector(".mx-redaction:not([hidden])") && document.activeElement && document.activeElement.closest(".mx-redaction")) return false;
+    if (M.curseur < 0 && M.fils.length && !M.ouvert && /^[xesl#!]$/.test(ev.key)) M.curseur = 0;
     var k = ev.key, f = M.fils[M.curseur], courant = filCourant() || f;
     var dernier = M.fil && M.fil.messages && M.fil.messages[M.fil.messages.length - 1];
+    if (prefixeG && Date.now() - prefixeG < 1500) {
+      prefixeG = 0; var cible = { i: "INBOX", s: "STARRED", t: "SENT", d: "DRAFT", a: "TOUS" }[k.toLowerCase()];
+      if (cible) { aller({ dossier: cible }); return true; }
+    }
+    prefixeG = 0;
+    if (k === "g" || k === "G") { prefixeG = Date.now(); return true; }
     if (k === "c" || k === "C" && !ev.shiftKey) { ecrire({}); return true; }
-    if (k === "/") { var c = document.getElementById("mx-cherche"); if (c) c.focus(); return true; }
+    if (k === "/") { var c = document.getElementById("mx-cherche"); if (c) { c.focus(); c.select(); } return true; }
     if (k === "?") { aideClavier(); return true; }
-    if (k === "j" || k === "k") { M.curseur = Math.max(0, Math.min(M.fils.length - 1, M.curseur + (k === "j" ? 1 : -1))); if (M.ouvert && M.fils[M.curseur]) ouvrir(M.fils[M.curseur]); else redessiner(); var li = document.querySelector(".mx-fil.curseur"); if (li) li.scrollIntoView({ block: "nearest" }); return true; }
-    if ((k === "o" || k === "Enter") && f) { ouvrir(f); return true; }
-    if (k === "u" && M.ouvert) { M.ouvert = null; M.fil = null; redessiner(); return true; }
+    if (k === "j" || k === "k" || k === "ArrowDown" && !M.ouvert || k === "ArrowUp" && !M.ouvert) {
+      var bas = k === "j" || k === "ArrowDown";
+      if (M.ouvert) { voisin(bas ? 1 : -1); return true; }
+      M.curseur = Math.max(0, Math.min(M.fils.length - 1, M.curseur + (bas ? 1 : -1)));
+      document.querySelectorAll(".mx-fil.curseur").forEach(function (x) { x.classList.remove("curseur"); });
+      var li = document.querySelectorAll("#vue-mails .mx-liste > .mx-fil")[M.curseur];
+      if (li) { li.classList.add("curseur"); li.scrollIntoView({ block: "nearest" }); }
+      if (M.volet && !etroit() && M.ouvert && M.fils[M.curseur]) ouvrir(M.fils[M.curseur]);
+      return true;
+    }
+    if ((k === "o" || k === "Enter") && f && !M.ouvert) { ouvrir(f); return true; }
+    if ((k === "u" || k === "Escape") && M.ouvert) { fermerLecture(); return true; }
+    if ((k === "[" || k === "]") && courant) { var i = M.fils.indexOf(courant), suivant = M.fils[k === "]" ? i + 1 : i - 1]; ranger([courant.id], "archiver"); if (suivant) ouvrir(suivant); return true; }
     if (k === "e" && courant) { ranger([courant.id], "archiver"); return true; }
+    if (k === "!" && courant) { ranger([courant.id], "indesirable"); return true; }
     if (k === "#" && courant) { ranger([courant.id], "corbeille"); return true; }
     if (k === "s" && courant) { ranger([courant.id], courant.suivi ? "non_suivi" : "suivi"); return true; }
+    if (k === "l" && courant) { libeller(Object.keys(M.sel).filter(function (x) { return M.sel[x]; }).length ? Object.keys(M.sel).filter(function (x) { return M.sel[x]; }) : [courant.id]); return true; }
     if (k === "x" && f) { M.sel[f.id] = !M.sel[f.id]; redessiner(); return true; }
     if (k === "I" && ev.shiftKey && courant) { ranger([courant.id], "lu"); return true; }
     if (k === "U" && ev.shiftKey && courant) { ranger([courant.id], "non_lu"); return true; }
-    if (dernier && (k === "r" || k === "a" || k === "f")) { ecrire({ mode: k === "r" ? "repondre" : k === "a" ? "repondre_tous" : "transferer", origine: dernier }); return true; }
+    if (dernier && M.ouvert && (k === "r" || k === "a" || k === "f")) { ecrire({ mode: k === "r" ? "repondre" : k === "a" ? "repondre_tous" : "transferer", origine: dernier }); return true; }
     return false;
   };
-  // Nouveaux mails : la liste se met à jour toute seule chaque minute quand la page est ouverte
+  // Nouveaux mails : la liste se met à jour toute seule chaque minute quand la page est ouverte (en page 1)
   setInterval(function () {
-    if (!St.X.demarre || St.X.demo || S.route.nom !== "mails" || M.charge || document.hidden || St.enSaisie() || redaction || Object.keys(M.sel).some(function (k) { return M.sel[k]; })) return;
+    if (!St.X.demarre || St.X.demo || S.route.nom !== "mails" || M.charge || M.page > 0 || document.hidden || St.enSaisie() || redaction || Object.keys(M.sel).some(function (k) { return M.sel[k]; })) return;
     var avant = (M.fils[0] || {}).id;
-    charger().then(function () { if ((M.fils[0] || {}).id !== avant) redessiner(); });
+    charger("meme").then(function () { if ((M.fils[0] || {}).id !== avant) redessiner(); });
   }, 60000);
   St.ecrireMail = ecrire;
 })(window.Studio);
