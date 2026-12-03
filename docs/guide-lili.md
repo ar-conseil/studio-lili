@@ -190,6 +190,9 @@ ou « 1 an » en haut de la page pour voir loin en arrière.
 légendes écrit une proposition de légende pour chaque étiquette des 10 prochains jours qui n'en a pas (publication,
 story, événement Facebook, photo de couverture), dans le ton de la cliente. Tu la retrouves dans Agents et dans la
 fiche : **Utiliser** la recopie (tu peux la retoucher), **Refaire** en demande une autre, **Écarter** la retire.
+Quand l'étiquette n'a pas encore de visuel, l'agent choisit aussi une ou plusieurs photos dans la médiathèque de la
+cliente (celles pas encore utilisées d'abord) et dit pourquoi. Clique une vignette pour la retirer du choix avant
+d'utiliser.
 Rien ne part chez la cliente ni sur les réseaux sans toi. Chaque agent a son interrupteur et un bouton « Lancer
 maintenant ».
 

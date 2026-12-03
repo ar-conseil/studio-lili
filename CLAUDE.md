@@ -203,6 +203,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#agents` (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
   « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
   d'Aujourd'hui (`St.blocAgents`).
+  **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,
+  l'agent regarde jusqu'à 20 vignettes de la médiathèque de la cliente (pas encore utilisées d'abord, envoyées en
+  base64 à Claude) et propose `media_ids` + `media_raison` ; `texte` vide si l'étiquette a déjà sa légende. Lili
+  retire une photo d'un clic sur sa vignette, puis « Utiliser » rattache les visuels (`St.lierMedias`, publication.js).
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.

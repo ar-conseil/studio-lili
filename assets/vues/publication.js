@@ -23,6 +23,8 @@
     });
   }
 
+  St.lierMedias = lierMedias;
+
   V.publication = function (r) {
     var p = St.publication(r.param), e = St.espace(p.espace_id) || {}, lili = St.estLili();
     if (etat.id !== p.id) { etat = { id: p.id, reseau: (p.reseaux || [])[0] || "instagram", index: 0, commenter: false, bulle: null }; }
