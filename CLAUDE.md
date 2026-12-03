@@ -215,6 +215,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   20 jours de plus (jusqu'à 2 ans, arrêt après 21 jours de suite sans chiffre) et une page d'anciennes publications ;
   abonnés d'un jour passé recalculés à rebours (`abonnes_estime`). Colonnes `meta_comptes.rattrapage_*` (Lili lit
   le jour atteint et `rattrapage_fini`). Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
+  -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
+  entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
+  (gardée jusqu'à 2 200 signes), « Ouvrir dans le studio » si `publications.lien_en_ligne` correspond.
+  **Rapport PDF** (même jour) : `assets/vues/stats-pdf.js`, bouton « Rapport PDF » de la rubrique d'une cliente :
+  période, réseau, mot de Lili ; page A4 en HTML aux couleurs (`St.foncee`) et au logo de la cliente (couverture,
+  l'essentiel et phrases de bilan, évolution, meilleures publications, formats, public, meilleurs moments), imprimée
+  dans un cadre caché (« Enregistrer au format PDF », nom de fichier = titre). `St.rapportStatsHtml(e, n, res, mot)`
+  pour vérifier ; outils partagés `St.stats` (statistiques.js). Rien n'est envoyé à la cliente.
 - **Agents** (04/12/2026, plan des besoins de Lili, étapes 3 et 4 ; migration `20261204100000_agents.sql`, testée) :
   fonction `legendes` (pg_cron « legendes » 2 h UTC ; Claude Opus 5.5) : pour chaque « étiquette » (publication,
   story, événement Facebook (format `evenement`), photo de couverture) des 10 prochains jours en idée ou en création
@@ -229,6 +238,20 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   l'agent regarde jusqu'à 20 vignettes de la médiathèque de la cliente (pas encore utilisées d'abord, envoyées en
   base64 à Claude) et propose `media_ids` + `media_raison` ; `texte` vide si l'étiquette a déjà sa légende. Lili
   retire une photo d'un clic sur sa vignette, puis « Utiliser » rattache les visuels (`St.lierMedias`, publication.js).
+  **Contenu** (04/12/2026, demande d'Antonin : « créer les publications de A à Z à partir du titre de la carte » ;
+  migration `20261204150000_agent_contenu.sql`, testée) : pour un carrousel, reel, vidéo, story ou post sans
+  `publications.script`, l'agent propose aussi le contenu (`propositions_legende.script` : texte de chaque visuel,
+  déroulé plan par plan, texte et sticker de la story, texte sur le visuel), repris dans `script` par « Utiliser ».
+  Fiche : bouton « Préparer avec l'agent » (`St.blocProposition`, {action: proposer}) dès qu'il manque légende,
+  contenu ou visuels ; champ contenu affiché pour ces formats (`St.libelleContenu`). L'agent du calendrier remplit
+  aussi `script` de ce qu'il crée.
+  **Agent du calendrier** (04/12/2026, demande d'Antonin : « tout automatiser et prévoir les posts à l'avance » ;
+  migration `20261204140000_agent_calendrier.sql`) : même fonction `legendes`, {action: planifier} (pg_cron
+  « calendrier » le lundi de 1 h à 6 h UTC, chaque cliente active une fois tous les 5 jours, `reglages.agents.calendrier
+  {actif, semaines: 3, fait}`). Il lit 8 semaines de publications (au moins 4), ce qui est déjà prévu, temps forts et
+  opérations, la médiathèque, puis crée les publications manquantes des 3 semaines à venir : statut `idee`, interne,
+  étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
+  pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.

@@ -44,17 +44,21 @@
       page.appendChild(St.bloc(St.memeJour(d, maint) ? "Aujourd'hui" : St.fmt(d, { weekday: "long", day: "numeric", month: "long" }), jours[k].length, el("ul", { class: "prog-liste" }, jours[k].map(function (p) {
         var e = St.espace(p.espace_id) || {}, es = etats[p.id], possible = es.some(function (x) { return x.possible; });
         var valide = ["valide", "programme"].indexOf(p.statut) >= 0;
+        var sansCompte = es.some(function (x) { return x.etat === "sans-compte"; }), erreur = es.some(function (x) { return x.etat === "erreur"; });
+        // Une seule forme de bouton pour toutes les lignes, toujours dans la même colonne
+        var action = possible ? el("button", { type: "button", class: "prog-bouton" + (valide ? " pret" : ""), title: valide ? "Programmer la publication" : "Pas encore validée par la cliente", onclick: function () { St.programmerDiffusion(p); } }, [St.icone("horloge"), el("span", { text: "Programmer" })])
+          : sansCompte ? el("a", { class: "prog-bouton", href: "#reglages?onglet=reseaux" }, [St.icone("lien"), el("span", { text: "Associer le compte" })])
+          : el("a", { class: "prog-bouton", href: "#p/" + p.id }, [St.icone(erreur ? "alerte" : "oeil"), el("span", { text: erreur ? "Voir l'erreur" : "Ouvrir" })]);
         return el("li", { class: "prog-ligne" }, [
-          el("time", { text: St.hm(p.date_prevue) }),
+          el("time", { text: St.hm(p.date_prevue).replace(":", " h ") }),
           el("a", { class: "prog-quoi", href: "#p/" + p.id }, [St.logoEspace(e, "petit"), el("span", {}, [el("b", { text: p.titre || "Sans titre" }),
-            el("small", { text: e.nom + " · " + (St.FORMATS[p.format] || p.format) })]), St.pastilleStatut(p.statut)]),
+            el("small", { text: e.nom + " · " + (St.FORMATS[p.format] || p.format) })])]),
+          el("span", { class: "prog-statut" }, [St.pastilleStatut(p.statut)]),
           el("ul", { class: "prog-reseaux" }, es.map(function (x) {
             return el("li", { class: "prog-etat e-" + x.etat, title: x.texte }, [St.pastillesReseaux ? St.pastillesReseaux([x.reseau]) : null, el("span", { text: x.texte }),
               x.lien ? el("a", { href: x.lien, target: "_blank", rel: "noopener", text: "voir" }) : null]);
           })),
-          el("span", { class: "prog-action" }, [
-            possible ? el("button", { type: "button", class: valide ? "btn-plein petit" : "btn-texte petit", title: valide ? "" : "Pas encore validée par la cliente", onclick: function () { St.programmerDiffusion(p); } }, [St.icone("horloge"), "Programmer"])
-              : es.some(function (x) { return x.etat === "sans-compte"; }) ? el("a", { class: "btn-texte petit", href: "#reglages?onglet=reseaux", text: "Associer le compte" }) : null])]);
+          el("span", { class: "prog-action" }, [action])]);
       })), { classe: "bloc-prog" }));
     });
     return page;
