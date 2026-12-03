@@ -1534,3 +1534,73 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 .sig-cadrage-outils .aide { margin: 0; }
 .sig-zoom { display: flex; align-items: center; gap: 12px; }
 .sig-zoom input { flex: 1; accent-color: #A9553A; }
+
+/* ---------- Agents de Lili (04/12/2026) ---------- */
+.prop-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 14px; }
+.prop-carte { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--filet); border-left: 3px solid var(--cf, var(--terre)); border-radius: 12px; background: var(--blanc); min-width: 0; }
+.prop-tete { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.prop-tete a { display: grid; min-width: 0; color: inherit; text-decoration: none; }
+.prop-tete b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop-tete small { color: var(--encre-3); font-size: 12.5px; }
+.prop-carte textarea { width: 100%; font: 14.5px/1.5 var(--sans); padding: 10px 12px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier); color: var(--encre); resize: vertical; }
+.prop-idee { margin: 0; font: italic 15px/1.4 var(--titres); color: var(--encre-2); }
+.prop-idee b { font: 600 12px var(--sans); font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--encre-3); }
+.prop-tags { margin: 0; font: 12.5px var(--mono); color: var(--encre-2); }
+.prop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prop-actions .aside { margin-left: auto; font-size: 12px; }
+.prop-fiche { border: 1px dashed var(--terre); border-radius: 12px; padding: 12px 14px; background: color-mix(in srgb, var(--terre) 5%, var(--blanc)); }
+.prop-fiche h3 { display: flex; align-items: center; gap: 6px; }
+.prop-fiche .prop-carte { border: 0; padding: 0; background: none; }
+.prop-demander { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -6px 0 4px; }
+.prop-demander .aside { font-size: 12.5px; }
+.bloc-agents .agents-relire { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; background: color-mix(in srgb, var(--terre) 8%, var(--blanc)); color: inherit; text-decoration: none; }
+.bloc-agents .agents-relire b { display: block; } .bloc-agents .agents-relire small { color: var(--encre-2); font-size: 12.5px; }
+.agents-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.agents-lignes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 4px; color: var(--encre-2); }
+.agents-lignes li b { display: block; font-weight: 500; color: var(--encre); font-size: 14px; } .agents-lignes li small { font-size: 12.5px; }
+.agents-lignes li.erreur small { color: var(--rouge); }
+.agents-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.agent-carte { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--filet); border-radius: var(--rayon); background: var(--blanc); }
+.agent-carte.coupe { opacity: .65; }
+.agent-carte header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.agent-carte header b { display: block; font: 500 18px var(--titres); } .agent-carte header small { color: var(--encre-3); font-size: 12.5px; }
+.agent-icone { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--creme); color: var(--terre); }
+.agent-carte p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--encre-2); }
+.agent-carte .agent-dernier { font-size: 13px; color: var(--encre); } .agent-carte .agent-dernier b { font-weight: 600; }
+.agent-carte .agent-dernier.erreur small { color: var(--rouge); }
+.agent-carte footer { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.interrupteur { position: relative; display: inline-block; width: 38px; height: 22px; cursor: pointer; }
+.interrupteur input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.interrupteur span { position: absolute; inset: 0; border-radius: 11px; background: var(--filet-fort, #CFC6B8); transition: background .2s; pointer-events: none; }
+.interrupteur span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.interrupteur input:checked + span { background: var(--terre); } .interrupteur input:checked + span::after { transform: translateX(16px); }
+.interrupteur input:focus-visible + span { outline: 2px solid var(--terre); outline-offset: 2px; }
+.agents-journal { list-style: none; margin: 0; padding: 0; display: grid; }
+.agents-journal li { display: grid; grid-template-columns: 130px 170px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--filet); font-size: 13.5px; }
+.agents-journal li:first-child { border-top: 0; }
+.agents-journal time { font: 12px var(--mono); color: var(--encre-3); padding-top: 2px; }
+.agents-journal li.erreur small { color: var(--rouge); }
+@media (max-width: 700px) {
+  .agents-journal li { grid-template-columns: 1fr; gap: 2px; }
+  .prop-actions .aside { margin-left: 0; flex-basis: 100%; }
+}
+
+/* ---------- Programmation (04/12/2026) ---------- */
+.prog-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+.prog-ligne { display: grid; grid-template-columns: 52px minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--filet); }
+.prog-ligne:first-child { border-top: 0; }
+.prog-ligne time { font: 13px var(--mono); color: var(--encre-2); }
+.prog-quoi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; color: inherit; text-decoration: none; min-width: 0; }
+.prog-quoi b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-quoi small { color: var(--encre-3); font-size: 12.5px; }
+.prog-reseaux { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.prog-etat { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 8px; font-size: 12.5px; background: var(--creme); color: var(--encre-2); max-width: 100%; }
+.prog-etat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-etat.e-programmee, .prog-etat.e-publiee { background: color-mix(in srgb, #3F8A66 12%, var(--blanc)); color: #2F6B4F; }
+.prog-etat.e-a-programmer { background: color-mix(in srgb, var(--terre) 12%, var(--blanc)); color: var(--terre); }
+.prog-etat.e-erreur, .prog-etat.e-sans-compte { background: color-mix(in srgb, var(--rouge) 12%, var(--blanc)); color: var(--rouge); }
+.prog-action { justify-self: end; }
+@media (max-width: 900px) {
+  .prog-ligne { grid-template-columns: 44px minmax(0, 1fr); }
+  .prog-reseaux, .prog-action { grid-column: 2; justify-self: start; }
+}

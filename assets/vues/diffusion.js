@@ -171,4 +171,27 @@
         }).catch(function (e) { St.signaler(e.message, true); recharger(); });
       } }] });
   }
+
+  // ======================================================================
+  // Pour la page Programmation : état de chaque réseau d'une étiquette, et programmer d'un clic (même confirmation)
+  // ======================================================================
+  St.etatDiffusion = function (p) {
+    var ds = diffusionsDe(p.id);
+    return (p.reseaux || []).map(function (x) {
+      var nom = (St.RESEAUX[x] || {}).nom || x, auto = RESEAUX.some(function (r) { return r[0] === x; });
+      if (!auto) return { reseau: x, nom: nom, etat: "main", texte: "à publier à la main" };
+      var c = compteDe(p.espace_id, x), d = ds.filter(function (y) { return y.reseau === x; })[0];
+      if (!c) return { reseau: x, nom: nom, etat: "sans-compte", texte: "compte à associer" };
+      if (!d || d.etat === "annulee") return { reseau: x, nom: nom, etat: "a-programmer", texte: "à programmer", possible: true };
+      if (d.etat === "publiee") return { reseau: x, nom: nom, etat: "publiee", texte: "en ligne", lien: d.lien };
+      if (d.etat === "erreur") return { reseau: x, nom: nom, etat: "erreur", texte: "erreur : " + (d.erreur || "inconnue"), possible: true };
+      if (d.etat === "en-cours") return { reseau: x, nom: nom, etat: "en-cours", texte: "en cours" };
+      return { reseau: x, nom: nom, etat: "programmee", texte: "programmée " + St.hm(d.prevue_le) };
+    });
+  };
+  St.programmerDiffusion = function (p) {
+    var cibles = RESEAUX.filter(function (r) { return St.etatDiffusion(p).some(function (e) { return e.reseau === r[0] && e.possible; }); });
+    if (!cibles.length) return St.signaler("Rien à programmer pour cette étiquette", true);
+    lancer(p, cibles, p.date_prevue && new Date(p.date_prevue) > new Date() ? "prevu" : "maintenant");
+  };
 })(window.Studio);

@@ -51,6 +51,7 @@ function phrase(j: any, acteur: string, titre: string, pourClient: boolean) {
     case "devis.envoye": return `Un devis vous attend${j.details?.objet ? " : " + j.details.objet : ""}, à signer en ligne`;
     case "devis.signe": return `${acteur} a signé le devis ${j.details?.numero || ""}${j.details?.objet ? " (" + j.details.objet + ")" : ""}`;
     case "compta.rappel": return j.details?.texte || "Rappel URSSAF ou TVA";
+    case "agent.legendes": return j.details?.texte || "Des légendes vous attendent";
     default: return `${acteur} : nouveauté dans l'espace`;
   }
 }
@@ -136,7 +137,7 @@ Deno.serve(async (req) => {
       const acteur = ((P.get(j.acteur_id) as any)?.nom || "Quelqu'un").split(" ")[0];
       const titre = (T.get(j.objet_id) as string) || j.details?.titre || "";
       const esp: any = E.get(j.espace_id);
-      const lien = j.action === "compta.rappel" ? `${SITE}#compta` : j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
+      const lien = j.action === "compta.rappel" ? `${SITE}#compta` : j.action === "agent.legendes" ? `${SITE}#agents` : j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
         : j.objet_type === "message" ? (pourClient ? `${SITE}#messages` : `${SITE}#${esp?.slug ?? ""}/messages`) : esp && !pourClient ? `${SITE}#${esp.slug}` : SITE;
       return { n, j, texte: phrase(j, pourClient ? (acteur === "Lili" ? "Lili" : acteur) : acteur, titre, pourClient), lien };
     }).filter(Boolean) as any[];

@@ -1,6 +1,6 @@
 /* Statistiques Instagram et Facebook de toutes les clientes (03/12/2026), relevées toutes les heures chez Meta par la
    fonction « statistiques » et mises à jour en direct (temps réel Supabase).
-   Pages : #statistiques?periode=7|30|90 (toutes les clientes) et #<slug>/statistiques?periode&reseau (une cliente :
+   Pages : #statistiques?periode=7|30|90|180|365 (toutes les clientes) et #<slug>/statistiques?periode&reseau (une cliente :
    chiffres clés comparés à la période d'avant, évolution, meilleures publications, formats, stories, public, meilleurs
    moments pour publier, concurrents, rapport du mois). Lili seule ; la cliente ne voit que le rapport partagé.
    En démonstration (?demo), chiffres fictifs calculés ici. */
@@ -8,13 +8,13 @@
   "use strict";
   var el = St.el, S = St.S, V = St.V;
   var T = { charge: false, pret: false, chargeLe: 0, jours: [], medias: [], audience: [], concurrents: [], etat: {}, ecoute: null };
-  var PERIODES = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
+  var PERIODES = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"], [180, "6 mois"], [365, "1 an"]];
   var GENRES = { post: "Photo", carrousel: "Carrousel", reel: "Reel", video: "Vidéo", story: "Story" };
   var TRIS = [["total_interactions", "Interactions"], ["reach", "Portée"], ["views", "Vues"], ["saved", "Enregistrements"], ["shares", "Partages"], ["engagement", "Engagement"]];
 
   // ---------- Petits outils ----------
   var nf = new Intl.NumberFormat("fr-FR");
-  function nombre(v) { if (v == null || isNaN(v)) return "—"; return Math.abs(v) >= 10000 ? (Math.round(v / 100) / 10).toString().replace(".", ",") + " k" : nf.format(Math.round(v)); }
+  function nombre(v) { if (v == null || isNaN(v)) return "—"; return Math.abs(v) >= 1e6 ? (Math.round(v / 1e5) / 10).toString().replace(".", ",") + " M" : Math.abs(v) >= 10000 ? (Math.round(v / 100) / 10).toString().replace(".", ",") + " k" : nf.format(Math.round(v)); }
   function pourcent(v) { return v == null || isNaN(v) ? "—" : (Math.round(v * 10) / 10).toString().replace(".", ",") + " %"; }
   function jourIso(d) { return St.iso(d); }
   function moins(jour, n) { var d = new Date(jour + "T12:00:00"); d.setDate(d.getDate() - n); return jourIso(d); }
@@ -24,7 +24,7 @@
     return el("small", { class: "ecart " + (p > 0.5 ? "plus" : p < -0.5 ? "moins" : ""), title: "Par rapport à la période d'avant", text: (p > 0 ? "+" : "") + (Math.round(p * 10) / 10).toString().replace(".", ",") + " %" });
   }
   function comptesDe(espaceId, reseau) { return S.metaComptes.filter(function (c) { return c.espace_id && (!espaceId || c.espace_id === espaceId) && (!reseau || reseau === "tous" || c.reseau === reseau); }); }
-  function periodeDe(r) { var p = +((r && r.query && r.query.periode) || 30); return [7, 30, 90].indexOf(p) >= 0 ? p : 30; }
+  function periodeDe(r) { var p = +((r && r.query && r.query.periode) || 30); return [7, 30, 90, 180, 365].indexOf(p) >= 0 ? p : 30; }
   function engagementDe(m) { var v = m.valeurs || {}; return v.reach ? (+(v.total_interactions || 0)) / v.reach * 100 : null; }
 
   // ---------- Lecture des chiffres ----------
@@ -32,13 +32,13 @@
     if (T.charge || (T.pret && !force && Date.now() - T.chargeLe < 5 * 60000)) return Promise.resolve();
     if (St.X.demo) { demo(); T.pret = true; T.chargeLe = Date.now(); return Promise.resolve(); }
     T.charge = true;
-    var db = St.X.db, debut = moins(jourIso(new Date()), 200), debutPubs = moins(jourIso(new Date()), 130);
+    var db = St.X.db, debut = moins(jourIso(new Date()), 740), debutPubs = moins(jourIso(new Date()), 740);
     return Promise.all([
-      db.from("stats_jours").select("compte_id, jour, valeurs").gte("jour", debut).order("jour").limit(20000),
-      db.from("stats_medias").select("*").gte("publie_le", debutPubs).order("publie_le", { ascending: false }).limit(3000),
+      db.from("stats_jours").select("compte_id, jour, valeurs").gte("jour", debut).order("jour").limit(30000),
+      db.from("stats_medias").select("*").gte("publie_le", debutPubs).order("publie_le", { ascending: false }).limit(8000),
       db.from("stats_audience").select("*"),
       db.from("stats_concurrents").select("*").order("cree_le"),
-      db.from("meta_comptes").select("id, stats_le, stats_erreur")
+      db.from("meta_comptes").select("id, stats_le, stats_erreur, rattrapage_jour, rattrapage_fini")
     ]).then(function (r) {
       T.jours = r[0].data || []; T.medias = r[1].data || []; T.audience = r[2].data || []; T.concurrents = r[3].data || [];
       T.etat = {}; (r[4].data || []).forEach(function (c) { T.etat[c.id] = c; });
@@ -142,7 +142,11 @@
   function dernierReleve(ids) {
     var d = ids.map(function (id) { return (T.etat[id] || {}).stats_le; }).filter(Boolean).sort().pop();
     var err = ids.map(function (id) { return (T.etat[id] || {}).stats_erreur; }).filter(Boolean)[0];
-    return [d ? "Dernier relevé " + St.ilya(d) : St.X.demo ? "Chiffres de démonstration" : "Premier relevé dans moins d'une heure", err ? el("span", { class: "alerte-texte", text: " · Meta : " + err }) : null];
+    // Historique repris chez Meta : en cours tant qu'un compte n'a pas fini (quelques semaines de plus à chaque heure)
+    var enCours = ids.filter(function (id) { var x = T.etat[id] || {}; return x.stats_le && !x.rattrapage_fini; });
+    var depuis = enCours.map(function (id) { return T.etat[id].rattrapage_jour; }).filter(Boolean).sort().pop();
+    var histo = enCours.length ? " · Récupération de l'historique en cours" + (depuis ? " (jusqu'au " + St.fmt(new Date(depuis + "T12:00:00"), { day: "numeric", month: "long", year: "numeric" }) + " pour l'instant)" : "") : "";
+    return [(d ? "Dernier relevé " + St.ilya(d) : St.X.demo ? "Chiffres de démonstration" : "Premier relevé dans moins d'une heure") + histo, err ? el("span", { class: "alerte-texte", text: " · Meta : " + err }) : null];
   }
   function actualiser(espaceId) {
     return function (ev) {
@@ -364,8 +368,8 @@
     comptesDe(null).forEach(function (c, ci) {
       var h = hasard(c.id + c.reseau), base = c.reseau === "facebook" ? 600 + h() * 1500 : 1200 + h() * 6000, ab = base * 0.9;
       var images = S.medias.filter(function (m) { return m.espace_id === c.espace_id && m.type === "image" && m.url; });
-      T.etat[c.id] = { stats_le: new Date(Date.now() - (8 + ci * 5) * 60000).toISOString() };
-      for (var i = 200; i >= 0; i--) {
+      T.etat[c.id] = { stats_le: new Date(Date.now() - (8 + ci * 5) * 60000).toISOString(), rattrapage_fini: true };
+      for (var i = 740; i >= 0; i--) {
         var jour = moins(auj, i), we = [0, 6].indexOf(new Date(jour + "T12:00:00").getDay()) >= 0, pic = h() < 0.06 ? 2.2 : 1;
         var reach = Math.round(base * (0.12 + h() * 0.18) * pic * (we ? 1.2 : 1)), g = Math.round(reach * (0.004 + h() * 0.006)), p = Math.round(g * (0.2 + h() * 0.3));
         ab += g - p;

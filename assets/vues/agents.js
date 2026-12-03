@@ -1,0 +1,167 @@
+/* Les agents de Lili (04/12/2026, plan des besoins de Lili, étapes 3 et 4).
+   Page #agents : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
+   son dernier passage, le couper ou le lancer tout de suite) et le journal de leurs passages.
+   Bloc « Vos agents » d'Aujourd'hui (St.blocAgents) et encadré de la fiche d'une étiquette (St.blocProposition).
+   Règle : un agent prépare, Lili décide. Rien n'est envoyé, validé ni publié par un agent. Lili seule. */
+(function (St) {
+  "use strict";
+  var el = St.el, S = St.S, V = St.V;
+  var AGENTS = [
+    { id: "legendes", nom: "Les légendes", quand: "Chaque nuit, vers 3 h", fait: "Prépare la légende de chaque étiquette (publication, story, événement Facebook, photo de couverture) des 10 prochains jours qui n'en a pas encore, dans le ton de chaque cliente.", icone: "plume", lancer: function () { return St.appel("legendes", { action: "passage" }); }, reglage: ["agents", "legendes"] },
+    { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
+    { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
+    { id: "brief-du-jour", nom: "Le brief du jour", quand: "Chaque matin, vers 6 h", fait: "Résume votre journée : publications, validations attendues, commentaires, tâches.", icone: "soleil", lancer: function () { return St.appel("brief-du-jour", {}); } },
+    { id: "rappels-compta", nom: "Les rappels URSSAF et TVA", quand: "Chaque matin, vers 7 h", fait: "Vous prévient 7 jours puis 1 jour avant chaque déclaration, avec le montant estimé.", icone: "euro", lien: "#compta" }
+  ];
+  function reglage(cle) { return ((S.reglages.filter(function (r) { return r.cle === cle; })[0] || {}).valeur) || {}; }
+  function actif(a) {
+    if (!a.reglage) return true;
+    var v = reglage(a.reglage[0]); if (a.reglage[1]) v = v[a.reglage[1]] || {};
+    return v.actif !== false;
+  }
+  function basculer(a, on) {
+    if (a.id === "tri-mails" && St.basculerTriMails) return St.basculerTriMails(on).then(function () { St.dessiner(false); });
+    var v = Object.assign({}, reglage(a.reglage[0])); v[a.reglage[1]] = Object.assign({}, v[a.reglage[1]] || {}, { actif: on });
+    return St.enregistrer("reglages", { cle: a.reglage[0], valeur: v, modifie_le: new Date().toISOString() })
+      .then(function () { St.signaler(on ? a.nom + " : en route" : a.nom + " : coupé"); St.dessiner(false); });
+  }
+  function passagesDe(id) { return (S.passages || []).filter(function (x) { return x.agent === id; }).sort(function (a, b) { return String(b.debut).localeCompare(String(a.debut)); }); }
+  function aRelire() {
+    return (S.propositions || []).filter(function (x) { var p = St.publication(x.publication_id); return x.statut === "proposee" && p && !p.corbeille_le; })
+      .sort(function (a, b) { var pa = St.publication(a.publication_id), pb = St.publication(b.publication_id); return String(pa.date_prevue || "").localeCompare(String(pb.date_prevue || "")); });
+  }
+  function propositionDe(pid) { return (S.propositions || []).filter(function (x) { return x.publication_id === pid && x.statut === "proposee"; })[0] || null; }
+
+  // ---------- Gestes sur une proposition ----------
+  function utiliser(x, texte, apres) {
+    var p = St.publication(x.publication_id); if (!p) return;
+    var t = (texte != null ? texte : x.texte).trim();
+    if (String(p.legende || "").trim() && !confirm("Cette étiquette a déjà une légende. La remplacer par celle de l'agent ?")) return;
+    var champs = { legende: t }; if (!(p.hashtags || []).length && (x.hashtags || []).length) champs.hashtags = x.hashtags.slice();
+    return St.maj("publications", p.id, champs).then(function () { return St.maj("propositions_legende", x.id, { statut: "retenue", traitee_le: new Date().toISOString() }); })
+      .then(function () { St.signaler("Légende reprise : relisez-la dans l'étiquette"); (apres || function () { St.dessiner(false); })(); });
+  }
+  function ecarter(x, apres) {
+    return St.maj("propositions_legende", x.id, { statut: "ecartee", traitee_le: new Date().toISOString() }).then(function () { St.signaler("Proposition écartée"); (apres || function () { St.dessiner(false); })(); });
+  }
+  function refaire(pid, bouton, apres) {
+    if (bouton) { bouton.disabled = true; bouton.classList.add("tourne"); }
+    var fin = function () { if (bouton) { bouton.disabled = false; bouton.classList.remove("tourne"); } };
+    if (St.X.demo) {
+      var p = St.publication(pid), ancienne = propositionDe(pid);
+      if (ancienne) ancienne.statut = "ecartee";
+      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [], statut: "proposee", cree_le: new Date().toISOString() });
+      return new Promise(function (r) { setTimeout(r, 500); }).then(function () { fin(); St.signaler("Nouvelle proposition (démonstration)"); (apres || function () { St.dessiner(false); })(); });
+    }
+    return St.appel("legendes", { action: "proposer", publication_id: pid }).then(function () { return St.charger(["propositions_legende", "agents_passages"]); })
+      .then(function () { St.signaler("Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
+  }
+
+  // Une carte de proposition (page Agents et fiche de l'étiquette)
+  function carte(x, o) {
+    o = o || {};
+    var p = St.publication(x.publication_id) || {}, e = St.espace(p.espace_id) || {};
+    var zone = el("textarea", { rows: Math.min(12, Math.max(4, Math.ceil(x.texte.length / 70) + x.texte.split("\n").length)), "aria-label": "Légende proposée" }); zone.value = x.texte;
+    var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres); } }, [St.icone("rafraichir"), "Refaire"]);
+    return el("article", { class: "prop-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
+      o.fiche ? null : el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
+        el("small", { text: [e.nom, St.FORMATS[p.format] || p.format, (p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", "), p.date_prevue ? St.quand(p.date_prevue) + " à " + St.hm(p.date_prevue) : null].filter(Boolean).join(" · ") })])]),
+      x.idee ? el("p", { class: "prop-idee" }, [el("b", { text: "Idée : " }), x.idee]) : null,
+      zone,
+      (x.hashtags || []).length ? el("p", { class: "prop-tags", text: x.hashtags.map(function (h) { return "#" + h; }).join(" ") }) : null,
+      el("footer", { class: "prop-actions" }, [
+        el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone.value, o.apres); } }, [St.icone("valider"), "Utiliser cette légende"]),
+        refaireBtn,
+        el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () { ecarter(x, o.apres); } }),
+        el("small", { class: "aside", text: "Proposée " + St.ilya(x.cree_le) })])]);
+  }
+
+  // Encadré de la fiche d'une étiquette (publication.js)
+  St.blocProposition = function (p, apres) {
+    if (!St.estLili || !St.estLili()) return null;
+    var x = propositionDe(p.id);
+    if (x) return el("section", { class: "groupe prop-fiche" }, [el("h3", {}, [St.icone("plume"), " Légende préparée par votre agent"]), carte(x, { fiche: true, apres: apres })]);
+    if (String(p.legende || "").trim() || ["idee", "en-creation"].indexOf(p.statut) < 0) return null;
+    return el("div", { class: "prop-demander" }, [el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) { refaire(p.id, ev.currentTarget, apres); } }, [St.icone("plume"), "Proposer une légende"]),
+      el("small", { class: "aside", text: "L'agent l'écrit dans le ton de la cliente ; rien n'est envoyé." })]);
+  };
+
+  // Bloc d'Aujourd'hui
+  St.blocAgents = function () {
+    var props = aRelire(), lignes = AGENTS.map(function (a) { var d = passagesDe(a.id)[0]; return d ? { a: a, d: d } : null; }).filter(Boolean)
+      .sort(function (u, v) { return String(v.d.debut).localeCompare(String(u.d.debut)); }).slice(0, 4);
+    if (!props.length && !lignes.length) return null;
+    return St.bloc("Vos agents", null, el("div", {}, [
+      props.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " légende" + (props.length > 1 ? "s" : "") + " à relire" }),
+        el("small", { text: Array.from(new Set(props.map(function (x) { return (St.espace(x.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
+      lignes.length ? el("ul", { class: "agents-lignes" }, lignes.map(function (l) {
+        return el("li", { class: l.d.erreur ? "erreur" : "" }, [St.icone(l.a.icone), el("span", {}, [el("b", { text: l.a.nom }), el("small", { text: (l.d.resume || "") + " · " + St.ilya(l.d.fin || l.d.debut) })])]);
+      })) : null]), { classe: "bloc-agents", lien: ["#agents", "Tout voir"] });
+  };
+
+  // ======================================================================
+  // Page
+  // ======================================================================
+  V.agents = function () {
+    var page = el("div", { class: "vue-agents pile" });
+    page.appendChild(St.entete(null, "Vos agents", "Ils préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous."));
+    var props = aRelire();
+    page.appendChild(St.bloc("Légendes à relire", props.length, props.length ? el("div", { class: "prop-liste" }, props.map(function (x) { return carte(x); }))
+      : St.vide("Aucune légende à relire. L'agent en prépare chaque nuit pour les étiquettes des 10 prochains jours qui n'en ont pas."), { classe: "bloc-props" }));
+
+    page.appendChild(el("section", { class: "agents-cartes" }, AGENTS.map(function (a) {
+      var d = passagesDe(a.id)[0], on = actif(a);
+      var lancer = a.lancer ? el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) {
+        var b = ev.currentTarget; b.disabled = true; b.classList.add("tourne");
+        (St.X.demo ? new Promise(function (r) { setTimeout(r, 600); }) : a.lancer()).then(function () { return St.X.demo ? null : St.charger(["agents_passages", "propositions_legende"]); })
+          .then(function () { St.signaler(a.nom + " : passage terminé"); }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
+      } }, [St.icone("rafraichir"), "Lancer maintenant"]) : null;
+      return el("article", { class: "agent-carte" + (on ? "" : " coupe") }, [
+        el("header", {}, [el("span", { class: "agent-icone" }, [St.icone(a.icone)]), el("span", {}, [el("b", { text: a.nom }), el("small", { text: on ? a.quand : "Coupé" })]),
+          a.reglage ? el("label", { class: "interrupteur", title: on ? "Couper cet agent" : "Remettre en route" }, [el("input", { type: "checkbox", checked: on, "aria-label": "Agent en route : " + a.nom, onchange: function (ev) { basculer(a, ev.target.checked); } }), el("span")]) : null]),
+        el("p", { text: a.fait }),
+        el("p", { class: "agent-dernier" + (d && d.erreur ? " erreur" : "") }, d ? [el("b", { text: "Dernier passage " + St.ilya(d.fin || d.debut) + " : " }), d.resume || "", d.erreur ? el("small", { text: " · Problème : " + d.erreur }) : null]
+          : [el("span", { class: "aside", text: "Pas encore de passage." })]),
+        el("footer", {}, [lancer, a.lien ? el("a", { class: "btn-texte petit", href: a.lien, text: "Voir" }) : null])]);
+    })));
+
+    var journal = (S.passages || []).slice().sort(function (a, b) { return String(b.debut).localeCompare(String(a.debut)); }).slice(0, 30);
+    page.appendChild(St.bloc("Journal des agents", journal.length, journal.length ? el("ul", { class: "agents-journal" }, journal.map(function (x) {
+      var a = AGENTS.filter(function (y) { return y.id === x.agent; })[0] || { nom: x.agent, icone: "etincelle" };
+      return el("li", { class: x.erreur ? "erreur" : "" }, [el("time", { text: St.fmt(x.debut, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(x.debut) }), el("b", { text: a.nom }),
+        el("span", {}, [x.resume || "", x.erreur ? el("small", { text: " · " + x.erreur }) : null])]);
+    })) : St.vide("Le journal se remplit au premier passage des agents.")));
+    return page;
+  };
+
+  // ======================================================================
+  // Démonstration : propositions et passages fictifs
+  // ======================================================================
+  function legendeDemo(p, graine) {
+    var e = St.espace(p.espace_id) || {}, v = [
+      "Nouvelle semaine, nouvelles envies chez " + e.nom + ". " + (p.titre || "") + " : on vous attend en boutique dès samedi.\n\nVous venez nous voir ? Dites-le en commentaire.",
+      (p.titre || "Notre nouveauté") + ", c'est maintenant. Un moment simple, préparé avec soin par toute l'équipe de " + e.nom + ".\n\n[à compléter : horaires ou prix]",
+      "On vous montre les coulisses : " + (p.titre || "ce qui se prépare").toLowerCase() + ". Rendez-vous " + (p.date_prevue ? St.fmt(p.date_prevue, { weekday: "long" }) : "très vite") + " pour découvrir la suite."];
+    return v[Math.abs(Math.floor(graine / 1000)) % v.length];
+  }
+  St.demoAgents = function () {
+    if (!St.X.demo || (S.passages || []).length) return;
+    var maint = Date.now(), nuit = new Date(); nuit.setHours(3, 4, 0, 0); if (nuit.getTime() > maint) nuit.setDate(nuit.getDate() - 1);
+    var cand = S.publications.filter(function (p) { return !p.corbeille_le && ["idee", "en-creation"].indexOf(p.statut) >= 0 && p.date_prevue && new Date(p.date_prevue).getTime() > maint && new Date(p.date_prevue).getTime() < maint + 10 * 86400000; });
+    cand.slice(0, 4).forEach(function (p, i) {
+      if (String(p.legende || "").trim()) p.legende = "";
+      S.propositions.push({ id: "prop-demo-" + i, publication_id: p.id, espace_id: p.espace_id, texte: legendeDemo(p, i * 1000), hashtags: i % 2 ? [] : ["fleuriste", "lille", "faitmain"].slice(0, 2 + (i % 2)),
+        idee: i === 1 ? "Montrer l'avant / après en deux visuels" : null, statut: "proposee", cree_le: nuit.toISOString() });
+    });
+    var h = function (heures) { return new Date(maint - heures * 3600000).toISOString(); };
+    var noms = Array.from(new Set(cand.slice(0, 4).map(function (p) { return (St.espace(p.espace_id) || {}).nom; })));
+    S.passages = [
+      { id: 1, agent: "legendes", debut: nuit.toISOString(), fin: nuit.toISOString(), resume: Math.min(4, cand.length) + " légendes proposées (" + noms.join(", ") + ")" },
+      { id: 2, agent: "tri-mails", debut: h(0.2), fin: h(0.2), resume: "3 mails rangés" },
+      { id: 3, agent: "statistiques", debut: h(1), fin: h(1), resume: "4 comptes relevés" },
+      { id: 4, agent: "brief-du-jour", debut: h(4), fin: h(4), resume: "Brief du jour rédigé" },
+      { id: 5, agent: "rappels-compta", debut: h(3), fin: h(3), resume: "Rien à rappeler aujourd'hui" },
+      { id: 6, agent: "tri-mails", debut: h(2.5), fin: h(2.5), resume: "1 mail rangé" },
+      { id: 7, agent: "legendes", debut: h(27), fin: h(27), resume: "2 légendes proposées (Café Lumière)" }];
+  };
+})(window.Studio);
