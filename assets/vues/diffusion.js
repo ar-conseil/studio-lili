@@ -72,7 +72,7 @@
         el("li", {}, ["Dans le cas d'utilisation Instagram, choisissez la configuration ", b("avec Facebook Login"), " (pas « Instagram Login »)."]),
         el("li", {}, ["Menu ", b("Facebook Login for Business › Paramètres"), " : dans « URI de redirection OAuth valides », collez :", el("code", { text: retour }), copier(retour), " puis Enregistrer."]),
         el("li", {}, ["Menu ", b("Facebook Login for Business › Configurations › Créer"), " : nom « Studio Lili », type de jeton ", b("Jeton d'accès utilisateur"), ", et cochez les autorisations : ",
-          el("code", { text: "pages_show_list, pages_read_engagement, pages_manage_posts, business_management, instagram_basic, instagram_content_publish, instagram_manage_insights, read_insights, publish_video, ads_read" }),
+          el("code", { text: "pages_show_list, pages_read_engagement, pages_read_user_content, pages_manage_posts, business_management, instagram_basic, instagram_content_publish, instagram_manage_insights, read_insights, publish_video, ads_read" }),
           ". Notez l'", b("identifiant de configuration"), " affiché."]),
         el("li", {}, ["Menu ", b("Paramètres de l'app › Général"), " : copiez l'", b("ID de l'app"), " et la ", b("Clé secrète"), " (« Afficher »)."]),
         el("li", {}, ["Collez les trois ci-dessous, « Enregistrer », puis « Relier Facebook et Instagram » plus haut."])]),
