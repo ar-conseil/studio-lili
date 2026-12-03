@@ -164,7 +164,8 @@ select essais.verifier((select nom from public.meta_comptes where meta_id = '178
 select essais.doit_echouer('select jeton_page from public.meta_comptes', 'le navigateur de Lili lit un jeton de Page');
 select essais.doit_echouer('select jeton from public.meta_liaison', 'le navigateur de Lili lit son jeton Meta');
 reset role;
-insert into public.meta_application (app_id, app_secret, config_id) values ('123', 'secret-appli', '456');
+insert into public.meta_application (app_id, app_secret, config_id) values ('123', 'secret-appli', '456')
+  on conflict (id) do update set app_id = excluded.app_id, app_secret = excluded.app_secret, config_id = excluded.config_id;  -- la vraie appli existe peut-être déjà (transaction annulée)
 set local role authenticated;
 select essais.verifier((select app_id from public.meta_application) = '123', 'Lili voit l''App ID de son application Meta');
 select essais.doit_echouer('select app_secret from public.meta_application', 'le navigateur de Lili lit la clé secrète Meta');
