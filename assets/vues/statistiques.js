@@ -129,7 +129,8 @@
   }
   function carteMedia(m, cle) {
     var v = m.valeurs || {}, eng = engagementDe(m);
-    return el("a", { class: "stat-media", href: m.lien || "#", target: "_blank", rel: "noopener" }, [
+    return el("a", { class: "stat-media", href: m.lien || "#", target: "_blank", rel: "noopener", title: "Voir le détail",
+      onclick: function (ev) { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); ouvrirMedia(m); } }, [
       el("span", { class: "stat-media-image" }, [apercu(m), el("em", { text: (m.reseau === "facebook" ? "Facebook · " : "") + (GENRES[m.genre] || m.genre) })]),
       el("span", { class: "stat-media-date", text: m.publie_le ? St.fmt(m.publie_le, { day: "numeric", month: "short" }) : "" }),
       el("span", { class: "stat-media-chiffres" }, [
@@ -138,6 +139,65 @@
           v.saved != null ? nombre(v.saved) + " enreg." : null, v.shares != null ? nombre(v.shares) + " partages" : null].filter(Boolean).join(" · ") })])
     ]);
   }
+  // ---------- Fiche d'une publication (clic sur une carte) ----------
+  // Tout ce que Meta donne sur la publication, comparé à la moyenne du même compte (90 jours, même famille :
+  // stories entre elles, publications entre elles), son rang sur la période et la part de ses abonnés touchés.
+  var METRIQUES = [["reach", "Portée", "comptes touchés"], ["views", "Vues", "affichages, revues comprises"], ["total_interactions", "Interactions", "j'aime, commentaires, enregistrements, partages"],
+    ["engagement", "Engagement", "interactions / portée"], ["likes", "J'aime"], ["comments", "Commentaires"], ["saved", "Enregistrements"], ["shares", "Partages"],
+    ["profile_visits", "Visites du profil", "depuis cette publication"], ["follows", "Nouveaux abonnés", "venus de cette publication"],
+    ["ig_reels_avg_watch_time", "Visionnage moyen", "par vue"], ["replies", "Réponses", "messages reçus"]];
+  function valeurDe(m, k) { if (k === "engagement") return engagementDe(m); var v = (m.valeurs || {})[k]; return v == null || isNaN(v) ? null : +v; }
+  function formatDe(k, v) { return k === "engagement" ? pourcent(v) : k === "ig_reels_avg_watch_time" ? (v == null ? "—" : (Math.round(v / 100) / 10).toString().replace(".", ",") + " s") : nombre(v); }
+  function abonnesAu(compteId, jour) {
+    var l = T.jours.filter(function (j) { return j.compte_id === compteId && j.jour <= jour && (j.valeurs || {}).abonnes != null; });
+    return l.length ? +l[l.length - 1].valeurs.abonnes : null;
+  }
+  function ouvrirMedia(m) {
+    var story = m.genre === "story", e = St.espace(m.espace_id), compte = S.metaComptes.filter(function (c) { return c.id === m.compte_id; })[0] || {};
+    var debut = moins(jourIso(new Date()), 90), jourPub = m.publie_le ? St.iso(new Date(m.publie_le)) : null;
+    var pairs = T.medias.filter(function (x) { return x.compte_id === m.compte_id && (x.genre === "story") === story && x.publie_le && St.iso(new Date(x.publie_le)) >= debut; });
+    var moyenne = function (k) { var l = pairs.map(function (x) { return valeurDe(x, k); }).filter(function (v) { return v != null; }); return l.length > 1 ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : null; };
+    var compare = function (v, moy) {
+      if (v == null || moy == null || !moy) return null;
+      var d = (v - moy) / moy * 100, txt = Math.abs(d) < 5 ? "dans la moyenne" : (d > 0 ? "+" : "−") + Math.round(Math.abs(d)) + " % par rapport à la moyenne";
+      return el("em", { class: "fiche-ecart " + (Math.abs(d) < 5 ? "" : d > 0 ? "hausse" : "baisse"), text: txt });
+    };
+    var tuiles = METRIQUES.filter(function (k) { return valeurDe(m, k[0]) != null; }).map(function (k) {
+      var v = valeurDe(m, k[0]);
+      return el("div", { class: "fiche-tuile" }, [el("span", { text: k[1] }), el("b", { text: formatDe(k[0], v) }), compare(v, moyenne(k[0])), k[2] ? el("small", { text: k[2] }) : null]);
+    });
+    // Rang parmi les publications du compte sur 90 jours, par interactions
+    var faits = [];
+    if (!story && pairs.length > 2) {
+      var tries = pairs.slice().sort(function (a, b) { return (valeurDe(b, "total_interactions") || 0) - (valeurDe(a, "total_interactions") || 0); });
+      var rang = tries.indexOf(m) + 1;
+      if (rang) faits.push(rang === 1 ? "La publication la plus forte du compte sur les 90 derniers jours." : rang + "e publication sur " + tries.length + " ces 90 derniers jours, par interactions.");
+    }
+    var ab = jourPub ? abonnesAu(m.compte_id, jourPub) : null, portee = valeurDe(m, "reach");
+    if (ab && portee != null) faits.push("Portée égale à " + pourcent(portee / ab * 100) + " des " + nombre(ab) + " abonnés du jour de publication" + (portee > ab ? " : elle a touché au-delà de la communauté." : "."));
+    var v = m.valeurs || {}, nv = v.navigation || {};
+    var repartition = [["J'aime", v.likes], ["Commentaires", v.comments], ["Enregistrements", v.saved], ["Partages", v.shares]].filter(function (x) { return x[1] != null && x[1] > 0; });
+    var navigation = [["Passées à la suivante", nv.tap_forward], ["Revenues en arrière", nv.tap_back], ["Sorties", nv.tap_exit], ["Glissées au compte suivant", nv.swipe_forward]].filter(function (x) { return x[1] != null; });
+    var couleur = (e && St.foncee(e.couleur)) || "#1E1A17";
+    var pub = m.lien ? (S.publications || []).filter(function (p) { return p.lien_en_ligne && p.lien_en_ligne === m.lien; })[0] : null;
+    var reseau = m.reseau === "facebook" ? "Facebook" : "Instagram";
+    St.fenetre({ classe: "large fiche-media", titre: (GENRES[m.genre] || "Publication") + " du " + (m.publie_le ? St.fmt(m.publie_le, { day: "numeric", month: "long", year: "numeric" }) : "—"),
+      sous: [e ? e.nom : null, reseau + (compte.identifiant ? " · @" + compte.identifiant : compte.nom ? " · " + compte.nom : ""), m.publie_le ? St.fmt(m.publie_le, { weekday: "long" }) + " à " + St.hm(m.publie_le).replace(":", " h ") : null].filter(Boolean).join(" · "),
+      corps: [el("div", { class: "fiche-media-grille", style: { "--c": couleur } }, [
+        el("div", { class: "fiche-media-image" + (story ? " story" : "") }, [apercu(m)]),
+        el("div", { class: "fiche-media-infos" }, [
+          el("div", { class: "fiche-tuiles" }, tuiles.length ? tuiles : [el("p", { class: "aside", text: "Meta n'a pas encore donné de chiffres pour cette publication." })]),
+          faits.length ? el("ul", { class: "fiche-faits" }, faits.map(function (f) { return el("li", { text: f }); })) : null,
+          repartition.length ? el("div", {}, [el("h3", { text: "Répartition des interactions" }), barres(repartition, couleur)]) : null,
+          navigation.length ? el("div", {}, [el("h3", { text: "Comment la story a été regardée" }), barres(navigation, couleur)]) : null,
+          m.legende ? el("div", {}, [el("h3", { text: "Légende" }), el("p", { class: "fiche-legende", text: m.legende || "" })]) : null,
+          el("p", { class: "aside", text: "Moyennes calculées sur " + pairs.length + " " + (story ? "stories" : "publications") + " du même compte (90 derniers jours). Chiffres relevés chez Meta" + (m.maj_le ? " le " + St.fmt(m.maj_le, { day: "numeric", month: "short" }) + " à " + St.hm(m.maj_le) : "") + "." })])])],
+      actions: [pub ? { texte: "Ouvrir dans le studio", action: function (f) { f(); location.hash = "#p/" + pub.id; } } : null,
+        m.lien && m.lien !== "#" ? { texte: "Voir sur " + reseau, action: function () { window.open(m.lien, "_blank", "noopener"); } } : null,
+        { texte: "Fermer", principal: true, action: function (f) { f(); } }].filter(Boolean) });
+  }
+  St.ouvrirStatMedia = ouvrirMedia;
+
   function enTete(titre, phrase) { return el("header", { class: "stat-entete" }, [el("h2", { text: titre }), phrase ? el("p", { class: "aside", text: phrase }) : null]); }
   function puces(liste, actif, lien) {
     return el("div", { class: "puces-filtre stat-puces" }, liste.map(function (p) { return el("a", { class: "puce" + (String(p[0]) === String(actif) ? " active" : ""), href: lien(p[0]), text: p[1] }); }));
@@ -217,6 +277,7 @@
       el("span", { class: "espace" }),
       el("small", { class: "aside" }, dernierReleve(ids)),
       el("button", { type: "button", class: "btn-texte mx-actualiser", onclick: actualiser(e.id) }, [St.icone("rafraichir"), "Actualiser"]),
+      el("button", { type: "button", class: "btn-texte", title: "Rapport aux couleurs de la cliente, sur la période choisie", onclick: function () { if (St.rapportStatsPdf) St.rapportStatsPdf(e, n, res); } }, [St.icone("imprimer"), "Rapport PDF"]),
       el("button", { type: "button", class: "btn-texte", title: "Prépare le rapport du mois dernier dans Rapports (interne tant que vous ne le partagez pas)", onclick: function (ev) { rapportDuMois(e, ev.currentTarget); } }, [St.icone("rapports"), "Rapport du mois"])]));
 
     // Chiffres clés
@@ -256,7 +317,7 @@
         : el("p", { class: "aside", text: "Rien sur la période." })]),
       el("section", { class: "bloc" }, [enTete("Stories", "14 derniers jours (Instagram ne les garde que 24 h : le studio les relève toutes les heures)"), stories.length ? el("ul", { class: "stat-stories" }, stories.slice(0, 12).map(function (s) {
         var v = s.valeurs || {}, nv = v.navigation || {};
-        return el("li", {}, [el("a", { class: "stat-story-image", href: s.lien || "#", target: "_blank", rel: "noopener" }, [apercu(s)]), el("div", {}, [el("b", { text: St.fmt(s.publie_le, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(s.publie_le) }),
+        return el("li", {}, [el("a", { class: "stat-story-image", href: s.lien || "#", target: "_blank", rel: "noopener", title: "Voir le détail", onclick: function (ev) { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); ouvrirMedia(s); } }, [apercu(s)]), el("div", {}, [el("b", { text: St.fmt(s.publie_le, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(s.publie_le) }),
           el("small", { text: [nombre(v.views != null ? v.views : v.reach) + " vues", v.replies != null ? nombre(v.replies) + " réponses" : null, nv.tap_exit != null ? nombre(nv.tap_exit) + " sorties" : null, nv.tap_forward != null ? nombre(nv.tap_forward) + " passages" : null].filter(Boolean).join(" · ") })])]);
       })) : el("p", { class: "aside", text: "Aucune story relevée ces 14 derniers jours." })])]));
 
@@ -351,6 +412,25 @@
       return St.charger(["rapports"]).then(function () { St.signaler(r.rapports ? "Rapport du mois prêt : relisez-le, puis partagez-le" : "Pas assez de chiffres relevés le mois dernier"); if (r.rapports) location.hash = "#" + e.slug + "/rapports"; });
     }).catch(function (er) { St.signaler(er.message, true); }).then(function () { b.disabled = false; });
   }
+
+  // Grille des heures d'activité (heure de Paris) : lignes lun. -> dim., 24 heures ; pour le rapport en PDF
+  function grilleMoments(au) {
+    var grille = {}, max = 0, JOURS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."], lignes = [], meilleurs = [];
+    au.forEach(function (a) { Object.keys(a.semaine || {}).forEach(function (j) { Object.keys(a.semaine[j]).forEach(function (h) { var k = j + "-" + h; grille[k] = (grille[k] || 0) + (+a.semaine[j][h] || 0); max = Math.max(max, grille[k]); }); }); });
+    if (!max) return null;
+    var d = new Date(), pp = +new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(d), ff = +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(d), dec = (ff - pp + 24) % 24;
+    [1, 2, 3, 4, 5, 6, 0].forEach(function (j, ligne) {
+      var v24 = [];
+      for (var h = 0; h < 24; h++) { var hp = (h - dec + 24) % 24, jp = hp > h ? (j + 6) % 7 : j, v = grille[jp + "-" + hp] || 0; v24.push(v); meilleurs.push([v, JOURS[ligne], h]); }
+      lignes.push({ jour: JOURS[ligne], valeurs: v24 });
+    });
+    meilleurs.sort(function (a, b) { return b[0] - a[0]; });
+    return { lignes: lignes, max: max, meilleurs: meilleurs.slice(0, 3) };
+  }
+
+  // Outils partagés avec le rapport en PDF (stats-pdf.js)
+  St.stats = { T: T, charger: charger, bilan: bilan, serie: serie, comptesDe: comptesDe, nombre: nombre, pourcent: pourcent, engagementDe: engagementDe, GENRES: GENRES,
+    PERIODES: PERIODES, joursPeriode: joursPeriode, somme: somme, dernier: dernier, moins: moins, jourIso: jourIso, valeurDe: valeurDe, grilleMoments: grilleMoments };
 
   // Résumé dans le sommaire de la page d'une cliente
   if (St.resumes) St.resumes.statistiques = function (e) { var c = comptesDe(e.id); return c.length ? c.length + " compte" + (c.length > 1 ? "s" : "") + " relié" + (c.length > 1 ? "s" : "") : "Relier Instagram"; };

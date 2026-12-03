@@ -96,7 +96,7 @@ async function mediaInstagram(db: any, c: any, m: any) {
   const v = await totaux(`/${m.id}/insights`, genre === "reel" ? IG_REEL : IG_POST, {}, c.jeton_page);
   v.likes ??= m.like_count; v.comments ??= m.comments_count;
   await db.from("stats_medias").upsert({ media_id: m.id, compte_id: c.id, espace_id: c.espace_id, reseau: "instagram", genre, publie_le: m.timestamp, lien: m.permalink,
-    apercu: m.thumbnail_url || m.media_url || null, legende: String(m.caption ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
+    apercu: m.thumbnail_url || m.media_url || null, legende: String(m.caption ?? "").slice(0, 2200), valeurs: v, maj_le: new Date().toISOString() });
 }
 const CHAMPS_IG = "id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,media_url,like_count,comments_count";
 
@@ -205,7 +205,7 @@ async function postFacebook(db: any, c: any, p: any) {
   if (p.comments) v.comments = p.comments.summary?.total_count ?? 0;
   v.total_interactions = v.likes + (v.comments ?? 0) + v.shares;
   await db.from("stats_medias").upsert({ media_id: p.id, compte_id: c.id, espace_id: c.espace_id, reseau: "facebook", genre: "post", publie_le: p.created_time, lien: p.permalink_url,
-    apercu: p.full_picture ?? null, legende: String(p.message ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
+    apercu: p.full_picture ?? null, legende: String(p.message ?? "").slice(0, 2200), valeurs: v, maj_le: new Date().toISOString() });
 }
 
 // ---------- Rattrapage de l'historique ----------

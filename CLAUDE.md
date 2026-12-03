@@ -211,6 +211,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   20 jours de plus (jusqu'à 2 ans, arrêt après 21 jours de suite sans chiffre) et une page d'anciennes publications ;
   abonnés d'un jour passé recalculés à rebours (`abonnes_estime`). Colonnes `meta_comptes.rattrapage_*` (Lili lit
   le jour atteint et `rattrapage_fini`). Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
+  -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
+  entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
+  (gardée jusqu'à 2 200 signes), « Ouvrir dans le studio » si `publications.lien_en_ligne` correspond.
+  **Rapport PDF** (même jour) : `assets/vues/stats-pdf.js`, bouton « Rapport PDF » de la rubrique d'une cliente :
+  période, réseau, mot de Lili ; page A4 en HTML aux couleurs (`St.foncee`) et au logo de la cliente (couverture,
+  l'essentiel et phrases de bilan, évolution, meilleures publications, formats, public, meilleurs moments), imprimée
+  dans un cadre caché (« Enregistrer au format PDF », nom de fichier = titre). `St.rapportStatsHtml(e, n, res, mot)`
+  pour vérifier ; outils partagés `St.stats` (statistiques.js). Rien n'est envoyé à la cliente.
 - **Agents** (04/12/2026, plan des besoins de Lili, étapes 3 et 4 ; migration `20261204100000_agents.sql`, testée) :
   fonction `legendes` (pg_cron « legendes » 2 h UTC ; Claude Opus 5.5) : pour chaque « étiquette » (publication,
   story, événement Facebook (format `evenement`), photo de couverture) des 10 prochains jours en idée ou en création
