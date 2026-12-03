@@ -197,6 +197,9 @@ d'utiliser.
 semaines) et ce qui est déjà prévu, puis propose les publications qui manquent pour les 3 semaines à venir, avec date,
 heure, réseaux, légende et photos de sa médiathèque. Elles arrivent en idées internes (la cliente ne les voit pas),
 dans Agents › « Proposées pour le calendrier » : **Garder** les passe en création, **Écarter** les met à la corbeille.
+**Préparer avec l'agent** : sur une étiquette qui n'a qu'un titre, ce bouton de la fiche prépare tout d'un coup :
+la légende, le contenu (texte de chaque visuel d'un carrousel, déroulé d'un reel, texte et sticker d'une story) et
+les photos choisies dans la médiathèque. Tu retouches ce que tu veux, puis **Utiliser** remplit l'étiquette.
 Rien ne part chez la cliente ni sur les réseaux sans toi. Chaque agent a son interrupteur et un bouton « Lancer
 maintenant ».
 

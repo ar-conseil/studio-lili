@@ -1482,6 +1482,7 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 .prop-tete b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prop-tete small { color: var(--encre-3); font-size: 12.5px; }
 .prop-carte textarea { width: 100%; font: 14.5px/1.5 var(--sans); padding: 10px 12px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier); color: var(--encre); resize: vertical; }
+.prop-partie { display: grid; gap: 6px; } .prop-partie h4 { margin: 0; font: 600 12px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--encre-3); }
 .prop-idee { margin: 0; font: italic 15px/1.4 var(--titres); color: var(--encre-2); }
 .prop-idee b { font: 600 12px var(--sans); font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--encre-3); }
 .prop-visuels { display: grid; gap: 6px; }

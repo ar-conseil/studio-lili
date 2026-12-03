@@ -31,8 +31,12 @@
   function utile(x) {
     var p = St.publication(x.publication_id);
     if (x.statut !== "proposee" || !p || p.corbeille_le) return false;
-    return (x.texte && !String(p.legende || "").trim()) || ((x.media_ids || []).some(St.media) && !St.mediasDe(p.id).length);
+    return (x.texte && !String(p.legende || "").trim()) || ((x.media_ids || []).some(St.media) && !St.mediasDe(p.id).length) || (x.script && !String(p.script || "").trim());
   }
+  // Formats qui ont un contenu à créer (texte des visuels, déroulé, texte de la story), comme dans la fonction « legendes »
+  var AVEC_CONTENU = ["carrousel", "reel", "video", "story", "post"];
+  function libelleContenu(format) { return { carrousel: "Texte des visuels", reel: "Déroulé du reel", video: "Déroulé de la vidéo", story: "Texte et sticker de la story" }[format] || "Texte sur le visuel"; }
+  St.libelleContenu = libelleContenu;
   St.propositionUtile = utile;
   function aRelire() {
     return (S.propositions || []).filter(utile)
@@ -66,16 +70,19 @@
   function propositionDe(pid) { return (S.propositions || []).filter(function (x) { return x.publication_id === pid && x.statut === "proposee"; })[0] || null; }
 
   // ---------- Gestes sur une proposition ----------
-  function utiliser(x, texte, visuels, apres) {
+  function utiliser(x, texte, visuels, apres, contenu) {
     var p = St.publication(x.publication_id); if (!p) return;
     var t = x.texte ? String(texte != null ? texte : x.texte).trim() : "";
+    var c = x.script ? String(contenu != null ? contenu : x.script).trim() : "";
     if (t && String(p.legende || "").trim() && !confirm("Cette étiquette a déjà une légende. La remplacer par celle de l'agent ?")) return;
+    if (c && String(p.script || "").trim() && !confirm("Cette étiquette a déjà un contenu. Le remplacer par celui de l'agent ?")) return;
     if (visuels.length && St.mediasDe(p.id).length && !confirm("Cette étiquette a déjà des visuels. Les remplacer par ceux de l'agent ?")) return;
     var champs = {}; if (t) { champs.legende = t; if (!(p.hashtags || []).length && (x.hashtags || []).length) champs.hashtags = x.hashtags.slice(); }
-    return (t ? St.maj("publications", p.id, champs) : Promise.resolve())
+    if (c) champs.script = c;
+    return (Object.keys(champs).length ? St.maj("publications", p.id, champs) : Promise.resolve())
       .then(function () { return visuels.length && St.lierMedias ? St.lierMedias(p, visuels) : null; })
       .then(function () { return St.maj("propositions_legende", x.id, { statut: "retenue", traitee_le: new Date().toISOString() }); })
-      .then(function () { St.signaler((t && visuels.length ? "Légende et visuels repris" : t ? "Légende reprise" : "Visuels ajoutés") + " : relisez l'étiquette"); (apres || function () { St.dessiner(false); })(); });
+      .then(function () { var quoi = [t ? "légende" : null, c ? "contenu" : null, visuels.length ? "visuels" : null].filter(Boolean); St.signaler((quoi.length ? quoi.join(", ").replace(/^./, function (l) { return l.toUpperCase(); }) + " repris" : "Rien à reprendre") + " : relisez l'étiquette"); (apres || function () { St.dessiner(false); })(); });
   }
   function ecarter(x, apres) {
     return St.maj("propositions_legende", x.id, { statut: "ecartee", traitee_le: new Date().toISOString() }).then(function () { St.signaler("Proposition écartée"); (apres || function () { St.dessiner(false); })(); });
@@ -88,6 +95,7 @@
       if (ancienne) ancienne.statut = "ecartee";
       var vis = St.mediasDe(pid).length ? [] : imagesDemo(p, Date.now());
       S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
+        script: AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? contenuDemo(p) : null,
         media_ids: vis, media_raison: vis.length ? "Lumière douce et sujet au centre : elle colle au titre de l'étiquette." : null, statut: "proposee", cree_le: new Date().toISOString() });
       return new Promise(function (r) { setTimeout(r, 500); }).then(function () { fin(); St.signaler("Nouvelle proposition (démonstration)"); (apres || function () { St.dessiner(false); })(); });
     }
@@ -112,17 +120,21 @@
         return b;
       })),
       x.media_raison ? el("p", { class: "prop-raison", text: x.media_raison }) : null]) : null;
-    var libelle = zone && visuels ? "Utiliser" : zone ? "Utiliser cette légende" : "Utiliser ces visuels";
+    var zoneContenu = x.script && !String(p.script || "").trim() ? el("textarea", { rows: Math.min(12, Math.max(4, x.script.split("\n").length + 1)), "aria-label": libelleContenu(p.format) }) : null;
+    if (zoneContenu) zoneContenu.value = x.script;
+    var nbParts = [zone, zoneContenu, visuels].filter(Boolean).length;
+    var libelle = nbParts > 1 ? "Utiliser" : zone ? "Utiliser cette légende" : zoneContenu ? "Utiliser ce contenu" : "Utiliser ces visuels";
     var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres); } }, [St.icone("rafraichir"), "Refaire"]);
     return el("article", { class: "prop-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
       o.fiche ? null : el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
         el("small", { text: [e.nom, St.FORMATS[p.format] || p.format, (p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", "), p.date_prevue ? St.quand(p.date_prevue) + " à " + St.hm(p.date_prevue) : null].filter(Boolean).join(" · ") })])]),
       x.idee ? el("p", { class: "prop-idee" }, [el("b", { text: "Idée : " }), x.idee]) : null,
       visuels,
-      zone,
+      zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: libelleContenu(p.format) }), zoneContenu]) : null,
+      zone ? (zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: "Légende" }), zone]) : zone) : null,
       zone && (x.hashtags || []).length ? el("p", { class: "prop-tags", text: x.hashtags.map(function (h) { return "#" + h; }).join(" ") }) : null,
       el("footer", { class: "prop-actions" }, [
-        el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres); } }, [St.icone("valider"), libelle]),
+        el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null); } }, [St.icone("valider"), libelle]),
         refaireBtn,
         el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () { ecarter(x, o.apres); } }),
         el("small", { class: "aside", text: "Proposée " + St.ilya(x.cree_le) })])]);
@@ -132,12 +144,12 @@
   St.blocProposition = function (p, apres) {
     if (!St.estLili || !St.estLili()) return null;
     var x = propositionDe(p.id);
-    if (x && utile(x)) return el("section", { class: "groupe prop-fiche" }, [el("h3", {}, [St.icone("plume"), x.texte ? " Légende préparée par votre agent" : " Visuels proposés par votre agent"]), carte(x, { fiche: true, apres: apres })]);
-    var sansLegende = !String(p.legende || "").trim(), sansVisuel = !St.mediasDe(p.id).length;
-    if ((!sansLegende && !sansVisuel) || ["idee", "en-creation"].indexOf(p.statut) < 0) return null;
-    return el("div", { class: "prop-demander" }, [el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) { refaire(p.id, ev.currentTarget, apres); } }, [St.icone("plume"),
-      sansLegende && sansVisuel ? "Proposer une légende et un visuel" : sansLegende ? "Proposer une légende" : "Proposer un visuel"]),
-      el("small", { class: "aside", text: (sansLegende ? "L'agent l'écrit dans le ton de la cliente" : "L'agent choisit dans la médiathèque de la cliente") + " ; rien n'est envoyé." })]);
+    if (x && utile(x)) return el("section", { class: "groupe prop-fiche" }, [el("h3", {}, [St.icone("plume"), " Préparée par votre agent"]), carte(x, { fiche: true, apres: apres })]);
+    var manque = [!String(p.legende || "").trim() ? "la légende" : null, AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? "le " + libelleContenu(p.format).replace(/^./, function (l) { return l.toLowerCase(); }) : null,
+      !St.mediasDe(p.id).length ? "les photos de la médiathèque" : null].filter(Boolean);
+    if (!manque.length || ["idee", "en-creation"].indexOf(p.statut) < 0) return null;
+    return el("div", { class: "prop-demander" }, [el("button", { type: "button", class: "btn-plein petit", onclick: function (ev) { refaire(p.id, ev.currentTarget, apres); } }, [St.icone("etincelle"), "Préparer avec l'agent"]),
+      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Vous relisez avant ; rien n'est envoyé." })]);
   };
 
   // Bloc d'Aujourd'hui
@@ -204,6 +216,13 @@
     var n = p.format === "carrousel" ? Math.min(3, ims.length) : 1, d = Math.abs(Math.floor(graine / 1000)) % ims.length;
     return Array.from({ length: n }, function (_, i) { return ims[(d + i) % ims.length].id; });
   }
+  function contenuDemo(p) {
+    var t = p.titre || "Notre nouveauté";
+    if (p.format === "carrousel") return "Visuel 1 : " + t + " (accroche en grand)\nVisuel 2 : ce que c'est, en une phrase\nVisuel 3 : le détail qui donne envie\nVisuel 4 : [à compléter : prix ou date]\nVisuel 5 : « Enregistrez ce post et venez nous voir »";
+    if (p.format === "reel" || p.format === "video") return "0-2 s : plan serré, texte à l'écran « " + t + " »\n2-6 s : les mains au travail, plan large\n6-10 s : le résultat, lumière douce\nFin : logo et « On vous attend »\nSon : musique douce tendance";
+    if (p.format === "story") return "Texte : « " + t + " »\nSticker : sondage « Vous aimez ? Oui / Carrément »";
+    return "Texte sur le visuel : « " + t + " »";
+  }
   function legendeDemo(p, graine) {
     var e = St.espace(p.espace_id) || {}, v = [
       "Nouvelle semaine, nouvelles envies chez " + e.nom + ". " + (p.titre || "") + " : on vous attend en boutique dès samedi.\n\nVous venez nous voir ? Dites-le en commentaire.",
@@ -218,7 +237,7 @@
     cand.slice(0, 4).forEach(function (p, i) {
       if (String(p.legende || "").trim()) p.legende = "";
       var vis = St.mediasDe(p.id).length ? [] : imagesDemo(p, i * 1000 + 2000);
-      S.propositions.push({ id: "prop-demo-" + i, publication_id: p.id, espace_id: p.espace_id, texte: legendeDemo(p, i * 1000), hashtags: i % 2 ? [] : ["fleuriste", "lille", "faitmain"].slice(0, 2 + (i % 2)),
+      S.propositions.push({ id: "prop-demo-" + i, publication_id: p.id, espace_id: p.espace_id, texte: legendeDemo(p, i * 1000), script: AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? contenuDemo(p) : null, hashtags: i % 2 ? [] : ["fleuriste", "lille", "faitmain"].slice(0, 2 + (i % 2)),
         idee: i === 1 ? "Montrer l'avant / après en deux visuels" : null, media_ids: vis, media_raison: vis.length ? "Pas encore utilisée, et le sujet correspond au titre de l'étiquette." : null, statut: "proposee", cree_le: nuit.toISOString() });
     });
     // Deux publications proposées par l'agent du calendrier (démonstration)
