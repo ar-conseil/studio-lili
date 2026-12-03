@@ -74,7 +74,26 @@
           "sizes": "192x192"
         }
       ]
+    },
+    {
+      "name": "Actualités",
+      "url": "./#actualites",
+      "icons": [
+        {
+          "src": "assets/marque/icone-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ],
-  "prefer_related_applications": false
+  "prefer_related_applications": false,
+  "share_target": {
+    "action": "partage.html",
+    "method": "GET",
+    "params": {
+      "title": "titre",
+      "text": "texte",
+      "url": "lien"
+    }
+  }
 }

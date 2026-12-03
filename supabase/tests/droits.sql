@@ -425,6 +425,8 @@ select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
 select essais.verifier((select count(*) from public.journal where action = 'compta.rappel' and details ->> 'cle' like '%-2030-%') = 2, 'Lili lit ses rappels');
 select essais.verifier(exists (select 1 from public.veille where espace_id is null), 'Lili lit ses actualités générales');
+insert into public.veille (espace_id, lien, titre, resume) values (null, 'https://exemple.invalid/article', 'Titre lu sur la page', 'Résumé lu sur la page');
+select essais.verifier((select titre from public.veille where lien = 'https://exemple.invalid/article') = 'Titre lu sur la page', 'Lili garde un lien avec son titre et son résumé');
 reset role;
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
 set local role authenticated;
@@ -434,7 +436,7 @@ select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
 set local role authenticated;
 select essais.verifier((select count(*) from public.journal where action = 'compta.rappel') = 0, 'un client ne lit pas les rappels de Lili');
 select essais.doit_echouer($q$select public.rappels_compta('2030-12-24')$q$, 'un client lance les rappels');
-select essais.verifier(not exists (select 1 from public.veille where espace_id is null), 'un client ne lit pas les actualités générales de Lili');
+select essais.verifier(not exists (select 1 from public.veille where espace_id is null) and not exists (select 1 from public.veille where titre = 'Titre lu sur la page'), 'un client ne lit pas les actualités générales de Lili (ni leur titre)');
 select essais.doit_echouer($q$insert into public.veille (espace_id, lien) values (null, 'https://x.invalid')$q$, 'un client ajoute une actualité générale');
 reset role;
 
