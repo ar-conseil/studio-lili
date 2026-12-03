@@ -822,26 +822,91 @@
     var api = { fermer: fermer };
     redaction = api;
   }
-  // Champ d'adresses avec propositions : clients (membres des espaces) et correspondants récents
-  function champAdresses(valeur, libelle) {
-    var input = el("input", { type: "text", value: valeur || "", "aria-label": libelle, autocomplete: "off", spellcheck: "false" });
-    var menu = el("ul", { class: "mx-propositions", hidden: true, role: "listbox" });
-    var contacts = function () {
-      var vus = {}, l = [];
-      S.personnes.forEach(function (p) { if (p.email && p.role !== "proprietaire" && !vus[p.email.toLowerCase()]) { vus[p.email.toLowerCase()] = 1; var m = S.membres.filter(function (x) { return x.personne_id === p.id; })[0]; l.push({ nom: p.nom, email: p.email, e: m && St.espace(m.espace_id) }); } });
-      M.fils.forEach(function (f) { f.de.forEach(function (d) { var ad = adresse(d); if (ad && !moi(d) && !vus[ad]) { vus[ad] = 1; l.push({ nom: nom(d), email: ad }); } }); });
-      return l;
+  // Carnet d'adresses, comme Gmail : clientes du studio, personnes à qui Lili a écrit (dossier Envoyés),
+  // correspondants de la boîte. Gardé en mémoire le temps de la visite, jamais enregistré ailleurs.
+  var RE_ADRESSES = /(?:"([^"]*)"|([^<>,;"]*?))\s*<([^<>\s]+@[^<>\s]+)>|([^\s<>,;"]+@[^\s<>,;"]+)/g;
+  function noterContacts(chaine, poids, date) {
+    if (!chaine) return;
+    var c = M.carnet || (M.carnet = {}), t = date ? +new Date(date) || 0 : 0, r;
+    RE_ADRESSES.lastIndex = 0;
+    while ((r = RE_ADRESSES.exec(String(chaine)))) {
+      var email = (r[3] || r[4] || "").trim().toLowerCase(), n = (r[1] || r[2] || "").trim();
+      if (!email || moi(email) || /no-?reply|ne-pas-repondre|nepasrepondre|mailer-daemon|notifications?@/.test(email)) continue;
+      var x = c[email] || (c[email] = { email: email, nom: "", score: 0, dernier: 0 });
+      if (n && n.indexOf("@") < 0 && (!x.nom || poids >= 3)) x.nom = n;
+      x.score += poids; if (t > x.dernier) x.dernier = t;
+    }
+  }
+  function chargerCarnet() {
+    if (M.carnetCharge) return M.carnetCharge;
+    if (St.X.demo) {
+      if (!M.demo) M.demo = demoFils();
+      M.demo.forEach(function (f) { (f.messages || []).forEach(function (m) { var envoye = moi(m.de); noterContacts(m.de, 1, m.date); noterContacts(m.a, envoye ? 3 : 1, m.date); noterContacts(m.cc, envoye ? 2 : 1, m.date); }); });
+      return (M.carnetCharge = Promise.resolve());
+    }
+    // Trois pages du dossier Envoyés (120 conversations) : les destinataires comptent triple.
+    var page = function (suite, n) {
+      return appel({ action: "fils", dossier: "SENT", q: "", suite: suite || "" }).then(function (r) {
+        (r.fils || []).forEach(function (f) { noterContacts(f.a, 3, f.date); (f.de || []).forEach(function (d) { noterContacts(d, 1, f.date); }); });
+        if (r.suite && n < 3) return page(r.suite, n + 1);
+      });
     };
-    var choisir = function (c) { var parts = input.value.split(","); parts[parts.length - 1] = " " + c.email; input.value = parts.join(",").replace(/^\s+/, "") + ", "; menu.hidden = true; input.focus(); };
-    input.addEventListener("input", function () {
-      var t = input.value.split(",").pop().trim().toLowerCase(); menu.textContent = "";
-      if (t.length < 2) { menu.hidden = true; return; }
-      var r = contacts().filter(function (c) { return (c.nom + " " + c.email).toLowerCase().indexOf(t) >= 0; }).slice(0, 6);
-      r.forEach(function (c) { menu.appendChild(el("li", { role: "option", onmousedown: function (ev) { ev.preventDefault(); choisir(c); } }, [el("b", { text: c.nom || c.email }), el("small", { text: c.email + (c.e ? " · " + c.e.nom : "") })])); });
-      menu.hidden = !r.length;
+    M.carnetCharge = page("", 1).catch(function () { M.carnetCharge = null; });
+    return M.carnetCharge;
+  }
+  function contactsConnus() {
+    var vus = {}, l = [];
+    var ajouter = function (x, bonus) { var k = x.email.toLowerCase(); if (vus[k]) { vus[k].score += bonus; if (x.e && !vus[k].e) vus[k].e = x.e; if (x.nom && !vus[k].nom) vus[k].nom = x.nom; return; } vus[k] = { email: k, nom: x.nom || "", score: (x.score || 0) + bonus, dernier: x.dernier || 0, e: x.e || null }; l.push(vus[k]); };
+    S.personnes.forEach(function (p) { if (p.email && p.role !== "proprietaire") { var m = S.membres.filter(function (x) { return x.personne_id === p.id; })[0]; ajouter({ email: p.email, nom: p.nom, e: m && St.espace(m.espace_id) }, 6); } });
+    Object.keys(M.carnet || {}).forEach(function (k) { ajouter(M.carnet[k], 0); });
+    M.fils.forEach(function (f) { (f.de || []).forEach(function (d) { var ad = adresse(d); if (ad && !moi(d)) ajouter({ email: ad, nom: nom(d), dernier: +new Date(f.date) || 0 }, 1); }); });
+    l.forEach(function (c) { if (!c.e) c.e = clientDe(c.email); });
+    return l;
+  }
+  function sansAccents(t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  // Champ d'adresses avec propositions dès la première lettre (flèches, Entrée ou Tab pour choisir)
+  function champAdresses(valeur, libelle) {
+    var input = el("input", { type: "text", value: valeur || "", "aria-label": libelle, autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false" });
+    var menu = el("ul", { class: "mx-propositions", hidden: true, role: "listbox" });
+    var resultats = [], actif = 0;
+    chargerCarnet();
+    var fermerMenu = function () { menu.hidden = true; input.setAttribute("aria-expanded", "false"); };
+    var choisir = function (c) {
+      var parts = input.value.split(/[,;]/); parts.pop();
+      var deja = parts.map(function (x) { return adresse(x); });
+      if (deja.indexOf(c.email) < 0) parts.push(c.email);
+      input.value = parts.map(function (x) { return x.trim(); }).filter(Boolean).join(", ") + ", ";
+      fermerMenu(); input.focus();
+    };
+    var marquer = function () { Array.prototype.forEach.call(menu.children, function (li, i) { li.classList.toggle("actif", i === actif); li.setAttribute("aria-selected", i === actif ? "true" : "false"); }); };
+    var proposer = function () {
+      var t = sansAccents(input.value.split(/[,;]/).pop().trim()); menu.textContent = ""; resultats = []; actif = 0;
+      if (!t) { fermerMenu(); return; }
+      var deja = input.value.split(/[,;]/).slice(0, -1).map(function (x) { return adresse(x); });
+      resultats = contactsConnus().map(function (c) {
+        var n = sansAccents(c.nom), e = c.email, debut = 0;
+        if (e.indexOf(t) === 0 || n.indexOf(t) === 0) debut = 3;
+        else if ((" " + n).indexOf(" " + t) >= 0 || /[._\-@]/.test(e) && e.split(/[._\-@]/).some(function (m) { return m.indexOf(t) === 0; })) debut = 2;
+        else if (n.indexOf(t) >= 0 || e.indexOf(t) >= 0) debut = t.length >= 2 ? 1 : 0;
+        return { c: c, d: debut };
+      }).filter(function (x) { return x.d > 0 && deja.indexOf(x.c.email) < 0; })
+        .sort(function (x, y) { return y.d - x.d || (y.c.e ? 1 : 0) - (x.c.e ? 1 : 0) || y.c.score - x.c.score || y.c.dernier - x.c.dernier; })
+        .slice(0, 8).map(function (x) { return x.c; });
+      resultats.forEach(function (c, i) {
+        menu.appendChild(el("li", { role: "option", onmousedown: function (ev) { ev.preventDefault(); choisir(c); }, onmousemove: function () { if (actif !== i) { actif = i; marquer(); } } }, [
+          el("span", { class: "mx-prop-initiale", style: c.e && c.e.couleur ? "background:" + St.foncee(c.e.couleur) : "", text: (c.nom || c.email).trim().charAt(0).toUpperCase() }),
+          el("span", { class: "mx-prop-texte" }, [el("b", { text: c.nom || c.email }), el("small", { text: c.email + (c.e ? " · " + c.e.nom : "") })])]));
+      });
+      marquer(); menu.hidden = !resultats.length; input.setAttribute("aria-expanded", resultats.length ? "true" : "false");
+    };
+    input.addEventListener("input", proposer);
+    input.addEventListener("keydown", function (ev) {
+      if (menu.hidden || !resultats.length) return;
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); actif = (actif + (ev.key === "ArrowDown" ? 1 : resultats.length - 1)) % resultats.length; marquer(); }
+      else if (ev.key === "Enter" || ev.key === "Tab" && !ev.shiftKey) { ev.preventDefault(); choisir(resultats[actif]); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fermerMenu(); }
     });
-    input.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && !menu.hidden && menu.firstChild) { ev.preventDefault(); menu.firstChild.dispatchEvent(new MouseEvent("mousedown")); } });
-    input.addEventListener("blur", function () { setTimeout(function () { menu.hidden = true; }, 150); });
+    input.addEventListener("blur", function () { setTimeout(fermerMenu, 150); });
     return { el: el("div", { class: "mx-adresses" }, [input, menu]), input: input, valeur: function () { return input.value.split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean).join(", "); } };
   }
   function toastAnnuler(texte, annuler, secondes) {

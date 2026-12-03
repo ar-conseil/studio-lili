@@ -94,6 +94,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   cron « mails-programmes » chaque minute -> `messagerie` {action: programmes}), « Créer une tâche », raccourcis
   façon Gmail (`V.toucheMails`, prioritaire sur la page Mails ; ? pour la liste ; G puis I/S/T/D/A, [ et ], !, L) ;
   bouton « Actualiser » (flèche qui tourne) au-dessus de la liste.
+  Destinataires (03/12/2026) : propositions dès la première lettre (`champAdresses`), tirées du carnet `M.carnet`
+  (clientes du studio, destinataires des 120 dernières conversations du dossier Envoyés chargées en arrière-plan par
+  `chargerCarnet`, expéditeurs de la boîte), classées comme Gmail ; flèches, Entrée ou Tab. Gardé en mémoire seulement.
+  Contacts Google : demanderaient le droit `contacts.readonly` (nouvelle autorisation de la boîte), pas fait.
   **Disposition de Gmail** (03/12/2026, demande d'Antonin) : page sans marges (`html.page-mails`), colonne des
   dossiers `.mx-rail` (« Nouveau message », dossiers, clients, libellés, « Plus » pour les libellés techniques
   [Gmail]/[Imap], vacances ; repliable en icônes, `studio-mails-rail`), recherche en pilule (`.mx-haut`, recherche

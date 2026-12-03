@@ -811,7 +811,11 @@ input[type="file"] { font-size: 13px; max-width: 100%; }
 .mx-ligne input, .mx-adresses input, .mx-objet-champ { border: 0 !important; box-shadow: none !important; background: none; min-height: 40px; padding: 0; font-size: 14px; width: 100%; }
 .mx-adresses { position: relative; flex: 1; min-width: 0; }
 .mx-propositions { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--blanc); border: 1px solid var(--filet-fort); border-radius: 12px; box-shadow: 0 16px 30px -18px rgb(0 0 0 / .5); }
-.mx-propositions li { display: grid; padding: 7px 10px; border-radius: 8px; cursor: pointer; } .mx-propositions li:hover, .mx-propositions li:first-child { background: var(--survol); }
+.mx-propositions { max-height: 340px; overflow-y: auto; }
+.mx-propositions li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer; } .mx-propositions li.actif { background: var(--survol); }
+.mx-prop-initiale { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--encre-3); color: #fff; font-size: 13px; font-weight: 600; }
+.mx-prop-texte { display: grid; min-width: 0; } .mx-prop-texte b { font-weight: 500; font-size: 14px; color: var(--encre); }
+.mx-prop-texte b, .mx-prop-texte small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-propositions small { color: var(--encre-3); font-size: 12px; }
 .mx-redaction .editeur { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; }
 .mx-redaction .editeur-zone { flex: 1; min-height: 200px; overflow-y: auto; }
