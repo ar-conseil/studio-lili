@@ -1525,3 +1525,12 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
   .stat-moments { grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 1px; }
   .stat-moments > i { min-height: 6px; border-radius: 2px; }
 }
+/* Cadrage de la photo de signature (03/12/2026) */
+.sig-cadrage { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--filet, #E7E0D5); }
+.sig-cadrage[hidden] { display: none; }
+.sig-cadrage-vue { width: 240px; height: 240px; border-radius: 10px; background: var(--creme, #F4EFE7); cursor: grab; touch-action: none; flex: none; }
+.sig-cadrage-vue:active { cursor: grabbing; }
+.sig-cadrage-outils { flex: 1 1 240px; display: grid; gap: 12px; }
+.sig-cadrage-outils .aide { margin: 0; }
+.sig-zoom { display: flex; align-items: center; gap: 12px; }
+.sig-zoom input { flex: 1; accent-color: #A9553A; }

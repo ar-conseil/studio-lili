@@ -198,6 +198,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   images distantes bloquées jusqu'au clic ; le HTML envoyé est nettoyé côté serveur (`nettoyerHtml`).
 - **Ma signature** (22/11/2026, comme Evoalys) : `assets/vues/signature.js`, en tête de Réglages › Signatures de mail.
   Photo (recadrée au carré dans le navigateur, anneau terre cuite dessiné en canvas ; initiales sans photo),
+  **cadrée toute seule sur le visage** (03/12/2026 : `FaceDetector` du navigateur s'il existe, sinon pico.js MIT hébergé
+  dans `assets/vendeur/pico/`, chargé à la demande, essayé droit et tête penchée ; visages de profil non trouvés =
+  photo centrée), puis panneau « Recadrer » (glisser, zoom, molette, flèches, « Recentrer sur le visage »),
   informations (proposées depuis Entreprise), aperçu, « Copier pour Gmail » (HTML), « version image » (carte + bande
   d'avis en JPEG), « Télécharger en JPEG », « Utiliser pour les mails écrits dans le studio » (signature `s-carte-<id>`).
   Une par propriétaire : `reglages.signature_carte = {<id>: {...}}`. Images dans la table `signature_images` (privée,
