@@ -280,7 +280,9 @@ window.Studio = (function () {
       if (table === "factures" && ligne && ["emise", "payee"].indexOf(ligne.statut) >= 0 && !ligne.numero) { ligne.numero = prochainNumero(); ligne.date_facture = ligne.date_facture || iso(new Date()); }
       return Promise.resolve(ligne);
     }
-    return X.db.from(table).update(champs).eq(cle, id).select().then(function (r) {
+    // Tables dont certaines colonnes restent illisibles du navigateur (jetons) : relire seulement les colonnes permises
+    var colonnes = (TABLES_LILI.filter(function (t) { return t[0] === table && t[2]; })[0] || [])[2] || "*";
+    return X.db.from(table).update(champs).eq(cle, id).select(colonnes).then(function (r) {
       // La base ne renvoie pas d'erreur quand une règle refuse la modification : seulement aucune ligne
       var err = r.error || (!(r.data || []).length ? { message: REFUS } : null);
       if (err) { if (ligne && avant) { Object.assign(ligne, avant); repeindreApresEchec(); } signaler("Non enregistré : " + err.message, true); throw err; }
