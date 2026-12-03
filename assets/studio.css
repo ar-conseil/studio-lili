@@ -1803,3 +1803,4 @@ html.page-mails .page > .bandeau-vacances { display: none; }
   .mx-exp > small:first-of-type, .mx-exp > .puce-client { display: none; }
 }
 @media (min-width: 901px) { .mx-sujet .mx-extrait:not(:empty)::before { content: "– "; } }
+.cal-legende { margin: 0; font-size: 14px; line-height: 1.5; color: var(--encre-2); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }

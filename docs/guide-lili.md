@@ -193,6 +193,10 @@ fiche : **Utiliser** la recopie (tu peux la retoucher), **Refaire** en demande u
 Quand l'étiquette n'a pas encore de visuel, l'agent choisit aussi une ou plusieurs photos dans la médiathèque de la
 cliente (celles pas encore utilisées d'abord) et dit pourquoi. Clique une vignette pour la retirer du choix avant
 d'utiliser.
+**L'agent du calendrier** : chaque lundi matin, il regarde le rythme habituel de chaque cliente (les 8 dernières
+semaines) et ce qui est déjà prévu, puis propose les publications qui manquent pour les 3 semaines à venir, avec date,
+heure, réseaux, légende et photos de sa médiathèque. Elles arrivent en idées internes (la cliente ne les voit pas),
+dans Agents › « Proposées pour le calendrier » : **Garder** les passe en création, **Écarter** les met à la corbeille.
 Rien ne part chez la cliente ni sur les réseaux sans toi. Chaque agent a son interrupteur et un bouton « Lancer
 maintenant ».
 

@@ -225,6 +225,13 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   l'agent regarde jusqu'à 20 vignettes de la médiathèque de la cliente (pas encore utilisées d'abord, envoyées en
   base64 à Claude) et propose `media_ids` + `media_raison` ; `texte` vide si l'étiquette a déjà sa légende. Lili
   retire une photo d'un clic sur sa vignette, puis « Utiliser » rattache les visuels (`St.lierMedias`, publication.js).
+  **Agent du calendrier** (04/12/2026, demande d'Antonin : « tout automatiser et prévoir les posts à l'avance » ;
+  migration `20261204140000_agent_calendrier.sql`) : même fonction `legendes`, {action: planifier} (pg_cron
+  « calendrier » le lundi de 1 h à 6 h UTC, chaque cliente active une fois tous les 5 jours, `reglages.agents.calendrier
+  {actif, semaines: 3, fait}`). Il lit 8 semaines de publications (au moins 4), ce qui est déjà prévu, temps forts et
+  opérations, la médiathèque, puis crée les publications manquantes des 3 semaines à venir : statut `idee`, interne,
+  étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
+  pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.

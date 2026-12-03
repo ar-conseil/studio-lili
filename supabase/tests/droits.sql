@@ -196,6 +196,7 @@ reset role;
 insert into public.propositions_legende (id, publication_id, espace_id, texte) values ('70000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'Légende proposée');
 insert into public.propositions_legende (id, publication_id, espace_id, texte, media_ids, media_raison) values ('70000000-0000-4000-a000-000000000002', '20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', null, array['30000000-0000-4000-a000-000000000001'::uuid], 'Photo de la vitrine');
 insert into public.agents_passages (agent, resume) values ('legendes', '1 légende proposée');
+insert into public.agents_passages (agent, resume) values ('calendrier', '2 publications proposées au calendrier');
 set local role authenticated;
 select essais.verifier(exists (select 1 from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') and exists (select 1 from public.agents_passages where resume = '1 légende proposée'), 'Lili lit les légendes proposées et les passages des agents');
 update public.propositions_legende set statut = 'retenue', traitee_le = now() where id = '70000000-0000-4000-a000-000000000001';

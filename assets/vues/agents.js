@@ -8,6 +8,7 @@
   var el = St.el, S = St.S, V = St.V;
   var AGENTS = [
     { id: "legendes", nom: "Les légendes", quand: "Chaque nuit, vers 3 h", fait: "Prépare la légende de chaque étiquette (publication, story, événement Facebook, photo de couverture) des 10 prochains jours qui n'en a pas encore, dans le ton de chaque cliente, et choisit dans sa médiathèque la photo qui convient quand il n'y a pas encore de visuel.", icone: "plume", lancer: function () { return St.appel("legendes", { action: "passage" }); }, reglage: ["agents", "legendes"] },
+    { id: "calendrier", nom: "Le calendrier", quand: "Chaque lundi, tôt le matin", fait: "Regarde le rythme habituel de chaque cliente et ce qui est déjà prévu sur les 3 semaines suivantes, puis propose les publications qui manquent : date, heure, format, légende et photo de sa médiathèque. Elles arrivent en idées, invisibles pour la cliente.", icone: "calendrier", lancer: function () { return St.appel("legendes", { action: "planifier" }); }, reglage: ["agents", "calendrier"] },
     { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
     { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
     { id: "brief-du-jour", nom: "Le brief du jour", quand: "Chaque matin, vers 6 h", fait: "Résume votre journée : publications, validations attendues, commentaires, tâches.", icone: "soleil", lancer: function () { return St.appel("brief-du-jour", {}); } },
@@ -36,6 +37,31 @@
   function aRelire() {
     return (S.propositions || []).filter(utile)
       .sort(function (a, b) { var pa = St.publication(a.publication_id), pb = St.publication(b.publication_id); return String(pa.date_prevue || "").localeCompare(String(pb.date_prevue || "")); });
+  }
+  // Publications proposées par l'agent du calendrier, pas encore gardées ni écartées
+  function proposeesCalendrier() {
+    return S.publications.filter(function (p) { return !p.corbeille_le && p.statut === "idee" && (p.etiquettes || []).indexOf("agent-calendrier") >= 0 && St.espace(p.espace_id); })
+      .sort(function (a, b) { return String(a.date_prevue || "").localeCompare(String(b.date_prevue || "")); });
+  }
+  St.proposeesCalendrier = proposeesCalendrier;
+  function garderPub(p) {
+    return St.maj("publications", p.id, { etiquettes: (p.etiquettes || []).filter(function (x) { return x !== "agent-calendrier"; }), statut: "en-creation" })
+      .then(function () { St.signaler("Gardée : elle passe en création"); St.dessiner(false); });
+  }
+  function ecarterPub(p) {
+    return St.maj("publications", p.id, { corbeille_le: new Date().toISOString() }).then(function () { St.signaler("Mise à la corbeille (30 jours)"); St.dessiner(false); });
+  }
+  function cartePub(p) {
+    var e = St.espace(p.espace_id) || {}, ms = St.mediasDe(p.id);
+    return el("article", { class: "prop-carte cal-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
+      el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
+        el("small", { text: [e.nom, St.FORMATS[p.format] || p.format, (p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", "), p.date_prevue ? St.quand(p.date_prevue) + " à " + St.hm(p.date_prevue) : null].filter(Boolean).join(" · ") })])]),
+      ms.length ? el("div", { class: "prop-vignettes" }, ms.slice(0, 4).map(function (m) { return el("span", { class: "prop-vignette" }, [St.image(m, {})]); })) : null,
+      p.legende ? el("p", { class: "cal-legende", text: p.legende }) : null,
+      el("footer", { class: "prop-actions" }, [
+        el("button", { type: "button", class: "btn-plein petit", onclick: function () { garderPub(p); } }, [St.icone("valider"), "Garder"]),
+        el("a", { class: "btn-texte petit", href: "#p/" + p.id, text: "Ouvrir et modifier" }),
+        el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () { ecarterPub(p); } })])]);
   }
   function propositionDe(pid) { return (S.propositions || []).filter(function (x) { return x.publication_id === pid && x.statut === "proposee"; })[0] || null; }
 
@@ -116,10 +142,12 @@
 
   // Bloc d'Aujourd'hui
   St.blocAgents = function () {
-    var props = aRelire(), lignes = AGENTS.map(function (a) { var d = passagesDe(a.id)[0]; return d ? { a: a, d: d } : null; }).filter(Boolean)
+    var cal = proposeesCalendrier(), props = aRelire(), lignes = AGENTS.map(function (a) { var d = passagesDe(a.id)[0]; return d ? { a: a, d: d } : null; }).filter(Boolean)
       .sort(function (u, v) { return String(v.d.debut).localeCompare(String(u.d.debut)); }).slice(0, 4);
-    if (!props.length && !lignes.length) return null;
+    if (!props.length && !lignes.length && !cal.length) return null;
     return St.bloc("Vos agents", null, el("div", {}, [
+      cal.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
+        el("small", { text: Array.from(new Set(cal.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       props.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
         el("small", { text: Array.from(new Set(props.map(function (x) { return (St.espace(x.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       lignes.length ? el("ul", { class: "agents-lignes" }, lignes.map(function (l) {
@@ -137,11 +165,16 @@
     page.appendChild(St.bloc("Propositions à relire", props.length, props.length ? el("div", { class: "prop-liste" }, props.map(function (x) { return carte(x); }))
       : St.vide("Rien à relire. Chaque nuit, l'agent prépare légendes et visuels pour les étiquettes des 10 prochains jours qui n'en ont pas."), { classe: "bloc-props" }));
 
+    var cal = proposeesCalendrier();
+    if (cal.length) page.appendChild(St.bloc("Proposées pour le calendrier", cal.length, el("div", {}, [
+      el("p", { class: "aside", text: "Garder la fait passer en création ; Écarter la met à la corbeille. Tant que vous n'avez rien fait, elle reste une idée invisible pour la cliente." }),
+      el("div", { class: "prop-liste" }, cal.map(cartePub))]), { classe: "bloc-props" }));
+
     page.appendChild(el("section", { class: "agents-cartes" }, AGENTS.map(function (a) {
       var d = passagesDe(a.id)[0], on = actif(a);
       var lancer = a.lancer ? el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) {
         var b = ev.currentTarget; b.disabled = true; b.classList.add("tourne");
-        (St.X.demo ? new Promise(function (r) { setTimeout(r, 600); }) : a.lancer()).then(function () { return St.X.demo ? null : St.charger(["agents_passages", "propositions_legende"]); })
+        (St.X.demo ? new Promise(function (r) { setTimeout(r, 600); }) : a.lancer()).then(function () { return St.X.demo ? null : St.charger(["agents_passages", "propositions_legende", "publications", "publication_medias"]); })
           .then(function () { St.signaler(a.nom + " : passage terminé"); }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
       } }, [St.icone("rafraichir"), "Lancer maintenant"]) : null;
       return el("article", { class: "agent-carte" + (on ? "" : " coupe") }, [
@@ -188,10 +221,21 @@
       S.propositions.push({ id: "prop-demo-" + i, publication_id: p.id, espace_id: p.espace_id, texte: legendeDemo(p, i * 1000), hashtags: i % 2 ? [] : ["fleuriste", "lille", "faitmain"].slice(0, 2 + (i % 2)),
         idee: i === 1 ? "Montrer l'avant / après en deux visuels" : null, media_ids: vis, media_raison: vis.length ? "Pas encore utilisée, et le sujet correspond au titre de l'étiquette." : null, statut: "proposee", cree_le: nuit.toISOString() });
     });
+    // Deux publications proposées par l'agent du calendrier (démonstration)
+    var actives = S.espaces.filter(function (e) { return e.statut === "actif"; }).slice(0, 2);
+    actives.forEach(function (e, i) {
+      var d = new Date(maint + (9 + i * 4) * 86400000); d.setHours(i ? 18 : 12, i ? 0 : 30, 0, 0);
+      var p = { id: "cal-demo-" + i, espace_id: e.id, titre: i ? "Coulisses de la semaine" : "Nouveauté du mois en carrousel", reseaux: (e.reseaux || ["instagram"]).slice(0, 1), format: i ? "reel" : "carrousel",
+        date_prevue: d.toISOString(), legende: legendeDemo({ espace_id: e.id, titre: i ? "Coulisses de la semaine" : "Nouveauté du mois", date_prevue: d.toISOString() }, i * 1000 + 1000), hashtags: [], mentions: [],
+        statut: "idee", visibilite: "interne", etiquettes: ["agent-calendrier"], etapes: [], version_courante: 0, cree_le: new Date(maint).toISOString() };
+      S.publications.push(p);
+      imagesDemo(p, i * 3000).forEach(function (mid, r) { S.pubMedias.push({ publication_id: p.id, media_id: mid, rang: r }); });
+    });
     var h = function (heures) { return new Date(maint - heures * 3600000).toISOString(); };
     var noms = Array.from(new Set(cand.slice(0, 4).map(function (p) { return (St.espace(p.espace_id) || {}).nom; })));
     S.passages = [
       { id: 1, agent: "legendes", debut: nuit.toISOString(), fin: nuit.toISOString(), resume: Math.min(4, cand.length) + " propositions (" + noms.join(", ") + ")" },
+      { id: 8, agent: "calendrier", debut: h(30), fin: h(30), resume: actives.length + " publications proposées au calendrier (" + actives.map(function (e) { return e.nom; }).join(", ") + ")" },
       { id: 2, agent: "tri-mails", debut: h(0.2), fin: h(0.2), resume: "3 mails rangés" },
       { id: 3, agent: "statistiques", debut: h(1), fin: h(1), resume: "4 comptes relevés" },
       { id: 4, agent: "brief-du-jour", debut: h(4), fin: h(4), resume: "Brief du jour rédigé" },
