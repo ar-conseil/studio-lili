@@ -134,9 +134,15 @@ select cron.schedule('brief-du-jour', '0 5 * * *', \$\$ select net.http_post(url
 select cron.unschedule('factures-du-mois') where exists (select 1 from cron.job where jobname = 'factures-du-mois');
 select cron.schedule('factures-du-mois', '0 6 28-31 * *', \$\$ select public.preparer_factures_du_mois(current_date)
   where current_date = (date_trunc('month', current_date) + interval '1 month - 1 day')::date \$\$);
--- Tri des mails de Lili : toutes les 15 minutes (libellés, publicités archivées ; rien n'est effacé)
+-- Tri des mails de Lili : toutes les 15 minutes (libellés ; publicités à la corbeille Gmail, 30 jours)
 select cron.unschedule('tri-mails') where exists (select 1 from cron.job where jobname = 'tri-mails');
 select cron.schedule('tri-mails', '7,22,37,52 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/tri-mails',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
+-- Statistiques Instagram et Facebook des clientes : toutes les heures (rapport du mois préparé le 1er, jamais partagé seul)
+select cron.unschedule('statistiques') where exists (select 1 from cron.job where jobname = 'statistiques');
+select cron.schedule('statistiques', '12 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/statistiques',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
@@ -156,7 +162,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « tri-mails » (15 min), « banque » (1 h), « meta » (5 min) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « tri-mails » (15 min), « statistiques » (1 h), « banque » (1 h), « meta » (5 min) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"

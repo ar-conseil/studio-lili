@@ -168,6 +168,17 @@ d'engagement, et ton commentaire. Les évolutions par rapport au mois d'avant se
 interne jusqu'à ce que tu cliques « Partagé avec le client ». **PDF** ouvre une page prête à imprimer ou à enregistrer
 en PDF.
 
+## 7 bis. Statistiques Instagram et Facebook
+
+Une fois tes comptes reliés (Réglages › Réseaux sociaux) et chaque compte associé à sa cliente, le studio relève
+les chiffres toutes les heures, tout seul. **Statistiques** (barre de gauche) montre toutes tes clientes d'un coup :
+abonnés, portée, vues, interactions, engagement, et les meilleures publications. Clique une cliente (ou va dans sa
+rubrique Statistiques) pour le détail : courbes, meilleures publications (classées comme tu veux), formats, stories,
+public (âge, villes, pays), meilleurs moments pour publier et concurrents (tape un @compte Instagram public pour le
+suivre). Les chiffres en vert ou rouge comparent à la période d'avant. **Actualiser** relève tout de suite.
+**Rapport du mois** prépare le rapport du mois dernier dans Rapports (il se prépare aussi seul le 1er du mois) :
+relis-le, ajoute ton commentaire, puis partage-le. Ta cliente ne voit rien d'autre.
+
 ## 8. Temps et factures
 
 1. **Une fois pour toutes** : **Réglages** (en bas à gauche) > Entreprise : la fiche de ton entreprise (nom,

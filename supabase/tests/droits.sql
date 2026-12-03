@@ -92,6 +92,7 @@ select essais.verifier((select count(*) from public.factures) = 0, 'Lili sans co
 select essais.doit_echouer($q$insert into public.espaces (slug, nom) values ('essai-sans-code', 'Sans code')$q$, 'Lili sans code crée un client');
 select essais.verifier((select count(*) from public.banque_operations) = 0, 'Lili sans code ne voit pas son compte pro');
 select essais.verifier((select count(*) from public.meta_comptes) = 0 and (select count(*) from public.diffusions) = 0, 'Lili sans code ne voit ni ses comptes Instagram ni ses diffusions');
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0, 'Lili sans code ne voit pas les statistiques');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'Lili sans code programme une publication');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'Lili sans code prépare les factures du mois');
 select essais.doit_echouer($$insert into public.mails_regles (expediteur, categorie) values ('x@x.invalid', 'publicites')$$, 'Lili sans code change le tri de ses mails');
@@ -172,6 +173,19 @@ select essais.verifier((select espace_id from public.meta_comptes where meta_id 
 insert into public.diffusions (publication_id, reseau, compte_id) values ('20000000-0000-4000-a000-000000000001', 'instagram', '50000000-0000-4000-a000-0000000000a1');
 select essais.verifier(exists (select 1 from public.diffusions where etat = 'programmee'), 'Lili programme une publication');
 select essais.doit_echouer($$update public.diffusions set lien = 'https://pirate' $$, 'le navigateur écrit le lien d''une publication en ligne (réservé au serveur)');
+-- Statistiques : relevées par la fonction (service), lues par Lili ; concurrents choisis par Lili
+reset role;
+insert into public.stats_jours (compte_id, jour, valeurs) values ('50000000-0000-4000-a000-0000000000a1', current_date, '{"abonnes": 1200, "reach": 340}');
+insert into public.stats_medias (media_id, compte_id, espace_id, reseau, genre, valeurs) values ('m-essai-1', '50000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a', 'instagram', 'reel', '{"views": 900}');
+insert into public.stats_audience (compte_id, valeurs) values ('50000000-0000-4000-a000-0000000000a1', '{"pays": {"FR": 900}}');
+set local role authenticated;
+select essais.verifier((select (valeurs ->> 'abonnes')::int from public.stats_jours) = 1200 and (select count(*) from public.stats_medias) = 1 and (select count(*) from public.stats_audience) = 1, 'Lili lit les statistiques de ses clientes');
+select essais.doit_echouer($$update public.stats_jours set valeurs = '{"abonnes": 99999}'$$, 'le navigateur modifie un chiffre relevé chez Meta');
+select essais.doit_echouer($$insert into public.stats_medias (media_id, compte_id, reseau, genre) values ('faux', '50000000-0000-4000-a000-0000000000a1', 'instagram', 'post')$$, 'le navigateur invente une publication dans les statistiques');
+insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'concurrent.essai');
+select essais.verifier(exists (select 1 from public.stats_concurrents where identifiant = 'concurrent.essai'), 'Lili suit un concurrent pour une cliente');
+select essais.doit_echouer($$insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'pas un nom@')$$, 'un nom de concurrent invalide est accepté');
+select essais.doit_echouer($$update public.stats_concurrents set valeurs = '{"abonnes": 1}'$$, 'le navigateur modifie les chiffres d''un concurrent');
 -- Audit du 22/11 : Lili commente une idée interne sans cocher « Lili seule » : rien ne sort vers le client
 insert into public.commentaires (publication_id, contenu, visibilite) values ('20000000-0000-4000-a000-000000000002', 'Idée à creuser, budget serré', 'partage');
 select essais.verifier((select visibilite from public.publications where id = '20000000-0000-4000-a000-000000000002') = 'interne', 'l''idée du décor est interne');
@@ -242,6 +256,8 @@ select essais.doit_echouer('select cle_api from public.banque_liaisons', 'A lit 
 select essais.doit_echouer($$insert into public.banque_operations (id, date, montant) values ('csv:pirate', now(), 1)$$, 'A ajoute une opération au compte de Lili');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'A prépare des factures');
 select essais.verifier((select count(*) from public.meta_comptes) = 0 and (select count(*) from public.diffusions) = 0, 'A ne voit ni les comptes Meta ni les diffusions');
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.stats_audience) = 0 and (select count(*) from public.stats_concurrents) = 0, 'A ne voit pas les statistiques (seulement le rapport que Lili partage)');
+select essais.doit_echouer($$insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'intrus')$$, 'A ajoute un concurrent');
 select essais.verifier((select count(*) from public.meta_application) = 0, 'A ne voit pas l''application Meta de Lili');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'A programme une publication');
 select essais.verifier(exists (select 1 from public.factures where objet = 'Facture A'), 'A voit sa facture émise');
