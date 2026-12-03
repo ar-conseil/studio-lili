@@ -534,6 +534,7 @@ window.Studio = (function () {
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
+      lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
         el("summary", { class: "cote-lien" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
@@ -551,6 +552,7 @@ window.Studio = (function () {
       lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
+      lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null)
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
@@ -634,7 +636,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -662,7 +664,7 @@ window.Studio = (function () {
   }
   function rubriquesClient() {
     return [{ id: "calendrier", nom: "Calendrier", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
-      { id: "documents", nom: "Documents", icone: "brief" }, { id: "brief", nom: "Brief", icone: "brief" }, { id: "messages", nom: "Messages", icone: "commentaire" }, { id: "rapports", nom: "Rapports", icone: "rapports" },
+      { id: "documents", nom: "Documents", icone: "brief" }, { id: "brief", nom: "Brief", icone: "brief" }, { id: "messages", nom: "Messages", icone: "commentaire" }, { id: "statistiques", nom: "Statistiques", icone: "rapports" }, { id: "rapports", nom: "Rapports", icone: "rapports" },
       { id: "veille", nom: "Veille", icone: "oeil" }, { id: "partenariats", nom: "Partenariats", icone: "lien" }, { id: "facturation", nom: "Temps et facturation", icone: "euro" },
       { id: "notes", nom: "Notes internes", icone: "cadenas" }, { id: "equipe", nom: "Équipe", icone: "personnes" }];
   }
@@ -694,7 +696,7 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
@@ -718,7 +720,7 @@ window.Studio = (function () {
     if (r.nom === "publications") return V.publications(r);
     if (r.nom === "mediatheque") return V.mediatheque(r);
     if (r.nom === "mails") return estLili() ? V.mails(r) : introuvable();
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites"].indexOf(r.nom) >= 0) return estLili() ? V[r.nom](r) : introuvable();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }

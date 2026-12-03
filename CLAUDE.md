@@ -173,9 +173,24 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
   `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
   (`reglages.tri_mails.actif`, `dernier_passage`).
+- **Statistiques Instagram et Facebook** (03/12/2026, demande d'Antonin : « les mêmes statistiques poussées que
+  Metricool », en temps réel, pour toutes les clientes ; pas d'API Metricool sans l'offre Advanced) : fonction
+  `statistiques` (pg_cron « statistiques » à la 12e minute de chaque heure ; Graph API v27.0, droits
+  instagram_manage_insights et read_insights) relève chaque compte de `meta_comptes` associé à une cliente :
+  `stats_jours` (abonnés, portée, vues, interactions, gagnés / perdus, clics), `stats_medias` (publications, reels,
+  carrousels, stories : Meta ne garde les stories que 24 h, d'où le relevé horaire), `stats_audience` (âge, genre,
+  villes, pays, heures en ligne moyennées par jour de semaine), `stats_concurrents` (business_discovery, une fois par
+  jour, historique des abonnés). Relecture complète à 6 h (Paris) ; le 1er du mois à 7 h, rapport du mois précédent
+  dans `rapports` (source « meta », interne ; une ligne saisie à la main n'est jamais écrasée). Lili : {action:
+  actualiser | concurrent | rapport}. Migration `20261203120000_statistiques.sql`, testée (Lili lit, seule la fonction
+  écrit les chiffres, Lili ajoute / retire ses concurrents, client et Lili sans code : rien).
+  Interface : `assets/vues/statistiques.js`, `#statistiques?periode=7|30|90` (toutes les clientes) et rubrique
+  `#<slug>/statistiques?periode&reseau&tri` (tuiles comparées à la période d'avant, courbes, meilleures publications,
+  formats, stories, public, meilleurs moments en heure de Paris, concurrents, « Rapport du mois »). Temps réel sur
+  `stats_jours` et `stats_medias`. La cliente ne voit que le rapport que Lili partage.
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
   dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
-  Calendrier, Médiathèque, Mails, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
+  Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
   Actualités). Aujourd'hui : une liste « À faire en priorité » (`priorites()` dans lili.js : modifications demandées,
   retards, publications du jour pas prêtes, URSSAF/TVA, factures, rendez-vous, tâches, relances, commentaires), la
   semaine, les publications du jour, les clients.
