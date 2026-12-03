@@ -1,8 +1,10 @@
-// L'agent de tri des mails de Lili (03/12/2026). Il range, il n'efface jamais.
+// L'agent de tri des mails de Lili (03/12/2026). Il range ; seules les publicités vont à la corbeille Gmail (30 jours).
 //  Tâche planifiée (x-cle-synchro), toutes les 15 minutes : regarde les conversations arrivées depuis 3 jours dans la
 //  boîte de réception Gmail de Lili (propriétaire la plus ancienne) et leur pose un libellé :
 //    Clientes · Factures · Administratif · Réseaux sociaux · Publicités
-//  Les publicités sortent de la boîte de réception (archivées : toujours dans « Tous les messages » et sous leur libellé).
+//  Les mails triés RESTENT dans la boîte de réception (libellé ajouté seulement), pour que Lili s'y retrouve.
+//  Les publicités vont à la corbeille de Gmail (demande d'Antonin, 03/12/2026) : récupérables 30 jours, et « Changer »
+//  dans la page Mails les remet dans la boîte de réception.
 //  Jamais touchées : conversations suivies (étoile), conversations où Lili a répondu, conversations déjà triées.
 //  Ordre de décision : 1. ce que Lili a corrigé (mails_regles) ; 2. adresses des clientes ; 3. règles simples
 //  (domaines connus, onglet « Promotions » de Gmail, lien de désinscription) ; 4. Claude pour les cas douteux
@@ -133,10 +135,12 @@ async function passage(db: any) {
   for (const x of lignes) {
     const pub = x.categorie === "publicites";
     if (!x.garde && ids[x.categorie]) {
-      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]], removeLabelIds: pub ? ["INBOX"] : [] }) });
+      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]] }) });
+      if (pub) await g(`/threads/${x.fil_id}/trash`, { method: "POST" });   // corbeille Gmail : récupérable 30 jours
       n++;
     }
-    await db.from("mails_tries").upsert({ fil_id: x.fil_id, categorie: x.categorie, raison: x.raison, expediteur: x.expediteur, objet: x.objet, archive: pub && !x.garde, trie_le: new Date().toISOString() }, { onConflict: "fil_id" });
+    const jete = pub && !x.garde, now = new Date().toISOString();
+    await db.from("mails_tries").upsert({ fil_id: x.fil_id, categorie: x.categorie, raison: x.raison, expediteur: x.expediteur, objet: x.objet, archive: jete, corbeille_le: jete ? now : null, trie_le: now }, { onConflict: "fil_id" });
   }
   await db.from("reglages").upsert({ cle: "tri_mails", valeur: { ...(rg?.valeur ?? {}), dernier_passage: new Date().toISOString() }, modifie_le: new Date().toISOString() }, { onConflict: "cle" });
   return { tries: n, vus: lignes.length };
@@ -157,14 +161,18 @@ Deno.serve(async (req) => {
       if (!CATEGORIES.includes(cat) || !fil) return json({ erreur: "demande incomplète" }, 400);
       const { data: t } = await db.from("mails_tries").select("*").eq("fil_id", fil).maybeSingle();
       const retirer = Object.entries(ids).filter(([k]) => k !== cat).map(([, v]) => v);
-      await ctx.g(`/threads/${fil}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: (cat !== "autre" ? [ids[cat]] : []).concat(cat !== "publicites" && t?.archive ? ["INBOX"] : []), removeLabelIds: retirer.concat(cat === "publicites" ? ["INBOX"] : []) }) });
-      await db.from("mails_tries").upsert({ fil_id: fil, categorie: cat, raison: "corrigé par vous", archive: cat === "publicites", annule_le: new Date().toISOString(), expediteur: t?.expediteur ?? null, objet: t?.objet ?? null }, { onConflict: "fil_id" });
+      const pub = cat === "publicites";
+      if (!pub && t?.corbeille_le) await ctx.g(`/threads/${fil}/untrash`, { method: "POST" });   // une publicité par erreur revient
+      await ctx.g(`/threads/${fil}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: (cat !== "autre" ? [ids[cat]] : []).concat(!pub && t?.archive ? ["INBOX"] : []), removeLabelIds: retirer }) });
+      if (pub) await ctx.g(`/threads/${fil}/trash`, { method: "POST" });
+      const now = new Date().toISOString();
+      await db.from("mails_tries").upsert({ fil_id: fil, categorie: cat, raison: "corrigé par vous", archive: pub, corbeille_le: pub ? now : null, annule_le: now, expediteur: t?.expediteur ?? null, objet: t?.objet ?? null }, { onConflict: "fil_id" });
       const adr = t?.expediteur ? adresseDe(t.expediteur) : "";
       if (adr && b.retenir !== false) await db.from("mails_regles").upsert({ expediteur: adr, categorie: cat }, { onConflict: "expediteur" });
       return json({ ok: true });
     }
     if (b.action === "vider_publicites") {
-      // Seulement les publicités triées par l'agent et encore hors de la boîte de réception ; corbeille Gmail = récupérable 30 jours
+      // Publicités triées avant le 03/12/2026 (archivées, pas encore à la corbeille) ; corbeille Gmail = récupérable 30 jours
       const { data: pubs } = await db.from("mails_tries").select("fil_id").eq("categorie", "publicites").is("corbeille_le", null).limit(200);
       let n = 0;
       for (const p of pubs ?? []) {
