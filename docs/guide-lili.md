@@ -265,16 +265,27 @@ transforme en idée de publication d'un clic. Les clientes ne voient jamais cett
 
 ## 10. Mails, vacances et notifications
 
-**Mails** (touche **E**) : ta boîte Gmail, en mieux rangée.
+**Mails** (touche **E**) : ta boîte Gmail, en mieux rangée, organisée comme Gmail.
 
+- **Plus de place** : sur la page Mails, le menu du studio se replie tout seul en icônes (survole une icône pour
+  son nom). Le bouton en haut du menu (ou **Cmd+\\**) le déplie ou le replie, partout dans le studio ; le studio
+  se souvient de ton choix. Les trois traits à gauche de la recherche replient aussi la colonne des dossiers.
+- **La liste** : une conversation par ligne (expéditeur, client, objet, début du message, date). Au survol :
+  Archiver, Corbeille, Lu / Non lu, Créer une tâche. Un clic ouvre la conversation en grand ; la flèche en haut à
+  gauche (ou **U**, ou **Échap**) revient à la liste ; les flèches en haut à droite passent au mail suivant.
+- **Volet de lecture** : l'icône à côté du « ? » met la conversation à droite de la liste, si tu préfères.
+- **Onglets** de la boîte de réception : Tout, Clientes, Factures, Administratif, Réseaux sociaux (rangés par le
+  tri automatique, avec le nombre de non lus).
+- **Pages** de 40 conversations : « 1–40 sur … » et les flèches, en haut à droite de la liste.
 - **Conversations** : chaque échange est regroupé ; les anciens messages se replient, le dernier est ouvert.
 - **Dossiers** : Réception, Suivis (étoile), Programmés, Envoyés, Brouillons, Tous les messages, Indésirables,
   Corbeille, tes libellés Gmail, et **un raccourci par client** (tous les mails échangés avec ses membres).
 - **La fiche du client** apparaît en haut d'un mail qui vient de lui : ce qui attend sa validation, la prochaine
   publication, un clic pour ouvrir son espace.
-- **Recherche** (touche **/**) comme dans Gmail (`de:inès`, `has:attachment`, `after:2026/11/01`…) et filtres
-  Non lus, Pièces jointes, Clients.
-- **Actualiser** : la petite flèche au bout du champ de recherche relit ta boîte tout de suite.
+- **Recherche** (touche **/**) dans toute la boîte, comme dans Gmail (`de:inès`, `has:attachment`,
+  `after:2026/11/01`…) ; le petit réglage au bout du champ ouvre la **recherche avancée** (de, à, objet, date,
+  pièce jointe). Filtres Non lus, Pièces jointes, Clientes au-dessus de la liste.
+- **Actualiser** : la flèche ronde au-dessus de la liste relit ta boîte tout de suite.
 - **Pièces jointes reçues** : l'icône dossier à côté d'une pièce (ou « Tout ajouter à la médiathèque ») la range
   chez le client de ton choix, dans le dossier « Reçu par mail » (modifiable). Une photo, une vidéo va dans sa
   Médiathèque ; un PDF ou un document Word, dans ses **Documents**. Visible par le client si tu coches la case.
@@ -288,7 +299,8 @@ transforme en idée de publication d'un clic. Les clientes ne voient jamais cett
 - **Programmer l'envoi** : l'horloge à côté d'Envoyer (cet après-midi, demain 8 h, lundi 8 h, ou une date). Le
   message part tout seul, même ordinateur éteint ; tu le retrouves dans « Programmés » et peux l'annuler.
 - **Créer une tâche** depuis un mail (« Répondre : … », pour aujourd'hui).
-- Toutes les touches : **?** sur la page Mails (J/K pour descendre et monter, E archiver, R répondre, etc.).
+- Toutes les touches : **?** sur la page Mails (J/K pour descendre et monter, E archiver, ! indésirable,
+  R répondre, L libellé, G puis I pour la boîte de réception, G puis T pour les envoyés, etc.).
 
 **Le tri automatique** : toutes les 15 minutes, un agent range tes nouveaux mails avec des libellés Gmail :
 **Clientes**, **Factures**, **Administratif**, **Réseaux sociaux**. Ils **restent dans ta boîte de réception**,

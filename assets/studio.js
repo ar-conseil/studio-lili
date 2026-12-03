@@ -113,7 +113,15 @@ window.Studio = (function () {
     souligne: '<path d="M4.5 2.5v5a3.5 3.5 0 0 0 7 0v-5M3.5 14h9"/>',
     liste: '<path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><circle cx="3" cy="4" r=".6"/><circle cx="3" cy="8" r=".6"/><circle cx="3" cy="12" r=".6"/>',
     citation: '<path d="M3 10.5c0-3 1-5 3.5-6M9 10.5c0-3 1-5 3.5-6"/><circle cx="4.3" cy="11" r="1.4"/><circle cx="10.3" cy="11" r="1.4"/>',
-    cloche: '<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1.5H3zM6.5 14.5a1.6 1.6 0 0 0 3 0"/>'
+    cloche: '<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1.5H3zM6.5 14.5a1.6 1.6 0 0 0 3 0"/>',
+    volet: '<rect x="1.8" y="2.5" width="12.4" height="11" rx="2"/><path d="M8.6 2.5v11"/>',
+    reglage: '<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>',
+    repondre: '<path d="M6.5 4 2.5 7.8l4 3.8M2.5 7.8h6.3a4.7 4.7 0 0 1 4.7 4.7v.5"/>',
+    transferer: '<path d="M9.5 4l4 3.8-4 3.8M13.5 7.8H7.2a4.7 4.7 0 0 0-4.7 4.7v.5"/>',
+    panneau: '<rect x="1.8" y="2.5" width="12.4" height="11" rx="2"/><path d="M6 2.5v11"/>',
+    gauche: '<path d="M10 3.5 5.5 8l4.5 4.5"/>', droite: '<path d="M6 3.5 10.5 8 6 12.5"/>',
+    alerte: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.8v3.6M8 10.9v.1"/>',
+    boite: '<path d="M2 9.5 3.6 3.4a1 1 0 0 1 1-.7h6.8a1 1 0 0 1 1 .7L14 9.5V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13zM2 9.5h3.4l.9 1.7h3.4l.9-1.7H14"/>'
   };
   function icone(nom, classe) { var s = el("span", { class: "ic " + (classe || ""), "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 16 16">' + (ICONES[nom] || "") + "</svg>"; return s; }
 
@@ -519,13 +527,14 @@ window.Studio = (function () {
   }
   var sousFermes = {};   // clients dont Lili a replié les rubriques dans la barre latérale
   function lienCote(href, nom, ic, actif, compte, touche) {
-    var a = el("a", { href: href, class: "cote-lien", "aria-current": actif ? "page" : null, title: touche ? nom + " (touche " + touche + ")" : null }, [
+    var a = el("a", { href: href, class: "cote-lien", "aria-current": actif ? "page" : null, title: touche ? nom + " (touche " + touche + ")" : nom }, [
       typeof ic === "string" ? icone(ic) : ic, el("span", { class: "cote-texte", text: nom }), compte ? el("span", { class: "cote-compte", text: String(compte) }) : null
     ]);
     return a;
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
   function dessinerCoquille() {
+    appliquerCote();
     var c = X.coquille, r = S.route, lili = estLili(), aValider = publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
     // La barre latérale est redessinée à chaque page : on garde sa position de défilement (sinon elle remonte en haut)
     var ancienne = c.querySelector(".cote"); if (ancienne && ancienne.scrollTop) X.defilCote = ancienne.scrollTop;
@@ -546,7 +555,7 @@ window.Studio = (function () {
       lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
-        el("summary", { class: "cote-lien" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
+        el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
         el("div", { class: "cote-plus-liens" }, [
           lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
           lTaches(),
@@ -602,17 +611,20 @@ window.Studio = (function () {
     var nonLues = S.notifications.filter(function (n) { return !n.lue_le && (!S.moi || n.personne_id === S.moi.id); }).length;
     var bas = el("div", { class: "cote-bas" }, [
       X.demo ? voirComme() : null,
-      el("button", { type: "button", class: "cote-lien", id: "btn-notifications", onclick: function () { if (V.notifications) V.notifications(); } },
+      el("button", { type: "button", class: "cote-lien", id: "btn-notifications", title: "Notifications", onclick: function () { if (V.notifications) V.notifications(); } },
         [icone("cloche"), el("span", { class: "cote-texte", text: "Notifications" }), nonLues ? el("span", { class: "cote-compte", text: String(nonLues) }) : null]),
       el("button", { type: "button", class: "installer", "data-installer": "", hidden: !window.__installable, onclick: function () { if (window.__installer) window.__installer(); } }, [icone("installer"), "Installer l'application"]),
       lili ? lienCote("#reglages", "Réglages", "reglages", r.nom === "reglages", S.alertesSecurite.filter(function (a) { return !a.vu_le && a.niveau !== "info"; }).length || null) : null,
       !lili ? lienCote("#compte", "Mon compte", "cadenas", r.nom === "compte") : null,
       !lili ? el("a", { href: "guide.html", target: "_blank", rel: "noopener", class: "cote-lien" }, [icone("brief"), el("span", { class: "cote-texte", text: "Comment ça marche" })]) : null,
-      !X.peutVerrouiller || X.peutVerrouiller() ? el("button", { type: "button", class: "cote-lien", onclick: function () { if (X.verrouiller) X.verrouiller(); } }, [icone("cadenas"), el("span", { class: "cote-texte", text: "Verrouiller" })]) : null,
-      el("button", { type: "button", class: "cote-lien", onclick: function () { if (X.quitter) X.quitter(); } }, [icone("sortir"), el("span", { class: "cote-texte", text: "Se déconnecter" })])
+      !X.peutVerrouiller || X.peutVerrouiller() ? el("button", { type: "button", class: "cote-lien", title: "Verrouiller", onclick: function () { if (X.verrouiller) X.verrouiller(); } }, [icone("cadenas"), el("span", { class: "cote-texte", text: "Verrouiller" })]) : null,
+      el("button", { type: "button", class: "cote-lien", title: "Se déconnecter", onclick: function () { if (X.quitter) X.quitter(); } }, [icone("sortir"), el("span", { class: "cote-texte", text: "Se déconnecter" })])
     ]);
     var cote = el("aside", { class: "cote", id: "cote", "aria-label": "Menu" }, [
-      el("div", { class: "cote-haut" }, [tete, el("button", { type: "button", class: "btn-icone fermer-menu", "aria-label": "Fermer le menu", onclick: function () { menu(false); } }, [icone("fermer")])]),
+      el("div", { class: "cote-haut" }, [tete,
+        el("button", { type: "button", class: "btn-icone petit replier-menu", "aria-label": coteReplie() ? "Déplier le menu" : "Replier le menu", "aria-expanded": coteReplie() ? "false" : "true",
+          title: (coteReplie() ? "Déplier le menu" : "Replier le menu") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘\\)" : " (Ctrl+\\)"), onclick: basculerCote }, [icone("panneau")]),
+        el("button", { type: "button", class: "btn-icone fermer-menu", "aria-label": "Fermer le menu", onclick: function () { menu(false); } }, [icone("fermer")])]),
       lili ? el("button", { type: "button", class: "cote-nouveau", title: "Nouvelle publication (touche N)", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
       nav
     ].concat(clients).concat([bas]));
@@ -644,6 +656,21 @@ window.Studio = (function () {
     c.appendChild(cote); cote.scrollTop = X.defilCote || 0; c.appendChild(el("div", { class: "voile", onclick: function () { menu(false); } })); c.appendChild(barre); c.appendChild(X.page); c.appendChild(basTel);
   }
   function menu(ouvert) { document.documentElement.classList.toggle("menu-ouvert", ouvert); }
+  // Menu latéral repliable en icônes (comme Evoalys), sur ordinateur. Deux réglages gardés sur cet appareil : un pour
+  // la page Mails (repliée par défaut, pour lire large) et un pour le reste du studio (déplié par défaut).
+  function cleCote() { return S.route && S.route.nom === "mails" ? "studio-cote-mails" : "studio-cote"; }
+  function coteReplie() { var v = null; try { v = localStorage.getItem(cleCote()); } catch (x) { /* stockage indisponible */ } return v ? v === "replie" : cleCote() === "studio-cote-mails"; }
+  function appliquerCote() { document.documentElement.classList.toggle("cote-replie", coteReplie()); }
+  function basculerCote() {
+    try { localStorage.setItem(cleCote(), coteReplie() ? "ouvert" : "replie"); } catch (x) { /* stockage indisponible */ }
+    appliquerCote(); dessinerCoquilleSeule();
+  }
+  function dessinerCoquilleSeule() {   // redessine le menu sans toucher à la page (la page Mails garde son état)
+    var c = X.coquille, ancien = c.querySelector(".cote"); if (!ancien) return;
+    var page = X.page, tmp = document.createElement("div"), sauve = X.coquille;
+    X.coquille = tmp; dessinerCoquille(); X.coquille = sauve; X.page = page;
+    ancien.replaceWith(tmp.querySelector(".cote"));
+  }
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
@@ -759,6 +786,7 @@ window.Studio = (function () {
     if (!X.demarre) return;
     var defil = window.scrollY, faire = function () {
       dessinerCoquille();
+      document.documentElement.classList.toggle("page-mails", S.route.nom === "mails" && estLili());
       var v; try { v = vueCourante(); } catch (e) { console.error(e); v = el("p", { class: "erreur-page", text: "Cette page n'a pas pu s'afficher : " + e.message }); }
       var bandeau = bandeauVacances(); if (bandeau) X.page.appendChild(bandeau);
       X.page.appendChild(v);
@@ -791,6 +819,7 @@ window.Studio = (function () {
 
   // Raccourcis clavier
   document.addEventListener("keydown", function (ev) {
+    if (X.demarre && (ev.metaKey || ev.ctrlKey) && (ev.key === "\\" || ev.code === "Backslash") && !document.querySelector("dialog[open]")) { ev.preventDefault(); basculerCote(); return; }
     if (!X.demarre || ev.metaKey || ev.ctrlKey || ev.altKey || document.querySelector("dialog[open]")) return;
     if (enSaisie()) { if (ev.key === "Escape") document.activeElement.blur(); return; }
     var k = ev.key, r = S.route;
