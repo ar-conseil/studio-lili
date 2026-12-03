@@ -96,7 +96,7 @@ async function mediaInstagram(db: any, c: any, m: any) {
   const v = await totaux(`/${m.id}/insights`, genre === "reel" ? IG_REEL : IG_POST, {}, c.jeton_page);
   v.likes ??= m.like_count; v.comments ??= m.comments_count;
   await db.from("stats_medias").upsert({ media_id: m.id, compte_id: c.id, espace_id: c.espace_id, reseau: "instagram", genre, publie_le: m.timestamp, lien: m.permalink,
-    apercu: m.thumbnail_url || m.media_url || null, legende: String(m.caption ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
+    apercu: m.thumbnail_url || m.media_url || null, legende: String(m.caption ?? "").slice(0, 2200), valeurs: v, maj_le: new Date().toISOString() });
 }
 const CHAMPS_IG = "id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,media_url,like_count,comments_count";
 
@@ -180,20 +180,32 @@ async function releverFacebook(db: any, c: any, complet: boolean) {
     if (jour === aujourdhui) valeurs.abonnes = page.followers_count ?? page.fan_count ?? null;
     await enregistrerJour(db, c.id, jour, valeurs);
   }
-  const posts = await graph(`/${c.meta_id}/posts`, { fields: CHAMPS_FB, limit: "25" }, j);
+  const posts = await postsFacebook(c, { limit: "25" });
   for (const p of posts.data ?? []) await postFacebook(db, c, p);
 }
 const CHAMPS_FB = "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)";
+// Lire le nombre de commentaires d'une Page demande la permission « pages_read_user_content » (erreur #10 sinon).
+// Tant que l'appli ne l'a pas, on relit les publications sans les commentaires plutôt que de tout bloquer.
+const CHAMPS_FB_SANS_COMMENTAIRES = CHAMPS_FB.replace(",comments.summary(total_count).limit(0)", "");
+const refusContenu = (e: unknown) => /pages_read_user_content|Page Public Content Access|\(#10\)/.test((e as Error)?.message ?? "");
+async function postsFacebook(c: any, params: Record<string, string>) {
+  if (!c.sans_commentaires) {
+    try { return await graph(`/${c.meta_id}/posts`, { ...params, fields: CHAMPS_FB }, c.jeton_page); }
+    catch (e) { if (!refusContenu(e)) throw e; c.sans_commentaires = true; }
+  }
+  return await graph(`/${c.meta_id}/posts`, { ...params, fields: CHAMPS_FB_SANS_COMMENTAIRES }, c.jeton_page);
+}
 async function jourFacebook(c: any, jour: string): Promise<Record<string, any>> {
   const v = await totaux(`/${c.meta_id}/insights`, FB_JOUR, { period: "day", ...bornes(jour) }, c.jeton_page);
   return { views: v.page_media_view ?? null, reach: v.page_total_media_view_unique ?? null, total_interactions: v.page_post_engagements ?? null,
     gagnes: v.page_daily_follows_unique ?? null, perdus: v.page_daily_unfollows_unique ?? null, visites: v.page_views_total ?? null };
 }
 async function postFacebook(db: any, c: any, p: any) {
-  const v = { likes: p.reactions?.summary?.total_count ?? 0, comments: p.comments?.summary?.total_count ?? 0, shares: p.shares?.count ?? 0 } as Record<string, number>;
-  v.total_interactions = v.likes + v.comments + v.shares;
+  const v = { likes: p.reactions?.summary?.total_count ?? 0, shares: p.shares?.count ?? 0 } as Record<string, number>;
+  if (p.comments) v.comments = p.comments.summary?.total_count ?? 0;
+  v.total_interactions = v.likes + (v.comments ?? 0) + v.shares;
   await db.from("stats_medias").upsert({ media_id: p.id, compte_id: c.id, espace_id: c.espace_id, reseau: "facebook", genre: "post", publie_le: p.created_time, lien: p.permalink_url,
-    apercu: p.full_picture ?? null, legende: String(p.message ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
+    apercu: p.full_picture ?? null, legende: String(p.message ?? "").slice(0, 2200), valeurs: v, maj_le: new Date().toISOString() });
 }
 
 // ---------- Rattrapage de l'historique ----------
@@ -233,9 +245,9 @@ async function rattraper(db: any, c: any, avant: number) {
   let curseur = c.rattrapage_medias as string | null;
   if (curseur !== "fini" && Date.now() < avant) {
     const ig = c.reseau === "instagram";
-    const params: Record<string, string> = { fields: ig ? CHAMPS_IG : CHAMPS_FB, limit: "25" };
+    const params: Record<string, string> = { limit: "25" };
     if (curseur) params.after = curseur;
-    const r = await graph(`/${c.meta_id}/${ig ? "media" : "posts"}`, params, c.jeton_page);
+    const r = ig ? await graph(`/${c.meta_id}/media`, { ...params, fields: CHAMPS_IG }, c.jeton_page) : await postsFacebook(c, params);
     const { data: connus } = await db.from("stats_medias").select("media_id").eq("compte_id", c.id).in("media_id", (r.data ?? []).map((m: any) => m.id));
     const vus = new Set((connus ?? []).map((x: any) => x.media_id));
     for (const m of r.data ?? []) {

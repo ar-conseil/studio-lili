@@ -193,8 +193,20 @@ fiche : **Utiliser** la recopie (tu peux la retoucher), **Refaire** en demande u
 Quand l'étiquette n'a pas encore de visuel, l'agent choisit aussi une ou plusieurs photos dans la médiathèque de la
 cliente (celles pas encore utilisées d'abord) et dit pourquoi. Clique une vignette pour la retirer du choix avant
 d'utiliser.
+**L'agent du calendrier** : chaque lundi matin, il regarde le rythme habituel de chaque cliente (les 8 dernières
+semaines) et ce qui est déjà prévu, puis propose les publications qui manquent pour les 3 semaines à venir, avec date,
+heure, réseaux, légende et photos de sa médiathèque. Elles arrivent en idées internes (la cliente ne les voit pas),
+dans Agents › « Proposées pour le calendrier » : **Garder** les passe en création, **Écarter** les met à la corbeille.
+**Préparer avec l'agent** : sur une étiquette qui n'a qu'un titre, ce bouton de la fiche prépare tout d'un coup :
+la légende, le contenu (texte de chaque visuel d'un carrousel, déroulé d'un reel, texte et sticker d'une story) et
+les photos choisies dans la médiathèque. Tu retouches ce que tu veux, puis **Utiliser** remplit l'étiquette.
 Rien ne part chez la cliente ni sur les réseaux sans toi. Chaque agent a son interrupteur et un bouton « Lancer
 maintenant ».
+
+**Statistiques** : clique sur une publication pour ouvrir sa fiche complète (portée, vues, j'aime, commentaires,
+enregistrements, partages, visites du profil…), comparée à la moyenne du compte. Le bouton **Rapport PDF** prépare
+un beau rapport aux couleurs et au logo de la cliente, sur la période choisie en haut, avec ton mot si tu veux en
+ajouter un ; choisis « Enregistrer au format PDF » dans la fenêtre d'impression, puis envoie-le toi-même.
 
 **Programmation** : tout ce qui doit partir sur les réseaux dans les 7, 14 ou 30 prochains jours, toutes clientes
 ensemble, avec l'état de chaque réseau. « Programmer » ouvre la même confirmation que la fiche. LinkedIn, TikTok,

@@ -13,7 +13,7 @@ import { lireEtat, signerEtat } from "../_partage/google.ts";
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
 const GRAPH = `https://graph.facebook.com/${V}`;
 const RETOUR = `${Deno.env.get("SUPABASE_URL")}/functions/v1/meta`;
-const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "business_management",
+const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_read_user_content", "pages_manage_posts", "business_management",
   "instagram_basic", "instagram_content_publish", "instagram_manage_insights", "read_insights", "publish_video", "ads_read"];
 const retourSite = (m: string) => Response.redirect(`${SITE}#reglages?onglet=reseaux&meta=${encodeURIComponent(m)}`, 302);
 const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
