@@ -259,15 +259,12 @@ transforme en idée de publication d'un clic. Les clientes ne voient jamais cett
 - Toutes les touches : **?** sur la page Mails (J/K pour descendre et monter, E archiver, R répondre, etc.).
 
 **Le tri automatique** : toutes les 15 minutes, un agent range tes nouveaux mails avec des libellés Gmail :
-**Clientes**, **Factures**, **Administratif**, **Réseaux sociaux**, **Publicités**. Les publicités sortent de la
-boîte de réception (elles restent sous le libellé « Publicités »). Le bandeau en haut de la page Mails dit ce qu'il a
-rangé :
+**Clientes**, **Factures**, **Administratif**, **Réseaux sociaux**. Ils **restent dans ta boîte de réception**,
+simplement étiquetés. Les **publicités** partent à la corbeille de Gmail, où elles restent 30 jours. Le bandeau en
+haut de la page Mails dit ce qu'il a fait ; **Voir la corbeille** pour un coup d'œil, **Trier maintenant** pour ne
+pas attendre.
 
-- **Voir les publicités** ouvre leur libellé, pour un coup d'œil ;
-- **Tout mettre à la corbeille** les jette après ta confirmation (récupérables 30 jours dans la corbeille de Gmail) ;
-- **Trier maintenant** lance un passage sans attendre.
-
-Un mail mal rangé ? Ouvre-le : sous l'objet, « Changer » le remet à la bonne place (une publicité sortie par erreur
+Un mail mal rangé ? Ouvre-le : sous l'objet, « Changer » le remet à la bonne place (une publicité jetée par erreur
 revient dans la boîte de réception) et l'agent retient ton choix pour cet expéditeur. Il ne touche jamais aux mails
 suivis (étoile), aux conversations auxquelles tu as répondu, ni à rien de plus de 3 jours. Pour le couper : Réglages >
 Mails et vacances > Tri automatique.

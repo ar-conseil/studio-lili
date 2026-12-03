@@ -166,8 +166,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   toutes les 15 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
   répondues ; règles (`regle()` : corrections `mails_regles`, adresses des clientes, domaines connus, objet « facture »,
   onglet Promotions), puis Claude Haiku pour le doute (expéditeur, objet, extrait). Libellés Gmail Clientes, Factures,
-  Administratif, Réseaux sociaux, Publicités ; les publicités sont archivées, jamais effacées. Lili : {action: trier |
-  corriger {fil, categorie} | vider_publicites} (corbeille Gmail, après confirmation). Tables `mails_tries`,
+  Administratif, Réseaux sociaux, Publicités ; **les mails triés restent dans la boîte de réception, les publicités
+  vont à la corbeille Gmail** (30 jours ; demande d'Antonin du 03/12/2026, « pour que Lili ne soit pas perdue »).
+  Lili : {action: trier | corriger {fil, categorie} (sort de la corbeille au besoin) | vider_publicites (anciennes
+  publicités archivées)}. Tables `mails_tries`,
   `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
   `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
   (`reglages.tri_mails.actif`, `dernier_passage`).

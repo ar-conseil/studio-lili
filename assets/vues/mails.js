@@ -77,10 +77,10 @@
         extrait: "Carrousels, reels courts, coulisses : ce qui marche ce mois-ci.", messages: [
           m("m8", "Newsletter Créa <news@crea.exemple>", lili, h(70), "Carrousels, reels courts, coulisses : ce qui marche ce mois-ci.", false)] }
     ];
-    liste.push({ id: "f6", nb: 1, de: ["Maison Déco <offres@maison-deco.exemple>"], objet: "-40 % sur toute la collection", date: h(9), lu: false, pieces: false, libelles: [], archive: true,
+    liste.push({ id: "f6", nb: 1, de: ["Maison Déco <offres@maison-deco.exemple>"], objet: "-40 % sur toute la collection", date: h(9), lu: false, pieces: false, libelles: [], corbeille: true,
       extrait: "Derniers jours pour profiter des soldes privées.", messages: [m("m9", "Maison Déco <offres@maison-deco.exemple>", lili, h(9), "Derniers jours pour profiter des soldes privées.", false)] });
-    liste[4].archive = true;
-    var t = function (f, c, raison) { M.tries[f.id] = { fil_id: f.id, categorie: c, raison: raison, expediteur: f.de[0], objet: f.objet, archive: c === "publicites", trie_le: f.date }; };
+    liste[4].corbeille = true;
+    var t = function (f, c, raison) { M.tries[f.id] = { fil_id: f.id, categorie: c, raison: raison, expediteur: f.de[0], objet: f.objet, archive: false, corbeille_le: c === "publicites" ? f.date : null, trie_le: f.date }; };
     t(liste[0], "clientes", "adresse d'une cliente"); t(liste[1], "clientes", "adresse d'une cliente"); t(liste[2], "clientes", "adresse d'une cliente");
     t(liste[3], "autre", "aucune règle"); t(liste[4], "publicites", "onglet Promotions de Gmail"); t(liste[5], "publicites", "assistant");
     liste[0].messages[0].pieces = [photo(0, "atelier-couronnes-1.jpg"), photo(1, "atelier-couronnes-2.jpg"), photo(2, "atelier-couronnes-3.jpg")];
@@ -319,13 +319,16 @@
     if (!triActif()) return el("div", { class: "mx-tri coupe" }, [St.icone("etiquette"), el("span", { text: "Le tri automatique de vos mails est coupé." }),
       el("button", { type: "button", class: "btn-texte petit", text: "Le remettre en route", onclick: function () { St.basculerTriMails(true); } })]);
     var semaine = Date.now() - 7 * 86400000, liste = Object.keys(M.tries).map(function (k) { return M.tries[k]; }).filter(function (x) { return new Date(x.trie_le).getTime() > semaine; });
-    var ranges = liste.filter(function (x) { return x.categorie !== "autre"; }).length, pubs = pubsEnAttente();
+    var ranges = liste.filter(function (x) { return x.categorie !== "autre" && x.categorie !== "publicites"; }).length, pubs = pubsEnAttente();
+    var jetees = liste.filter(function (x) { return x.categorie === "publicites" && x.corbeille_le; }).length;
     var dernier = reglage("tri_mails").dernier_passage;
-    var texte = ranges ? ranges + " mail" + (ranges > 1 ? "s" : "") + " rangé" + (ranges > 1 ? "s" : "") + " cette semaine" : "Rien à ranger pour l'instant";
-    if (pubs.length) texte += ", dont " + pubs.length + " publicité" + (pubs.length > 1 ? "s" : "") + " sortie" + (pubs.length > 1 ? "s" : "") + " de la boîte de réception";
+    var texte = ranges ? ranges + " mail" + (ranges > 1 ? "s" : "") + " rangé" + (ranges > 1 ? "s" : "") + " cette semaine (ils restent dans la boîte de réception)" : "Rien à ranger pour l'instant";
+    if (jetees) texte += (ranges ? ", et " : ", ") + jetees + " publicité" + (jetees > 1 ? "s" : "") + " mise" + (jetees > 1 ? "s" : "") + " à la corbeille";
     return el("div", { class: "mx-tri" }, [St.icone("etiquette"),
       el("span", { class: "mx-tri-texte" }, [el("b", { text: "Tri automatique" }), " · " + texte + ".", dernier ? el("small", { text: " Dernier passage à " + St.hm(dernier) + "." }) : null]),
       el("span", { class: "mx-tri-actions" }, [
+        jetees ? el("button", { type: "button", class: "btn-texte petit", text: "Voir la corbeille", title: "Les publicités y restent 30 jours : « Changer » en remet une dans la boîte", onclick: function () {
+          M.dossier = "TRASH"; M.client = ""; M.q = ""; M.filtre = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; charger().then(redessiner); } }) : null,
         pubs.length ? el("button", { type: "button", class: "btn-texte petit", text: "Voir les publicités", onclick: function () { voirCategorie("publicites"); } }) : null,
         pubs.length ? el("button", { type: "button", class: "btn-texte petit", text: "Tout mettre à la corbeille", onclick: viderPublicites }) : null,
         el("button", { type: "button", class: "btn-texte petit", text: "Trier maintenant", onclick: function (ev) {
@@ -351,14 +354,14 @@
     var choix = el("select", { class: "mx-tri-choix", "aria-label": "Changer le rangement", onchange: function (ev) {
       var c = ev.target.value, adr = adresse(t.expediteur);
       var fin = function () {
-        t.categorie = c; t.archive = c === "publicites"; t.raison = "corrigé par vous"; t.annule_le = new Date().toISOString();
+        t.categorie = c; t.archive = false; t.corbeille_le = c === "publicites" ? new Date().toISOString() : null; t.raison = "corrigé par vous"; t.annule_le = new Date().toISOString();
         St.signaler("C'est noté : les prochains mails de " + (adr || "cet expéditeur") + " iront dans « " + nomCat(c) + " »."); M.chargeLe = 0; charger().then(redessiner);
       };
-      if (St.X.demo) { var f = M.demo.filter(function (y) { return y.id === t.fil_id; })[0]; if (f) f.archive = c === "publicites"; fin(); return; }
+      if (St.X.demo) { var f = M.demo.filter(function (y) { return y.id === t.fil_id; })[0]; if (f) { f.archive = false; f.corbeille = c === "publicites"; } fin(); return; }
       appel({ action: "corriger", fil: t.fil_id, categorie: c }, "tri-mails").then(fin, function (e) { St.signaler(e.message, true); redessiner(); });
     } }, CATS.map(function (c) { return el("option", { value: c[0], selected: c[0] === t.categorie, text: c[1] }); }));
     return el("p", { class: "mx-tri-ligne" }, [St.icone("etiquette"),
-      t.categorie === "autre" ? "Laissé sans libellé par le tri automatique" : "Rangé dans « " + nomCat(t.categorie) + " »" + (t.archive ? ", sorti de la boîte de réception" : ""),
+      t.categorie === "autre" ? "Laissé sans libellé par le tri automatique" : t.categorie === "publicites" && t.corbeille_le ? "Publicité mise à la corbeille par le tri automatique (récupérable 30 jours)" : "Rangé dans « " + nomCat(t.categorie) + " »" + (t.archive ? ", sorti de la boîte de réception" : ""),
       t.raison ? el("small", { text: " (" + t.raison + ")" }) : null, el("span", { class: "espace" }), el("label", { class: "mx-tri-changer" }, ["Changer : ", choix])]);
   }
 
