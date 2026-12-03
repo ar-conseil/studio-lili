@@ -105,6 +105,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Menu du studio repliable en icônes** (03/12/2026, comme Evoalys) : bouton `.replier-menu` en haut de la barre
   latérale ou Cmd+\ (`basculerCote`, studio.js ; classe `html.cote-replie`, `--l-cote: 64px`). Deux réglages de
   l'appareil : `studio-cote-mails` (replié par défaut sur la page Mails) et `studio-cote` (déplié par défaut ailleurs).
+  Replié, il se déploie par-dessus la page au passage de la souris (140 ms, noms en fondu, `survolCote`, classe
+  `html.cote-survol`) et se replie quand elle sort ; souris et ordinateur seulement.
   Pièces jointes reçues -> médiathèque d'un client (`versMediatheque`, dossier « Reçu par mail », visible du client au
   choix ; `M.ranges` marque ce qui est rangé) ; « Joindre depuis le studio » dans la rédaction (`St.choisirDocuments`).
 - **Documents** (22/11/2026) : `assets/vues/documents.js` = rubrique `#<slug>/documents` (fichiers `medias.type =
