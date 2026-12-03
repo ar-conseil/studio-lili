@@ -1529,7 +1529,12 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
   .prog-ligne { grid-template-columns: 44px minmax(0, 1fr); }
   .prog-reseaux, .prog-action { grid-column: 2; justify-self: start; }
 }
-=======
+
+/* Actualités : titre et résumé lus sur la page, lien reçu depuis le téléphone */
+.liste-veille .veille-titre { display: block; font: 500 17px/1.3 var(--titres); margin-bottom: 2px; }
+.liste-veille .veille-resume { margin: 4px 0; color: var(--encre-2); font-size: 14px; }
+.ajout-veille.partage { border-color: var(--terre); }
+
 /* ======================================================================
    Menu du studio repliable en icônes (comme Evoalys, 03/12/2026) : bouton en haut du menu ou Cmd+\.
    Replié par défaut sur la page Mails, déplié ailleurs ; chaque choix est gardé sur cet appareil.

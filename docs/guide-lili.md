@@ -256,6 +256,11 @@ Lien **Actualités** dans la barre de gauche : colle un lien (article, publicati
 choisis « Pour moi » ou une cliente. Tout est rangé au même endroit, avec des filtres. Un lien pour une cliente se
 transforme en idée de publication d'un clic. Les clientes ne voient jamais cette page.
 
+Le studio lit tout seul le titre et le résumé de la page quand tu gardes un lien. Sur un téléphone Android (studio
+installé comme application), le bouton **Partager** d'Instagram, de Chrome ou d'une autre appli propose « Studio
+Lili » : le lien arrive dans Actualités, prêt à garder. Sur iPhone, Safari ne le permet pas : copie le lien et
+colle-le dans Actualités.
+
 ## 9. Tâches et prospects
 
 - **Tâches** : des colonnes À faire, En cours, En relecture, Fait. Glisse une carte pour changer son étape ; un clic

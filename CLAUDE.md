@@ -173,6 +173,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Lili ; `notifier` la pousse et l'écrit, même en vacances. `St.echeancesCompta(jours)`, bloc « À payer bientôt »
   d'Aujourd'hui (`St.blocEcheances`). Page `#actualites` (`V.actualites`, rubriques.js) : table `veille`, `espace_id`
   nul = lien général (Lili seule). Migration `20261203100000_rappels_compta.sql`, testée.
+  Suite (04/12/2026) : titre et résumé de la page (`veille.titre`, `veille.resume`, migration
+  `20261204130000_actualites_apercu.sql`, testée) lus par la fonction `apercu-lien` (Lili avec code ; http(s) vers une
+  adresse publique seulement, 3 redirections, 6 s, 600 Ko ; aucune image rapportée). Partage depuis le téléphone :
+  `share_target` du manifeste -> `partage.html` -> `#actualites?partage=1&lien&titre&note` (prérempli, rien n'est
+  gardé sans « Garder ce lien ») ; Android et Chrome seulement (Safari iPhone n'a pas de cible de partage).
 - **Tri des mails** (03/12/2026, plan des besoins de Lili, étape 2) : fonction `tri-mails` (pg_cron « tri-mails »
   toutes les 15 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
   répondues ; règles (`regle()` : corrections `mails_regles`, adresses des clientes, domaines connus, objet « facture »,

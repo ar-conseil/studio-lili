@@ -340,21 +340,33 @@
     var clientes = S.espaces.filter(function (e) { return e.statut !== "archive"; });
     var tous = S.veille.slice().sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
     var vs = tous.filter(function (v) { return !filtre || (filtre === "general" ? !v.espace_id : v.espace_id === filtre); });
-    var lien = texte("", { aide: "Collez le lien (article, publication, vidéo…)", attrs: { inputmode: "url", autocomplete: "off" } }), note = texte("", { lignes: 2, aide: "Pourquoi c'est intéressant (facultatif)" });
+    // Un lien partagé depuis le téléphone (partage.html) arrive prérempli : rien n'est gardé sans « Garder ce lien »
+    var partage = q.partage ? { lien: q.lien || "", note: [q.titre, q.note].filter(Boolean).join("\n") } : null;
+    var lien = texte(partage ? partage.lien : "", { aide: "Collez le lien (article, publication, vidéo…)", attrs: { inputmode: "url", autocomplete: "off" } }), note = texte(partage ? partage.note : "", { lignes: 2, aide: "Pourquoi c'est intéressant (facultatif)" });
     var pour = choix([["", "Pour moi, sans cliente"]].concat(clientes.map(function (e) { return [e.id, e.nom]; })), filtre && filtre !== "general" ? filtre : "");
-    var ajout = el("form", { class: "bloc formulaire ajout-veille", onsubmit: function (ev) {
+    var garder = el("button", { type: "submit", class: "btn-plein", text: "Garder ce lien" });
+    var ajout = el("form", { class: "bloc formulaire ajout-veille" + (partage ? " partage" : ""), onsubmit: function (ev) {
       ev.preventDefault(); var l = lien.value.trim(); if (!l && !note.value.trim()) { lien.focus(); return; }
       if (l && !/^https?:\/\//.test(l)) l = "https://" + l;
-      St.creer("veille", { espace_id: pour.value || null, lien: l || null, compte: l ? l.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : null, note: note.value.trim() || null, visibilite: "interne" })
-        .then(function () { St.dessiner(false); });
-    } }, [champ("Lien", lien), el("div", { class: "deux-colonnes" }, [champ("Note", note), champ("Pour", pour)]), el("div", {}, [el("button", { type: "submit", class: "btn-plein", text: "Garder ce lien" })])]);
+      garder.disabled = true; garder.textContent = l ? "Lecture de la page…" : "Garder ce lien";
+      // Titre et résumé de la page (fonction apercu-lien) ; sans réponse en 8 s, le lien est gardé tel quel
+      var apercu = !l ? Promise.resolve({}) : St.X.demo ? Promise.resolve({ titre: "Article d'exemple (démonstration)", site: l.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] })
+        : Promise.race([St.appel("apercu-lien", { lien: l }), new Promise(function (r) { setTimeout(function () { r({}); }, 8000); })]).catch(function () { return {}; });
+      apercu.then(function (a) {
+        a = a || {};
+        return St.creer("veille", { espace_id: pour.value || null, lien: l || null, compte: l ? (a.site || l.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]) : null,
+          titre: a.titre || null, resume: a.resume || null, note: note.value.trim() || null, visibilite: "interne" });
+      }).then(function () { if (partage) { St.signaler("Lien gardé"); location.hash = "#actualites"; } else St.dessiner(false); });
+    } }, [partage ? el("p", { class: "aside", text: "Lien reçu depuis votre téléphone : vérifiez, choisissez pour qui, puis gardez-le." }) : null,
+      champ("Lien", lien), el("div", { class: "deux-colonnes" }, [champ("Note", note), champ("Pour", pour)]), el("div", {}, [garder])]);
     var filtres = el("div", { class: "filtres-actus" }, [["", "Tout"], ["general", "Pour moi"]].concat(clientes.filter(function (e) { return tous.some(function (v) { return v.espace_id === e.id; }); }).map(function (e) { return [e.id, e.nom]; }))
       .map(function (f) { return el("a", { class: "puce" + (filtre === f[0] ? " active" : ""), href: "#actualites" + (f[0] ? "?client=" + f[0] : ""), text: f[1] }); }));
     return el("div", { class: "vue-actualites pile" }, [St.entete(null, "Actualités", "Les liens à garder : tendances, actualités du métier, idées pour vos clientes."),
       el("div", { class: "rubrique-etroite pile" }, [ajout, filtres, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
         var e = v.espace_id && St.espace(v.espace_id), p = v.publication_id && St.publication(v.publication_id);
         return el("li", { class: "bloc" }, [
-          el("div", {}, [el("b", { text: v.compte || "Lien" }), el("small", { text: " · " + (e ? e.nom : "pour moi") + " · " + St.ilya(v.cree_le) }),
+          el("div", {}, [v.titre ? el("b", { class: "veille-titre", text: v.titre }) : null, el(v.titre ? "small" : "b", { text: v.compte || "Lien" }), el("small", { text: " · " + (e ? e.nom : "pour moi") + " · " + St.ilya(v.cree_le) }),
+            v.resume ? el("p", { class: "veille-resume", text: v.resume }) : null,
             v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, 70) }) : null,
             v.note ? el("p", { text: v.note }) : null]),
           el("div", { class: "actions-ligne" }, [
@@ -363,9 +375,9 @@
       })) : St.vide(filtre ? "Aucun lien ici pour l'instant." : "Aucun lien gardé pour l'instant. Collez-en un ci-dessus.")])]);
   };
   function versPublication(e, v) {
-    St.creer("publications", { espace_id: e.id, titre: (v.note || ("Inspiration : " + (v.compte || ""))).split("\n")[0].slice(0, 100), legende: "", statut: "idee", visibilite: "interne",
+    St.creer("publications", { espace_id: e.id, titre: (v.note || v.titre || ("Inspiration : " + (v.compte || ""))).split("\n")[0].slice(0, 100), legende: "", statut: "idee", visibilite: "interne",
       reseaux: (e.reseaux || []).slice(0, 1).concat((e.reseaux || []).length ? [] : ["instagram"]), format: "post", hashtags: [], mentions: [], etapes: [], etiquettes: ["veille"] }).then(function (p) {
-      St.creer("notes_internes", { espace_id: e.id, publication_id: p.id, contenu: "Vu en veille : " + [v.compte, v.lien, v.note].filter(Boolean).join(" · ") });
+      St.creer("notes_internes", { espace_id: e.id, publication_id: p.id, contenu: "Vu en veille : " + [v.titre, v.compte, v.lien, v.note].filter(Boolean).join(" · ") });
       return St.maj("veille", v.id, { publication_id: p.id }).then(function () { St.aller("p/" + p.id); });
     });
   }
