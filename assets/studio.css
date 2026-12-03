@@ -149,6 +149,10 @@ img.charge { background: var(--creme); }
 .fenetre[open] { animation: fenetre .26s var(--doux); }
 @keyframes fenetre { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 .fenetre-corps { display: grid; gap: 12px; padding: 24px; max-height: 86dvh; overflow: auto; }
+.fenetre-fermer { position: absolute; top: 12px; right: 12px; z-index: 2; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--blanc); color: var(--encre-2, #6B635B); cursor: pointer; transition: background .15s, color .15s; }
+.fenetre-fermer:hover, .fenetre-fermer:focus-visible { background: var(--filet, #E7E0D5); color: var(--encre); }
+.fenetre-fermer .ic svg { width: 14px; height: 14px; }
+.fenetre-corps > h2 { padding-right: 36px; }
 .fenetre h2 { font-size: 26px; } .fenetre-sous { margin: -4px 0 4px; color: var(--encre-2); font-size: 14px; }
 .fenetre-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .choix-espaces { display: grid; gap: 6px; }
@@ -1866,3 +1870,36 @@ html.page-mails .page > .bandeau-vacances { display: none; }
   .cad-vue { height: 50dvh; } .cad-vue.large { height: auto; }
   .cad-entier { display: none; }
 }
+
+/* Envoi groupé en validation et relance (validation.js) */
+.fenetre.envoi-groupe { width: min(94vw, 620px); }
+.eg { display: grid; gap: 14px; }
+.eg-groupe { display: grid; gap: 8px; }
+.eg-groupe h3 { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 15px; }
+.eg-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.eg-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border: 1px solid var(--filet, #E7E0D5); border-radius: 12px; padding: 8px 10px; }
+.eg-ligne.pas-prete { opacity: .6; }
+.eg-case { display: grid; grid-template-columns: auto 44px minmax(0, 1fr); align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+.eg-case input { width: 18px; height: 18px; accent-color: var(--terre, #A9553A); }
+.eg-vignette { width: 44px; height: 44px; border-radius: 8px; overflow: hidden; background: #F4EFE7; display: grid; place-items: center; }
+.eg-vignette img { width: 100%; height: 100%; object-fit: cover; }
+.eg-vignette i { font-family: "Bodoni Moda", serif; font-size: 10px; color: #8A8178; }
+.eg-texte { display: grid; min-width: 0; }
+.eg-texte b, .eg-texte small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eg-texte small { color: #6B635B; font-size: 12.5px; }
+.eg-ouvrir { color: #6B635B; padding: 6px; border-radius: 8px; } .eg-ouvrir:hover { background: #F4EFE7; color: var(--encre); }
+.eg-alerte { margin: 0; font-size: 13px; color: #8A4A2F; background: #FBF1EA; border-radius: 10px; padding: 8px 10px; }
+.eg-vide { margin: 4px 0; color: #6B635B; }
+.eg-message { width: 100%; font: inherit; line-height: 1.5; border: 1px solid var(--filet, #E7E0D5); border-radius: 12px; padding: 10px 12px; resize: vertical; }
+
+/* Rapports du mois préparés par l'agent (rubriques.js) */
+.rapport-mois { display: grid; gap: 12px; }
+.rapport-mois > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rapport-mois > header h2 { margin: 0; }
+.rapport-mois > header .aside { margin: 4px 0 0; }
+.rapport-mois.envoye { border-color: color-mix(in srgb, var(--c, #A9553A) 35%, #E7E0D5); }
+.rapport-resume { margin: 0; font-family: "Geist Mono", monospace; font-size: 13px; color: #6B635B; }
+.rapport-mois textarea { width: 100%; }
+.anciens-rapports { margin-top: 18px; }
+.anciens-rapports > summary { cursor: pointer; color: #6B635B; padding: 8px 0; }
+.anciens-rapports[open] > summary { margin-bottom: 10px; }

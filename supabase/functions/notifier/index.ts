@@ -32,6 +32,9 @@ async function pousser(db: any, personneId: string, titre: string, corps: string
   return n;
 }
 
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const moisFr = (d: string) => (MOIS[+d.slice(5, 7) - 1] ?? "") + " " + d.slice(0, 4);
+
 // Une ligne lisible par nouveauté
 function phrase(j: any, acteur: string, titre: string, pourClient: boolean) {
   const t = titre ? `« ${titre} »` : "une publication";
@@ -52,6 +55,8 @@ function phrase(j: any, acteur: string, titre: string, pourClient: boolean) {
     case "devis.signe": return `${acteur} a signé le devis ${j.details?.numero || ""}${j.details?.objet ? " (" + j.details.objet + ")" : ""}`;
     case "compta.rappel": return j.details?.texte || "Rappel URSSAF ou TVA";
     case "agent.legendes": return j.details?.texte || "Des légendes vous attendent";
+    case "agent.rapports": return j.details?.texte || "Les rapports du mois sont prêts";
+    case "rapport.envoye": return `Votre rapport${j.details?.mois ? (/^[ao]/.test(moisFr(String(j.details.mois))) ? " d'" : " de ") + moisFr(String(j.details.mois)) : " du mois"} est prêt : à lire et à télécharger en PDF`;
     default: return `${acteur} : nouveauté dans l'espace`;
   }
 }
@@ -138,6 +143,7 @@ Deno.serve(async (req) => {
       const titre = (T.get(j.objet_id) as string) || j.details?.titre || "";
       const esp: any = E.get(j.espace_id);
       const lien = j.action === "compta.rappel" ? `${SITE}#compta` : j.action === "agent.legendes" ? `${SITE}#agents` : j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
+        : j.objet_type === "rapport" ? (pourClient ? `${SITE}#rapports` : `${SITE}#${esp?.slug ?? ""}/rapports`) : j.action === "agent.rapports" ? `${SITE}#statistiques`
         : j.objet_type === "message" ? (pourClient ? `${SITE}#messages` : `${SITE}#${esp?.slug ?? ""}/messages`) : esp && !pourClient ? `${SITE}#${esp.slug}` : SITE;
       return { n, j, texte: phrase(j, pourClient ? (acteur === "Lili" ? "Lili" : acteur) : acteur, titre, pourClient), lien };
     }).filter(Boolean) as any[];

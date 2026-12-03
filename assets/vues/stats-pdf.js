@@ -88,14 +88,17 @@
   }
 
   // ---------- Le rapport ----------
-  function rendre(e, n, res, mot) {
+  function rendre(e, n, res, mot, o) {
+    o = o || {};
     var X = St.stats, N = X.nombre, P = X.pourcent, M = window.MARQUE || {};
     var comptes = X.comptesDe(e.id, res), ids = comptes.map(function (c) { return c.id; }), igs = comptes.filter(function (c) { return c.reseau === "instagram"; }).map(function (c) { return c.id; });
     var b = X.bilan(ids, n), a = X.bilan(ids, n, n), js = b.jours, debut = js[0], fin = js[js.length - 1];
     var couleur = St.foncee(e.couleur) || "#1E1A17", vive = /^#[0-9a-f]{6}$/i.test(e.couleur || "") ? e.couleur : couleur;
     var logo = St.urlEspace ? St.urlEspace(e, "logo_path") : null;
-    var periode = "du " + St.fmt(debut + "T12:00:00", { day: "numeric", month: "long" }) + " au " + St.fmt(fin + "T12:00:00", MOIS);
-    var libelle = (X.PERIODES.filter(function (p) { return p[0] === n; })[0] || [0, n + " jours"])[1];
+    var nomMois = o.mois ? St.fmt(o.mois + "T12:00:00", { month: "long", year: "numeric" }) : null;
+    var periode = nomMois ? nomMois.charAt(0).toUpperCase() + nomMois.slice(1) : "du " + St.fmt(debut + "T12:00:00", { day: "numeric", month: "long" }) + " au " + St.fmt(fin + "T12:00:00", MOIS);
+    var libelle = o.mois ? "Rapport du mois" : (X.PERIODES.filter(function (p) { return p[0] === n; })[0] || [0, n + " jours"])[1];
+    var precedent = o.mois ? "au mois précédent" : "aux " + libelle + " précédents";
     var reseauxTxt = Array.from(new Set(comptes.map(function (c) { return c.reseau === "facebook" ? "Facebook" : "Instagram"; }))).join(" et ");
     var dansPeriode = function (m) { var j = m.publie_le ? St.iso(new Date(m.publie_le)) : ""; return ids.indexOf(m.compte_id) >= 0 && j >= debut && j <= fin; };
     var pubs = X.T.medias.filter(function (m) { return dansPeriode(m) && m.genre !== "story"; })
@@ -113,7 +116,7 @@
     // Phrases de bilan, écrites à partir des chiffres seulement
     var phrases = [];
     if (b.abonnes != null) phrases.push("La communauté compte <b>" + N(b.abonnes) + " abonnés</b>" + (b.net ? ", soit " + (b.net > 0 ? "+" : "") + N(b.net) + " sur la période" : "") + ".");
-    if (b.reach != null) phrases.push("Les contenus ont touché <b>" + N(b.reach) + " comptes</b>" + (a.reach ? " (" + (b.reach >= a.reach ? "+" : "−") + Math.round(Math.abs(b.reach - a.reach) / a.reach * 100) + " % par rapport aux " + libelle + " précédents)" : "") + ".");
+    if (b.reach != null) phrases.push("Les contenus ont touché <b>" + N(b.reach) + " comptes</b>" + (a.reach ? " (" + (b.reach >= a.reach ? "+" : "−") + Math.round(Math.abs(b.reach - a.reach) / a.reach * 100) + " % par rapport " + precedent + ")" : "") + ".");
     if (b.publications) phrases.push(b.publications + " publication" + (b.publications > 1 ? "s" : "") + (stories.length ? " et " + stories.length + " stor" + (stories.length > 1 ? "ies" : "y") : "") + " sur la période, pour <b>" + N(b.interactions != null ? b.interactions : 0) + " interactions</b>" + (b.engagement != null ? " et un taux d'engagement de " + P(b.engagement) : "") + ".");
     if (meilleurFormat) phrases.push("Le format qui a le mieux marché : <b>" + meilleurFormat.nom.toLowerCase() + "</b>, avec " + N(meilleurFormat.inter) + " interactions en moyenne par publication.");
     if (pubs[0]) phrases.push("La publication la plus forte, le " + St.fmt(pubs[0].publie_le, { day: "numeric", month: "long" }) + ", a réuni <b>" + N(X.valeurDe(pubs[0], "total_interactions")) + " interactions</b>.");
@@ -124,7 +127,7 @@
       '<div class="couv-haut"><span class="couv-logo">' + (logo ? '<img src="' + echap(logo) + '" alt="">' : "<b>" + echap((e.nom || "?").split(/\s+/).map(function (m) { return m[0]; }).join("").slice(0, 2).toUpperCase()) + "</b>") + "</span></div>" +
       '<div class="couv-titre"><p class="sur">Rapport des réseaux sociaux</p><h1>' + echap(e.nom) + "</h1><p>" + echap(periode) + "</p>" +
       '<p class="couv-reseaux">' + echap(reseauxTxt) + (comptes.length ? " · " + comptes.map(function (c) { return echap(c.identifiant ? "@" + c.identifiant : c.nom || ""); }).filter(Boolean).join(", ") : "") + "</p></div>" +
-      '<div class="couv-bas"><img src="' + absolue(M.logoClair || M.logo || "") + '" alt=""><span>Préparé par ' + echap(M.proprietaire) + ", " + echap(M.metier) + "<br>le " + St.fmt(new Date(), MOIS) + "</span></div></section>");
+      '<div class="couv-bas"><img src="' + absolue(M.logoClair || M.logo || "") + '" alt=""><span>Préparé par ' + echap(M.proprietaire) + ", " + echap(M.metier) + "<br>le " + St.fmt(o.le ? new Date(o.le) : new Date(), MOIS) + "</span></div></section>");
 
     // 2. L'essentiel
     var tuiles = [["Abonnés", b.abonnes, a.abonnes, N, (b.net >= 0 ? "+" : "") + N(b.net) + " sur la période"], ["Portée", b.reach, a.reach, N, "comptes touchés"], ["Vues", b.views, a.views, N, "affichages des contenus"],
@@ -212,6 +215,28 @@
       ".page>footer{position:absolute;left:17mm;right:17mm;bottom:10mm;display:flex;justify-content:space-between;padding-top:3mm;border-top:.5pt solid #E7E0D5;font:7.5pt 'Geist Mono',monospace;color:#6F665E}";
     return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' + echap(nomFichier(e, n)) + '</title><link rel="stylesheet" href="' + absolue("assets/polices/polices.css") + '"><style>' + css + "</style></head><body>" + pages.join("") + "</body></html>";
   }
+
+  // ---------- Rapport du mois (rubrique Rapports) : préparé par l'agent, envoyé par Lili ----------
+  // r : ligne de rapports_mois. Chiffres figés (r.donnees) s'il a été envoyé, sinon ceux du moment (Lili).
+  function bornesMois(mois) { var d = new Date(mois + "T12:00:00"), f = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12); return { fin: St.iso(f), n: f.getDate() }; }
+  function htmlMois(e, r) {
+    var b = r.donnees ? { fin: r.donnees.fin, n: r.donnees.n } : bornesMois(r.mois);
+    return St.stats.avec({ fin: b.fin, donnees: r.donnees || null }, function () { return rendre(e, b.n, "tous", r.mot || "", { mois: r.mois, le: r.envoye_le || null }); });
+  }
+  function nomMois(e, r) { return "Rapport " + e.nom + " - " + St.fmt(r.mois + "T12:00:00", { month: "long", year: "numeric" }); }
+  St.rapportMois = {
+    bornes: bornesMois,
+    html: htmlMois,
+    // Lili : les chiffres du moment (relus si besoin) ; cliente : ceux qu'elle a reçus
+    imprimer: function (e, r) {
+      var pret = r.donnees || !(St.estLili() || St.X.demo) ? Promise.resolve() : St.stats.charger();
+      return pret.then(function () { imprimer(htmlMois(e, r), nomMois(e, r)); });
+    },
+    figer: function (e, r) {
+      var b = bornesMois(r.mois);
+      return St.stats.charger().then(function () { return Object.assign(St.stats.instantane(e.id, b.fin, b.n), { mois: r.mois }); });
+    }
+  };
 
   St.rapportStatsPdf = ouvrir;
   St.rapportStatsHtml = rendre;

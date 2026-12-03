@@ -4,7 +4,9 @@
 //    { action: "actualiser", espace_id? }            -> relève tout de suite (une cliente, ou toutes)
 //    { action: "concurrent", espace_id, identifiant } -> relève un compte Instagram public suivi par Lili
 //    { action: "rapport", espace_id?, mois? }        -> prépare le rapport du mois (table rapports, interne)
-//  Le 1er du mois, le passage de 7 h (Paris) prépare les rapports du mois écoulé, sans rien partager.
+//  Le 1er du mois, le passage de 7 h (Paris) prépare les rapports du mois écoulé, sans rien partager : chiffres par
+//    réseau (table rapports) et, par cliente, le rapport PDF du mois (table rapports_mois) avec le mot de Lili proposé
+//    par Claude. Lili relit, puis l'envoie à la cliente d'un clic depuis la rubrique Rapports (jamais automatiquement).
 // Ce qui est relevé (chaque appel à Meta est tenté seul en cas de refus : une mesure retirée par Meta n'arrête rien) :
 //  Instagram : abonnés, portée, vues, comptes engagés, interactions, j'aime, commentaires, partages, enregistrements,
 //    clics sur les liens, abonnements gagnés et perdus (par jour) ; chaque publication des 60 derniers jours ;
@@ -14,6 +16,7 @@
 //    anciennes publications), jusqu'à ce que tout soit récupéré ; colonnes meta_comptes.rattrapage_*.
 //  Concurrents : business_discovery (abonnés, publications, j'aime et commentaires des 12 dernières publications).
 // deno-lint-ignore-file no-explicit-any
+import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
@@ -336,6 +339,68 @@ async function rapport(db: any, mois: string, espace_id?: string) {
   return n;
 }
 
+// ---------- Rapport PDF du mois : une ligne par cliente, mot de Lili proposé par Claude (interne) ----------
+const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const nomMois = (d: string) => MOIS_FR[+d.slice(5, 7) - 1] + " " + d.slice(0, 4);
+const MOT_CONSIGNES = `Tu es Lili Rouzier, community manager freelance. Tu écris le court mot personnel qui ouvre le rapport mensuel
+des réseaux sociaux d'une de tes clientes. Tu reçois les chiffres du mois et du mois d'avant, par réseau, et les meilleures
+publications du mois. Écris en français, au vouvoiement, à la première personne, avec chaleur et simplicité : 3 à 5 phrases,
+600 signes au plus. Dis ce qui a bien marché (avec un ou deux chiffres parlants), ce qui a moins marché sans dramatiser, et une
+piste concrète pour le mois prochain. N'invente aucun chiffre ni fait qui ne soit dans les données. Pas d'émoticônes, pas de
+listes, pas de titre, pas de formule de politesse finale ni de signature. Réponds avec le mot seul.`;
+
+async function motDuMois(espace: any, mois: string, chiffres: any) {
+  if (!Deno.env.get("ANTHROPIC_API_KEY")) return null;
+  const r = await new Anthropic().beta.messages.create({
+    model: "claude-opus-5-5", max_tokens: 1200, system: MOT_CONSIGNES, output_config: { effort: "low" },
+    messages: [{ role: "user", content: JSON.stringify({ cliente: espace.nom, metier: espace.metier ?? null, mois: nomMois(mois), ...chiffres }) }],
+    betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+  } as any);
+  if (r.stop_reason === "refusal") return null;
+  const t = r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
+  return t ? t.slice(0, 1500) : null;
+}
+
+async function rapportsPdf(db: any, mois: string, espace_id?: string) {
+  const debut = mois.slice(0, 7) + "-01";
+  const fin = new Date(Date.parse(debut + "T12:00:00Z")); fin.setUTCMonth(fin.getUTCMonth() + 1);
+  const avant = new Date(Date.parse(debut + "T12:00:00Z")); avant.setUTCMonth(avant.getUTCMonth() - 1);
+  const avantIso = avant.toISOString().slice(0, 10);
+  let q = db.from("rapports").select("*").in("mois", [debut, avantIso]);
+  if (espace_id) q = q.eq("espace_id", espace_id);
+  const { data: lignes } = await q;
+  const espaces = [...new Set((lignes ?? []).filter((l: any) => l.mois === debut).map((l: any) => l.espace_id))] as string[];
+  let n = 0;
+  const erreurs: string[] = [];
+  for (const id of espaces) {
+    const { data: existant } = await db.from("rapports_mois").select("id, mot, mot_agent, visibilite").eq("espace_id", id).eq("mois", debut).maybeSingle();
+    if (existant && (existant.visibilite === "partage" || (existant.mot && !existant.mot_agent))) continue;   // déjà envoyé, ou mot écrit par Lili
+    const { data: e } = await db.from("espaces").select("id, nom, metier, statut").eq("id", id).maybeSingle();
+    if (!e || e.statut === "archive") continue;
+    const { data: comptes } = await db.from("meta_comptes").select("id, reseau").eq("espace_id", id);
+    const { data: top } = await db.from("stats_medias").select("genre, publie_le, legende, valeurs").in("compte_id", (comptes ?? []).map((c: any) => c.id))
+      .gte("publie_le", debut).lt("publie_le", fin.toISOString()).neq("genre", "story").order("publie_le").limit(500);
+    const meill = (top ?? []).sort((a: any, b: any) => (+b.valeurs?.total_interactions || 0) - (+a.valeurs?.total_interactions || 0)).slice(0, 3)
+      .map((m: any) => ({ format: m.genre, le: String(m.publie_le).slice(0, 10), interactions: +m.valeurs?.total_interactions || 0, portee: +m.valeurs?.reach || null, legende: String(m.legende ?? "").slice(0, 160) }));
+    const parReseau = (l: any) => ({ reseau: l.reseau, abonnes: l.abonnes, portee: l.portee, vues: l.impressions, interactions: l.interactions, engagement_pourcent: l.engagement });
+    const chiffres = { ce_mois: (lignes ?? []).filter((l: any) => l.espace_id === id && l.mois === debut).map(parReseau),
+      mois_precedent: (lignes ?? []).filter((l: any) => l.espace_id === id && l.mois === avantIso).map(parReseau), publications_du_mois: (top ?? []).length, meilleures_publications: meill };
+    let mot: string | null = null;
+    try { mot = await motDuMois(e, debut, chiffres); } catch (x) { erreurs.push(e.nom + " : " + (x as Error).message.slice(0, 120)); }
+    const ligne = { espace_id: id, mois: debut, mot, mot_agent: !!mot, prepare_le: new Date().toISOString() };
+    const { error } = existant ? await db.from("rapports_mois").update(ligne).eq("id", existant.id) : await db.from("rapports_mois").insert({ ...ligne, visibilite: "interne" });
+    if (error) erreurs.push(e.nom + " : " + error.message); else n++;
+  }
+  // Une notification à Lili : les rapports du mois sont prêts à relire et envoyer
+  if (n && !espace_id) {
+    const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
+    const { data: j } = await db.from("journal").insert({ espace_id: null, acteur_id: null, action: "agent.rapports", objet_type: null, visibilite: "interne",
+      details: { texte: (n > 1 ? n + " rapports" : "Le rapport") + (/^[ao]/.test(nomMois(debut)) ? " d'" : " de ") + nomMois(debut) + (n > 1 ? " sont prêts" : " est prêt") + " : à relire et envoyer à vos clientes", mois: debut } }).select("id").single();
+    if (lili && j) await db.from("notifications").insert({ personne_id: lili.id, journal_id: j.id });
+  }
+  return { rapports: n, erreurs };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
@@ -347,9 +412,10 @@ Deno.serve(async (req) => {
         await concurrents(db);
         const jour = jourParis();
         let rapports = 0;
-        if (jour.endsWith("-01") && heureParis() === 7) rapports = await rapport(db, moinsJours(jour, 1));
+        let pdf = { rapports: 0, erreurs: [] as string[] };
+        if (jour.endsWith("-01") && heureParis() === 7) { rapports = await rapport(db, moinsJours(jour, 1)); pdf = await rapportsPdf(db, moinsJours(jour, 1)); }
         // Une trace par jour (6 h) et à chaque rapport du mois : la page Agents n'a pas besoin des 24 relevés
-        if (heureParis() === 6 || rapports) await noterPassage(db, "statistiques", debut, n + " compte" + (n > 1 ? "s" : "") + " relevé" + (n > 1 ? "s" : "") + (rapports ? ", rapport du mois préparé" : ""), { comptes: n, rapports });
+        if (heureParis() === 6 || rapports) await noterPassage(db, "statistiques", debut, n + " compte" + (n > 1 ? "s" : "") + " relevé" + (n > 1 ? "s" : "") + (rapports ? ", rapport du mois préparé" : "") + (pdf.rapports ? ", " + pdf.rapports + " rapport" + (pdf.rapports > 1 ? "s" : "") + " PDF à envoyer" : ""), { comptes: n, rapports, rapports_pdf: pdf.rapports }, pdf.erreurs.length ? pdf.erreurs.join(" · ") : null);
         return json({ comptes: n });
       } catch (e) { await noterPassage(db, "statistiques", debut, "Relevé interrompu", {}, (e as Error).message); throw e; }
     }
@@ -367,7 +433,9 @@ Deno.serve(async (req) => {
     }
     if (b.action === "rapport") {
       const mois = /^\d{4}-\d{2}/.test(String(b.mois ?? "")) ? String(b.mois) : moinsJours(jourParis().slice(0, 8) + "01", 1);
-      return json({ rapports: await rapport(db, mois, espace) });
+      const n = await rapport(db, mois, espace);
+      const pdf = await rapportsPdf(db, mois, espace);
+      return json({ rapports: n, rapports_pdf: pdf.rapports, erreurs: pdf.erreurs });
     }
     return json({ erreur: "action inconnue" }, 400);
   } catch (e) {

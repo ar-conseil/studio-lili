@@ -79,6 +79,11 @@ C'est la page d'ouverture (touche **0**). De haut en bas :
    Tant qu'une publication est une idée ou en création, le client ne la voit pas.
 4. **Envoyer au client** fige une version : c'est elle que le client valide. Il est prévenu par une notification, et
    par un e-mail groupé si ta boîte Gmail est reliée (voir 10).
+   **Tout envoyer d'un coup** : « Envoyer à valider » (page du client, page Programmation, ou la ligne « Envoyer à … »
+   d'Aujourd'hui) liste ce qui est prêt pour les 7, 14 ou 30 prochains jours. Décoche ce que tu gardes, puis
+   « Envoyer » : la cliente reçoit un seul e-mail pour tout.
+   **Relancer** : quand une cliente n'a rien validé depuis 3 jours, Aujourd'hui propose « Relancer … ». Un message
+   tout prêt s'ouvre, tu le modifies si tu veux, il part dans ses Messages (et par e-mail) seulement sur ton clic.
 5. **Sa réponse** : il valide, ou demande une modification avec un mot. Tu le vois dans « Modifications demandées ».
    Corrige, puis « Renvoyer au client » : une nouvelle version est figée, et « Comparer les versions » montre les
    deux côte à côte.
@@ -163,10 +168,13 @@ Pour un client venu d'un prospect : page **Prospects** › sa fiche › « Sign�
 déjà rempli). 
 ## 7. Rapports
 
-Rubrique Rapports › **Saisir un mois** : pour chaque réseau, abonnés, portée, impressions, interactions, taux
-d'engagement, et ton commentaire. Les évolutions par rapport au mois d'avant se calculent seules. Le mois reste
-interne jusqu'à ce que tu cliques « Partagé avec le client ». **PDF** ouvre une page prête à imprimer ou à enregistrer
-en PDF.
+Le **1er de chaque mois**, ton agent prépare le rapport du mois écoulé de chaque cliente, à partir des statistiques
+Instagram et Facebook, aux couleurs et au logo de la cliente. Il te propose aussi « Le mot de Lili » (ce qui a marché,
+la piste pour le mois suivant). Tu reçois une notification, et Aujourd'hui affiche « Rapport de … prêt pour … ».
+Dans la rubrique Rapports de la cliente : relis et corrige le mot, **Voir le PDF** pour le regarder ou l'enregistrer,
+puis **Envoyer à la cliente**. Les chiffres sont alors figés ; elle reçoit un e-mail depuis ta boîte et télécharge
+son PDF dans son espace. Rien ne part sans ce clic. « Préparer un rapport » en fait un pour un autre mois.
+Les anciens chiffres saisis à la main restent en bas de la rubrique.
 
 ## 7 bis. Statistiques Instagram et Facebook
 
