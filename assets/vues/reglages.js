@@ -151,7 +151,7 @@
         : el("p", { class: "phrase", text: St.X.demo ? "Démonstration : lili@demo.exemple" : "Aucune boîte reliée." }),
         el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [el("a", { class: "btn-texte", href: "#mails", text: "Ouvrir les mails" }),
           el("button", { type: "button", class: "btn-texte", text: boite ? "Relier à nouveau" : "Relier ma boîte Gmail", onclick: function () { if (St.relierGmail) St.relierGmail(); } })]),
-        el("p", { class: "aide", text: "Relier à nouveau sert aussi à donner à Google l'accord pour la réponse automatique de vacances." })]),
+        el("p", { class: "aide", text: "Relier à nouveau sert aussi à donner à Google l'accord pour la réponse automatique de vacances et pour vos contacts (proposés quand vous écrivez un mail)." })]),
       carte("etiquette", "Tri automatique", "Toutes les 15 minutes, l'agent range vos nouveaux mails avec des libellés Gmail : Clientes, Factures, Administratif, Réseaux sociaux, Publicités. Les mails rangés restent dans la boîte de réception. Les publicités vont à la corbeille de Gmail (récupérables 30 jours). Si un mail est mal rangé, changez-le dans la page Mails : l'agent s'en souviendra pour cet expéditeur, et une publicité jetée par erreur revient dans la boîte.", [
         A.champ("Tri des mails", A.choix([["oui", "En route"], ["non", "Coupé"]], St.triMailsActif && !St.triMailsActif() ? "non" : "oui", { nom: "Tri des mails", attrs: { onchange: function (ev) { St.basculerTriMails(ev.target.value === "oui"); } } }))]),
       carte("horloge", "Annuler un envoi", "Après « Envoyer », le message attend quelques secondes : le temps de cliquer « Annuler ».", [A.champ("Délai", delai)]),

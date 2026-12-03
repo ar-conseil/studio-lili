@@ -851,7 +851,12 @@
         if (r.suite && n < 3) return page(r.suite, n + 1);
       });
     };
-    M.carnetCharge = page("", 1).catch(function () { M.carnetCharge = null; });
+    // Carnet Google (contacts et « autres contacts »), si la boîte a donné l'accord
+    var google = appel({ action: "contacts" }).then(function (r) {
+      M.contactsDroit = r.droit !== false;
+      (r.contacts || []).forEach(function (x) { noterContacts(x.nom ? '"' + x.nom.replace(/"/g, "") + '" <' + x.email + ">" : x.email, x.carnet === "contacts" ? 2 : 1, null); });
+    }).catch(function () {});
+    M.carnetCharge = Promise.all([page("", 1), google]).catch(function () { M.carnetCharge = null; });
     return M.carnetCharge;
   }
   function contactsConnus() {
@@ -878,7 +883,7 @@
       input.value = parts.map(function (x) { return x.trim(); }).filter(Boolean).join(", ") + ", ";
       fermerMenu(); input.focus();
     };
-    var marquer = function () { Array.prototype.forEach.call(menu.children, function (li, i) { li.classList.toggle("actif", i === actif); li.setAttribute("aria-selected", i === actif ? "true" : "false"); }); };
+    var marquer = function () { Array.prototype.forEach.call(menu.querySelectorAll("li[role=option]"), function (li, i) { li.classList.toggle("actif", i === actif); li.setAttribute("aria-selected", i === actif ? "true" : "false"); }); };
     var proposer = function () {
       var t = sansAccents(input.value.split(/[,;]/).pop().trim()); menu.textContent = ""; resultats = []; actif = 0;
       if (!t) { fermerMenu(); return; }
@@ -897,6 +902,8 @@
           el("span", { class: "mx-prop-initiale", style: c.e && c.e.couleur ? "background:" + St.foncee(c.e.couleur) : "", text: (c.nom || c.email).trim().charAt(0).toUpperCase() }),
           el("span", { class: "mx-prop-texte" }, [el("b", { text: c.nom || c.email }), el("small", { text: c.email + (c.e ? " · " + c.e.nom : "") })])]));
       });
+      if (resultats.length && M.contactsDroit === false && St.relierGmail) menu.appendChild(el("li", { class: "mx-prop-pied", role: "presentation", onmousedown: function (ev) { ev.preventDefault(); } }, [
+        el("small", { text: "Vos contacts Google n'apparaissent pas encore. " }), el("button", { type: "button", class: "btn-texte", text: "Les ajouter", onmousedown: function (ev) { ev.preventDefault(); St.relierGmail(); } })]));
       marquer(); menu.hidden = !resultats.length; input.setAttribute("aria-expanded", resultats.length ? "true" : "false");
     };
     input.addEventListener("input", proposer);

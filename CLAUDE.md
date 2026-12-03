@@ -97,7 +97,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Destinataires (03/12/2026) : propositions dès la première lettre (`champAdresses`), tirées du carnet `M.carnet`
   (clientes du studio, destinataires des 120 dernières conversations du dossier Envoyés chargées en arrière-plan par
   `chargerCarnet`, expéditeurs de la boîte), classées comme Gmail ; flèches, Entrée ou Tab. Gardé en mémoire seulement.
-  Contacts Google : demanderaient le droit `contacts.readonly` (nouvelle autorisation de la boîte), pas fait.
+  Contacts Google (04/12/2026) : droits `contacts.readonly` et `contacts.other.readonly` demandés à la liaison de la
+  boîte ; `messagerie` {action: contacts} lit le carnet par la People API (à activer dans le projet Google Cloud),
+  rien n'est enregistré. Sans l'accord, un lien « Les ajouter » en bas des propositions relie la boîte à nouveau.
   **Disposition de Gmail** (03/12/2026, demande d'Antonin) : page sans marges (`html.page-mails`), colonne des
   dossiers `.mx-rail` (« Nouveau message », dossiers, clients, libellés, « Plus » pour les libellés techniques
   [Gmail]/[Imap], vacances ; repliable en icônes, `studio-mails-rail`), recherche en pilule (`.mx-haut`, recherche
