@@ -264,6 +264,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
+- **Rapport du mois par un agent** (04/12/2026, demande d'Antonin ; migration `20261205100000_rapports_mois.sql`,
+  testée) : table `rapports_mois` (une ligne par cliente et par mois : `mot`, `mot_agent`, `donnees` figées à l'envoi,
+  `visibilite`, `envoye_le` posé par la base ; journal `rapport.envoye` -> e-mail aux clientes). La fonction
+  `statistiques` (1er du mois, 7 h ; ou {action: rapport, espace_id, mois}) crée la ligne avec le mot proposé par
+  Claude (`rapportsPdf`, jamais sur un rapport envoyé ni sur un mot écrit par Lili) et prévient Lili
+  (`agent.rapports`). Rubrique Rapports (`V.rub_rapports`) : mot modifiable, « Voir le PDF », « Envoyer à la cliente »
+  (`St.rapportMois.figer` = `St.stats.instantane`, puis partage des lignes `rapports` du mois) ; côté cliente
+  « Télécharger le PDF » à partir des chiffres figés (`St.stats.avec`). Saisie à la main retirée (anciens chiffres
+  en bas). PDF : `St.rapportMois.html(e, r)` (stats-pdf.js, mode mois).
 - **Envoi groupé en validation et relances** (04/12/2026, « tout automatiser ») : `assets/vues/validation.js`.
   `St.envoiGroupe(espace|null, jours)` : publications en création ou à reprendre des 7, 14 ou 30 prochains jours
   (cochées si visuel ou légende), passées « à valider » d'un clic ; notifier regroupe en un e-mail par cliente.

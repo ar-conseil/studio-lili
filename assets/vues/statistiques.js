@@ -77,9 +77,29 @@
     }
     return jours.map(function (jour) { var t = null; ids.forEach(function (id) { var v = ((par[id] || {})[jour] || {})[cle]; if (v != null && !isNaN(v)) t = (t || 0) + (+v); }); return t; });
   }
-  function joursPeriode(n, decalage) { var fin = moins(jourIso(new Date()), decalage || 0); return Array.from({ length: n }, function (_, i) { return moins(fin, n - 1 - i); }); }
+  // T.fin : dernier jour d'un rapport du mois (avec()) ; sinon aujourd'hui
+  function joursPeriode(n, decalage) { var fin = moins(T.fin || jourIso(new Date()), decalage || 0); return Array.from({ length: n }, function (_, i) { return moins(fin, n - 1 - i); }); }
   function somme(a) { return a.reduce(function (s, v) { return v == null ? s : (s || 0) + v; }, null); }
   function dernier(a) { for (var i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; }
+  // Rapport d'un mois : calculs arrêtés au dernier jour du mois (o.fin), sur les chiffres en mémoire ou sur ceux
+  // figés à l'envoi (o.donnees : ce que lit la cliente, qui n'a pas accès aux tables des statistiques).
+  function avec(o, fn) {
+    var avant = { fin: T.fin, jours: T.jours, medias: T.medias, audience: T.audience, comptes: S.metaComptes };
+    T.fin = o.fin || null;
+    if (o.donnees) { T.jours = o.donnees.jours || []; T.medias = o.donnees.medias || []; T.audience = o.donnees.audience || []; S.metaComptes = o.donnees.comptes || []; }
+    try { return fn(); } finally { T.fin = avant.fin; T.jours = avant.jours; T.medias = avant.medias; T.audience = avant.audience; S.metaComptes = avant.comptes; }
+  }
+  // Les chiffres d'un mois d'une cliente, figés pour elle : le mois, le mois d'avant (comparaisons) et de quoi
+  // retrouver le nombre d'abonnés du premier jour.
+  function instantane(espaceId, fin, n) {
+    var comptes = comptesDe(espaceId), ids = comptes.map(function (c) { return c.id; }), depuis = moins(fin, 3 * n), debutPubs = moins(fin, 2 * n);
+    return { fin: fin, n: n,
+      comptes: comptes.map(function (c) { return { id: c.id, espace_id: c.espace_id, reseau: c.reseau, nom: c.nom, identifiant: c.identifiant }; }),
+      jours: T.jours.filter(function (j) { return ids.indexOf(j.compte_id) >= 0 && j.jour >= depuis && j.jour <= fin; }),
+      medias: T.medias.filter(function (m) { var j = m.publie_le ? jourIso(new Date(m.publie_le)) : ""; return ids.indexOf(m.compte_id) >= 0 && j > debutPubs && j <= fin; })
+        .map(function (m) { return { id: m.id, compte_id: m.compte_id, reseau: m.reseau, genre: m.genre, publie_le: m.publie_le, legende: m.legende ? String(m.legende).slice(0, 300) : null, apercu: m.apercu, valeurs: m.valeurs }; }),
+      audience: T.audience.filter(function (a) { return ids.indexOf(a.compte_id) >= 0; }).map(function (a) { return { compte_id: a.compte_id, valeurs: a.valeurs }; }) };
+  }
   function bilan(ids, n, decalage) {
     var js = joursPeriode(n, decalage), ab = serie(ids, "abonnes", js);
     var pubs = T.medias.filter(function (m) { return ids.indexOf(m.compte_id) >= 0 && m.genre !== "story" && m.publie_le && St.iso(new Date(m.publie_le)) >= js[0] && St.iso(new Date(m.publie_le)) <= js[js.length - 1]; });
@@ -430,7 +450,7 @@
 
   // Outils partagés avec le rapport en PDF (stats-pdf.js)
   St.stats = { T: T, charger: charger, bilan: bilan, serie: serie, comptesDe: comptesDe, nombre: nombre, pourcent: pourcent, engagementDe: engagementDe, GENRES: GENRES,
-    PERIODES: PERIODES, joursPeriode: joursPeriode, somme: somme, dernier: dernier, moins: moins, jourIso: jourIso, valeurDe: valeurDe, grilleMoments: grilleMoments };
+    PERIODES: PERIODES, joursPeriode: joursPeriode, somme: somme, dernier: dernier, moins: moins, jourIso: jourIso, valeurDe: valeurDe, grilleMoments: grilleMoments, avec: avec, instantane: instantane };
 
   // Résumé dans le sommaire de la page d'une cliente
   if (St.resumes) St.resumes.statistiques = function (e) { var c = comptesDe(e.id); return c.length ? c.length + " compte" + (c.length > 1 ? "s" : "") + " relié" + (c.length > 1 ? "s" : "") : "Relier Instagram"; };

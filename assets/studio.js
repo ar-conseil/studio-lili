@@ -8,7 +8,7 @@ window.Studio = (function () {
   var S = {
     moi: null, role: "proprietaire", espaces: [], prives: [], comptes: [], membres: [], personnes: [], medias: [], publications: [],
     pubMedias: [], commentaires: [], versions: [], operations: [], tempsForts: [], taches: [], journal: [], notes: [], notifications: [], boitesMail: [],
-    briefs: [], messages: [], rapports: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [], propositions: [], passages: [],
+    briefs: [], messages: [], rapports: [], rapportsMois: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [], propositions: [], passages: [],
     urls: {}, route: { nom: "", param: "", rubrique: "", query: {} }, voirCommeEspace: null
   };
   var X = { db: null, demo: false, quitter: null, verrouiller: null, coquille: null, page: null, demarre: false };
@@ -183,7 +183,7 @@ window.Studio = (function () {
   var TABLES = [["espaces", "espaces"], ["comptes", "comptes"], ["membres", "membres"], ["personnes", "personnes"], ["medias", "medias"],
     ["publications", "publications"], ["publication_medias", "pubMedias"], ["commentaires", "commentaires"], ["versions", "versions"],
     ["operations", "operations"], ["temps_forts", "tempsForts"], ["journal", "journal"], ["notifications", "notifications"],
-    ["briefs", "briefs"], ["messages", "messages"], ["rapports", "rapports"], ["veille", "veille"], ["partenaires", "partenaires"],
+    ["briefs", "briefs"], ["messages", "messages"], ["rapports", "rapports"], ["rapports_mois", "rapportsMois"], ["veille", "veille"], ["partenaires", "partenaires"],
     ["devis", "devis"], ["devis_signatures", "signaturesDevis"], ["factures", "factures"]];
   var TABLES_LILI = [["espaces_prive", "prives"], ["taches", "taches"], ["notes_internes", "notes"],
     ["comptes_mail", "boitesMail", "id, email, droits, derniere_erreur, cree_le"],
@@ -204,7 +204,7 @@ window.Studio = (function () {
         S.rdv = d.rendez_vous || [];
         S.banqueOps = d.banque_operations || []; S.banqueLiaisons = d.banque_liaisons || [];
         S.metaLiaison = d.meta_liaison || []; S.metaComptes = d.meta_comptes || []; S.diffusions = d.diffusions || [];
-        S.signaturesDevis = d.devis_signatures || []; S.propositions = d.propositions_legende || []; S.passages = d.agents_passages || [];
+        S.signaturesDevis = d.devis_signatures || []; S.rapportsMois = d.rapports_mois || []; S.propositions = d.propositions_legende || []; S.passages = d.agents_passages || [];
         if (window.Studio && window.Studio.demoAgents) window.Studio.demoAgents();
         S.notifications = d.journal.map(function (j, i) { return { id: i + 1, personne_id: d.lili, journal_id: j.id, lue_le: null, cree_le: j.cree_le }; });
         S.medias.forEach(function (m) { S.urls[m.chemin] = m.url; if (m.apercu_url) S.urls[m.chemin + "#apercu"] = m.apercu_url; });
@@ -281,10 +281,10 @@ window.Studio = (function () {
     briefs: "espace_id", reglages: "cle", briefs_jour: "jour" };
   var LOCALE = { publications: "publications", medias: "medias", commentaires: "commentaires", taches: "taches", espaces: "espaces", espaces_prive: "prives",
     notes_internes: "notes", operations: "operations", temps_forts: "tempsForts", comptes: "comptes", publication_medias: "pubMedias", versions: "versions",
-    briefs: "briefs", messages: "messages", rapports: "rapports", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
+    briefs: "briefs", messages: "messages", rapports: "rapports", rapports_mois: "rapportsMois", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
     prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions" };
   // Tables sans colonne « cree_le » (la base refuserait une colonne inconnue)
-  var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "temps", "reglages"];
+  var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "rapports_mois", "temps", "reglages"];
   function maj(table, id, champs) {
     var cle = CLES[table] || "id", liste = S[LOCALE[table]] || [], ligne = liste.filter(function (x) { return x[cle] === id; })[0], avant = ligne ? Object.assign({}, ligne) : null;
     if (ligne) Object.assign(ligne, champs);
@@ -880,7 +880,7 @@ window.Studio = (function () {
     if (X.demo || X.canal) return;
     X.canal = X.db.channel("studio");
     ["publications", "publication_medias", "commentaires", "medias", "versions", "espaces", "taches", "journal", "operations", "notifications", "comptes_mail",
-      "briefs", "messages", "rapports", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages"] : []).forEach(function (t) {
+      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages"] : []).forEach(function (t) {
       // Les suppressions ne passent pas par les règles de la base (Supabase envoie l'identifiant de toute ligne
       // effacée) : seule Lili les écoute ; chez un client, la corbeille est une modification, et le reste se voit
       // au retour sur l'onglet.

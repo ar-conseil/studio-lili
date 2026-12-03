@@ -217,6 +217,7 @@
   // ======================================================================
   // Rapports : chiffres du mois par réseau, évolution, commentaire ; partagés quand Lili les publie
   // ======================================================================
+  var deMois = function (m) { var t = NOMS_MOIS(m); return (/^[aeiouyéè]/i.test(t) ? "d'" : "de ") + t; };   // « d'octobre », « de novembre »
   var NOMS_MOIS = function (m) { return St.fmt(m + "T12:00:00", { month: "long", year: "numeric" }); };
   function courbe(valeurs, couleur) {
     var v = valeurs.filter(function (x) { return x != null; }); if (v.length < 2) return null;
@@ -232,8 +233,8 @@
     return el("small", { class: "ecart " + (d > 0 ? "plus" : "moins"), text: (d > 0 ? "+" : "−") + (pct ? Math.abs(d).toFixed(1).replace(".", ",") + " pt" : nombre(Math.abs(d))) });
   }
   var MESURES = [["abonnes", "Abonnés"], ["portee", "Portée"], ["impressions", "Impressions"], ["interactions", "Interactions"], ["engagement", "Engagement (%)"]];
-  V.rub_rapports = function (r, e) {
-    var rs = du(S.rapports, e), mois = Array.from(new Set(rs.map(function (x) { return x.mois; }))).sort().reverse();
+  function anciensRapports(e) {
+    var rs = du(S.rapports, e).filter(function (x) { return x.source !== "meta" && (St.estLili() || x.visibilite === "partage"); }), mois = Array.from(new Set(rs.map(function (x) { return x.mois; }))).sort().reverse();
     var reseaux = Array.from(new Set(rs.map(function (x) { return x.reseau; })));
     var val = function (m, res, k) { var x = rs.filter(function (y) { return y.mois === m && y.reseau === res; })[0]; return x ? x[k] : null; };
     var tendances = reseaux.length ? el("div", { class: "tendances" }, reseaux.map(function (res) {
@@ -247,7 +248,7 @@
       return el("section", { class: "bloc rapport" }, [
         el("header", {}, [el("h2", { text: NOMS_MOIS(m) }), St.estLili() ? basculePartage("rapports", lignes) : null,
           el("button", { type: "button", class: "btn-texte", onclick: function () { imprimerRapport(e, m, lignes, prec ? rs.filter(function (x) { return x.mois === prec; }) : []); } }, [St.icone("imprimer"), "PDF"]),
-          St.estLili() ? el("button", { type: "button", class: "btn-texte", onclick: function () { saisirMois(e, m); } }, ["Modifier"]) : null]),
+          null]),
         el("div", { class: "table-defile" }, [el("table", { class: "table-chiffres" }, [
           el("thead", {}, [el("tr", {}, [el("th", { text: "Réseau" })].concat(MESURES.map(function (k) { return el("th", { class: "n", text: k[1] }); })))]),
           el("tbody", {}, lignes.map(function (x) {
@@ -260,38 +261,81 @@
         com ? el("q", { class: "commentaire-rapport", text: com }) : null
       ]);
     });
-    return el("div", {}, [enteteClient("Rapports", "Les chiffres de " + e.nom + ", mois par mois."),
-      St.estLili() ? el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: "Saisissez les chiffres en début de mois ; partagez le rapport quand il est prêt." }),
-        el("button", { type: "button", class: "btn-plein", onclick: function () { saisirMois(e); } }, [St.icone("plus"), "Saisir un mois"])]) : null,
-      tendances, cartes.length ? el("div", { class: "pile" }, cartes) : St.vide(St.estLili() ? "Aucun chiffre saisi pour " + e.nom + "." : "Lili n'a pas encore partagé de rapport.")]);
+    return { tendances: tendances, cartes: cartes };
+  }
+
+  // Rapports (04/12/2026) : le 1er du mois, l'agent prépare le rapport PDF de chaque cliente (chiffres des
+  // statistiques, mot de Lili proposé par Claude). Lili relit, regarde le PDF, puis « Envoyer à la cliente » :
+  // chiffres figés, la cliente est prévenue par e-mail et télécharge son PDF ici. La saisie à la main est retirée ;
+  // les anciens chiffres saisis restent visibles plus bas.
+  V.rub_rapports = function (r, e) {
+    var lili = St.estLili(), MARQUE = window.MARQUE || {}, prenom = (MARQUE.proprietaire || "Lili").split(" ")[0];
+    var rms = (S.rapportsMois || []).filter(function (x) { return x.espace_id === e.id && (lili || x.visibilite === "partage"); })
+      .sort(function (a, b) { return String(b.mois).localeCompare(String(a.mois)); });
+    var chiffresDu = function (m) { return S.rapports.filter(function (x) { return x.espace_id === e.id && x.mois === m && x.source === "meta"; }); };
+    var cartes = rms.map(function (x) {
+      var envoye = x.visibilite === "partage", lignes = chiffresDu(x.mois), somme = function (k) { return lignes.reduce(function (t, l) { return l[k] == null ? t : (t || 0) + +l[k]; }, null); };
+      var resume = lignes.length ? [[somme("abonnes"), "abonnés"], [somme("portee"), "de portée"], [somme("interactions"), "interactions"]].filter(function (c) { return c[0] != null; })
+        .map(function (c) { return nombre(c[0]) + " " + c[1]; }).join(" · ") : null;
+      var mot = lili ? texte(x.mot || "", { lignes: 5, aide: "Votre mot pour la cliente : ce qui a marché, la suite…" }) : null;
+      if (mot) { mot.maxLength = 1500; mot.setAttribute("data-auto", ""); mot.addEventListener("change", function () {
+        var v = mot.value.trim() || null; if (v === (x.mot || null)) return;
+        St.maj("rapports_mois", x.id, { mot: v, mot_agent: false }).then(function () { St.signaler("Mot enregistré"); });
+      }); }
+      return el("section", { class: "bloc rapport-mois" + (envoye ? " envoye" : "") }, [
+        el("header", {}, [el("div", {}, [el("h2", { text: "Rapport " + deMois(x.mois) }),
+          el("p", { class: "aside", text: lili ? (envoye ? "Envoyé à " + e.nom + " le " + St.fmt(x.envoye_le, { day: "numeric", month: "long" }) : "Préparé par votre agent " + St.ilya(x.prepare_le) + " · seule vous le voyez")
+            : "Envoyé par " + prenom + " le " + St.fmt(x.envoye_le, { day: "numeric", month: "long", year: "numeric" }) })]),
+          el("div", { class: "actions-ligne" }, [
+            el("button", { type: "button", class: lili && !envoye ? "btn-texte" : "btn-plein", onclick: function () { St.rapportMois.imprimer(e, x); } }, [St.icone("imprimer"), lili ? "Voir le PDF" : "Télécharger le PDF"]),
+            lili && !envoye ? el("button", { type: "button", class: "btn-plein", onclick: function () { envoyerRapport(e, x, mot); } }, [St.icone("envoyer"), "Envoyer à la cliente"]) : null])]),
+        resume ? el("p", { class: "rapport-resume", text: resume }) : null,
+        lili ? champ("Le mot de " + prenom + (x.mot_agent ? " (proposé par votre agent, à relire)" : ""), mot) : x.mot ? el("q", { class: "commentaire-rapport", text: x.mot }) : null
+      ]);
+    });
+    var anciens = anciensRapports(e), aCacher = lili ? anciens.cartes.length : 0;
+    return el("div", {}, [enteteClient("Rapports", "Chaque mois, le rapport de vos réseaux sociaux, à télécharger en PDF."),
+      lili ? el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: "Le 1er de chaque mois, votre agent prépare le rapport du mois écoulé à partir des statistiques, aux couleurs de " + e.nom + ". Relisez le mot, regardez le PDF, puis envoyez-le." }),
+        el("button", { type: "button", class: "btn-texte", onclick: function () { preparerRapport(e); } }, [St.icone("etincelle"), "Préparer un rapport"])]) : null,
+      cartes.length ? el("div", { class: "pile" }, cartes) : St.vide(lili ? "Aucun rapport préparé pour " + e.nom + " pour l'instant. Le prochain arrive le 1er du mois." : prenom + " ne vous a pas encore envoyé de rapport."),
+      anciens.cartes.length ? (lili ? el("details", { class: "anciens-rapports" }, [el("summary", { text: "Chiffres saisis à la main avant les rapports automatiques (" + aCacher + " mois)" }), anciens.tendances, el("div", { class: "pile" }, anciens.cartes)])
+        : el("div", { class: "pile" }, [el("h2", { class: "titre-section", text: "Chiffres des mois précédents" }), anciens.tendances].concat(anciens.cartes))) : null]);
   };
-  function saisirMois(e, moisChoisi) {
+  function envoyerRapport(e, x, mot) {
+    var membres = S.membres.filter(function (m) { return m.espace_id === e.id && m.role === "client"; });
+    St.fenetre({ titre: "Envoyer le rapport à " + e.nom + " ?", sous: membres.length
+      ? "Les chiffres sont figés tels qu'ils sont aujourd'hui. " + (membres.length > 1 ? "Les " + membres.length + " personnes de " + e.nom + " reçoivent" : e.nom + " reçoit") + " un e-mail depuis votre boîte et télécharge le PDF dans son espace."
+      : "Personne n'est encore invité dans l'espace de " + e.nom + " : le rapport sera prêt dans son espace, mais aucun e-mail ne partira. Invitez la cliente dans la rubrique Équipe.",
+      actions: [{ texte: "Annuler" }, { texte: "Envoyer", principal: true, action: function (fermer) {
+        var bouton = document.querySelector("dialog .fenetre-actions .btn-plein"); if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
+        var m = mot ? mot.value.trim() || null : x.mot;
+        St.rapportMois.figer(e, x).then(function (donnees) {
+          return St.maj("rapports_mois", x.id, { mot: m, mot_agent: m === x.mot ? x.mot_agent : false, donnees: donnees, visibilite: "partage" });
+        }).then(function () {
+          // Les chiffres du mois par réseau suivent (bloc « Ce mois-ci » de l'accueil de la cliente)
+          return Promise.all(S.rapports.filter(function (l) { return l.espace_id === e.id && l.mois === x.mois && l.visibilite !== "partage"; }).map(function (l) { return St.maj("rapports", l.id, { visibilite: "partage" }); }));
+        }).then(function () { fermer(); St.signaler("Rapport envoyé à " + e.nom); St.dessiner(false); }, function () { fermer(); });
+      } }] });
+  }
+  function preparerRapport(e) {
     var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
-    var options = Array.from({ length: 18 }, function (_, i) { var x = new Date(d); x.setMonth(d.getMonth() - i + 1); return [St.iso(x), NOMS_MOIS(St.iso(x))]; });
-    var mois = choix(options, moisChoisi || St.iso(d), { nom: "Mois" }), reseaux = (e.reseaux && e.reseaux.length ? e.reseaux : ["instagram"]);
-    var existants = function () { return S.rapports.filter(function (x) { return x.espace_id === e.id && x.mois === mois.value; }); };
-    var grille = el("div", { class: "grille-saisie" }), com = texte("", { lignes: 3, aide: "Ce qui a marché, ce que l'on change le mois prochain" });
-    var remplir = function () {
-      grille.textContent = "";
-      grille.appendChild(el("span")); MESURES.forEach(function (k) { grille.appendChild(el("small", { text: k[1] })); });
-      reseaux.forEach(function (res) {
-        var x = existants().filter(function (y) { return y.reseau === res; })[0] || {};
-        grille.appendChild(el("b", { text: (St.RESEAUX[res] || {}).nom || res }));
-        MESURES.forEach(function (k) { grille.appendChild(el("input", { type: "number", min: 0, step: k[0] === "engagement" ? "0.1" : "1", inputmode: "decimal", "data-res": res, "data-k": k[0], value: x[k[0]] == null ? "" : x[k[0]], "aria-label": k[1] + " " + res })); });
-      });
-      com.value = (existants().filter(function (y) { return y.commentaire; })[0] || {}).commentaire || "";
-    };
-    mois.addEventListener("change", remplir); remplir();
-    St.fenetre({ titre: "Chiffres du mois", sous: e.nom + " · relevés dans les statistiques de chaque réseau", classe: "large", corps: [champ("Mois", mois), el("div", { class: "table-defile" }, [grille]), champ("Commentaire de Lili", com)],
-      actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
-        var travaux = reseaux.map(function (res, i) {
-          var champs = { commentaire: i === 0 ? (com.value.trim() || null) : null };
-          grille.querySelectorAll('input[data-res="' + res + '"]').forEach(function (inp) { champs[inp.dataset.k] = inp.value === "" ? null : +inp.value; });
-          if (MESURES.every(function (k) { return champs[k[0]] == null; }) && !champs.commentaire) return null;
-          var x = existants().filter(function (y) { return y.reseau === res; })[0];
-          return x ? St.maj("rapports", x.id, champs) : St.creer("rapports", Object.assign({ espace_id: e.id, mois: mois.value, reseau: res, visibilite: "interne", meilleures: [], source: "saisie" }, champs));
-        }).filter(Boolean);
-        Promise.all(travaux).then(function () { fermer(); St.signaler("Chiffres enregistrés (interne tant que vous ne partagez pas)"); St.dessiner(false); });
+    var options = Array.from({ length: 12 }, function (_, i) { var x = new Date(d); x.setMonth(d.getMonth() - i + 1); return [St.iso(x), NOMS_MOIS(St.iso(x)) + (i === 0 ? " (en cours)" : "")]; });
+    var mois = choix(options, St.iso(d), { nom: "Mois" });
+    St.fenetre({ titre: "Préparer un rapport", sous: "Votre agent relit les statistiques de " + e.nom + " pour ce mois et vous propose un mot. Rien n'est envoyé.", corps: [champ("Mois", mois)],
+      actions: [{ texte: "Annuler" }, { texte: "Préparer", principal: true, action: function (fermer) {
+        var m = mois.value, existant = (S.rapportsMois || []).filter(function (x) { return x.espace_id === e.id && x.mois === m; })[0];
+        if (existant) { fermer(); St.signaler("Le rapport " + deMois(m) + " existe déjà"); return; }
+        var bouton = document.querySelector("dialog .fenetre-actions .btn-plein"); if (bouton) { bouton.disabled = true; bouton.textContent = "Votre agent prépare…"; }
+        var fait = St.X.demo ? St.creer("rapports_mois", { espace_id: e.id, mois: m, mot: "Mot de démonstration : en vrai, votre agent l'écrit à partir des chiffres du mois.", mot_agent: true, visibilite: "interne", prepare_le: new Date().toISOString() })
+          : St.appel("statistiques", { action: "rapport", espace_id: e.id, mois: m }).then(function (rep) {
+            var existe = function () { return (S.rapportsMois || []).some(function (x) { return x.espace_id === e.id && x.mois === m; }); };
+            return St.charger(["rapports_mois", "rapports"]).then(function () {
+              // Sans chiffres pour ce mois (comptes pas encore associés), un rapport vide à remplir de votre mot
+              if (!existe()) return St.creer("rapports_mois", { espace_id: e.id, mois: m, visibilite: "interne" });
+              if (rep && rep.erreurs && rep.erreurs.length) St.signaler("Le mot n'a pas pu être proposé : écrivez-le vous-même", true);
+            });
+          });
+        fait.then(function () { fermer(); St.dessiner(false); }, function () { fermer(); });
       } }] });
   }
   function imprimerRapport(e, m, lignes, prec) {
@@ -847,7 +891,7 @@
   St.resumes = {
     brief: function (e) { var b = briefDe(e); return b ? (b.visibilite === "partage" ? "Partagé · " : "Interne · ") + liste(b.piliers).length + " piliers" : "À rédiger"; },
     messages: function (e) { var ms = S.messages.filter(function (m) { return m.espace_id === e.id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); }); return ms[0] ? "Dernier " + St.ilya(ms[0].cree_le) : "Aucun message"; },
-    rapports: function (e) { var m = S.rapports.filter(function (x) { return x.espace_id === e.id; }).map(function (x) { return x.mois; }).sort().pop(); return m ? "Dernier : " + NOMS_MOIS(m) : "Aucun chiffre"; },
+    rapports: function (e) { var m = (S.rapportsMois || []).filter(function (x) { return x.espace_id === e.id && (St.estLili() || x.visibilite === "partage"); }).map(function (x) { return x.mois; }).sort().pop(); return m ? "Dernier : " + NOMS_MOIS(m) : "Aucun chiffre"; },
     veille: function (e) { var n = S.veille.filter(function (x) { return x.espace_id === e.id; }).length; return n + " repérage" + (n > 1 ? "s" : ""); },
     partenariats: function (e) { var n = S.partenaires.filter(function (x) { return x.espace_id === e.id; }).length; return n + " partenaire" + (n > 1 ? "s" : ""); },
     facturation: function (e) { var debut = St.iso(new Date()).slice(0, 8) + "01", mn = S.temps.filter(function (t) { return t.espace_id === e.id && t.jour >= debut; }).reduce(function (s, t) { return s + t.minutes; }, 0), pr = St.prive(e.id); return duree(mn) + (pr.heures_forfait ? " sur " + pr.heures_forfait + " h ce mois" : " ce mois"); },

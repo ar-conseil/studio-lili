@@ -170,12 +170,17 @@ window.DEMO_DONNEES = function () {
     { id: "m3", espace_id: E.lumiere, auteur_id: P.claire, contenu: "La carte de Noël est prête, je vous dépose les photos dans la médiathèque.", cree_le: jour(-2, 16, 40) }
   ];
   var rapports = [];
+  // Rapports PDF du mois préparés par l'agent : le dernier attend la relecture de Lili, l'avant-dernier a été envoyé
+  var rapportsMois = [
+    { id: "rm1", espace_id: E.ondine, mois: moisIso(-1), mot: "Un très beau mois : les carrousels de coulisses ont porté la portée, et le reel de l'atelier a été le plus partagé. Les stories du vendredi ont moins pris : je propose de les déplacer au jeudi soir, quand vos abonnés sont le plus en ligne.", mot_agent: true, visibilite: "interne", prepare_le: jour(-2, 7), envoye_le: null, donnees: null },
+    { id: "rm2", espace_id: E.ondine, mois: moisIso(-2), mot: "Un mois de rentrée solide : la communauté continue de grandir et les publications de bouquets restent vos meilleures.", mot_agent: false, visibilite: "partage", prepare_le: jour(-33, 7), envoye_le: jour(-31, 10), donnees: null }
+  ];
   [[E.ondine, "instagram", 2140, 60], [E.ondine, "facebook", 880, 12], [E.lumiere, "instagram", 3510, 90], [E.sable, "linkedin", 640, 25]].forEach(function (x, k) {
     for (var i = -6; i <= -1; i++) {
       var n = i + 7;
       rapports.push({ id: "r" + k + "-" + n, espace_id: x[0], mois: moisIso(i), reseau: x[1], abonnes: x[2] + x[3] * n + (n % 2 ? 7 : -3), portee: Math.round((x[2] * 2.4) + n * 140), impressions: Math.round(x[2] * 4.1 + n * 260),
         interactions: Math.round(x[2] * .09 + n * 11), engagement: Math.round((3.1 + (n % 3) * .4) * 10) / 10, commentaire: i === -1 && x[1] !== "facebook" ? "Les carrousels de coulisses ont le mieux marché ; on continue en décembre avec deux par semaine." : null,
-        visibilite: i >= -2 ? (i === -1 && k === 0 ? "interne" : "partage") : "partage", meilleures: [], source: "saisie" });
+        visibilite: i >= -2 ? (i === -1 && k === 0 ? "interne" : "partage") : "partage", meilleures: [], source: i >= -2 ? "meta" : "saisie" });
     }
   });
   var veille = [
@@ -215,7 +220,7 @@ window.DEMO_DONNEES = function () {
   return { lili: LILI, personnesDemo: P, espaces: espaces, espaces_prive: prives, comptes: comptes, personnes: personnes, membres: membres,
     medias: medias, publications: pubs, publication_medias: pm, commentaires: commentaires, versions: versions, operations: operations,
     temps_forts: tempsForts, taches: taches, rendez_vous: rendezVous, journal: journal, notes_internes: [{ id: "n1", espace_id: E.ondine, publication_id: pubs[0].id, contenu: "Inès préfère les visuels sans texte." }],
-    briefs: briefs, messages: messages, rapports: rapports, veille: veille, partenaires: partenaires, temps: temps, factures: factures, devis: devis, prospects: prospects, reglages: reglages,
+    briefs: briefs, messages: messages, rapports: rapports, rapports_mois: rapportsMois, veille: veille, partenaires: partenaires, temps: temps, factures: factures, devis: devis, prospects: prospects, reglages: reglages,
     // Compte pro de démonstration (opérations fictives)
     // Comptes Instagram et Facebook de démonstration (fictifs), déjà associés aux marques
     meta_liaison: [{ id: "m0", nom: "Lili (démonstration)", expire_le: jour(50) }],

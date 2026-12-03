@@ -94,6 +94,8 @@ select essais.verifier((select count(*) from public.banque_operations) = 0, 'Lil
 select essais.verifier((select count(*) from public.meta_comptes) = 0 and (select count(*) from public.diffusions) = 0, 'Lili sans code ne voit ni ses comptes Instagram ni ses diffusions');
 select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0, 'Lili sans code ne voit pas les statistiques');
 select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'Lili sans code ne voit ni les légendes proposées ni les passages des agents');
+select essais.verifier((select count(*) from public.rapports_mois) = 0, 'Lili sans code ne voit aucun rapport du mois');
+select essais.doit_echouer($$insert into public.rapports_mois (espace_id, mois) values ('10000000-0000-4000-a000-00000000000a', '2026-08-01')$$, 'Lili sans code prépare un rapport');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'Lili sans code programme une publication');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'Lili sans code prépare les factures du mois');
 select essais.doit_echouer($$insert into public.mails_regles (expediteur, categorie) values ('x@x.invalid', 'publicites')$$, 'Lili sans code change le tri de ses mails');
@@ -225,7 +227,19 @@ select essais.verifier((select metier from public.espaces where id = '10000000-0
 -- Rendez-vous : Lili seule
 insert into public.rendez_vous (espace_id, titre, debut, fin, lieu) values ('10000000-0000-4000-a000-00000000000a', 'Point mensuel avec A', now() + interval '2 days', now() + interval '2 days 1 hour', 'Visio');
 select essais.verifier(exists (select 1 from public.rendez_vous where titre = 'Point mensuel avec A'), 'Lili note un rendez-vous');
+-- Rapport PDF du mois : préparé (interne), puis envoyé à la cliente d'un clic de Lili
+insert into public.rapports_mois (id, espace_id, mois, mot, mot_agent) values
+  ('71000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', '2026-11-01', 'Mot interne de novembre', true),
+  ('71000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', '2026-10-01', 'Mot d''octobre', false),
+  ('71000000-0000-4000-a000-000000000003', '10000000-0000-4000-a000-00000000000b', '2026-10-01', 'Mot pour B', false);
+update public.rapports_mois set visibilite = 'partage', donnees = '{"jours": []}' where id in ('71000000-0000-4000-a000-000000000002', '71000000-0000-4000-a000-000000000003');
+select essais.verifier((select envoye_le from public.rapports_mois where id = '71000000-0000-4000-a000-000000000002') is not null and (select envoye_le from public.rapports_mois where id = '71000000-0000-4000-a000-000000000001') is null, 'Lili envoie un rapport : date d''envoi posée par la base, pas sur celui qui reste interne');
+update public.rapports_mois set mot = 'Mot relu par Lili', mot_agent = false where id = '71000000-0000-4000-a000-000000000001';
+select essais.verifier((select mot from public.rapports_mois where id = '71000000-0000-4000-a000-000000000001') = 'Mot relu par Lili', 'Lili modifie le mot d''un rapport');
+select essais.doit_echouer($$insert into public.rapports_mois (espace_id, mois) values ('10000000-0000-4000-a000-00000000000a', '2026-11-15')$$, 'un rapport qui ne commence pas le 1er du mois');
 reset role;
+select essais.verifier((select count(distinct n.personne_id) from public.notifications n join public.journal j on j.id = n.journal_id
+  where j.action = 'rapport.envoye' and j.espace_id = '10000000-0000-4000-a000-00000000000a') = 2, 'le rapport envoyé prévient les 2 personnes du client A');
 -- La signature d'un devis n'est écrite que par la fonction serveur (rôle service)
 insert into public.devis_signatures (devis_id, personne_id, nom_signataire, signature, empreinte)
   select id, '00000000-0000-4000-a000-0000000000a1', 'A1 Essai', 'data:image/png;base64,AAAA', 'empreinte' from public.devis where objet = 'Forfait 2027';
@@ -285,6 +299,10 @@ select essais.verifier((select count(*) from public.propositions_legende) = 0 an
 update public.propositions_legende set statut = 'ecartee' where id = '70000000-0000-4000-a000-000000000001';
 select essais.verifier((select count(*) from public.meta_application) = 0, 'A ne voit pas l''application Meta de Lili');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'A programme une publication');
+select essais.verifier((select count(*) from public.rapports_mois) = 1 and exists (select 1 from public.rapports_mois where id = '71000000-0000-4000-a000-000000000002'), 'A voit seulement le rapport envoyé de son espace (ni l''interne, ni celui de B)');
+update public.rapports_mois set mot = 'réécrit par la cliente' where id = '71000000-0000-4000-a000-000000000002';
+select essais.doit_echouer($$insert into public.rapports_mois (espace_id, mois, visibilite) values ('10000000-0000-4000-a000-00000000000a', '2026-09-01', 'partage')$$, 'A crée un rapport');
+delete from public.rapports_mois where id = '71000000-0000-4000-a000-000000000002';
 select essais.verifier(exists (select 1 from public.factures where objet = 'Facture A'), 'A voit sa facture émise');
 select essais.verifier(not exists (select 1 from public.factures where objet in ('Brouillon A', 'Facture B')), 'A ne voit ni le brouillon de sa facture ni la facture de B');
 select essais.verifier(exists (select 1 from public.mes_rendez_vous() where titre = 'Point A') and not exists (select 1 from public.mes_rendez_vous() where titre in ('Interne A', 'Point B')), 'A voit seulement le rendez-vous partagé de son espace (sans les notes)');
@@ -352,6 +370,7 @@ reset role;
 
 select essais.verifier((select statut from public.publications where id = '20000000-0000-4000-a000-000000000001') = 'valide', 'la publication est validée (et pas publiée par A)');
 select essais.verifier((select statut from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') = 'retenue', 'A n''a pas pu écarter une légende proposée par l''agent');
+select essais.verifier((select mot from public.rapports_mois where id = '71000000-0000-4000-a000-000000000002') = 'Mot d''octobre', 'A n''a pu ni réécrire ni supprimer son rapport');
 select essais.verifier((select valide_par from public.publications where id = '20000000-0000-4000-a000-000000000001') = '00000000-0000-4000-a000-0000000000a1', 'la validation est au nom de A');
 select essais.verifier((select numero from public.commentaires where contenu = 'Plus de lumière ici') = 1, 'la bulle sur le visuel porte le numéro 1');
 select essais.verifier((select auteur_id from public.commentaires where contenu = 'Plus de lumière ici') = '00000000-0000-4000-a000-0000000000a1', 'le commentaire est au nom de A');
@@ -369,6 +388,7 @@ select essais.verifier((select count(*) from public.medias where espace_id = '10
 select essais.verifier((select count(*) from public.messages where espace_id = '10000000-0000-4000-a000-00000000000a') = 0 and (select count(*) from public.messages) = 1, 'B ne voit pas les messages de A, seulement les siens');
 select essais.verifier((select count(*) from public.devis) = 1 and exists (select 1 from public.devis where objet = 'Devis B') and (select count(*) from public.devis_signatures) = 0, 'B ne voit que son devis, et aucune signature de A');
 select essais.verifier((select count(*) from public.journal where espace_id = '10000000-0000-4000-a000-00000000000a') = 0, 'B ne voit pas le journal de A');
+select essais.verifier((select count(*) from public.rapports_mois) = 1 and exists (select 1 from public.rapports_mois where id = '71000000-0000-4000-a000-000000000003'), 'B ne voit que son rapport, aucun de A');
 select essais.verifier((select count(*) from public.personnes where email like 'a_@essai.invalid') = 0, 'B ne voit pas les personnes de A');
 select essais.verifier((select count(*) from storage.objects where name like '10000000-0000-4000-a000-00000000000a/%') = 0, 'B ne lit aucun fichier de A');
 reset role;

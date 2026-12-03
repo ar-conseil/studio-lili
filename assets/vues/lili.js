@@ -38,6 +38,10 @@
       if (pr.length) L.push({ niveau: 2, ordre: 5.2, texte: "Envoyer à " + e.nom + " : " + pr.length + " publication" + (pr.length > 1 ? "s" : "") + " prête" + (pr.length > 1 ? "s" : "") + " à valider",
         sous: "Cette semaine · un seul e-mail pour la cliente", action: function () { St.envoiGroupe(e); }, espace: e });
     });
+    (S.rapportsMois || []).filter(function (x) { var e = St.espace(x.espace_id); return x.visibilite !== "partage" && e && e.statut !== "archive"; }).forEach(function (x) {
+      var e = St.espace(x.espace_id);
+      L.push({ niveau: 2, ordre: 5.3, texte: (function (m) { return "Rapport " + (/^[ao]/.test(m) ? "d'" : "de ") + m; })(St.fmt(x.mois + "T12:00:00", { month: "long" })) + " prêt pour " + e.nom, sous: "Préparé par votre agent : relire le mot, puis l'envoyer à la cliente", lien: "#" + e.slug + "/rapports", espace: e });
+    });
     (St.aRelancer ? St.aRelancer() : []).forEach(function (x) {
       var plusVieille = x.pubs.reduce(function (m, p) { return !m || p.envoye_le < m ? p.envoye_le : m; }, null);
       L.push({ niveau: 3, ordre: 8, texte: "Relancer " + x.espace.nom, sous: (x.pubs.length > 1 ? x.pubs.length + " publications attendent" : titre(x.pubs[0]) + " attend") + " sa validation depuis " + St.ilya(plusVieille).replace(/^il y a /, ""),
