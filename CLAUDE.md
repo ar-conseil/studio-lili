@@ -162,6 +162,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Lili ; `notifier` la pousse et l'écrit, même en vacances. `St.echeancesCompta(jours)`, bloc « À payer bientôt »
   d'Aujourd'hui (`St.blocEcheances`). Page `#actualites` (`V.actualites`, rubriques.js) : table `veille`, `espace_id`
   nul = lien général (Lili seule). Migration `20261203100000_rappels_compta.sql`, testée.
+- **Tri des mails** (03/12/2026, plan des besoins de Lili, étape 2) : fonction `tri-mails` (pg_cron « tri-mails »
+  toutes les 15 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
+  répondues ; règles (`regle()` : corrections `mails_regles`, adresses des clientes, domaines connus, objet « facture »,
+  onglet Promotions), puis Claude Haiku pour le doute (expéditeur, objet, extrait). Libellés Gmail Clientes, Factures,
+  Administratif, Réseaux sociaux, Publicités ; les publicités sont archivées, jamais effacées. Lili : {action: trier |
+  corriger {fil, categorie} | vider_publicites} (corbeille Gmail, après confirmation). Tables `mails_tries`,
+  `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
+  `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
+  (`reglages.tri_mails.actif`, `dernier_passage`).
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
   dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
   Calendrier, Médiathèque, Mails, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,

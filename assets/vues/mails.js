@@ -8,7 +8,8 @@
   "use strict";
   var el = St.el, S = St.S, V = St.V, MARQUE = window.MARQUE || {};
   var M = { ranges: {}, dossier: "INBOX", q: "", filtre: "", client: "", fils: [], suite: null, ouvert: null, fil: null, sel: {}, dossiers: [], boites: null,
-    charge: false, erreur: "", images: false, curseur: -1, programmes: [], etendus: {}, minute: null };
+    charge: false, erreur: "", images: false, curseur: -1, programmes: [], etendus: {}, minute: null, tries: {} };
+  var CATS = [["clientes", "Clientes"], ["factures", "Factures"], ["administratif", "Administratif"], ["reseaux", "Réseaux sociaux"], ["publicites", "Publicités"], ["autre", "Autre (sans libellé)"]];
   var POLICE = "font-family:Arial,sans-serif;font-size:14px;line-height:1.5";
 
   // ======================================================================
@@ -76,13 +77,19 @@
         extrait: "Carrousels, reels courts, coulisses : ce qui marche ce mois-ci.", messages: [
           m("m8", "Newsletter Créa <news@crea.exemple>", lili, h(70), "Carrousels, reels courts, coulisses : ce qui marche ce mois-ci.", false)] }
     ];
+    liste.push({ id: "f6", nb: 1, de: ["Maison Déco <offres@maison-deco.exemple>"], objet: "-40 % sur toute la collection", date: h(9), lu: false, pieces: false, libelles: [], archive: true,
+      extrait: "Derniers jours pour profiter des soldes privées.", messages: [m("m9", "Maison Déco <offres@maison-deco.exemple>", lili, h(9), "Derniers jours pour profiter des soldes privées.", false)] });
+    liste[4].archive = true;
+    var t = function (f, c, raison) { M.tries[f.id] = { fil_id: f.id, categorie: c, raison: raison, expediteur: f.de[0], objet: f.objet, archive: c === "publicites", trie_le: f.date }; };
+    t(liste[0], "clientes", "adresse d'une cliente"); t(liste[1], "clientes", "adresse d'une cliente"); t(liste[2], "clientes", "adresse d'une cliente");
+    t(liste[3], "autre", "aucune règle"); t(liste[4], "publicites", "onglet Promotions de Gmail"); t(liste[5], "publicites", "assistant");
     liste[0].messages[0].pieces = [photo(0, "atelier-couronnes-1.jpg"), photo(1, "atelier-couronnes-2.jpg"), photo(2, "atelier-couronnes-3.jpg")];
     liste[3].messages[0].pieces = [{ id: "pj9", nom: "Devis flyers A5.pdf", type: "application/pdf", taille: 48000, demo: function () { return Promise.resolve(St.pdfDemo("Imprimerie Duval - Devis flyers A5", ["1 000 flyers A5, recto verso, papier 170 g", "Total : 189,00 EUR TTC", "Document de demonstration."])); } }];
     return liste;
   }
-  function appel(corps) {
+  function appel(corps, fonction) {
     if (St.X.demo) return Promise.resolve({});
-    return St.X.db.functions.invoke("messagerie", { body: corps }).then(function (r) {
+    return St.X.db.functions.invoke(fonction || "messagerie", { body: corps }).then(function (r) {
       if (r.error) { return (r.error.context && r.error.context.json ? r.error.context.json() : Promise.resolve({})).then(function (j) { throw new Error((j && j.erreur) || r.error.message); }); }
       return r.data;
     });
@@ -113,11 +120,12 @@
       if (!M.demo) { M.demo = demoFils(); M.boites = [{ email: "lili@demo.exemple", vacances_possible: true }]; }
       M.dossiers = [{ id: "INBOX", nom: "Boîte de réception", type: "reception", non_lus: M.demo.filter(function (f) { return !f.lu; }).length }, { id: "STARRED", nom: "Suivis", type: "etoile" },
         { id: "SENT", nom: "Envoyés", type: "envoyes" }, { id: "DRAFT", nom: "Brouillons", type: "brouillons" }, { id: "TRASH", nom: "Corbeille", type: "corbeille" },
-        { id: "Label_1", nom: "Factures", type: "perso" }];
+        { id: "Label_1", nom: "Factures", type: "perso" }].concat(CATS.slice(0, 5).filter(function (c) { return c[0] !== "factures"; }).map(function (c) { return { id: "tri-" + c[0], nom: c[1], type: "perso" }; }));
       var q = (M.q || "").toLowerCase();
       M.fils = M.demo.filter(function (f) {
         if (M.dossier === "STARRED" && !f.suivi) return false; if (M.dossier === "TRASH") return !!f.corbeille; if (f.corbeille) return false;
         if (M.dossier === "INBOX" && f.archive) return false; if (M.dossier === "SENT") return f.de.some(moi);
+        if (M.dossier.indexOf("tri-") === 0) return (M.tries[f.id] || {}).categorie === M.dossier.slice(4);
         if (M.dossier === "DRAFT" || M.dossier === "Label_1") return false;
         if (M.filtre === "non_lus" && f.lu) return false; if (M.filtre === "pieces" && !f.pieces) return false; if (M.filtre === "clients" && !clientDuFil(f)) return false;
         if (M.client && (clientDuFil(f) || {}).id !== M.client) return false;
@@ -134,6 +142,9 @@
       return Promise.all([
         appel({ action: "dossiers" }).then(function (r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }),
         M.dossier === "PROGRAMMES" ? null : appel({ action: "fils", dossier: dossier, q: q, suite: plus ? M.suite : "" }).then(function (r) { M.fils = (plus ? M.fils : []).concat(r.fils || []); M.suite = r.suite; }),
+        St.X.db.from("mails_tries").select("*").gte("trie_le", new Date(Date.now() - 14 * 86400000).toISOString()).order("trie_le", { ascending: false }).limit(1000).then(function (r) {
+          if (r.error) return; M.tries = {}; (r.data || []).forEach(function (x) { M.tries[x.fil_id] = x; });
+        }),
         St.X.db.from("mails_programmes").select("id, envoyer_le, statut, erreur, contenu").in("statut", ["prevu", "erreur"]).order("envoyer_le").then(function (r) {
           M.programmes = (r.data || []).map(function (x) { var c = x.contenu || {}; return { id: x.id, envoyer_le: x.envoyer_le, statut: x.statut, erreur: x.erreur, a: c.a, objet: c.objet, html: c.html, cc: c.cc }; });
         })
@@ -168,6 +179,7 @@
     }
     if (!M.boites) { page.appendChild(el("p", { class: "aside", text: "Ouverture de la boîte…" })); return page; }
     if (M.boites[0] && M.boites[0].erreur) page.appendChild(el("p", { class: "alerte-texte" }, ["La connexion à Gmail a un souci : " + M.boites[0].erreur + " ", el("button", { type: "button", class: "btn-texte", text: "Relier à nouveau", onclick: relier })]));
+    page.appendChild(bandeauTri());
     page.appendChild(el("div", { class: "mx-cadre" + (M.ouvert ? " lecture" : "") }, [colonneDossiers(), colonneListe(), colonneLecture()]));
     return page;
   };
@@ -286,6 +298,70 @@
     }));
   }
 
+  // ---------- Tri automatique (fonction « tri-mails ») ----------
+  // L'agent range les nouveaux mails toutes les 15 minutes avec des libellés Gmail ; les publicités sortent de la boîte
+  // de réception (archivées). Rien ne part à la corbeille sans le bouton ci-dessous, et Lili peut corriger chaque tri.
+  function triActif() { return reglage("tri_mails").actif !== false; }
+  function nomCat(c) { return (CATS.filter(function (x) { return x[0] === c; })[0] || [c, c])[1]; }
+  function pubsEnAttente() { return Object.keys(M.tries).map(function (k) { return M.tries[k]; }).filter(function (x) { return x.categorie === "publicites" && x.archive && !x.corbeille_le; }); }
+  function voirCategorie(c) {
+    var nomL = nomCat(c), d = M.dossiers.filter(function (x) { return x.nom === nomL; })[0];
+    if (!d) return St.signaler("Le libellé « " + nomL + " » apparaîtra après le premier tri.");
+    M.dossier = d.id; M.client = ""; M.q = ""; M.filtre = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1;
+    charger().then(redessiner);
+  }
+  St.triMailsActif = triActif;
+  St.basculerTriMails = function (actif) {
+    return St.enregistrer("reglages", { cle: "tri_mails", valeur: Object.assign({}, reglage("tri_mails"), { actif: actif }), modifie_le: new Date().toISOString() })
+      .then(function () { St.signaler(actif ? "Le tri automatique est en route" : "Le tri automatique est coupé"); redessiner(); });
+  };
+  function bandeauTri() {
+    if (!triActif()) return el("div", { class: "mx-tri coupe" }, [St.icone("etiquette"), el("span", { text: "Le tri automatique de vos mails est coupé." }),
+      el("button", { type: "button", class: "btn-texte petit", text: "Le remettre en route", onclick: function () { St.basculerTriMails(true); } })]);
+    var semaine = Date.now() - 7 * 86400000, liste = Object.keys(M.tries).map(function (k) { return M.tries[k]; }).filter(function (x) { return new Date(x.trie_le).getTime() > semaine; });
+    var ranges = liste.filter(function (x) { return x.categorie !== "autre"; }).length, pubs = pubsEnAttente();
+    var dernier = reglage("tri_mails").dernier_passage;
+    var texte = ranges ? ranges + " mail" + (ranges > 1 ? "s" : "") + " rangé" + (ranges > 1 ? "s" : "") + " cette semaine" : "Rien à ranger pour l'instant";
+    if (pubs.length) texte += ", dont " + pubs.length + " publicité" + (pubs.length > 1 ? "s" : "") + " sortie" + (pubs.length > 1 ? "s" : "") + " de la boîte de réception";
+    return el("div", { class: "mx-tri" }, [St.icone("etiquette"),
+      el("span", { class: "mx-tri-texte" }, [el("b", { text: "Tri automatique" }), " · " + texte + ".", dernier ? el("small", { text: " Dernier passage à " + St.hm(dernier) + "." }) : null]),
+      el("span", { class: "mx-tri-actions" }, [
+        pubs.length ? el("button", { type: "button", class: "btn-texte petit", text: "Voir les publicités", onclick: function () { voirCategorie("publicites"); } }) : null,
+        pubs.length ? el("button", { type: "button", class: "btn-texte petit", text: "Tout mettre à la corbeille", onclick: viderPublicites }) : null,
+        el("button", { type: "button", class: "btn-texte petit", text: "Trier maintenant", onclick: function (ev) {
+          var b = ev.currentTarget; b.disabled = true; b.textContent = "Tri en cours…";
+          (St.X.demo ? Promise.resolve({ tries: 0 }) : appel({ action: "trier" }, "tri-mails")).then(function (r) {
+            St.signaler(r.boite === false ? "Aucune boîte Gmail reliée" : r.tries ? r.tries + " mail" + (r.tries > 1 ? "s" : "") + " rangé" + (r.tries > 1 ? "s" : "") : "Rien de nouveau à ranger");
+            M.chargeLe = 0; return charger();
+          }).catch(function (e) { St.signaler(e.message, true); }).then(redessiner);
+        } })])]);
+  }
+  function viderPublicites() {
+    var n = pubsEnAttente().length;
+    St.fenetre({ titre: "Mettre les publicités à la corbeille ?", corps: [el("p", { text: n + " publicité" + (n > 1 ? "s" : "") + " triée" + (n > 1 ? "s" : "") + " par l'agent iront dans la corbeille de Gmail. Elles y restent 30 jours : vous pouvez les récupérer d'un clic. Celles que vous avez remises dans la boîte de réception ou suivies (étoile) ne bougent pas." })],
+      actions: [{ texte: "Annuler" }, { texte: "Mettre à la corbeille", principal: true, action: function (fermer) {
+        fermer();
+        if (St.X.demo) { pubsEnAttente().forEach(function (x) { x.corbeille_le = new Date().toISOString(); var f = M.demo.filter(function (y) { return y.id === x.fil_id; })[0]; if (f) f.corbeille = true; }); St.signaler(n + " publicité" + (n > 1 ? "s" : "") + " à la corbeille (démonstration)"); charger().then(redessiner); return; }
+        appel({ action: "vider_publicites" }, "tri-mails").then(function (r) {
+          St.signaler((r.corbeille || 0) + " publicité" + (r.corbeille > 1 ? "s" : "") + " à la corbeille (récupérables 30 jours dans Gmail)"); M.chargeLe = 0; return charger();
+        }).catch(function (e) { St.signaler(e.message, true); }).then(redessiner);
+      } }] });
+  }
+  function ligneTri(t) {
+    var choix = el("select", { class: "mx-tri-choix", "aria-label": "Changer le rangement", onchange: function (ev) {
+      var c = ev.target.value, adr = adresse(t.expediteur);
+      var fin = function () {
+        t.categorie = c; t.archive = c === "publicites"; t.raison = "corrigé par vous"; t.annule_le = new Date().toISOString();
+        St.signaler("C'est noté : les prochains mails de " + (adr || "cet expéditeur") + " iront dans « " + nomCat(c) + " »."); M.chargeLe = 0; charger().then(redessiner);
+      };
+      if (St.X.demo) { var f = M.demo.filter(function (y) { return y.id === t.fil_id; })[0]; if (f) f.archive = c === "publicites"; fin(); return; }
+      appel({ action: "corriger", fil: t.fil_id, categorie: c }, "tri-mails").then(fin, function (e) { St.signaler(e.message, true); redessiner(); });
+    } }, CATS.map(function (c) { return el("option", { value: c[0], selected: c[0] === t.categorie, text: c[1] }); }));
+    return el("p", { class: "mx-tri-ligne" }, [St.icone("etiquette"),
+      t.categorie === "autre" ? "Laissé sans libellé par le tri automatique" : "Rangé dans « " + nomCat(t.categorie) + " »" + (t.archive ? ", sorti de la boîte de réception" : ""),
+      t.raison ? el("small", { text: " (" + t.raison + ")" }) : null, el("span", { class: "espace" }), el("label", { class: "mx-tri-changer" }, ["Changer : ", choix])]);
+  }
+
   // ---------- Lecture d'une conversation ----------
   function ouvrir(f) {
     M.ouvert = f.id; M.images = false; M.etendus = {};
@@ -315,6 +391,7 @@
       M.fil.lien && M.fil.lien !== "#" ? el("a", { class: "btn-texte petit", href: M.fil.lien, target: "_blank", rel: "noopener", text: "Ouvrir dans Gmail" }) : null
     ]));
     zone.appendChild(el("h2", { class: "mx-objet", text: objet }));
+    if (M.tries[f.id]) zone.appendChild(ligneTri(M.tries[f.id]));
     if (e) zone.appendChild(carteClient(e));
     var dernierOuvert = ms.length - 1;
     ms.forEach(function (m, i) {

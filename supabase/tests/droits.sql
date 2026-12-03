@@ -81,6 +81,7 @@ insert into public.securite_alertes (cle, niveau, titre) values ('essai', 'alert
 set local role anon;
 select essais.doit_echouer('select 1 from public.publications', 'anon lit les publications');
 select essais.doit_echouer('select 1 from public.espaces', 'anon lit les espaces');
+select essais.doit_echouer('select 1 from public.mails_tries', 'anon lit le tri des mails');
 reset role;
 
 -- ---------- Lili sans son code (jeton aal1) : rien ----------
@@ -93,6 +94,7 @@ select essais.verifier((select count(*) from public.banque_operations) = 0, 'Lil
 select essais.verifier((select count(*) from public.meta_comptes) = 0 and (select count(*) from public.diffusions) = 0, 'Lili sans code ne voit ni ses comptes Instagram ni ses diffusions');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'Lili sans code programme une publication');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'Lili sans code prépare les factures du mois');
+select essais.doit_echouer($$insert into public.mails_regles (expediteur, categorie) values ('x@x.invalid', 'publicites')$$, 'Lili sans code change le tri de ses mails');
 select essais.doit_echouer($q$insert into public.signature_images (type, contenu) values ('image/png', 'iVBORw0KGgoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')$q$, 'Lili sans code dépose une image de signature');
 reset role;
 
@@ -122,6 +124,12 @@ select essais.verifier((select numero from public.devis where objet = 'Forfait 2
 insert into public.devis (espace_id, objet, statut) values ('10000000-0000-4000-a000-00000000000a', 'Brouillon A', 'brouillon'), ('10000000-0000-4000-a000-00000000000b', 'Devis B', 'envoye');
 insert into public.mails_programmes (personne_id, envoyer_le, contenu) values ('00000000-0000-4000-a000-000000000001', now() + interval '1 day', '{"objet": "Envoi de demain"}');
 select essais.verifier(exists (select 1 from public.mails_programmes where contenu ->> 'objet' = 'Envoi de demain'), 'Lili programme un envoi');
+-- Tri des mails : ce que l'agent a rangé et ce que Lili a corrigé, à elle seule
+insert into public.mails_tries (fil_id, categorie, raison, expediteur, objet, archive) values ('fil-essai-1', 'publicites', 'onglet Promotions de Gmail', 'Boutique <promo@boutique.invalid>', 'Soldes', true);
+insert into public.mails_regles (expediteur, categorie) values ('promo@boutique.invalid', 'publicites');
+update public.mails_tries set categorie = 'autre', annule_le = now() where fil_id = 'fil-essai-1';
+select essais.verifier(exists (select 1 from public.mails_tries where fil_id = 'fil-essai-1' and categorie = 'autre') and exists (select 1 from public.mails_regles where expediteur = 'promo@boutique.invalid'), 'Lili voit et corrige le tri de ses mails');
+select essais.doit_echouer($$insert into public.mails_tries (fil_id, categorie) values ('fil-essai-2', 'spam')$$, 'une catégorie de tri inconnue est acceptée');
 select essais.doit_echouer('select refresh_token from public.comptes_mail', 'le navigateur de Lili lit le jeton Gmail');
 select essais.doit_echouer('select jeton_acces from public.comptes_mail', 'le navigateur de Lili lit le jeton d''accès Gmail');
 -- Comptabilité : compte pro relié (lecture seule, jetons illisibles), factures automatiques de fin de mois
@@ -257,6 +265,8 @@ select essais.verifier((select count(*) from public.assistant_journal) = 0, 'A n
 select essais.verifier((select count(*) from public.devis) = 1 and exists (select 1 from public.devis where objet = 'Forfait 2027'), 'A ne voit que le devis envoyé de son espace (ni brouillon, ni celui de B)');
 select essais.verifier((select count(*) from public.devis_signatures) = 1, 'A voit la signature de son devis');
 select essais.verifier((select count(*) from public.mails_programmes) = 0, 'A ne voit pas les envois programmés de Lili');
+select essais.verifier((select count(*) from public.mails_tries) = 0 and (select count(*) from public.mails_regles) = 0, 'A ne voit pas le tri des mails de Lili');
+select essais.doit_echouer($$insert into public.mails_regles (expediteur, categorie) values ('a@a.invalid', 'clientes')$$, 'A écrit une règle de tri des mails de Lili');
 select essais.doit_echouer('select 1 from public.devis_codes', 'A lit les codes de signature');
 select essais.doit_echouer($$insert into public.devis_signatures (devis_id, nom_signataire, signature, empreinte) select id, 'faux', 'x', 'x' from public.devis where objet = 'Forfait 2027'$$, 'A écrit une signature sans passer par la fonction');
 update public.devis set statut = 'accepte', total_ttc = 1 where objet = 'Forfait 2027';   -- sans effet : aucune ligne modifiable
