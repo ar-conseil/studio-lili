@@ -15,7 +15,7 @@
 // Réglage : reglages.tri_mails.actif = false coupe l'agent.
 // deno-lint-ignore-file no-explicit-any
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
-import { appelant, base, cors, estLili, json, parCron } from "../_partage/commun.ts";
+import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 import { jetonAcces } from "../_partage/google.ts";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -149,7 +149,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
   try {
-    if (parCron(req)) return json(await passage(db));
+    if (parCron(req)) {
+      const debut = new Date();
+      try {
+        const r: any = await passage(db);
+        if (r && typeof r.tries === "number" && r.tries > 0) await noterPassage(db, "tri-mails", debut, r.tries + " mail" + (r.tries > 1 ? "s" : "") + " rangé" + (r.tries > 1 ? "s" : ""), r);
+        return json(r);
+      } catch (e) { await noterPassage(db, "tri-mails", debut, "Passage interrompu", {}, (e as Error).message); throw e; }
+    }
     const a = await appelant(db, req);
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     if (b.action === "trier") return json(await passage(db));

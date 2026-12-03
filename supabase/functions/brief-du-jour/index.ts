@@ -5,14 +5,14 @@
 //  POST (x-cle-synchro ou session de Lili avec son code) { jour?: "AAAA-MM-JJ" } -> { contenu }
 // deno-lint-ignore-file no-explicit-any
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
-import { appelant, base, cors, estLili, json, parCron } from "../_partage/commun.ts";
+import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const paris = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o }).format(d);
 const isoParis = (d: Date) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const db = base();
+  const db = base(), debut = new Date();
   if (!parCron(req) && !estLili(await appelant(db, req))) return json({ erreur: "non autorisé" }, 401);
   const b = await req.json().catch(() => ({}));
   const jour = /^\d{4}-\d{2}-\d{2}$/.test(b.jour || "") ? b.jour : isoParis(new Date());
@@ -75,5 +75,6 @@ Deno.serve(async (req) => {
     } catch (e) { console.error("brief-du-jour : Claude", (e as Error).message); }
   }
   await db.from("briefs_jour").upsert({ jour, contenu, donnees, par_ia: parIa, cree_le: new Date().toISOString() }, { onConflict: "jour" });
+  if (parCron(req)) await noterPassage(db, "brief-du-jour", debut, parIa ? "Brief du jour rédigé" : "Brief du jour préparé (sans IA)", { par_ia: parIa });
   return json({ contenu, par_ia: parIa });
 });

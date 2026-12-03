@@ -37,3 +37,11 @@ export const parCron = (req: Request) => {
 // x-real-ip ; x-forwarded-for en dernier recours seulement (sa première valeur peut être écrite par le navigateur).
 export const ipAppelant = (req: Request) =>
   req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") ?? "").split(",").map((x) => x.trim()).filter(Boolean).pop() || null;
+// Trace d'un passage d'agent (page « Agents » d'Aujourd'hui) : une phrase lisible, quelques chiffres, l'erreur s'il y en a.
+// N'échoue jamais : une trace manquée ne doit pas arrêter l'agent.
+// deno-lint-ignore no-explicit-any
+export async function noterPassage(db: any, agent: string, debut: Date, resume: string, details: Record<string, unknown> = {}, erreur: string | null = null) {
+  try {
+    await db.from("agents_passages").insert({ agent, debut: debut.toISOString(), fin: new Date().toISOString(), resume, details, erreur: erreur ? erreur.slice(0, 300) : null });
+  } catch (e) { console.error("noterPassage", (e as Error).message); }
+}

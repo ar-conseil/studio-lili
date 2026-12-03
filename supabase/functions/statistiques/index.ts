@@ -10,9 +10,11 @@
 //    clics sur les liens, abonnements gagnés et perdus (par jour) ; chaque publication des 60 derniers jours ;
 //    stories (24 h chez Meta) ; public (âge, genre, villes, pays) et heures en ligne, une fois par jour.
 //  Facebook : abonnés, vues, vues uniques, engagements, abonnements gagnés et perdus ; 25 dernières publications.
+//  Historique (rattrapage) : à chaque passage horaire, un peu plus du passé que Meta garde (jours jusqu'à 2 ans,
+//    anciennes publications), jusqu'à ce que tout soit récupéré ; colonnes meta_comptes.rattrapage_*.
 //  Concurrents : business_discovery (abonnés, publications, j'aime et commentaires des 12 dernières publications).
 // deno-lint-ignore-file no-explicit-any
-import { appelant, base, cors, estLili, json, parCron } from "../_partage/commun.ts";
+import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
 const GRAPH = `https://graph.facebook.com/${V}`;
@@ -80,16 +82,30 @@ function genreIg(m: any) {
   return "post";
 }
 
+async function jourInstagram(c: any, jour: string): Promise<Record<string, any>> {
+  const b = bornes(jour), j = c.jeton_page;
+  const v = await totaux(`/${c.meta_id}/insights`, IG_JOUR, { period: "day", metric_type: "total_value", ...b }, j);
+  const f = await totaux(`/${c.meta_id}/insights`, ["follows_and_unfollows"], { period: "day", metric_type: "total_value", breakdown: "follow_type", ...b }, j);
+  const fu = f.follows_and_unfollows ?? {};
+  return { ...v, gagnes: fu.follower ?? null, perdus: fu.non_follower ?? null };
+}
+
+// Une publication Instagram et ses chiffres (vie entière)
+async function mediaInstagram(db: any, c: any, m: any) {
+  const genre = genreIg(m);
+  const v = await totaux(`/${m.id}/insights`, genre === "reel" ? IG_REEL : IG_POST, {}, c.jeton_page);
+  v.likes ??= m.like_count; v.comments ??= m.comments_count;
+  await db.from("stats_medias").upsert({ media_id: m.id, compte_id: c.id, espace_id: c.espace_id, reseau: "instagram", genre, publie_le: m.timestamp, lien: m.permalink,
+    apercu: m.thumbnail_url || m.media_url || null, legende: String(m.caption ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
+}
+const CHAMPS_IG = "id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,media_url,like_count,comments_count";
+
 async function releverInstagram(db: any, c: any, complet: boolean) {
   const j = c.jeton_page, aujourdhui = jourParis();
   const profil = await graph(`/${c.meta_id}`, { fields: "followers_count,follows_count,media_count" }, j);
   const jours = complet ? [aujourdhui, moinsJours(aujourdhui, 1), moinsJours(aujourdhui, 2)] : [aujourdhui];
   for (const jour of jours) {
-    const b = bornes(jour);
-    const v = await totaux(`/${c.meta_id}/insights`, IG_JOUR, { period: "day", metric_type: "total_value", ...b }, j);
-    const f = await totaux(`/${c.meta_id}/insights`, ["follows_and_unfollows"], { period: "day", metric_type: "total_value", breakdown: "follow_type", ...b }, j);
-    const fu = f.follows_and_unfollows ?? {};
-    const valeurs: Record<string, any> = { ...v, gagnes: fu.follower ?? null, perdus: fu.non_follower ?? null };
+    const valeurs = await jourInstagram(c, jour);
     if (jour === aujourdhui) Object.assign(valeurs, { abonnes: profil.followers_count, abonnements: profil.follows_count, publications: profil.media_count });
     await enregistrerJour(db, c.id, jour, valeurs);
   }
@@ -97,17 +113,13 @@ async function releverInstagram(db: any, c: any, complet: boolean) {
   // Publications des 60 derniers jours : chaque heure pour celles de moins de 7 jours, une fois par jour ensuite
   const { data: connus } = await db.from("stats_medias").select("media_id, maj_le").eq("compte_id", c.id);
   const majDe = new Map((connus ?? []).map((x: any) => [x.media_id, Date.parse(x.maj_le)]));
-  const liste = await graph(`/${c.meta_id}/media`, { fields: "id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,media_url,like_count,comments_count", limit: "50" }, j);
+  const liste = await graph(`/${c.meta_id}/media`, { fields: CHAMPS_IG, limit: "50" }, j);
   const maintenant = Date.now();
   for (const m of liste.data ?? []) {
     const age = maintenant - Date.parse(m.timestamp);
     if (age > 60 * 86400000 && majDe.has(m.id)) continue;
     if (age > 7 * 86400000 && maintenant - ((majDe.get(m.id) as number) ?? 0) < 20 * 3600000) continue;
-    const genre = genreIg(m);
-    const v = await totaux(`/${m.id}/insights`, genre === "reel" ? IG_REEL : IG_POST, {}, j);
-    v.likes ??= m.like_count; v.comments ??= m.comments_count;
-    await db.from("stats_medias").upsert({ media_id: m.id, compte_id: c.id, espace_id: c.espace_id, reseau: "instagram", genre, publie_le: m.timestamp, lien: m.permalink,
-      apercu: m.thumbnail_url || m.media_url || null, legende: String(m.caption ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
+    await mediaInstagram(db, c, m);
   }
 
   // Stories en cours (lisibles 24 heures seulement)
@@ -164,22 +176,80 @@ async function releverFacebook(db: any, c: any, complet: boolean) {
   const page = await graph(`/${c.meta_id}`, { fields: "followers_count,fan_count" }, j);
   const jours = complet ? [aujourdhui, moinsJours(aujourdhui, 1), moinsJours(aujourdhui, 2)] : [aujourdhui];
   for (const jour of jours) {
-    const v = await totaux(`/${c.meta_id}/insights`, FB_JOUR, { period: "day", ...bornes(jour) }, j);
-    const valeurs: Record<string, any> = { views: v.page_media_view ?? null, reach: v.page_total_media_view_unique ?? null, total_interactions: v.page_post_engagements ?? null,
-      gagnes: v.page_daily_follows_unique ?? null, perdus: v.page_daily_unfollows_unique ?? null, visites: v.page_views_total ?? null };
+    const valeurs = await jourFacebook(c, jour);
     if (jour === aujourdhui) valeurs.abonnes = page.followers_count ?? page.fan_count ?? null;
     await enregistrerJour(db, c.id, jour, valeurs);
   }
-  const posts = await graph(`/${c.meta_id}/posts`, { fields: "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)", limit: "25" }, j);
-  for (const p of posts.data ?? []) {
-    const v = { likes: p.reactions?.summary?.total_count ?? 0, comments: p.comments?.summary?.total_count ?? 0, shares: p.shares?.count ?? 0 } as Record<string, number>;
-    v.total_interactions = v.likes + v.comments + v.shares;
-    await db.from("stats_medias").upsert({ media_id: p.id, compte_id: c.id, espace_id: c.espace_id, reseau: "facebook", genre: "post", publie_le: p.created_time, lien: p.permalink_url,
-      apercu: p.full_picture ?? null, legende: String(p.message ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
-  }
+  const posts = await graph(`/${c.meta_id}/posts`, { fields: CHAMPS_FB, limit: "25" }, j);
+  for (const p of posts.data ?? []) await postFacebook(db, c, p);
+}
+const CHAMPS_FB = "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)";
+async function jourFacebook(c: any, jour: string): Promise<Record<string, any>> {
+  const v = await totaux(`/${c.meta_id}/insights`, FB_JOUR, { period: "day", ...bornes(jour) }, c.jeton_page);
+  return { views: v.page_media_view ?? null, reach: v.page_total_media_view_unique ?? null, total_interactions: v.page_post_engagements ?? null,
+    gagnes: v.page_daily_follows_unique ?? null, perdus: v.page_daily_unfollows_unique ?? null, visites: v.page_views_total ?? null };
+}
+async function postFacebook(db: any, c: any, p: any) {
+  const v = { likes: p.reactions?.summary?.total_count ?? 0, comments: p.comments?.summary?.total_count ?? 0, shares: p.shares?.count ?? 0 } as Record<string, number>;
+  v.total_interactions = v.likes + v.comments + v.shares;
+  await db.from("stats_medias").upsert({ media_id: p.id, compte_id: c.id, espace_id: c.espace_id, reseau: "facebook", genre: "post", publie_le: p.created_time, lien: p.permalink_url,
+    apercu: p.full_picture ?? null, legende: String(p.message ?? "").slice(0, 300), valeurs: v, maj_le: new Date().toISOString() });
 }
 
-async function relever(db: any, espace_id?: string) {
+// ---------- Rattrapage de l'historique ----------
+// À chaque passage, pour chaque compte pas encore rattrapé : quelques jours de plus vers le passé (du plus récent au
+// plus ancien), puis une page d'anciennes publications. Arrêt des jours après 3 semaines de suite sans aucun chiffre
+// (Meta n'a plus rien) ou 2 ans en arrière. Le nombre d'abonnés d'un jour passé est recalculé à rebours depuis le
+// lendemain (abonnés - gagnés + perdus) et marqué « estimé ».
+const RATTRAPAGE_JOURS = 20, RATTRAPAGE_MAX = 730, RATTRAPAGE_VIDES = 21;
+async function rattraper(db: any, c: any, avant: number) {
+  const aujourdhui = jourParis();
+  let jour = c.rattrapage_jour ? moinsJours(c.rattrapage_jour, 1) : moinsJours(aujourdhui, 1), vides = c.rattrapage_vides ?? 0;
+  const limite = moinsJours(aujourdhui, RATTRAPAGE_MAX);
+  let joursFinis = vides >= RATTRAPAGE_VIDES || jour < limite;
+  if (!joursFinis) {
+    const { data: lendemain } = await db.from("stats_jours").select("valeurs").eq("compte_id", c.id).eq("jour", moinsJours(jour, -1)).maybeSingle();
+    let suivant: Record<string, any> = lendemain?.valeurs ?? {};
+    for (let i = 0; i < RATTRAPAGE_JOURS && Date.now() < avant && jour >= limite; i++) {
+      let v: Record<string, any> = {};
+      try { v = c.reseau === "instagram" ? await jourInstagram(c, jour) : await jourFacebook(c, jour); } catch { /* Meta refuse ce jour : compté comme vide */ }
+      const plein = Object.values(v).some((x) => typeof x === "number");
+      vides = plein ? 0 : vides + 1;
+      const { data: deja } = await db.from("stats_jours").select("valeurs").eq("compte_id", c.id).eq("jour", jour).maybeSingle();
+      const valeurs: Record<string, any> = { ...v };
+      if (deja?.valeurs?.abonnes == null && suivant.abonnes != null && suivant.gagnes != null) {
+        valeurs.abonnes = Math.max(0, +suivant.abonnes - (+suivant.gagnes || 0) + (+suivant.perdus || 0));
+        valeurs.abonnes_estime = true;
+      }
+      if (plein || valeurs.abonnes != null) await enregistrerJour(db, c.id, jour, valeurs);
+      suivant = { ...(deja?.valeurs ?? {}), ...valeurs };
+      await db.from("meta_comptes").update({ rattrapage_jour: jour, rattrapage_vides: vides }).eq("id", c.id);
+      if (vides >= RATTRAPAGE_VIDES) break;
+      jour = moinsJours(jour, 1);
+    }
+    joursFinis = vides >= RATTRAPAGE_VIDES || jour < limite;
+  }
+  // Anciennes publications, une page par passage (celles déjà connues ne sont pas relues)
+  let curseur = c.rattrapage_medias as string | null;
+  if (curseur !== "fini" && Date.now() < avant) {
+    const ig = c.reseau === "instagram";
+    const params: Record<string, string> = { fields: ig ? CHAMPS_IG : CHAMPS_FB, limit: "25" };
+    if (curseur) params.after = curseur;
+    const r = await graph(`/${c.meta_id}/${ig ? "media" : "posts"}`, params, c.jeton_page);
+    const { data: connus } = await db.from("stats_medias").select("media_id").eq("compte_id", c.id).in("media_id", (r.data ?? []).map((m: any) => m.id));
+    const vus = new Set((connus ?? []).map((x: any) => x.media_id));
+    for (const m of r.data ?? []) {
+      if (vus.has(m.id) || Date.now() > avant) continue;
+      try { if (ig) await mediaInstagram(db, c, m); else await postFacebook(db, c, m); } catch { /* publication sans chiffres */ }
+    }
+    curseur = r.paging?.next && r.paging?.cursors?.after ? r.paging.cursors.after : "fini";
+    await db.from("meta_comptes").update({ rattrapage_medias: curseur }).eq("id", c.id);
+  }
+  if (joursFinis && curseur === "fini") await db.from("meta_comptes").update({ rattrapage_fini: true }).eq("id", c.id);
+}
+
+async function relever(db: any, espace_id?: string, passe = false) {
+  const debut = Date.now();
   let q = db.from("meta_comptes").select("*").not("espace_id", "is", null);
   if (espace_id) q = q.eq("espace_id", espace_id);
   const { data: comptes } = await q;
@@ -193,6 +263,11 @@ async function relever(db: any, espace_id?: string) {
     } catch (e) {
       await db.from("meta_comptes").update({ stats_erreur: (e as Error).message.slice(0, 300) }).eq("id", c.id);
     }
+  }
+  // Puis le passé, dans le temps qui reste (une fonction Supabase a environ 150 secondes)
+  for (const c of comptes ?? []) {
+    if (!passe || c.rattrapage_fini || Date.now() > debut + 100000) continue;
+    try { await rattraper(db, c, debut + 110000); } catch (e) { console.error("rattrapage", (e as Error).message); }
   }
   return n;
 }
@@ -254,11 +329,17 @@ Deno.serve(async (req) => {
   const db = base(), b = await req.json().catch(() => ({}));
   try {
     if (parCron(req)) {
-      const n = await relever(db);
-      await concurrents(db);
-      const jour = jourParis();
-      if (jour.endsWith("-01") && heureParis() === 7) await rapport(db, moinsJours(jour, 1));
-      return json({ comptes: n });
+      const debut = new Date();
+      try {
+        const n = await relever(db, undefined, true);
+        await concurrents(db);
+        const jour = jourParis();
+        let rapports = 0;
+        if (jour.endsWith("-01") && heureParis() === 7) rapports = await rapport(db, moinsJours(jour, 1));
+        // Une trace par jour (6 h) et à chaque rapport du mois : la page Agents n'a pas besoin des 24 relevés
+        if (heureParis() === 6 || rapports) await noterPassage(db, "statistiques", debut, n + " compte" + (n > 1 ? "s" : "") + " relevé" + (n > 1 ? "s" : "") + (rapports ? ", rapport du mois préparé" : ""), { comptes: n, rapports });
+        return json({ comptes: n });
+      } catch (e) { await noterPassage(db, "statistiques", debut, "Relevé interrompu", {}, (e as Error).message); throw e; }
     }
     const a = await appelant(db, req);
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
