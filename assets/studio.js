@@ -653,6 +653,7 @@ window.Studio = (function () {
       var actif = cote.querySelector('.cote-clients a[aria-current="page"], .cote-clients a[aria-expanded]');
       if (actif) { var a = actif.getBoundingClientRect(), b = cote.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) actif.scrollIntoView({ block: "nearest" }); }
     });
+    survolCote(cote);
     c.appendChild(cote); cote.scrollTop = X.defilCote || 0; c.appendChild(el("div", { class: "voile", onclick: function () { menu(false); } })); c.appendChild(barre); c.appendChild(X.page); c.appendChild(basTel);
   }
   function menu(ouvert) { document.documentElement.classList.toggle("menu-ouvert", ouvert); }
@@ -660,7 +661,20 @@ window.Studio = (function () {
   // la page Mails (repliée par défaut, pour lire large) et un pour le reste du studio (déplié par défaut).
   function cleCote() { return S.route && S.route.nom === "mails" ? "studio-cote-mails" : "studio-cote"; }
   function coteReplie() { var v = null; try { v = localStorage.getItem(cleCote()); } catch (x) { /* stockage indisponible */ } return v ? v === "replie" : cleCote() === "studio-cote-mails"; }
-  function appliquerCote() { document.documentElement.classList.toggle("cote-replie", coteReplie()); }
+  // Menu replié : il se déploie au passage de la souris (après un court instant, pour ne pas s'ouvrir quand on ne
+  // fait que traverser), et se replie quand elle sort. Souris seulement, ordinateur seulement.
+  var minuteurSurvol = null;
+  function survolCote(cote) {
+    var html = document.documentElement;
+    cote.addEventListener("mouseenter", function () {
+      if (!html.classList.contains("cote-replie") || !window.matchMedia("(hover: hover) and (min-width: 901px)").matches) return;
+      clearTimeout(minuteurSurvol); minuteurSurvol = setTimeout(function () { html.classList.add("cote-survol"); }, 140);
+    });
+    cote.addEventListener("mouseleave", function () {
+      clearTimeout(minuteurSurvol); minuteurSurvol = setTimeout(function () { html.classList.remove("cote-survol"); }, 180);
+    });
+  }
+  function appliquerCote() { document.documentElement.classList.toggle("cote-replie", coteReplie()); if (!coteReplie()) document.documentElement.classList.remove("cote-survol"); }
   function basculerCote() {
     try { localStorage.setItem(cleCote(), coteReplie() ? "ouvert" : "replie"); } catch (x) { /* stockage indisponible */ }
     appliquerCote(); dessinerCoquilleSeule();
