@@ -111,18 +111,20 @@
     St.appel("meta", { action: "annuler", publication_id: p.id, reseau: reseau }).then(recharger, function (e) { St.signaler(e.message, true); });
   }
 
-  // Visuels pour Instagram : JPEG, format ramené entre 4:5 et 1,91:1 (recadrage centré), 1440 px de large au plus
-  function preparerImage(m, chemin, ratioImpose) {
-    return St.fichierBlob({ media: m }).then(function (b) {
+  // Visuels préparés pour chaque réseau : le cadre de l'aperçu (cadrage.js : sujet trouvé tout seul ou réglé à la
+  // main), en JPEG, 1440 px de large au plus. Instagram : format du fil entre 4:5 et 1,91:1, story et reel en 9:16 ;
+  // tout le carrousel au même format (Instagram recadre les suivants comme le premier).
+  function ratioPour(p, reseau) {
+    var r = St.formatVisuel(p, reseau).r;
+    if (reseau === "instagram" && p.format !== "story" && p.format !== "reel") r = Math.max(0.8, Math.min(1.91, r));
+    return r;
+  }
+  function preparerImage(p, m, chemin, r) {
+    return St.sujetPret(p.id, m).then(function () { return St.fichierBlob({ media: m }); }).then(function (b) {
       return new Promise(function (ok, ko) {
         var u = URL.createObjectURL(b), i = new Image();
         i.onload = function () {
-          var w = i.naturalWidth, h = i.naturalHeight, r = w / h, sx = 0, sy = 0, sw = w, sh = h;
-          var cible = ratioImpose || (r < 0.8 ? 0.8 : r > 1.91 ? 1.91 : r);   // carrousel : tout au format du premier visuel
-          if (r > cible) { sw = h * cible; sx = (w - sw) / 2; } else if (r < cible) { sh = w / cible; sy = (h - sh) / 2; }
-          if (!ratioImpose) preparerImage.ratio = cible;
-          var k = Math.min(1, 1440 / sw), c = document.createElement("canvas"); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
-          var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, sx, sy, sw, sh, 0, 0, c.width, c.height);
+          var c = St.imageCadree(i, p.id, m, r, 1440);
           URL.revokeObjectURL(u);
           c.toBlob(function (jpg) { jpg ? ok(jpg) : ko(new Error("image illisible")); }, "image/jpeg", 0.92);
         };
@@ -139,7 +141,7 @@
     var sansVisuel = !ms.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "alerte-texte", text: "Instagram demande au moins un visuel." }) : null;
     St.fenetre({ titre: quand === "maintenant" ? "Publier maintenant sur " + noms + " ?" : "Programmer sur " + noms + " ?",
       sous: quand === "maintenant" ? "La publication part tout de suite, avec ses " + ms.length + " visuel" + (ms.length > 1 ? "s" : "") + " et sa légende." : "Elle partira toute seule le " + St.fmt(p.date_prevue, { weekday: "long", day: "numeric", month: "long" }) + " à " + St.hm(p.date_prevue) + ". Vous pouvez annuler jusque-là.",
-      corps: [avert, sansVisuel, el("p", { class: "aide", text: "Les visuels sont préparés pour Instagram (format entre 4:5 et 1,91:1, recadrage centré si besoin)." })],
+      corps: [avert, sansVisuel, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
       actions: [{ texte: "Annuler" }, { texte: quand === "maintenant" ? "Publier" : "Programmer", principal: true, action: function (fermer) {
         if (sansVisuel) return;
         fermer();
@@ -153,18 +155,19 @@
           St.signaler(quand === "maintenant" ? "Démonstration : publiée (rien n'est parti)" : "Démonstration : programmée"); St.dessiner(false); return;
         }
         St.signaler("Préparation des visuels…");
-        // Le premier visuel fixe le format (Instagram recadre tout le carrousel comme le premier), puis les autres
-        var liste = ms.slice(0, 20), chemin = function (i) { return p.espace_id + "/diffusion/" + p.id + "-" + (i + 1) + ".jpg"; };
-        var premier = !liste.length ? Promise.resolve([]) : (liste[0].type === "video" ? Promise.resolve({ chemin: liste[0].chemin, type: "video" }) : preparerImage(liste[0], chemin(0))).then(function (x) { return [x]; });
-        premier.then(function (debut) {
-          var ratio = liste.length && liste[0].type !== "video" ? preparerImage.ratio : null;
-          return Promise.all(liste.slice(1).map(function (m, i) {
-            return m.type === "video" ? Promise.resolve({ chemin: m.chemin, type: "video" }) : preparerImage(m, chemin(i + 1), ratio);
-          })).then(function (reste) { return debut.concat(reste); });
-        }).then(function (medias) {
-          St.signaler(quand === "maintenant" ? "Publication en cours…" : "Programmation…");
-          return St.appel("meta", { action: "programmer", publication_id: p.id, reseaux: cibles.map(function (r) { return r[0]; }), quand: quand, medias: medias });
-        }).then(function (r) {
+        // Un jeu d'images par réseau, chacun à son format, puis un envoi par réseau (diffusions séparées)
+        var liste = ms.slice(0, 20), toutes = [];
+        cibles.reduce(function (suite, rs) {
+          return suite.then(function () {
+            var r = ratioPour(p, rs[0]);
+            return Promise.all(liste.map(function (m, i) {
+              return m.type === "video" ? { chemin: m.chemin, type: "video" } : preparerImage(p, m, p.espace_id + "/diffusion/" + p.id + "-" + rs[0] + "-" + (i + 1) + ".jpg", r);
+            })).then(function (medias) {
+              St.signaler((quand === "maintenant" ? "Publication en cours sur " : "Programmation sur ") + rs[1] + "…");
+              return St.appel("meta", { action: "programmer", publication_id: p.id, reseaux: [rs[0]], quand: quand, medias: medias });
+            }).then(function (rep) { toutes = rep.diffusions || toutes; });
+          });
+        }, Promise.resolve()).then(function () { return { diffusions: toutes }; }).then(function (r) {
           var erreurs = (r.diffusions || []).filter(function (d) { return d.etat === "erreur"; });
           St.signaler(erreurs.length ? "Erreur : " + erreurs.map(function (d) { return d.reseau + " : " + d.erreur; }).join(" ; ") : quand === "maintenant" ? "C'est en ligne" : "Programmée", !!erreurs.length);
           return recharger();

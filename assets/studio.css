@@ -504,6 +504,7 @@ a.cal-num { text-decoration: none; } a.cal-num:hover { background: var(--survol)
 .ap-avatar.anneau { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #d9a55b; } .ap-avatar.carre { border-radius: 6px; width: 46px; height: 46px; }
 .ap-visuel { position: relative; width: 100%; background: #efefef; overflow: hidden; }
 .ap-visuel > img, .ap-visuel > video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ap-visuel > img.cadree { position: absolute; max-width: none; object-fit: fill; }   /* cadrage.js : le cadre du réseau, sur le sujet */
 .ap-sans-visuel { position: absolute; inset: 0; display: grid; place-items: center; color: #8e8e8e; font-size: 13px; background: repeating-linear-gradient(-45deg, #f2f2f2 0 12px, #e9e9e9 12px 24px); }
 .ap-compteur { position: absolute; top: 12px; right: 12px; background: rgb(26 26 26 / .7); color: #fff; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
 .ap-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgb(255 255 255 / .85); color: #262626; cursor: pointer; z-index: 2; }
@@ -1812,3 +1813,27 @@ html.page-mails .page > .bandeau-vacances { display: none; }
   .mx-exp > small:first-of-type, .mx-exp > .puce-client { display: none; }
 }
 @media (min-width: 901px) { .mx-sujet .mx-extrait:not(:empty)::before { content: "– "; } }
+
+/* ---------- Cadrage des visuels selon le réseau (cadrage.js) ---------- */
+.fenetre-cadrage { width: min(96vw, 920px); }
+.cad-onglets { flex-wrap: wrap; justify-self: start; }
+.cad-zone { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+.cad-vue { position: relative; overflow: hidden; background: #1E1A17; border-radius: 10px; max-height: 62dvh; max-width: 100%; margin: 0 auto;
+  width: auto; height: 62dvh; cursor: grab; touch-action: none; outline-offset: 3px; }
+.cad-vue.large { width: 100%; height: auto; }
+.cad-vue.tire { cursor: grabbing; }
+.cad-vue img { position: absolute; max-width: none; user-select: none; pointer-events: none; }
+.cad-vue::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25);
+  background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgb(255 255 255 / .28) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgb(255 255 255 / .28) 0 calc(66.66% + .5px), transparent 0),
+    linear-gradient(180deg, transparent calc(33.33% - .5px), rgb(255 255 255 / .28) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgb(255 255 255 / .28) 0 calc(66.66% + .5px), transparent 0); }
+.cad-cote { display: grid; gap: 12px; }
+.cad-entier { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: var(--creme); }
+.cad-entier img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.cad-entier-cadre { position: absolute; box-shadow: inset 0 0 0 2px #fff, 0 0 0 999px rgb(30 26 23 / .55); }
+.cad-zoom { display: grid; gap: 4px; font-size: 13px; color: var(--encre-2); } .cad-zoom input { width: 100%; accent-color: var(--terre); }
+.cad-note { margin: 0; }
+@media (max-width: 720px) {
+  .cad-zone { grid-template-columns: 1fr; }
+  .cad-vue { height: 50dvh; } .cad-vue.large { height: auto; }
+  .cad-entier { display: none; }
+}

@@ -86,12 +86,13 @@
     String(texte).split(/(#[\p{L}\p{N}_]+|@[\w.]+)/u).forEach(function (m) { f.appendChild(/^[#@]/.test(m) ? el("span", { class: "ap-tag", text: m }) : document.createTextNode(m)); });
     return f;
   }
-  // Visuel ou carrousel, avec les bulles épinglées (o.bulles = [commentaires], o.surClic(x, y, mediaId))
-  function zoneVisuel(p, ratio, o) {
+  // Visuel ou carrousel cadré au format du réseau, avec les bulles épinglées (o.bulles = [commentaires], o.surClic(x, y, mediaId))
+  function zoneVisuel(p, reseau, o) {
     o = o || {};
     var ms = St.mediasDe(p.id), i = Math.min(o.index || 0, Math.max(0, ms.length - 1)), m = ms[i];
-    var z = el("div", { class: "ap-visuel", style: { "aspect-ratio": ratio } }, [
-      m ? St.image(m, { apercu: false, vite: true }) : el("div", { class: "ap-sans-visuel" }, [el("span", { text: "Visuel à venir" })])
+    o = Object.assign({}, o, { format: St.formatVisuel(p, reseau) });   // le format attendu par le réseau (cadrage.js)
+    var z = el("div", { class: "ap-visuel", style: { "aspect-ratio": String(o.format.r) } }, [
+      m ? St.cadrerImage(St.image(m, { apercu: false, vite: true }), p.id, m, o.format ? o.format.r : 1) : el("div", { class: "ap-sans-visuel" }, [el("span", { text: "Visuel à venir" })])
     ]);
     if (ms.length > 1) {
       z.appendChild(el("span", { class: "ap-compteur", text: (i + 1) + "/" + ms.length }));
@@ -122,18 +123,19 @@
       var l = texteLegende(p, o.plein ? 0 : 125);
       return el("article", { class: "ap ap-instagram" }, [
         el("header", {}, [avatar(c, "anneau"), el("span", { class: "ap-noms" }, [el("b", { text: c.identifiant || c.nom }), el("small", { text: p.lieu || "" })]), el("span", { class: "ap-plus", text: "···" })]),
-        zoneVisuel(p, "4 / 5", o),
+        zoneVisuel(p, "instagram", o),
         el("div", { class: "ap-actions" }, [ic("coeur"), ic("bulle"), ic("avion"), el("span", { class: "ap-espace" }), ic("signet")]),
         el("p", { class: "ap-legende" }, [el("b", { text: (c.identifiant || c.nom) + " " }), legendeAvecTags(l.texte), l.coupe ? el("span", { class: "ap-plus-texte", text: "… plus" }) : null]),
         el("p", { class: "ap-date", text: p.date_prevue ? St.fmt(p.date_prevue, { day: "numeric", month: "long" }) : "" })
       ]);
     },
     facebook: function (p, o) {
+      if (p.format === "story" || p.format === "reel") return apercuVertical(p, o, compteDe(p, "facebook"), "facebook");
       var c = compteDe(p, "facebook"), l = texteLegende(p, o.plein ? 0 : 280);
       return el("article", { class: "ap ap-facebook" }, [
         el("header", {}, [avatar(c), el("span", { class: "ap-noms" }, [el("b", { text: c.nom }), el("small", { text: (p.date_prevue ? St.fmt(p.date_prevue, { day: "numeric", month: "long" }) + " à " + St.hm(p.date_prevue) : "Brouillon") + " · Public" })]), el("span", { class: "ap-plus", text: "···" })]),
         el("p", { class: "ap-legende" }, [legendeAvecTags(l.texte), l.coupe ? el("span", { class: "ap-plus-texte", text: "… Voir plus" }) : null]),
-        zoneVisuel(p, "1 / 1", o),
+        zoneVisuel(p, "facebook", o),
         el("div", { class: "ap-barre" }, [el("span", {}, [ic("pouce"), "J'aime"]), el("span", {}, [ic("bulle"), "Commenter"]), el("span", {}, [ic("partage"), "Partager"])])
       ]);
     },
@@ -142,25 +144,25 @@
       return el("article", { class: "ap ap-linkedin" }, [
         el("header", {}, [avatar(c, "carre"), el("span", { class: "ap-noms" }, [el("b", { text: c.nom }), el("small", { text: (St.espace(p.espace_id) || {}).metier || "Entreprise" }), el("small", { text: p.date_prevue ? St.quand(p.date_prevue) + " · Public" : "Brouillon" })])]),
         el("p", { class: "ap-legende" }, [legendeAvecTags(l.texte), l.coupe ? el("span", { class: "ap-plus-texte", text: "… voir plus" }) : null]),
-        zoneVisuel(p, p.format === "article" ? "1.91 / 1" : "1 / 1", o),
+        zoneVisuel(p, "linkedin", o),
         el("div", { class: "ap-barre" }, [el("span", {}, [ic("pouce"), "J'aime"]), el("span", {}, [ic("bulle"), "Commenter"]), el("span", {}, [ic("partage"), "Republier"]), el("span", {}, [ic("avion"), "Envoyer"])])
       ]);
     },
     tiktok: function (p, o) { return apercuVertical(p, o, compteDe(p, "tiktok"), "tiktok"); },
     pinterest: function (p, o) {
       var c = compteDe(p, "pinterest");
-      return el("article", { class: "ap ap-pinterest" }, [zoneVisuel(p, "2 / 3", o), el("b", { class: "ap-titre", text: p.titre || "" }), el("span", { class: "ap-noms" }, [avatar(c), el("small", { text: c.nom })])]);
+      return el("article", { class: "ap ap-pinterest" }, [zoneVisuel(p, "pinterest", o), el("b", { class: "ap-titre", text: p.titre || "" }), el("span", { class: "ap-noms" }, [avatar(c), el("small", { text: c.nom })])]);
     },
     google: function (p, o) {
       var c = compteDe(p, "google");
       return el("article", { class: "ap ap-google" }, [el("header", {}, [avatar(c), el("span", { class: "ap-noms" }, [el("b", { text: c.nom }), el("small", { text: p.date_prevue ? St.quand(p.date_prevue) : "" })])]),
-        zoneVisuel(p, "4 / 3", o), el("p", { class: "ap-legende", text: texteLegende(p, 300).texte }), p.lien ? el("span", { class: "ap-bouton-lien", text: "En savoir plus" }) : null]);
+        zoneVisuel(p, "google", o), el("p", { class: "ap-legende", text: texteLegende(p, 300).texte }), p.lien ? el("span", { class: "ap-bouton-lien", text: "En savoir plus" }) : null]);
     }
   };
   function apercuVertical(p, o, c, reseau) {
     var l = texteLegende(p, 90);
     return el("article", { class: "ap ap-vertical ap-" + reseau + (p.format === "story" ? " story" : "") }, [
-      zoneVisuel(p, "9 / 16", o),
+      zoneVisuel(p, reseau, o),
       el("div", { class: "ap-calque" }, [
         p.format === "story" ? el("div", { class: "ap-story-haut" }, [el("span", { class: "ap-progression" }, St.mediasDe(p.id).map(function () { return el("i"); }).concat(St.mediasDe(p.id).length ? [] : [el("i")])),
           el("span", { class: "ap-noms" }, [avatar(c), el("b", { text: c.identifiant || c.nom }), el("small", { text: "2 h" })])]) : null,

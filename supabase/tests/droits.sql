@@ -440,5 +440,23 @@ select essais.verifier(not exists (select 1 from public.veille where espace_id i
 select essais.doit_echouer($q$insert into public.veille (espace_id, lien) values (null, 'https://x.invalid')$q$, 'un client ajoute une actualité générale');
 reset role;
 
+-- Cadrage des visuels : Lili le règle, le client le lit tel quel sans pouvoir le changer
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+update public.publication_medias set cadrage = '{"point": {"x": 0.3, "y": 0.4, "visage": true}, "formats": {"0.8": {"x": 0.1, "y": 0, "l": 0.6, "h": 1}}}'
+  where publication_id = '60000000-0000-4000-a000-00000000000a';
+select essais.verifier((select cadrage -> 'point' ->> 'x' from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a') = '0.3', 'Lili règle le cadrage d''un visuel');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select cadrage -> 'formats' -> '0.8' ->> 'l' from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a') = '0.6', 'le client lit le cadrage de son visuel');
+update public.publication_medias set cadrage = '{}' where publication_id = '60000000-0000-4000-a000-00000000000a';
+reset role;
+select essais.verifier((select cadrage -> 'point' ->> 'x' from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a') = '0.3', 'un client ne change pas le cadrage');
+select essais.devenir('00000000-0000-4000-a000-0000000000b1', 'aal2');
+set local role authenticated;
+select essais.verifier(not exists (select 1 from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a'), 'B ne lit pas le cadrage d''un visuel de A');
+reset role;
+
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;
