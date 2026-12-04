@@ -292,6 +292,22 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
+  migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
+  claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
+  lien de la barre latérale, Lili seule) et `#laboratoire?projet=<id>`. Table `labo_projets` (Lili avec code seule :
+  consigne, `media_ids`, `recette`, `echanges`, `resultat_media_id`, `publication_id`). Fonction `laboratoire`
+  ({action: monter | budget}, Claude Opus 5.5, sortie JSON imposée) : le navigateur tire jusqu'à 48 images réduites
+  (12 par vidéo, `extraire` / `regarder`), l'agent rend une **recette** (plans {media, debut, fin, vitesse,
+  mouvement, cadrage, transition}, textes à l'écran, look, conseil de musique, couverture, légende) ; photo :
+  réglages, cadrage et texte par photo. Le navigateur joue la recette (`creerMoteur` : canvas, une vidéo par plan,
+  horloge de la vidéo, transitions, textes dans les zones sûres) et l'exporte en temps réel (`captureStream` +
+  `MediaRecorder`, MP4 si le navigateur le sait, sinon WebM). Tout se corrige à la main ; « Refaire avec l'agent ».
+  Sorties : télécharger, ranger dans la médiathèque (dossier « Laboratoire », interne), « En faire une publication »
+  (idée interne, étiquette `laboratoire`). Coût noté dans `agents_passages` (agent `laboratoire`, `details.cout`),
+  plafond du mois `reglages.agents.laboratoire.plafond` (6 $ par défaut ; environ 0,15 $ le montage, 0,05 $ la
+  retouche). Limites dites dans la page : pas de musique du commerce, l'agent n'entend pas le son, pas d'effacement
+  d'objet. Démonstration : recette fabriquée sur place (`recetteDemo`).
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé

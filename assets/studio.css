@@ -1978,3 +1978,92 @@ html.page-mails .page > .bandeau-vacances { display: none; }
 .rep-coche { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; }
 .rep-coche input { width: 18px; height: 18px; accent-color: var(--terre); cursor: pointer; margin: 0; }
 .rep-coche input:disabled { cursor: not-allowed; opacity: .4; }
+
+/* ---------- Laboratoire (04/12/2026) : consigne, lecteur du montage, corrections, agent ---------- */
+.vue-labo .ic.tourne-haut { transform: rotate(90deg); }
+.labo-compo { display: grid; gap: 22px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 24px; box-shadow: var(--ombre-douce); }
+.labo-types { display: inline-flex; gap: 4px; padding: 4px; background: var(--creme); border-radius: 14px; justify-self: start; }
+.labo-type { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--encre-2); padding: 9px 16px; border-radius: 10px; cursor: pointer; }
+.labo-type.actif { background: var(--blanc); color: var(--encre); box-shadow: 0 1px 3px rgb(30 26 23 / .12); }
+.labo-rangee { display: flex; gap: 14px; flex-wrap: wrap; }
+.labo-champ { display: grid; gap: 5px; min-width: 200px; flex: 1; max-width: 340px; } .labo-champ > span, .labo-etiquette { font-size: 12.5px; font-weight: 600; color: var(--encre-2); margin: 0 0 6px; }
+.labo-champ > span { margin: 0; } .labo-champ select { width: 100%; }
+.labo-bande { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+.labo-vig { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: var(--rayon-image); background: var(--creme); }
+.labo-vig img, .labo-vig video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.labo-vig.video > .ic { position: absolute; left: 6px; bottom: 6px; width: 20px; height: 20px; color: #fff; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+.labo-pris { position: relative; width: 92px; height: 116px; flex: none; }
+.labo-pris > b { position: absolute; left: 6px; top: 6px; min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: rgb(0 0 0 / .6); color: #fff; font: 600 11px var(--mono); }
+.labo-pris > button { position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
+.labo-pris > button .ic { width: 12px; height: 12px; }
+.labo-ajout { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 150px; min-height: 116px; padding: 10px; border: 1.5px dashed var(--filet-fort); border-radius: 12px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--encre-2); text-align: center; cursor: pointer; }
+.labo-ajout:hover { border-color: var(--encre); color: var(--encre); background: var(--survol); }
+.labo-idees { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .labo-idees .puce { font-size: 12.5px; min-height: 32px; padding: 5px 11px; text-align: left; }
+.labo-lancer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; } .labo-lancer .aide { margin: 0; flex: 1; min-width: 220px; }
+.labo-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+.labo-carte { display: grid; gap: 4px; text-decoration: none; color: inherit; } .labo-carte b { font: 500 17px/1.25 var(--titres); } .labo-carte small { color: var(--encre-3); font-size: 12.5px; }
+.labo-carte-visuel { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: var(--rayon-image); overflow: hidden; background: color-mix(in srgb, var(--c) 14%, var(--creme)); margin-bottom: 4px; transition: transform .2s var(--doux); }
+.labo-carte:hover .labo-carte-visuel { transform: translateY(-2px); }
+.labo-carte-type { position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / .6); color: #fff; font: 500 11.5px var(--mono); }
+.labo-choix .labo-vig { aspect-ratio: 1; height: auto; } .labo-choix small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--encre-2); }
+.labo-savoir { border-top: 1px solid var(--filet); padding-top: 14px; } .labo-savoir summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--encre-2); }
+.labo-savoir-corps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px 32px; margin-top: 12px; max-width: 1100px; }
+.labo-savoir h3 { font: 500 18px var(--titres); margin: 0 0 6px; } .labo-savoir ul, .labo-info ul, .labo-manque ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; color: var(--encre-2); }
+
+.labo-atelier { display: grid; grid-template-columns: minmax(250px, 340px) minmax(340px, 1fr) minmax(270px, 360px); gap: 26px; align-items: start; }
+.labo-atelier.photos { grid-template-columns: minmax(0, 1fr) minmax(270px, 360px); }
+.labo-scene { position: sticky; top: calc(var(--h-barre) + 16px); display: grid; gap: 10px; }
+.labo-ecran { width: min(100%, calc((100dvh - 330px) * var(--ratio))); min-width: 180px; margin: 0 auto; background: #000; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 50px -30px rgb(30 26 23 / .6); }
+.labo-toile { display: block; width: 100%; height: 100%; }
+.labo-commandes { display: flex; align-items: center; gap: 8px; } .labo-temps { font: 13px var(--mono); color: var(--encre-2); }
+.labo-lecture { background: var(--encre); color: var(--papier); border-radius: 50%; } .labo-lecture:hover { background: var(--encre); color: var(--papier); opacity: .88; }
+.labo-piste { position: relative; display: flex; gap: 2px; height: 16px; cursor: pointer; touch-action: none; border-radius: 5px; }
+.labo-piste > span { background: var(--filet-fort); border-radius: 4px; min-width: 3px; flex-basis: 0; } .labo-piste > span:nth-of-type(even) { background: color-mix(in srgb, var(--filet-fort) 62%, var(--encre-3)); }
+.labo-tete { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--terre); pointer-events: none; }
+.labo-sortie { display: grid; gap: 10px; justify-items: start; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--filet); } .labo-sortie .aide { margin: 0; }
+.labo-sortie .aide.alerte { color: var(--rouge); }
+.labo-resultat { width: 100%; max-height: 360px; border-radius: 12px; background: #000; }
+.labo-export-barre { width: 100%; height: 8px; border-radius: 4px; background: var(--filet); overflow: hidden; } .labo-export-barre i { display: block; width: 0; height: 100%; background: var(--terre); transition: width .2s linear; }
+.labo-bloc { background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 16px 18px; }
+.labo-bloc > header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; } .labo-bloc h3, .labo-info h3, .labo-carte-agent h3 { font: 500 19px var(--titres); margin: 0; }
+.labo-bloc > header select { margin-left: auto; min-height: 32px; padding: 4px 8px; font-size: 12.5px; border-radius: 8px; max-width: 100%; }
+.labo-bloc > summary { cursor: pointer; font: 500 19px var(--titres); } .labo-bloc[open] > summary { margin-bottom: 12px; }
+.labo-plans { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.labo-plan { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 8px; border: 1px solid var(--filet); border-radius: 12px; }
+.labo-plan.actif { border-color: var(--terre); box-shadow: 0 0 0 2px color-mix(in srgb, var(--terre) 16%, transparent); }
+.labo-plan-vig { position: relative; width: 62px; height: 78px; padding: 0; border: 0; background: none; cursor: pointer; }
+.labo-plan-vig > b { position: absolute; left: 4px; top: 4px; min-width: 18px; height: 18px; display: grid; place-items: center; border-radius: 9px; background: rgb(0 0 0 / .6); color: #fff; font: 600 10.5px var(--mono); }
+.labo-plan-corps { display: grid; gap: 6px; min-width: 0; } .labo-plan-corps .aside { margin: 0; }
+.labo-plan-ligne { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--encre-2); }
+.labo-plan-ligne select { min-height: 32px; padding: 4px 8px; font-size: 12.5px; border-radius: 8px; }
+.vue-labo input.labo-nombre { width: 72px; min-height: 32px; padding: 4px 8px; font: 13px var(--mono); border-radius: 8px; }
+.labo-plan-actions { display: grid; } .labo-plan-actions .btn-icone { width: 28px; height: 26px; } .labo-plan-actions .btn-icone:disabled { opacity: .3; cursor: default; }
+.labo-coche { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--encre-2); cursor: pointer; } .labo-coche input { width: 16px; height: 16px; min-height: 0; accent-color: var(--encre); }
+.labo-textes { display: grid; gap: 10px; justify-items: start; } .labo-texte { display: grid; gap: 6px; width: 100%; padding-bottom: 10px; border-bottom: 1px solid var(--filet); }
+.vue-labo .labo-texte input[type="text"], .vue-labo .labo-photo input[type="text"] { min-height: 38px; padding: 7px 11px; font-size: 14.5px; }
+.labo-curseurs { display: grid; gap: 8px; } .labo-curseurs label { display: grid; grid-template-columns: 104px minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 13px; color: var(--encre-2); }
+.vue-labo input[type="range"] { width: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; accent-color: var(--terre); } .labo-curseurs output { font: 12px var(--mono); text-align: right; }
+.labo-panneau { gap: 14px; } .labo-panneau p { margin: 0; font-size: 14px; }
+.labo-carte-agent { display: grid; gap: 8px; padding: 16px 18px; border-radius: var(--rayon); background: color-mix(in srgb, var(--terre) 7%, var(--blanc)); border: 1px solid color-mix(in srgb, var(--terre) 26%, var(--filet)); }
+.labo-carte-agent h3 { display: flex; align-items: center; gap: 8px; } .labo-carte-agent h3 .ic { color: var(--terre); }
+.labo-manque { display: grid; gap: 4px; font-size: 14px; } .labo-manque b { font-size: 13px; }
+.labo-info { display: grid; gap: 8px; padding: 14px 18px; border: 1px solid var(--filet); border-radius: var(--rayon); background: var(--blanc); justify-items: start; } .labo-info textarea { font-size: 14px; }
+.labo-hashtags { color: var(--terre); font-size: 13.5px; word-break: break-word; }
+.labo-demande { display: grid; gap: 8px; } .labo-fil { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.labo-fil li { font: italic 15px/1.35 var(--titres); color: var(--encre-2); padding-left: 10px; border-left: 2px solid var(--filet-fort); }
+.labo-attente { display: grid; gap: 12px; justify-items: start; padding: 28px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); } .labo-attente b { font: 500 22px var(--titres); } .labo-attente .aide { margin: 0; }
+.labo-attente .labo-vig { width: 92px; height: 116px; }
+.labo-pouls { width: 14px; height: 14px; border-radius: 50%; background: var(--terre); animation: labo-pouls 1.2s ease-in-out infinite; }
+@keyframes labo-pouls { 0%, 100% { transform: scale(.7); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .labo-pouls { animation: none; } }
+.labo-photo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 22px; align-items: start; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 18px; }
+.labo-photo-vue { position: relative; display: grid; place-items: center; min-height: 200px; background: var(--creme); border-radius: var(--rayon-image); overflow: hidden; }
+.labo-photo-toile { display: block; max-width: 100%; max-height: 68vh; height: auto; width: auto; }
+.labo-avant { position: absolute; left: 10px; top: 10px; padding: 3px 10px; border-radius: 10px; background: rgb(0 0 0 / .62); color: #fff; font-size: 12px; font-weight: 600; }
+@media (max-width: 1280px) { .labo-atelier { grid-template-columns: minmax(230px, 320px) minmax(0, 1fr); } .labo-atelier > .labo-panneau { grid-column: 1 / -1; } .labo-atelier.photos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .labo-compo { padding: 16px; } .labo-types { width: 100%; } .labo-type { flex: 1; justify-content: center; padding: 9px 8px; font-size: 13px; }
+  .labo-atelier { grid-template-columns: minmax(0, 1fr); } .labo-scene { position: static; } .labo-ecran { width: min(100%, calc(62dvh * var(--ratio))); }
+  .labo-photo { grid-template-columns: minmax(0, 1fr); padding: 12px; } .labo-ajout { width: calc(50% - 5px); min-height: 92px; } .labo-champ { max-width: none; }
+  .labo-curseurs label { grid-template-columns: 86px minmax(0, 1fr) 30px; }
+}

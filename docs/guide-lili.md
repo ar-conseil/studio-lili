@@ -220,6 +220,29 @@ ajouter un ; choisis « Enregistrer au format PDF » dans la fenêtre d'impressi
 ensemble, avec l'état de chaque réseau. « Programmer » ouvre la même confirmation que la fiche. LinkedIn, TikTok,
 Pinterest et Google restent à publier à la main.
 
+## 7 quater. Le Laboratoire : monter un réel, retoucher des photos
+
+Lien « Laboratoire » du menu, ou touche **L**. Tu écris ce que tu veux, comme à un monteur : « un réel de 15 secondes
+pour annoncer la nouvelle carte, dynamique, avec une accroche ». Tu choisis la cliente, les vidéos et les photos
+(dans sa médiathèque, ou importées depuis l'ordinateur), puis « Monter la vidéo ».
+
+L'agent regarde tes images et prépare le montage : les meilleurs moments, l'ordre, le rythme, l'accroche des trois
+premières secondes, les textes à l'écran placés hors des zones cachées par Instagram, la lumière, le cadrage au bon
+format, l'image de couverture, la légende et un conseil de musique.
+
+- **Tu regardes** le résultat tout de suite, et tu corriges à la main : durée et ordre des plans, mouvement,
+  transition, textes, lumière et couleurs. Ou tu demandes un changement en une phrase (« plus court », « commence
+  par le gros plan ») puis « Refaire avec l'agent ».
+- **« Exporter la vidéo »** fabrique le fichier sur ton Mac (cela dure le temps de la vidéo, garde l'onglet ouvert).
+  Ensuite : la télécharger, la ranger dans la médiathèque (dossier Laboratoire, visible de toi seule) ou « En faire
+  une publication » (une idée interne, avec la légende).
+- **Photos** : même principe. Lumière, contraste, chaleur, cadrage par réseau, noir et blanc, texte sur la photo ;
+  « Maintenir pour voir l'avant » compare avec l'original, qui n'est jamais modifié.
+
+Ce qu'il ne fait pas : ajouter une musique du commerce (elle se pose dans Instagram ou TikTok au moment de publier,
+c'est là que les droits sont réglés), écrire des sous-titres à partir de la voix (il ne voit que les images), effacer
+un objet ou changer un décor. Rien n'est envoyé à la cliente ni publié : c'est toi qui décides.
+
 ## 8. Temps et factures
 
 1. **Une fois pour toutes** : **Réglages** (en bas à gauche) > Entreprise : la fiche de ton entreprise (nom,
@@ -390,6 +413,7 @@ jamais rien. Plus le brief d'un client est rempli, plus ses propositions lui res
 | C | Calendrier (T : aujourd'hui ; ← → : période) |
 | P | Publications |
 | M | Médiathèque |
+| L | Laboratoire |
 | E | Mails (puis ? pour ses propres raccourcis) |
 | 1 à 9 | Les clients |
 | ← → | Rubrique précédente ou suivante d'un client |
