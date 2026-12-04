@@ -355,25 +355,71 @@
   // ======================================================================
   // Veille : comptes et publications repérés, transformables en idée de publication
   // ======================================================================
+  // L'agent de veille (fonction « veille ») propose chaque semaine des liens récents en rapport avec la cliente :
+  // statut « proposee », toujours internes. Lili les garde, en fait une publication ou les écarte (gardés pour que
+  // l'agent ne les repropose pas). Avant la migration 20261205110000, les lignes n'ont ni statut ni source : gardées.
+  var CATEGORIES_VEILLE = { secteur: "Son métier", local: "Près de chez elle", tendance: "Tendance", concurrent: "Concurrents", inspiration: "Inspiration", evenement: "À venir" };
+  function statutVeille(v) { return v.statut || "gardee"; }
+  St.veilleProposee = function (espaceId) {
+    return S.veille.filter(function (v) { return v.statut === "proposee" && v.espace_id && (!espaceId || v.espace_id === espaceId) && St.espace(v.espace_id); });
+  };
+  function traiterVeille(v, statut) {
+    return St.maj("veille", v.id, { statut: statut, traitee_le: new Date().toISOString() }).then(function () {
+      St.signaler(statut === "gardee" ? "Gardé dans la veille" : "Écarté : l'agent ne le proposera plus"); St.dessiner(false); });
+  }
+  function lienVeille(v, n) {
+    return v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, n || 60) }) : null;
+  }
+  function chercherVeille(e, b) {
+    b.disabled = true; b.classList.add("tourne"); var lib = b.lastChild, avant = lib.textContent; lib.textContent = "Recherche en cours (deux à trois minutes)…";
+    var fini = function () { b.disabled = false; b.classList.remove("tourne"); lib.textContent = avant; };
+    if (St.X.demo) { setTimeout(function () { fini(); St.signaler("En démonstration, rien n'est cherché"); }, 900); return; }
+    St.appel("veille", { action: "cliente", espace_id: e.id }).then(function (r) {
+      return St.charger(["veille", "agents_passages"]).then(function () {
+        fini(); St.signaler(r && r.crees ? r.crees + " lien" + (r.crees > 1 ? "s" : "") + " proposé" + (r.crees > 1 ? "s" : "") : r && r.erreurs ? "La recherche n'a pas abouti : réessayez plus tard" : "Rien de neuf trouvé cette fois", !(r && r.crees) && !!(r && r.erreurs));
+        St.dessiner(false); });
+    }, function (x) { fini(); St.signaler(x.message, true); });
+  }
   V.rub_veille = function (r, e) {
-    var vs = S.veille.filter(function (x) { return x.espace_id === e.id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
+    var tous = S.veille.filter(function (x) { return x.espace_id === e.id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
+    var props = tous.filter(function (v) { return statutVeille(v) === "proposee"; }), vs = tous.filter(function (v) { return statutVeille(v) === "gardee"; });
     var compte = texte("", { aide: "@compte ou nom" }), lien = texte("", { type: "url", aide: "https://…" }), note = texte("", { lignes: 2, aide: "Ce qui est intéressant, l'idée à reprendre" });
     var ajout = el("form", { class: "bloc formulaire ajout-veille", onsubmit: function (ev) {
       ev.preventDefault(); if (!compte.value.trim() && !lien.value.trim()) { compte.focus(); return; }
       St.creer("veille", { espace_id: e.id, compte: compte.value.trim() || null, lien: lien.value.trim() || null, note: note.value.trim() || null, visibilite: "interne" }).then(function () { St.dessiner(false); });
     } }, [el("div", { class: "deux-colonnes" }, [champ("Compte", compte), champ("Lien", lien)]), champ("Note", note), el("div", {}, [el("button", { type: "submit", class: "btn-plein", text: "Ajouter à la veille" })])]);
-    return el("div", { class: "rubrique-etroite" }, [ajout, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
+    var agent = el("section", { class: "bloc veille-agent" }, [
+      el("header", { class: "veille-agent-tete" }, [el("span", { class: "agent-icone" }, [St.icone("oeil")]),
+        el("div", {}, [el("b", { text: "Votre agent de veille" }),
+          el("small", { text: "Chaque semaine, il cherche pour " + e.nom + " des liens récents : son métier, sa ville, ses concurrents, les tendances des réseaux, avec l'idée à reprendre. Ils restent entre vous : la cliente ne les voit pas." })]),
+        el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) { chercherVeille(e, ev.currentTarget); } }, [St.icone("rafraichir"), el("span", { text: "Chercher maintenant" })])]),
+      props.length ? el("ul", { class: "veille-props" }, props.map(function (v) {
+        return el("li", { class: "veille-prop" }, [
+          el("div", { class: "veille-prop-haut" }, [v.categorie ? el("span", { class: "veille-cat cat-" + v.categorie, text: CATEGORIES_VEILLE[v.categorie] || v.categorie }) : null,
+            el("small", { text: (v.compte || "") + " · trouvé " + St.ilya(v.cree_le) })]),
+          el("b", { class: "veille-titre", text: v.titre || v.compte || "Lien" }),
+          v.resume ? el("p", { class: "veille-resume", text: v.resume }) : null,
+          v.idee ? el("p", { class: "veille-idee" }, [el("b", { text: "L'idée : " }), v.idee]) : null,
+          lienVeille(v, 70),
+          el("div", { class: "actions-ligne" }, [
+            el("button", { type: "button", class: "btn-plein petit", onclick: function () { traiterVeille(v, "gardee"); } }, [St.icone("valider"), "Garder"]),
+            el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.maj("veille", v.id, { statut: "gardee", traitee_le: new Date().toISOString() }).then(function () { versPublication(e, v); }); } }, [St.icone("plus"), "En faire une publication"]),
+            el("button", { type: "button", class: "btn-texte petit", onclick: function () { traiterVeille(v, "ecartee"); } }, ["Écarter"])])]);
+      })) : el("p", { class: "aside", text: "Rien à relire pour l'instant." })]);
+    return el("div", { class: "rubrique-etroite pile" }, [agent, ajout, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
       var p = v.publication_id && St.publication(v.publication_id);
       return el("li", { class: "bloc" }, [
-        el("div", {}, [el("b", { text: v.compte || "Repérage" }), el("small", { text: " · " + St.ilya(v.cree_le) }),
-          v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60) }) : null,
+        el("div", {}, [v.titre ? el("b", { class: "veille-titre", text: v.titre }) : null, el(v.titre ? "small" : "b", { text: v.compte || "Repérage" }), el("small", { text: " · " + (v.source === "agent" ? "trouvé par l'agent " : "") + St.ilya(v.cree_le) }),
+          v.resume ? el("p", { class: "veille-resume", text: v.resume }) : null,
+          v.idee ? el("p", { class: "veille-idee" }, [el("b", { text: "L'idée : " }), v.idee]) : null,
+          lienVeille(v, 60),
           v.note ? el("p", { text: v.note }) : null]),
         el("div", { class: "actions-ligne" }, [
           p ? el("a", { class: "btn-texte", href: "#p/" + p.id, text: "Voir la publication" }) : el("button", { type: "button", class: "btn-texte", onclick: function () { versPublication(e, v); } }, [St.icone("plus"), "En faire une publication"]),
           el("button", { type: "button", class: "btn-icone", "aria-label": "Supprimer", onclick: function () { confirmer("Supprimer ce repérage ?", "Il disparaît de la veille.", "Supprimer", function () { St.supprimer("veille", { id: v.id }).then(function () { St.dessiner(false); }); }); } }, [St.icone("corbeille")])
         ])
       ]);
-    })) : St.vide("Rien en veille pour " + e.nom + ".")]);
+    })) : St.vide("Rien de gardé en veille pour " + e.nom + ".")]);
   };
   // ======================================================================
   // Actualités (#actualites, Lili seule) : tous ses liens repérés au même endroit, généraux ou pour une cliente.
@@ -382,7 +428,7 @@
   V.actualites = function (r) {
     var q = r.query || {}, filtre = q.client || "";
     var clientes = S.espaces.filter(function (e) { return e.statut !== "archive"; });
-    var tous = S.veille.slice().sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
+    var tous = S.veille.filter(function (v) { return statutVeille(v) === "gardee"; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
     var vs = tous.filter(function (v) { return !filtre || (filtre === "general" ? !v.espace_id : v.espace_id === filtre); });
     // Un lien partagé depuis le téléphone (partage.html) arrive prérempli : rien n'est gardé sans « Garder ce lien »
     var partage = q.partage ? { lien: q.lien || "", note: [q.titre, q.note].filter(Boolean).join("\n") } : null;
@@ -419,9 +465,9 @@
       })) : St.vide(filtre ? "Aucun lien ici pour l'instant." : "Aucun lien gardé pour l'instant. Collez-en un ci-dessus.")])]);
   };
   function versPublication(e, v) {
-    St.creer("publications", { espace_id: e.id, titre: (v.note || v.titre || ("Inspiration : " + (v.compte || ""))).split("\n")[0].slice(0, 100), legende: "", statut: "idee", visibilite: "interne",
+    St.creer("publications", { espace_id: e.id, titre: (v.note || v.idee || v.titre || ("Inspiration : " + (v.compte || ""))).split("\n")[0].slice(0, 100), legende: "", statut: "idee", visibilite: "interne",
       reseaux: (e.reseaux || []).slice(0, 1).concat((e.reseaux || []).length ? [] : ["instagram"]), format: "post", hashtags: [], mentions: [], etapes: [], etiquettes: ["veille"] }).then(function (p) {
-      St.creer("notes_internes", { espace_id: e.id, publication_id: p.id, contenu: "Vu en veille : " + [v.titre, v.compte, v.lien, v.note].filter(Boolean).join(" · ") });
+      St.creer("notes_internes", { espace_id: e.id, publication_id: p.id, contenu: "Vu en veille : " + [v.titre, v.compte, v.lien, v.resume, v.idee ? "Idée : " + v.idee : null, v.note].filter(Boolean).join(" · ") });
       return St.maj("veille", v.id, { publication_id: p.id }).then(function () { St.aller("p/" + p.id); });
     });
   }
@@ -892,7 +938,7 @@
     brief: function (e) { var b = briefDe(e); return b ? (b.visibilite === "partage" ? "Partagé · " : "Interne · ") + liste(b.piliers).length + " piliers" : "À rédiger"; },
     messages: function (e) { var ms = S.messages.filter(function (m) { return m.espace_id === e.id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); }); return ms[0] ? "Dernier " + St.ilya(ms[0].cree_le) : "Aucun message"; },
     rapports: function (e) { var m = (S.rapportsMois || []).filter(function (x) { return x.espace_id === e.id && (St.estLili() || x.visibilite === "partage"); }).map(function (x) { return x.mois; }).sort().pop(); return m ? "Dernier : " + NOMS_MOIS(m) : "Aucun chiffre"; },
-    veille: function (e) { var n = S.veille.filter(function (x) { return x.espace_id === e.id; }).length; return n + " repérage" + (n > 1 ? "s" : ""); },
+    veille: function (e) { var n = S.veille.filter(function (x) { return x.espace_id === e.id && statutVeille(x) === "gardee"; }).length, p = St.veilleProposee(e.id).length; return n + " repérage" + (n > 1 ? "s" : "") + (p ? " · " + p + " à relire" : ""); },
     partenariats: function (e) { var n = S.partenaires.filter(function (x) { return x.espace_id === e.id; }).length; return n + " partenaire" + (n > 1 ? "s" : ""); },
     facturation: function (e) { var debut = St.iso(new Date()).slice(0, 8) + "01", mn = S.temps.filter(function (t) { return t.espace_id === e.id && t.jour >= debut; }).reduce(function (s, t) { return s + t.minutes; }, 0), pr = St.prive(e.id); return duree(mn) + (pr.heures_forfait ? " sur " + pr.heures_forfait + " h ce mois" : " ce mois"); },
     notes: function (e) { var n = S.notes.filter(function (x) { return x.espace_id === e.id; }).length; return n + " note" + (n > 1 ? "s" : ""); },

@@ -185,7 +185,23 @@ window.DEMO_DONNEES = function () {
   });
   var veille = [
     { id: "v1", espace_id: E.ondine, compte: "@atelier_floral (fictif)", lien: "https://www.instagram.com/", note: "Format « avant / après » d'un bouquet en vidéo de 7 s : à tester pour les mariages.", visibilite: "interne", cree_le: jour(-3) },
-    { id: "v2", espace_id: E.lumiere, compte: "@cafe_du_port (fictif)", lien: null, note: "Série « une tasse, une histoire » avec les clients habitués.", visibilite: "interne", cree_le: jour(-9) }
+    { id: "v2", espace_id: E.lumiere, compte: "@cafe_du_port (fictif)", lien: null, note: "Série « une tasse, une histoire » avec les clients habitués.", visibilite: "interne", cree_le: jour(-9) },
+    // Proposés par l'agent de veille (liens et sources fictifs, adresses qui ne mènent nulle part)
+    { id: "v3", espace_id: E.ondine, source: "agent", statut: "proposee", categorie: "tendance", compte: "Magazine des fleuristes (fictif)", lien: "https://exemple.invalid/fleurs-sechees-hiver",
+      titre: "Les fleurs séchées reviennent pour les tables d'hiver", resume: "L'article note un retour des bouquets secs et des tons chauds pour les fêtes : pile la gamme d'hiver de l'atelier.",
+      idee: "Un reel de 15 s : un bouquet sec composé en accéléré, avec « Il dure tout l'hiver » à l'écran.", visibilite: "interne", cree_le: jour(-1, 4, 20) },
+    { id: "v4", espace_id: E.ondine, source: "agent", statut: "proposee", categorie: "local", compte: "Journal de la ville (fictif)", lien: "https://exemple.invalid/marche-de-noel",
+      titre: "Le marché de Noël ouvre ses chalets aux artisans du quartier", resume: "Inscriptions ouvertes jusqu'à la fin du mois pour les commerçants locaux : une occasion de visibilité.",
+      idee: "Une story sondage « On vous retrouve au marché de Noël ? », puis un post si l'atelier y participe.", visibilite: "interne", cree_le: jour(-1, 4, 20) },
+    { id: "v5", espace_id: E.ondine, source: "agent", statut: "proposee", categorie: "inspiration", compte: "@fleuriste_exemple (fictif)", lien: "https://exemple.invalid/carrousel-entretien",
+      titre: "Un carrousel « 5 gestes pour faire durer vos roses » très partagé", resume: "Format pratique, enregistré des centaines de fois : le public aime les conseils d'entretien.",
+      idee: "Adapter en carrousel de 6 visuels avec les fleurs de saison de l'atelier, dernier visuel « Enregistrez ce post ».", visibilite: "interne", cree_le: jour(-1, 4, 20) },
+    { id: "v6", espace_id: E.lumiere, source: "agent", statut: "proposee", categorie: "secteur", compte: "Revue des cafés (fictive)", lien: "https://exemple.invalid/boissons-hiver",
+      titre: "Boissons d'hiver : les épices douces en tête des ventes", resume: "Cannelle, cardamome et chocolat chaud maison sont les plus demandés en décembre selon l'enquête.",
+      idee: "Une publication « La boisson de la semaine » chaque lundi de décembre, photo de la tasse en vitrine.", visibilite: "interne", cree_le: jour(-1, 4, 20) },
+    { id: "v7", espace_id: E.lumiere, source: "agent", statut: "gardee", categorie: "evenement", compte: "Office de tourisme (fictif)", lien: "https://exemple.invalid/fete-des-lumieres",
+      titre: "Balade des lumières dans le centre-ville le 13 décembre", resume: "Parcours illuminé qui passe devant le port : beaucoup de passage attendu en soirée.",
+      idee: "Annoncer une ouverture tardive ce soir-là, en story le jour même.", visibilite: "interne", cree_le: jour(-8, 4, 20), traitee_le: jour(-7) }
   ];
   var partenaires = [
     { id: "pa1", espace_id: E.ondine, nom: "Chloé, créatrice de bougies (fictive)", compte: "@chloe.bougies", reseau: "instagram", audience: 12400, statut: "en-discussion", contreparties: "Coffret fleurs et bougie pour la fête des mères, jeu concours commun.", visibilite: "interne", echanges: [], publications: [], cree_le: jour(-12) },
