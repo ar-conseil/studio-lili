@@ -73,6 +73,7 @@ window.Studio = (function () {
   function enSaisie() { var a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)); }
 
   var ICONES = {
+    lecture: '<circle cx="8" cy="8" r="6.3"/><path d="M6.6 5.4v5.2L10.6 8z"/>',
     aujourdhui: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
     cadrage: '<path d="M4.5 1.5v10h10M1.5 4.5h10v10"/>',
     calendrier: '<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4"/>',
@@ -563,6 +564,7 @@ window.Studio = (function () {
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
+      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
       el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
         el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
         el("div", { class: "cote-plus-liens" }, [
@@ -583,7 +585,8 @@ window.Studio = (function () {
       lReponses(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
-      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null)
+      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
+      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels")
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
       lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null),
@@ -698,7 +701,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", reponses: "Réponses" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -758,7 +761,7 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "reponses"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
@@ -782,7 +785,7 @@ window.Studio = (function () {
     if (r.nom === "publications") return V.publications(r);
     if (r.nom === "mediatheque") return V.mediatheque(r);
     if (r.nom === "mails") return estLili() ? V.mails(r) : introuvable();
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "reponses"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }
