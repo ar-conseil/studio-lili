@@ -1903,3 +1903,21 @@ html.page-mails .page > .bandeau-vacances { display: none; }
 .anciens-rapports { margin-top: 18px; }
 .anciens-rapports > summary { cursor: pointer; color: #6B635B; padding: 8px 0; }
 .anciens-rapports[open] > summary { margin-bottom: 10px; }
+
+/* Tutoriels (vidéos d'explication) */
+.tuto-lecteur { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.tuto-ecran video { width: 100%; aspect-ratio: 1920 / 1370; background: #1E1A17; border-radius: 16px; border: 1px solid var(--filet); display: block; }
+.tuto-ecran h2 { margin: 16px 0 4px; }
+.tuto-cote { background: var(--blanc); border: 1px solid var(--filet); border-radius: 16px; padding: 16px; position: sticky; top: 70px; max-height: calc(100vh - 100px); overflow: auto; }
+.tuto-cote h3 { margin: 0 0 8px; }
+.tuto-chapitres { list-style: none; margin: 0; padding: 0; }
+.tuto-chapitres button { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 7px 8px; border-radius: 8px; font: inherit; color: inherit; cursor: pointer; }
+.tuto-chapitres button:hover { background: var(--creme); }
+.tuto-chapitres li.actif button { background: var(--creme); color: var(--terre); font-weight: 500; }
+.tuto-temps { font-family: var(--mono); font-size: 13px; color: var(--encre-2); min-width: 3.2em; }
+.tuto-liste { margin-top: 32px; }
+.tuto-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.tuto-carte { display: flex; flex-direction: column; gap: 4px; background: var(--blanc); border: 1px solid var(--filet); border-radius: 16px; padding: 10px; color: inherit; text-decoration: none; }
+.tuto-carte img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 10px; }
+.tuto-carte.actif { border-color: var(--terre); }
+@media (max-width: 900px) { .tuto-lecteur { grid-template-columns: 1fr; } .tuto-cote { position: static; max-height: none; } }
