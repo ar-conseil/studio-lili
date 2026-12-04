@@ -2,7 +2,7 @@
 //  Lili choisit des vidéos et des photos de la médiathèque d'une cliente, écrit une consigne (« un réel de 15 secondes
 //  sur l'arrivée des pivoines, dynamique, avec une accroche »), et l'agent rend une RECETTE de montage : les plans (quel
 //  média, de quelle seconde à quelle seconde, cadrage, mouvement, transition), les textes à l'écran, les réglages
-//  d'image, le conseil de son, l'image de couverture, la légende. C'est le navigateur de Lili qui joue la recette et
+//  d'image, la musique de la bibliothèque, l'image de couverture, la légende. C'est le navigateur de Lili qui joue la recette et
 //  exporte la vidéo (assets/vues/laboratoire.js) : la fonction ne reçoit que des vignettes (images extraites des
 //  vidéos par le navigateur, photos réduites), jamais les fichiers.
 //  Type « photo » : une retouche par photo (cadrage par réseau, lumière, couleur, texte posé sur l'image).
@@ -57,9 +57,15 @@ Ce que tu sais faire, et que tu appliques sans qu'on te le demande :
   -100 à 100 (0 = ne rien toucher) ; reste presque toujours entre -25 et 25. Vignette et grain de 0 à 100, rarement
   au-dessus de 20.
 - Le son. Tu n'entends pas les vidéos. « son » vrai sur un plan = on garde le son d'origine (ambiance, voix) ; faux =
-  plan muet. Le studio n'ajoute pas de musique : les musiques du commerce se posent dans Instagram ou TikTok au moment
-  de publier, c'est là que la licence est comprise. Tu conseilles donc l'ambiance, le tempo et deux ou trois pistes de
-  recherche (genre, mot-clé, « audio tendance » du moment à vérifier), et tu cales tes coupes sur un tempo régulier
+  plan muet. Le studio a sa bibliothèque de musiques libres de droits (boucles instrumentales, tempo exact) : choisis-en
+  une dans « bibliotheque » quand le montage y gagne, ou "" si la voix ou le son d'origine doit rester seul :
+  lumineux (110 à la minute, positif, tous métiers), doux (78, calme, bien-être, fleurs), energique (124, sport,
+  nouveauté), lofi (84, coulisses, quotidien), elegant (96, mode, décoration), festif (128, événement, promotion),
+  minimal (100, discret, sous une voix), cinema (70, lent, émotion). Avec une musique, cale chaque coupe sur un
+  temps : la durée d'un plan est un multiple de 60 / tempo secondes (à 110, un temps = 0,545 s ; un plan de 4 temps =
+  2,18 s). Les musiques du commerce et les sons en tendance ne sont pas dans le studio : ils se posent dans Instagram
+  ou TikTok au moment de publier ; dans « idees », donne deux ou trois pistes de recherche (genre, mot-clé) au cas où
+  Lili préfère un son de l'application. Sans musique, garde quand même un tempo régulier
   pour qu'elles tombent sur les temps. Si quelqu'un parle dans une vidéo (Lili te le dit), garde ses plans entiers
   avec le son, et demande-lui le texte prononcé si elle veut des sous-titres mot pour mot : tu ne l'inventes pas.
 - La couverture. Tu choisis l'instant de la vidéo qui fera la plus belle image dans la grille du profil, et un titre
@@ -104,7 +110,7 @@ const SCHEMA_REEL = objet({
   textes: liste(objet({ de: nombre, a: nombre, texte: texte, style: { type: "string", enum: ["accroche", "sous-titre", "titre", "etiquette", "appel"] },
     position: { type: "string", enum: ["haut", "centre", "bas"] }, animation: { type: "string", enum: ["apparait", "monte", "mot-a-mot", "machine"] } })),
   look: reglages,
-  musique: objet({ ambiance: texte, tempo: texte, idees: liste(texte), conseil: texte }),
+  musique: objet({ bibliotheque: { type: "string", enum: ["", "lumineux", "doux", "energique", "lofi", "elegant", "festif", "minimal", "cinema"] }, ambiance: texte, tempo: texte, idees: liste(texte), conseil: texte }),
   couverture: objet({ temps: nombre, texte: texte }),
   ...communs,
 });

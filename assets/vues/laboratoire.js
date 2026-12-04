@@ -7,8 +7,11 @@
    Le fichier exporté ne rejoint la médiathèque (« Lili seule ») et ne devient une publication (idée, interne) que
    sur le clic de Lili. Rien n'est envoyé, validé ni publié. Table labo_projets ; démonstration : montage fabriqué
    sur place, sans appel à l'agent.
-   Limites connues : pas de musique ajoutée (elle se pose dans Instagram ou TikTok, licence comprise), l'agent n'entend
-   pas les vidéos (pas de sous-titres dictés), pas d'effacement d'objet ni de changement de fond. */
+   Depuis la version « table de montage » : labo-montage.js (pistes, découpe, textes, musique), labo-musique.js
+   (boucles libres de droits fabriquées dans le navigateur, import des musiques de Lili), labo-photo.js (atelier
+   photo façon story). Ce fichier garde le moteur, la recette, l'accueil et les sorties.
+   Limites connues : pas de musique du commerce (elle se pose dans Instagram ou TikTok, licence comprise), l'agent
+   n'entend pas les vidéos (pas de sous-titres dictés), pas d'effacement d'objet ni de changement de fond. */
 (function (St) {
   "use strict";
   var el = St.el, S = St.S, V = St.V;
@@ -16,6 +19,7 @@
   var STYLES = { accroche: "Accroche", "sous-titre": "Sous-titre", titre: "Titre", etiquette: "Étiquette", appel: "Appel à l'action" };
   var POSITIONS = { haut: "En haut", centre: "Au centre", bas: "En bas" };
   var MOUVEMENTS = { fixe: "Fixe", "zoom-avant": "Zoom avant", "zoom-arriere": "Zoom arrière", "vers-la-gauche": "Vers la gauche", "vers-la-droite": "Vers la droite", "vers-le-haut": "Vers le haut", "vers-le-bas": "Vers le bas" };
+  var ANIMATIONS = { apparait: "Apparaît", monte: "Monte", "mot-a-mot": "Mot à mot", machine: "Machine à écrire" };
   var TRANSITIONS = { coupe: "Coupe", fondu: "Fondu", glisse: "Glisse", zoom: "Zoom", flash: "Flash" };
   var REGLAGES = [["exposition", "Lumière"], ["contraste", "Contraste"], ["saturation", "Couleurs"], ["chaleur", "Chaleur"], ["vignette", "Vignette"], ["grain", "Grain"]];
   var IDEES = {
@@ -30,6 +34,7 @@
 
   function borne(v, a, b, d) { v = +v; return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; }
   function arr(v) { return Math.round(v * 10) / 10; }
+  function cent(v) { return Math.round(v * 100) / 100; }
   function sec(s) { return String(arr(s)).replace(".", ",") + " s"; }
   function chrono(s) { s = Math.max(0, s); return Math.floor(s / 60) + ":" + St.pad(Math.floor(s % 60)); }
   function projets() { if (!S.laboProjets) S.laboProjets = []; demo(); return S.laboProjets.filter(function (p) { return St.espace(p.espace_id); }); }
@@ -90,13 +95,16 @@
   // Un texte à l'écran. « p » : avancement de 0 à 1 dans sa durée ; « duree » en secondes ; marges de sécurité des réseaux.
   function tracerTexte(ctx, W, H, tx, p, duree, couleur) {
     var style = STYLES[tx.style] ? tx.style : "sous-titre", vertical = H > W * 1.5;
-    var taille = W * ({ accroche: .088, "sous-titre": .05, titre: .1, etiquette: .037, appel: .05 })[style];
+    var taille = W * ({ accroche: .088, "sous-titre": .05, titre: .1, etiquette: .037, appel: .05 })[style] * borne(tx.taille, .4, 3, 1);
+    var axe = (tx.px == null ? .5 : borne(tx.px, 0, 1, .5)) * W;
     var police = style === "titre" ? "italic 500 " + taille + "px 'Bodoni Moda', Georgia, serif" : (style === "accroche" ? "700 " : "600 ") + taille + "px Geist, system-ui, sans-serif";
     ctx.save(); ctx.font = police; ctx.textBaseline = "middle"; ctx.textAlign = "center";
     var lignes = couper(ctx, tx.texte, W * (vertical ? .76 : .84)), inter = taille * (style === "sous-titre" || style === "appel" || style === "etiquette" ? 1.55 : 1.16), haut = lignes.length * inter;
-    if (!lignes.length) { ctx.restore(); return; }
+    if (!lignes.length) { ctx.restore(); return null; }
+    var large = lignes.reduce(function (mx, l) { return Math.max(mx, ctx.measureText(l).width); }, 0);
     // Haut, centre, bas : hors des zones couvertes par l'interface (nom du compte en haut, légende et boutons en bas)
-    var y0 = tx.position === "haut" ? H * (vertical ? .15 : .08) : tx.position === "centre" ? H * .47 - haut / 2 : H * (vertical ? .76 : .9) - haut;
+    var y0 = tx.py != null ? borne(tx.py, 0, 1, .5) * H - haut / 2 : tx.position === "haut" ? H * (vertical ? .15 : .08) : tx.position === "centre" ? H * .47 - haut / 2 : H * (vertical ? .76 : .9) - haut;
+    var boite = [(axe - large / 2 - taille * .5) / W, (y0 - inter * .1) / H, (large + taille) / W, (haut + inter * .2) / H];
     var t = p * duree, entree = Math.min(1, t / .28), sortie = Math.min(1, (duree - t) / .2), alpha = Math.max(0, Math.min(entree, sortie));
     var doux = 1 - Math.pow(1 - entree, 3), anim = tx.animation || "apparait";
     if (anim === "monte") y0 += (1 - doux) * taille * .7;
@@ -108,31 +116,35 @@
       if (anim === "mot-a-mot") { var ms = ligne.split(" "), reste = Math.max(0, vus - compte); compte += ms.length; visible = ms.slice(0, reste).join(" "); }
       if (anim === "machine") { var r2 = Math.max(0, signes - ecrits); ecrits += ligne.length; visible = ligne.slice(0, r2); }
       if (!visible) return;
-      var gauche = W / 2 - lg / 2;
+      var gauche = axe - lg / 2;
       if (style === "sous-titre" || style === "etiquette" || style === "appel") {
         var px = taille * .5, lv = anim === "mot-a-mot" || anim === "machine" ? ctx.measureText(visible).width : lg;
         ctx.fillStyle = style === "sous-titre" ? "rgba(0,0,0,.66)" : style === "appel" ? (couleur || "#A9553A") : "rgba(251,248,243,.94)";
         arrondi(ctx, gauche - px, y - inter * .46, lv + px * 2, inter * .92, style === "sous-titre" ? taille * .28 : inter); ctx.fill();
         ctx.fillStyle = style === "etiquette" ? "#1E1A17" : "#fff";
       } else {
-        ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = taille * .28; ctx.shadowOffsetY = taille * .04; ctx.fillStyle = "#fff";
+        ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = taille * .28; ctx.shadowOffsetY = taille * .04; ctx.fillStyle = tx.couleur || "#fff";
         if (style === "accroche") { ctx.lineWidth = taille * .09; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineJoin = "round"; ctx.textAlign = "left"; ctx.strokeText(visible, gauche, y); ctx.textAlign = "center"; }
       }
       ctx.textAlign = "left"; ctx.fillText(visible, gauche, y); ctx.textAlign = "center"; ctx.shadowColor = "transparent";
     });
     ctx.restore();
+    return boite;
   }
 
   // ======================================================================
   // La recette : remise d'aplomb (durées réelles des médias, bornes), durée totale
   // ======================================================================
-  function regler(look) { var r = {}; REGLAGES.forEach(function (k) { r[k[0]] = Math.round(borne((look || {})[k[0]], k[0] === "vignette" || k[0] === "grain" ? 0 : -100, 100, 0)); }); return r; }
+  function regler(look) { var r = {}; REGLAGES.forEach(function (k) { r[k[0]] = Math.round(borne((look || {})[k[0]], k[0] === "vignette" || k[0] === "grain" ? 0 : -100, 100, 0)); }); if ((look || {}).noir_blanc) r.noir_blanc = true; if ((look || {}).filtre) r.filtre = String(look.filtre).slice(0, 30); return r; }
   function normaliser(r, durees) {
     r = r || {}; durees = durees || {};
     if (r.type === "photo") {
       r.photos = (r.photos || []).filter(function (p) { return p && St.media(p.media); }).map(function (p) {
+        // Le texte proposé par l'agent devient un calque comme les autres (déplaçable, modifiable)
+        var calques = (Array.isArray(p.calques) ? p.calques : []).filter(function (c) { return c && c.t; }).slice(0, 60), texte = String(p.texte || "").trim().slice(0, 160);
+        if (texte) calques.push({ t: "texte", texte: texte, genre: p.style === "etiquette" || p.style === "appel" || p.style === "sous-titre" ? "fond" : p.style === "accroche" ? "gras" : "elegant", x: .5, y: p.position === "haut" ? .16 : p.position === "centre" ? .5 : .8, taille: 1, couleur: "#ffffff" });
         return { media: p.media, format: FORMATS[p.format] || p.format === "original" ? p.format : "4:5", x: borne(p.x, 0, 1, .5), y: borne(p.y, 0, 1, .5), zoom: borne(p.zoom, 1, 3, 1), reglages: regler(p.reglages),
-          noir_blanc: !!p.noir_blanc, texte: String(p.texte || "").slice(0, 160), style: STYLES[p.style] ? p.style : "titre", position: POSITIONS[p.position] ? p.position : "bas", note: String(p.note || "").slice(0, 300) };
+          noir_blanc: !!p.noir_blanc, calques: calques, note: String(p.note || "").slice(0, 300) };
       });
     } else {
       r.type = "reel"; r.format = FORMATS[r.format] ? r.format : "9:16";
@@ -140,16 +152,23 @@
         var m = St.media(p.media), video = m.type === "video", d = durees[m.id], debut = 0, fin;
         if (video) { debut = borne(p.debut, 0, d ? Math.max(0, d - .4) : 3600, 0); fin = borne(p.fin, debut + .4, d || 3600, debut + 2); }
         else fin = borne((+p.fin || 0) - (+p.debut || 0), .4, 10, 1.8);
-        return { media: m.id, debut: arr(debut), fin: arr(fin), vitesse: video ? borne(p.vitesse, .5, 2, 1) : 1, mouvement: MOUVEMENTS[p.mouvement] ? p.mouvement : (video ? "fixe" : "zoom-avant"),
+        return { media: m.id, debut: cent(debut), fin: cent(fin), vitesse: video ? borne(p.vitesse, .5, 2, 1) : 1, mouvement: MOUVEMENTS[p.mouvement] ? p.mouvement : (video ? "fixe" : "zoom-avant"),
           x: borne(p.x, 0, 1, .5), y: borne(p.y, 0, 1, .5), zoom: borne(p.zoom, 1, 3, 1), transition: TRANSITIONS[p.transition] ? p.transition : "coupe", son: video && p.son !== false, note: String(p.note || "").slice(0, 200) };
       });
       var total = dureeTotale(r);
       r.textes = (r.textes || []).filter(function (t) { return t && String(t.texte || "").trim(); }).map(function (t) {
         var de = borne(t.de, 0, Math.max(0, total - .5), 0), a = borne(t.a, de + .5, Math.max(de + .5, total), Math.min(total, de + 2));
-        return { de: arr(de), a: arr(a), texte: String(t.texte).slice(0, 160), style: STYLES[t.style] ? t.style : "sous-titre", position: POSITIONS[t.position] ? t.position : "bas", animation: t.animation || "apparait" };
-      }).sort(function (a, b) { return a.de - b.de; });
+        var x = { de: cent(de), a: cent(a), texte: String(t.texte).slice(0, 160), style: STYLES[t.style] ? t.style : "sous-titre", position: POSITIONS[t.position] ? t.position : "bas", animation: ANIMATIONS[t.animation] ? t.animation : "apparait" };
+        if (t.px != null && t.py != null) { x.px = borne(t.px, 0, 1, .5); x.py = borne(t.py, 0, 1, .5); }
+        if (t.taille && +t.taille !== 1) x.taille = borne(t.taille, .4, 3, 1);
+        if (/^#[0-9a-f]{6}$/i.test(t.couleur || "")) x.couleur = t.couleur;
+        return x;
+      });
       r.look = regler(r.look);
-      var mu = r.musique || {}; r.musique = { ambiance: String(mu.ambiance || ""), tempo: String(mu.tempo || ""), idees: (mu.idees || []).map(String).slice(0, 4), conseil: String(mu.conseil || "") };
+      var mu = r.musique || {}; r.musique = { ambiance: String(mu.ambiance || ""), tempo: String(mu.tempo || ""), idees: (mu.idees || []).map(String).slice(0, 4), conseil: String(mu.conseil || ""), volume_origine: Math.round(borne(mu.volume_origine, 0, 100, 100)) };
+      // La piste posée sur le montage : un morceau de la bibliothèque du Laboratoire, ou un fichier audio importé (« media:<id> »)
+      var pi = mu.piste || (mu.bibliotheque ? { id: String(mu.bibliotheque) } : null);
+      if (pi && pi.id && (!/^media:/.test(pi.id) || St.media(String(pi.id).slice(6)))) r.musique.piste = { id: String(pi.id), debut: arr(borne(pi.debut, 0, 600, 0)), volume: Math.round(borne(pi.volume, 0, 100, 70)), fondu: pi.fondu !== false, bpm: Math.round(borne(pi.bpm, 0, 220, 0)) };
       r.couverture = { temps: arr(borne((r.couverture || {}).temps, 0, total, 0)), texte: String((r.couverture || {}).texte || "").slice(0, 80) };
     }
     r.titre = String(r.titre || "").slice(0, 120); r.legende = String(r.legende || ""); r.explication = String(r.explication || "");
@@ -168,12 +187,13 @@
   function creerMoteur(recette, toile, o) {
     o = o || {};
     var d = dims(recette.format), W = toile.width = d[0], H = toile.height = d[1], ctx = toile.getContext("2d");
-    var plans = [], total = 0, etat = { t: 0, joue: false, muet: true, boucle: true, courant: -1, export: false }, raf = 0, avant = 0, finis = false, audio = null, morts = false;
-    recette.plans.forEach(function (p) {
-      var m = St.media(p.media), x = { p: p, m: m, debut: total, duree: dureePlan(p), video: m.type === "video", src: null };
-      total += x.duree; plans.push(x);
-    });
-    var prets = Promise.all(plans.map(function (x) {
+    var plans = [], total = 0, reserve = {}, prets = Promise.resolve(), raf = 0, avant = 0, finis = false, morts = false;
+    var etat = { t: 0, joue: false, muet: false, boucle: true, courant: -1, export: false, boites: [] };
+    var son = { ctx: null, gain: null, source: null, tampon: null, cle: "", depart: null };
+
+    // Les plans : une source par plan (une vidéo citée deux fois a deux lecteurs, pour préparer le raccord). Quand la
+    // recette change, « batir » garde les sources déjà chargées : pas de rechargement à chaque retouche.
+    function charger(x) {
       if (!x.video) return chargerImage(urlPleine(x.m)).catch(function () { return chargerImage(urlLegere(x.m)); }).then(function (i) { x.src = i; }, function () { x.src = null; });
       return new Promise(function (ok) {
         var v = document.createElement("video"); v.crossOrigin = "anonymous"; v.playsInline = true; v.muted = true; v.preload = "auto";
@@ -181,7 +201,25 @@
         v.addEventListener("seeked", function () { if (!etat.joue && !morts) dessiner(); });
         v.src = urlPleine(x.m); x.src = v; v.currentTime = x.p.debut || 0;
       });
-    })).then(function () { if (!morts) dessiner(); });
+    }
+    function liberer(s) { if (s && s.tagName === "VIDEO") { try { s.pause(); s.removeAttribute("src"); s.load(); } catch (e) { /* déjà libérée */ } } }
+    function batir() {
+      if (etat.joue) arreter();
+      var vus = {}, anciens = reserve, attentes = []; reserve = {}; plans = []; total = 0;
+      recette.plans.forEach(function (p) {
+        var m = St.media(p.media); if (!m) return;
+        var n = vus[m.id] = (vus[m.id] || 0) + 1, cle = m.id + "#" + n, x = { p: p, m: m, debut: total, duree: dureePlan(p), video: m.type === "video", src: null, cle: cle };
+        total += x.duree; plans.push(x);
+        if (anciens[cle]) { x.src = reserve[cle] = anciens[cle]; delete anciens[cle]; }
+        else attentes.push(charger(x).then(function () { if (x.src) reserve[cle] = x.src; }));
+      });
+      Object.keys(anciens).forEach(function (k) { liberer(anciens[k]); });
+      etat.t = Math.max(0, Math.min(etat.t, total - .01)); etat.courant = -1;
+      prets = Promise.all(attentes).then(function () { if (!morts) aller(etat.t); });
+      if (!attentes.length) aller(etat.t);
+      return prets;
+    }
+    function format() { d = dims(recette.format); W = toile.width = d[0]; H = toile.height = d[1]; dessiner(); }
 
     function indexA(t) { for (var i = plans.length - 1; i >= 0; i--) if (t >= plans[i].debut) return i; return 0; }
     function tracerPlan(x, local) {
@@ -191,10 +229,10 @@
       if (mv === "zoom-avant") z *= 1 + .09 * k; else if (mv === "zoom-arriere") z *= 1.09 - .09 * k;
       else if (mv !== "fixe") { z *= 1.1; var a = (k - .5) * .09; g = mv === "vers-la-gauche" ? [-a, 0] : mv === "vers-la-droite" ? [a, 0] : mv === "vers-le-haut" ? [0, -a] : [0, a]; }
       var c = cadre(sl, sh, W, H, p.x, p.y, z, g);
-      ctx.filter = filtre(recette.look); ctx.drawImage(s, c[0], c[1], c[2], c[3], 0, 0, W, H); ctx.filter = "none";
+      ctx.filter = filtre(recette.look, recette.look && recette.look.noir_blanc); ctx.drawImage(s, c[0], c[1], c[2], c[3], 0, 0, W, H); ctx.filter = "none";
     }
     function dessiner() {
-      if (!plans.length) return;
+      if (!plans.length) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); etat.boites = []; if (o.surTemps) o.surTemps(0, 0, -1); return; }
       var t = Math.min(etat.t, total - .001), i = indexA(t), x = plans[i], local = t - x.debut, tr = x.p.transition, dT = Math.min(.32, x.duree / 2);
       ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
       if (i > 0 && tr !== "coupe" && local < dT) {
@@ -206,9 +244,42 @@
       } else tracerPlan(x, local);
       ctx.restore();
       finitions(ctx, W, H, recette.look);
-      (recette.textes || []).forEach(function (tx) { if (t >= tx.de && t < tx.a) tracerTexte(ctx, W, H, tx, (t - tx.de) / (tx.a - tx.de), tx.a - tx.de, o.couleur); });
+      var boites = [];
+      (recette.textes || []).forEach(function (tx, j) { if (t >= tx.de && t < tx.a) { var b = tracerTexte(ctx, W, H, tx, (t - tx.de) / (tx.a - tx.de), tx.a - tx.de, o.couleur); if (b) boites.push({ i: j, b: b }); } });
+      etat.boites = boites;
       if (o.surTemps) o.surTemps(t, total, i);
     }
+
+    // Le son : la musique passe par WebAudio (un tampon joué en boucle, calé sur le temps du montage) ; le son d'origine
+    // sort du lecteur vidéo lui-même, et rejoint WebAudio seulement pour l'export.
+    function contexte() {
+      if (!son.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; son.ctx = new AC(); son.gain = son.ctx.createGain(); son.gain.connect(son.ctx.destination); }
+      if (son.ctx.state === "suspended") son.ctx.resume();
+      return son.ctx;
+    }
+    function piste() { var mu = recette.musique && recette.musique.piste; return mu && mu.id ? mu : null; }
+    function volumeOrigine() { return borne((recette.musique || {}).volume_origine, 0, 100, 100) / 100; }
+    function chargerMusique() {
+      var mu = piste();
+      if (!mu || !o.musique) { son.tampon = null; son.cle = ""; return Promise.resolve(null); }
+      if (son.cle === mu.id && son.tampon) return Promise.resolve(son.tampon);
+      var cle = mu.id, c = contexte(); if (!c) return Promise.resolve(null);
+      return o.musique(cle, c).then(function (b) { if (piste() && piste().id === cle) { son.cle = cle; son.tampon = b; } return b; }, function () { son.tampon = null; son.cle = ""; return null; });
+    }
+    function arreterMusique() { if (son.source) { try { son.source.stop(); } catch (e) { /* déjà arrêtée */ } try { son.source.disconnect(); } catch (e2) { /* déjà débranchée */ } son.source = null; } }
+    function lancerMusique() {
+      arreterMusique();
+      var mu = piste(); if (!mu || !son.tampon || son.cle !== mu.id || (etat.muet && !etat.export)) return;
+      var c = contexte(); if (!c) return;
+      var s = c.createBufferSource(), vol = borne(mu.volume, 0, 100, 70) / 100, reste = total - etat.t, ici = c.currentTime, g = son.gain.gain, fondu = mu.fondu !== false;
+      s.buffer = son.tampon; s.loop = true; s.connect(son.gain);
+      g.cancelScheduledValues(ici); g.setValueAtTime(fondu && etat.t < .05 ? .0001 : vol, ici);
+      if (fondu && etat.t < .05) g.linearRampToValueAtTime(vol, ici + .35);
+      if (fondu && reste > 1.3) { g.setValueAtTime(vol, ici + reste - .9); g.linearRampToValueAtTime(.0001, ici + reste); }
+      s.start(0, (Math.max(0, +mu.debut || 0) + etat.t) % son.tampon.duration); son.source = s; son.depart = { ctx: ici, t: etat.t };
+    }
+    function reglerSon(v, x) { var vo = volumeOrigine(); v.muted = etat.muet || !x.p.son || vo === 0; if (v._gain) { v._gain.gain.value = vo; v.volume = 1; } else v.volume = vo; }
+
     function entrer(i) {
       etat.courant = i;
       plans.forEach(function (x, j) { if (x.video && j !== i && !x.src.paused) x.src.pause(); });
@@ -217,7 +288,7 @@
       // Déjà lancée en avance (voir « boucle ») : on la laisse filer, sinon on la cale sur sa première image
       if (v.paused || Math.abs(v.currentTime - cible) > .3) { if (Math.abs(v.currentTime - cible) > .06) v.currentTime = cible; }
       else etat.t = Math.max(etat.t, x.debut);
-      v.playbackRate = x.p.vitesse || 1; v.muted = etat.muet || !x.p.son; v.volume = 1;
+      v.playbackRate = x.p.vitesse || 1; reglerSon(v, x);
       if (etat.joue) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () { /* lecture refusée : l'image reste fixe */ }); }
     }
     function boucle(maintenant) {
@@ -244,55 +315,66 @@
         else if (s.src.readyState >= 2) { s.src.muted = true; s.src.playbackRate = s.p.vitesse || 1; var pr2 = s.src.play(); if (pr2 && pr2.catch) pr2.catch(function () {}); }
       }
       if (etat.t >= total) {
-        if (etat.boucle && !etat.export) { etat.t = 0; etat.courant = -1; }
+        if (etat.boucle && !etat.export) { etat.t = 0; etat.courant = -1; lancerMusique(); }
         else { etat.t = total; dessiner(); arreter(); if (o.surFin) o.surFin(); if (finis) finis(); return; }
       }
+      // La musique suit le montage : si une vidéo a fait attendre l'image, on la recale
+      if (son.source && son.depart && Math.abs(son.depart.t + (son.ctx.currentTime - son.depart.ctx) - etat.t) > .25) lancerMusique();
       dessiner();
       raf = requestAnimationFrame(boucle);
     }
-    function jouer() { if (etat.joue || !plans.length) return; if (etat.t >= total - .05) etat.t = 0; etat.joue = true; etat.courant = -1; avant = performance.now(); raf = requestAnimationFrame(boucle); if (o.surEtat) o.surEtat(etat); }
-    function arreter() { etat.joue = false; cancelAnimationFrame(raf); plans.forEach(function (x) { if (x.video && !x.src.paused) x.src.pause(); }); if (o.surEtat) o.surEtat(etat); }
+    function jouer() {
+      if (etat.joue || !plans.length) return;
+      if (etat.t >= total - .05) etat.t = 0;
+      etat.joue = true; etat.courant = -1; avant = performance.now(); raf = requestAnimationFrame(boucle);
+      if (piste() && !etat.muet) { contexte(); if (son.tampon && son.cle === piste().id) lancerMusique(); else chargerMusique().then(function () { if (etat.joue) lancerMusique(); }); }
+      if (o.surEtat) o.surEtat(etat);
+    }
+    function arreter() { etat.joue = false; cancelAnimationFrame(raf); arreterMusique(); plans.forEach(function (x) { if (x.video && x.src && !x.src.paused) x.src.pause(); }); if (o.surEtat) o.surEtat(etat); }
     function aller(t) {
       etat.t = Math.max(0, Math.min(total - .01, t)); etat.courant = -1;
       var x = plans[indexA(etat.t)];
-      if (x && x.video) { var c = x.p.debut + (etat.t - x.debut) * (x.p.vitesse || 1); if (Math.abs(x.src.currentTime - c) > .04) x.src.currentTime = c; }
-      if (etat.joue) entrer(indexA(etat.t)); else dessiner();
+      if (x && x.video && x.src) { var c = x.p.debut + (etat.t - x.debut) * (x.p.vitesse || 1); if (Math.abs(x.src.currentTime - c) > .04) x.src.currentTime = c; }
+      if (etat.joue) { entrer(indexA(etat.t)); lancerMusique(); } else dessiner();
     }
-    function muet(v) { etat.muet = v; var x = plans[etat.courant]; if (x && x.video) x.src.muted = v || !x.p.son; if (o.surEtat) o.surEtat(etat); }
-    // Enregistre le montage du début à la fin, à vitesse réelle : l'image du canvas, le son d'origine des plans qui le gardent
+    function muet(v) { etat.muet = v; var x = plans[etat.courant]; if (x && x.video) reglerSon(x.src, x); if (v) arreterMusique(); else if (etat.joue) { contexte(); chargerMusique().then(function () { if (etat.joue) lancerMusique(); }); } if (o.surEtat) o.surEtat(etat); }
+    // La musique a changé (piste, volume, départ) : on la recharge et on la relance si la lecture est en cours
+    function musique() { return chargerMusique().then(function () { if (etat.joue) lancerMusique(); else arreterMusique(); }); }
+    // Enregistre le montage du début à la fin, à vitesse réelle : l'image du canvas, la musique, le son d'origine des plans qui le gardent
     function exporter() {
       var type = typeEnregistrement();
       if (!type || !toile.captureStream) return Promise.reject(new Error("Ce navigateur ne sait pas enregistrer une vidéo. Utilisez Chrome sur votre ordinateur."));
       arreter();
-      return prets.then(function () {
+      return prets.then(chargerMusique).then(function () {
         return new Promise(function (ok, ko) {
-          var flux = toile.captureStream(30), sonores = plans.filter(function (x) { return x.video && x.p.son; });
+          var flux = toile.captureStream(30), sonores = volumeOrigine() > 0 ? plans.filter(function (x) { return x.video && x.p.son && x.src; }) : [], dest = null;
           try {
-            var AC = window.AudioContext || window.webkitAudioContext;
-            if (AC && sonores.length) {
-              audio = audio || { ctx: new AC(), noeuds: [] };
-              if (audio.ctx.state === "suspended") audio.ctx.resume();
-              var dest = audio.ctx.createMediaStreamDestination();
-              sonores.forEach(function (x) { if (!x.noeud) { x.noeud = audio.ctx.createMediaElementSource(x.src); x.noeud.connect(audio.ctx.destination); } x.noeud.connect(dest); });
+            var c = (sonores.length || (piste() && son.tampon)) ? contexte() : null;
+            if (c) {
+              dest = c.createMediaStreamDestination();
+              sonores.forEach(function (x) { var v = x.src; if (!v._noeud) { v._noeud = c.createMediaElementSource(v); v._gain = c.createGain(); v._noeud.connect(v._gain); v._gain.connect(c.destination); } v._gain.connect(dest); });
+              son.gain.connect(dest);
               dest.stream.getAudioTracks().forEach(function (p) { flux.addTrack(p); });
             }
           } catch (e) { console.warn("Son non enregistré : " + e.message); }
+          var debrancher = function () { if (!dest) return; try { son.gain.disconnect(dest); } catch (e) { /* rien */ } sonores.forEach(function (x) { try { x.src._gain.disconnect(dest); } catch (e) { /* rien */ } }); };
           var rec, morceaux = [];
           try { rec = new MediaRecorder(flux, { mimeType: type, videoBitsPerSecond: W * H > 1500000 ? 10000000 : 7000000, audioBitsPerSecond: 160000 }); } catch (e) { return ko(new Error("Enregistrement impossible : " + e.message)); }
           rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
-          rec.onerror = function (ev) { etat.export = false; ko(new Error("Enregistrement interrompu" + (ev.error ? " : " + ev.error.message : ""))); };
-          rec.onstop = function () { etat.export = false; etat.muet = true; flux.getTracks().forEach(function (p) { p.stop(); }); ok(new Blob(morceaux, { type: type.split(";")[0] })); };
+          rec.onerror = function (ev) { etat.export = false; debrancher(); ko(new Error("Enregistrement interrompu" + (ev.error ? " : " + ev.error.message : ""))); };
+          rec.onstop = function () { etat.export = false; etat.muet = muetAvant; debrancher(); flux.getTracks().forEach(function (p) { p.stop(); }); ok(new Blob(morceaux, { type: type.split(";")[0] })); };
+          var muetAvant = etat.muet;
           etat.export = true; etat.muet = false; etat.t = 0; etat.courant = -1; dessiner();
           finis = function () { finis = null; setTimeout(function () { if (rec.state !== "inactive") rec.stop(); }, 180); };
-          L.annulerExport = function () { finis = null; arreter(); etat.export = false; if (rec.state !== "inactive") { rec.onstop = function () { flux.getTracks().forEach(function (p) { p.stop(); }); }; rec.stop(); } ko(new Error("Export annulé")); };
+          L.annulerExport = function () { finis = null; arreter(); etat.export = false; etat.muet = muetAvant; debrancher(); if (rec.state !== "inactive") { rec.onstop = function () { flux.getTracks().forEach(function (p) { p.stop(); }); }; rec.stop(); } ko(new Error("Export annulé")); };
           rec.start(250); jouer();
         });
       });
     }
     function detruire() {
       morts = true; arreter();
-      plans.forEach(function (x) { if (x.video && x.src) { x.src.removeAttribute("src"); x.src.load(); } });
-      if (audio) { try { audio.ctx.close(); } catch (e) { /* déjà fermé */ } }
+      Object.keys(reserve).forEach(function (k) { liberer(reserve[k]); });
+      if (son.ctx) { try { son.ctx.close(); } catch (e) { /* déjà fermé */ } }
     }
     // Image fixe du montage à un instant donné (couverture)
     function image(t) {
@@ -304,7 +386,18 @@
         });
       });
     }
-    return { etat: etat, total: total, plans: plans, prets: prets, dessiner: dessiner, jouer: jouer, arreter: arreter, aller: aller, muet: muet, exporter: exporter, detruire: detruire, image: image };
+    // Petite image d'un plan, pour la table de montage
+    function apercu(i, h) {
+      var x = plans[i], s = x && x.src, sl = s ? (x.video ? s.videoWidth : s.naturalWidth) : 0, sh = s ? (x.video ? s.videoHeight : s.naturalHeight) : 0;
+      if (!sl || !sh || (x.video && s.readyState < 2)) return "";
+      try { var t = document.createElement("canvas"); t.height = h || 72; t.width = Math.max(2, Math.round(t.height * sl / sh)); t.getContext("2d").drawImage(s, 0, 0, t.width, t.height); return t.toDataURL("image/jpeg", .6); } catch (e) { return ""; }
+    }
+    var api = { etat: etat, dessiner: dessiner, jouer: jouer, arreter: arreter, aller: aller, muet: muet, musique: musique, exporter: exporter, detruire: detruire, image: image, batir: batir, format: format, apercu: apercu, contexte: contexte };
+    Object.defineProperty(api, "total", { get: function () { return total; } });
+    Object.defineProperty(api, "plans", { get: function () { return plans; } });
+    Object.defineProperty(api, "prets", { get: function () { return prets; } });
+    batir();
+    return api;
   }
   function typeEnregistrement() {
     if (!window.MediaRecorder) return null;
@@ -312,15 +405,15 @@
       .filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || null;
   }
   // Une photo retouchée : canvas au format demandé (largeur 1440 au plus)
-  function rendrePhoto(ph, img, couleur, sansRetouche) {
+  function rendrePhoto(ph, img, couleur, sansRetouche, sansCalques) {
     var sl = img.naturalWidth, sh = img.naturalHeight, f = FORMATS[ph.format], W, H;
     if (f) { W = Math.min(1440, f[0] >= 1920 ? 1920 : 1440); H = Math.round(W * f[1] / f[0]); } else { W = Math.min(1440, sl); H = Math.round(W * sh / sl); }
     var t = document.createElement("canvas"); t.width = W; t.height = H;
     var ctx = t.getContext("2d"), c = cadre(sl, sh, W, H, ph.x, ph.y, ph.zoom);
     ctx.imageSmoothingQuality = "high";
-    if (!sansRetouche) ctx.filter = filtre(ph.reglages, ph.noir_blanc);
+    if (!sansRetouche) ctx.filter = filtre(ph.reglages, ph.noir_blanc || (ph.reglages || {}).noir_blanc);
     ctx.drawImage(img, c[0], c[1], c[2], c[3], 0, 0, W, H); ctx.filter = "none";
-    if (!sansRetouche) { finitions(ctx, W, H, ph.reglages); if (ph.texte) tracerTexte(ctx, W, H, { texte: ph.texte, style: ph.style, position: ph.position }, .5, 10, couleur); }
+    if (!sansRetouche) { finitions(ctx, W, H, ph.reglages); if (!sansCalques && St.laboCalques) t.boites = St.laboCalques(ctx, W, H, ph.calques || [], couleur); }
     return t;
   }
 
@@ -397,7 +490,7 @@
     var e = St.espace(p.espace_id) || {}, voulu = +((p.options || {}).duree) || +((String(p.consigne).match(/(\d+)\s*(s\b|sec)/i) || [])[1]) || 0;
     if (p.type === "photo") return { type: "photo", titre: "Retouche pour " + e.nom, photos: vus.map(function (x, i) {
       return { media: x.id, format: (p.options || {}).format || "4:5", x: .5, y: .45, zoom: 1.05, reglages: { exposition: 8, contraste: 10, saturation: 6, chaleur: 12, vignette: 8, grain: 0 }, noir_blanc: false,
-        texte: i === 0 && /titre|couverture/i.test(p.consigne) ? "La nouveauté de la semaine" : "", style: "titre", position: "bas", note: "Lumière redressée, un peu plus chaud, sujet recentré." };
+        texte: i === 0 ? "La nouveauté de la semaine" : "", style: "titre", position: "bas", note: "Lumière redressée, un peu plus chaud, sujet recentré." };
     }), legende: "", hashtags: [], explication: "Démonstration : j'ai recadré chaque photo au format portrait du fil, réchauffé légèrement la lumière et gardé le même rendu sur toute la série. En ligne, l'agent regarde vraiment chaque image.", conseils: ["Publiez la série en carrousel, la plus forte en premier."], manque: [] };
     var mv = ["zoom-avant", "vers-la-droite", "zoom-arriere", "vers-la-gauche"], plans = [], n = 0;
     var cible = voulu || Math.max(8, Math.min(20, vus.length * 2));
@@ -413,7 +506,7 @@
         { de: Math.min(tot - 1, 2.8), a: Math.min(tot, 5.6), texte: "Fait main, chez " + e.nom, style: "sous-titre", position: "bas", animation: "monte" },
         { de: Math.max(0, tot - 2.6), a: tot, texte: "Enregistrez pour plus tard", style: "appel", position: "bas", animation: "apparait" }],
       look: { exposition: 4, contraste: 10, saturation: 8, chaleur: 10, vignette: 10, grain: 0 },
-      musique: { ambiance: "Lumineuse et entraînante, sans paroles", tempo: "Autour de 110 battements par minute", idees: ["Audio tendance « acoustic upbeat » dans Instagram", "Piano léger et claquements de doigts"], conseil: "Posez la musique dans Instagram au moment de publier : les coupes tombent sur un temps régulier." },
+      musique: { ambiance: "Lumineuse et entraînante, sans paroles", tempo: "110 battements par minute", idees: ["Audio tendance « acoustic upbeat » dans Instagram", "Piano léger et claquements de doigts"], conseil: "La musique posée ici est libre de droits. Pour un audio tendance, coupez-la à l'export et posez le son dans Instagram.", bibliotheque: "lumineux" },
       couverture: { temps: .6, texte: "Cette semaine" }, legende: "Ce qui vous attend cette semaine chez " + e.nom + ".\n\nOn vous montre tout, et on vous attend en boutique.\n\nEnregistrez pour ne rien oublier.", hashtags: ["faitmain", "lille", "commercelocal"],
       explication: "Démonstration : le plan le plus lisible ouvre la vidéo avec l'accroche, les suivants s'enchaînent sur un rythme court et la fin invite à enregistrer." + refait + " En ligne, l'agent regarde vraiment vos images pour choisir les plans.",
       conseils: ["Publiez en fin de journée, quand votre public est en ligne.", "Épinglez un premier commentaire avec l'adresse et les horaires."], manque: [] };
@@ -462,7 +555,7 @@
   function versPublication(p) {
     var r = p.recette, e = St.espace(p.espace_id) || {}, res = L.resultats[p.id];
     var suite = function (ids) {
-      var script = p.type === "reel" ? ["Monté au Laboratoire (" + sec(dureeTotale(r)) + ", " + r.format + ")."].concat(r.musique.ambiance ? ["Son conseillé : " + r.musique.ambiance + (r.musique.tempo ? " (" + r.musique.tempo + ")" : "") + "."] : [])
+      var script = p.type === "reel" ? ["Monté au Laboratoire (" + sec(dureeTotale(r)) + ", " + r.format + ")."].concat(r.musique.piste ? ["Musique libre de droits posée dans la vidéo."] : r.musique.ambiance ? ["Son conseillé : " + r.musique.ambiance + (r.musique.tempo ? " (" + r.musique.tempo + ")" : "") + "."] : [])
         .concat((r.textes || []).map(function (t) { return sec(t.de) + " : « " + t.texte + " »"; })).join("\n") : "";
       return St.creer("publications", { espace_id: p.espace_id, titre: r.titre || p.titre || "Création du Laboratoire", reseaux: (e.reseaux && e.reseaux.length ? e.reseaux.slice(0, 1) : ["instagram"]),
         format: p.type === "reel" ? "reel" : ids.length > 1 ? "carrousel" : "post", statut: "idee", visibilite: "interne", date_prevue: null, legende: r.legende || "", hashtags: r.hashtags || [], mentions: [], etapes: [], etiquettes: ["laboratoire"], script: script })
@@ -581,8 +674,8 @@
     page.appendChild(el("details", { class: "labo-savoir" }, [el("summary", { text: "Ce que le Laboratoire sait faire, et ce qu'il ne fait pas" }),
       el("div", { class: "labo-savoir-corps" }, [
         el("div", {}, [el("h3", { text: "Il sait" }), el("ul", {}, ["Choisir les meilleurs passages de vos vidéos et les monter au bon rythme.", "Recadrer en vertical, portrait ou carré autour du sujet.", "Écrire l'accroche des trois premières secondes et les textes à l'écran, dans les marges des réseaux.",
-          "Harmoniser la lumière et les couleurs, sans effet voyant.", "Faire vivre des photos dans une vidéo (mouvements lents).", "Proposer l'image de couverture, la légende, les hashtags et le type de son.", "Retoucher et recadrer des photos pour chaque réseau."].map(function (t) { return el("li", { text: t }); }))]),
-        el("div", {}, [el("h3", { text: "Il ne fait pas" }), el("ul", {}, ["Ajouter une musique du commerce : elle se pose dans Instagram ou TikTok au moment de publier, c'est là que les droits sont compris. Il vous dit laquelle chercher.",
+          "Harmoniser la lumière et les couleurs, sans effet voyant.", "Faire vivre des photos dans une vidéo (mouvements lents).", "Poser une musique libre de droits de la bibliothèque du studio et caler les coupes sur le rythme.", "Proposer l'image de couverture, la légende et les hashtags.", "Retoucher et recadrer des photos pour chaque réseau."].map(function (t) { return el("li", { text: t }); }))]),
+        el("div", {}, [el("h3", { text: "Il ne fait pas" }), el("ul", {}, ["Fournir les musiques du commerce ni les sons en tendance : ils se posent dans Instagram ou TikTok au moment de publier, c'est là que les droits sont compris. Les musiques du studio, elles, sont libres de droits ; vous pouvez aussi importer les vôtres.",
           "Écouter les vidéos : pour sous-titrer quelqu'un qui parle, donnez-lui le texte dans la consigne.", "Effacer un objet, changer un fond ou lisser une peau.", "Publier : il prépare, vous décidez."].map(function (t) { return el("li", { text: t }); }))])])]));
     return page;
   }
@@ -617,33 +710,6 @@
       return el("label", {}, [el("span", { text: k[1] }), c, val]);
     }));
   }
-  function panneauAgent(p) {
-    var r = p.recette, e = St.espace(p.espace_id) || {}, blocs = [];
-    blocs.push(el("section", { class: "labo-carte-agent" }, [el("h3", {}, [St.icone("etincelle"), "Ce que l'agent a fait"]), el("p", { text: r.explication || "Voici le résultat." }),
-      r.manque.length ? el("div", { class: "labo-manque" }, [el("b", { text: "Il manque" }), el("ul", {}, r.manque.map(function (t) { return el("li", { text: t }); }))]) : null]));
-    if (p.type === "reel" && (r.musique.ambiance || r.musique.conseil)) blocs.push(el("section", { class: "labo-info" }, [el("h3", { text: "Le son à poser au moment de publier" }),
-      el("p", { text: [r.musique.ambiance, r.musique.tempo].filter(Boolean).join(" · ") }), r.musique.idees.length ? el("ul", {}, r.musique.idees.map(function (t) { return el("li", { text: t }); })) : null,
-      r.musique.conseil ? el("p", { class: "aside", text: r.musique.conseil }) : null]));
-    if (p.type === "reel") blocs.push(el("section", { class: "labo-info" }, [el("h3", { text: "Image de couverture" }),
-      el("p", { text: "À " + sec(r.couverture.temps) + (r.couverture.texte ? ", avec le titre « " + r.couverture.texte + " »" : "") + "." }),
-      el("div", { class: "rangee" }, [el("button", { type: "button", class: "btn-texte petit", text: "Voir", onclick: function () { if (L.moteur) { L.moteur.arreter(); L.moteur.aller(r.couverture.temps); } } }),
-        el("button", { type: "button", class: "btn-texte petit", text: "Télécharger l'image", onclick: function () { if (L.moteur) L.moteur.image(r.couverture.temps).then(function (b) { if (b) telecharger(b, nomFichier(p, "jpg").replace(/\.jpg$/, "-couverture.jpg")); }); } })])]));
-    if (r.legende) {
-      var zone = el("textarea", { rows: Math.min(9, Math.max(3, r.legende.split("\n").length + 1)), "aria-label": "Légende proposée", "data-auto": "1", onchange: function () { r.legende = zone.value; garder(p); } }); zone.value = r.legende;
-      blocs.push(el("section", { class: "labo-info" }, [el("h3", { text: "Légende proposée" }), zone, r.hashtags.length ? el("p", { class: "labo-hashtags", text: r.hashtags.map(function (h) { return "#" + h; }).join(" ") }) : null,
-        el("button", { type: "button", class: "btn-texte petit", onclick: function () { var t = zone.value + (r.hashtags.length ? "\n\n" + r.hashtags.map(function (h) { return "#" + h; }).join(" ") : ""); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { St.signaler("Légende copiée"); }, function () { St.signaler("Copie impossible", true); }); } }, [St.icone("copier"), "Copier"])]));
-    }
-    if (r.conseils.length) blocs.push(el("section", { class: "labo-info" }, [el("h3", { text: "Conseils" }), el("ul", {}, r.conseils.map(function (t) { return el("li", { text: t }); }))]));
-    // Demander un changement
-    var demande = el("textarea", { rows: 2, "aria-label": "Demander un changement", "data-auto": "1", placeholder: p.type === "reel" ? "Demander un changement : plus court, une autre accroche, commencer par le gros plan…" : "Demander un changement : plus lumineux, en noir et blanc, format story…" });
-    var envoyer = el("button", { type: "button", class: "btn-plein", onclick: function () { var t = demande.value.trim(); if (!t) return St.signaler("Écrivez ce qu'il faut changer.", true); demander(p, t); } }, [St.icone("etincelle"), "Refaire avec l'agent"]);
-    var fil = (p.echanges || []).slice(0, -1).filter(function (x) { return x.de === "lili"; }).slice(-4);
-    blocs.push(el("section", { class: "labo-demande" }, [
-      fil.length ? el("ol", { class: "labo-fil" }, fil.map(function (x) { return el("li", { text: x.texte }); })) : null,
-      demande, el("div", { class: "rangee fin" }, [envoyer])]));
-    blocs.push(el("p", { class: "aide", text: "Cliente : " + e.nom + ". Rien n'est envoyé ni publié : l'agent prépare, vous décidez." }));
-    return el("aside", { class: "labo-panneau pile" }, blocs);
-  }
   function sortie(p) {
     var res = L.resultats[p.id], deja = p.resultat_media_id && St.media(p.resultat_media_id);
     if (L.travail[p.id] === "export") return el("section", { class: "labo-sortie" }, [el("b", { text: "Export en cours : gardez cette page affichée" }), el("div", { class: "labo-export-barre" }, [el("i")]),
@@ -661,98 +727,6 @@
         el("button", { type: "button", class: "btn-texte", text: "Ranger dans la médiathèque", onclick: function (ev) { ev.currentTarget.disabled = true; ranger(p, res.blob, res.nom).then(function (m) { return St.maj("labo_projets", p.id, { resultat_media_id: m.id }); }).then(function () { St.signaler("Rangée dans la médiathèque, dossier Laboratoire (Lili seule)"); }, function (x) { St.signaler("Non rangée : " + x.message, true); }); } }),
         el("button", { type: "button", class: "btn-texte", text: "En faire une publication", onclick: function () { versPublication(p); } }),
         el("button", { type: "button", class: "btn-texte", text: "Refaire l'export", onclick: function () { delete L.resultats[p.id]; majSortie(p); } })])]);
-  }
-  function vueReel(p) {
-    var r = p.recette, e = St.espace(p.espace_id) || {}, total = dureeTotale(r), d = dims(r.format);
-    var toile = el("canvas", { class: "labo-toile", "aria-label": "Aperçu du montage" });
-    var temps = el("span", { class: "labo-temps", text: "0:00 / " + chrono(total) }), tete = el("i", { class: "labo-tete" });
-    var lecture = el("button", { type: "button", class: "btn-icone labo-lecture", "aria-label": "Lire", onclick: function () { if (m.etat.joue) m.arreter(); else m.jouer(); } }, [St.icone("lecture")]);
-    var son = el("button", { type: "button", class: "btn-texte petit", onclick: function () { m.muet(!m.etat.muet); } });
-    var segments = [];
-    var piste = el("div", { class: "labo-piste", role: "slider", "aria-label": "Position dans la vidéo", "aria-valuemin": "0", "aria-valuemax": String(Math.round(total)), tabindex: "0",
-      onpointerdown: function (ev) { var b = piste.getBoundingClientRect(), viser = function (x) { m.aller(Math.max(0, Math.min(1, (x - b.left) / b.width)) * total); }; viser(ev.clientX); piste.setPointerCapture(ev.pointerId); piste.onpointermove = function (ev2) { viser(ev2.clientX); }; piste.onpointerup = function () { piste.onpointermove = null; }; },
-      onkeydown: function (ev) { if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); ev.stopPropagation(); m.aller(m.etat.t + (ev.key === "ArrowRight" ? .5 : -.5)); } } },
-      r.plans.map(function (pl, i) { var s = el("span", { style: { "flex-grow": String(dureePlan(pl)) }, title: "Plan " + (i + 1) + " · " + sec(dureePlan(pl)) }); segments.push(s); return s; }).concat([tete]));
-    var lignesPlans = [];
-    if (L.moteur) L.moteur.detruire();
-    var m = L.moteur = creerMoteur(r, toile, { couleur: St.foncee(e.couleur || "#A9553A"),
-      surTemps: function (t, tot, i) {
-        temps.textContent = chrono(t) + " / " + chrono(tot); tete.style.left = (t / tot * 100) + "%"; piste.setAttribute("aria-valuenow", String(Math.round(t)));
-        lignesPlans.forEach(function (l, j) { l.classList.toggle("actif", j === i); });
-        if (m && m.etat.export) majExport(p, t / tot);
-      },
-      surEtat: function (et) { lecture.setAttribute("aria-label", et.joue ? "Pause" : "Lire"); lecture.textContent = ""; lecture.appendChild(St.icone(et.joue ? "pause" : "lecture")); son.textContent = et.muet ? "Activer le son" : "Couper le son"; } });
-    son.textContent = "Activer le son";
-    var pasDeSon = !r.plans.some(function (pl) { return pl.son; });
-    // Les plans : ordre, durée, mouvement, transition
-    var plans = el("ol", { class: "labo-plans" }, r.plans.map(function (pl, i) {
-      var med = St.media(pl.media), video = med.type === "video", dmax = (p.options && p.options.durees || {})[med.id];
-      var li = el("li", { class: "labo-plan" }, [
-        el("button", { type: "button", class: "labo-plan-vig", title: "Aller à ce plan", onclick: function () { m.arreter(); m.aller(m.plans[i].debut + .01); } }, [vignette(med), el("b", { text: String(i + 1) })]),
-        el("div", { class: "labo-plan-corps" }, [
-          el("div", { class: "labo-plan-ligne" }, video ? [el("span", { text: "De" }), champNombre(pl.debut, .1, 0, dmax || 3600, function (v) { pl.debut = arr(Math.min(v, pl.fin - .3)); garder(p, true); }),
-            el("span", { text: "à" }), champNombre(pl.fin, .1, .3, dmax || 3600, function (v) { pl.fin = arr(Math.max(v, pl.debut + .3)); garder(p, true); }), el("span", { class: "aside", text: "s de la vidéo" + (dmax ? " (" + sec(dmax) + ")" : "") })]
-            : [el("span", { text: "Durée" }), champNombre(pl.fin, .1, .4, 10, function (v) { pl.fin = arr(v); garder(p, true); }), el("span", { class: "aside", text: "s" })]),
-          el("div", { class: "labo-plan-ligne" }, [choix(MOUVEMENTS, pl.mouvement, function (v) { pl.mouvement = v; garder(p, true); }, "Mouvement"),
-            i ? choix(TRANSITIONS, pl.transition, function (v) { pl.transition = v; garder(p, true); }, "Transition avec le plan d'avant") : null,
-            video ? el("label", { class: "labo-coche" }, [el("input", { type: "checkbox", checked: pl.son ? true : null, onchange: function (ev) { pl.son = ev.currentTarget.checked; garder(p, true); } }), "Son d'origine"]) : null]),
-          pl.note ? el("p", { class: "aside", text: pl.note }) : null]),
-        el("div", { class: "labo-plan-actions" }, [
-          el("button", { type: "button", class: "btn-icone", "aria-label": "Monter ce plan", title: "Plus tôt", disabled: i ? null : true, onclick: function () { r.plans.splice(i - 1, 0, r.plans.splice(i, 1)[0]); garder(p, true); } }, [St.icone("gauche", "tourne-haut")]),
-          el("button", { type: "button", class: "btn-icone", "aria-label": "Descendre ce plan", title: "Plus tard", disabled: i < r.plans.length - 1 ? null : true, onclick: function () { r.plans.splice(i + 1, 0, r.plans.splice(i, 1)[0]); garder(p, true); } }, [St.icone("droite", "tourne-haut")]),
-          el("button", { type: "button", class: "btn-icone", "aria-label": "Retirer ce plan", title: "Retirer", disabled: r.plans.length > 1 ? null : true, onclick: function () { r.plans.splice(i, 1); p.recette = normaliser(r, (p.options || {}).durees); garder(p, true); } }, [St.icone("corbeille")])])]);
-      lignesPlans.push(li); return li;
-    }));
-    // Les textes à l'écran
-    var textes = el("div", { class: "labo-textes" }, r.textes.map(function (tx, i) {
-      var champ = el("input", { type: "text", "aria-label": "Texte à l'écran", "data-auto": "1", maxlength: "160", oninput: function () { tx.texte = champ.value; if (!m.etat.joue) m.dessiner(); }, onchange: function () { garder(p); } }); champ.value = tx.texte;
-      return el("div", { class: "labo-texte" }, [champ,
-        el("div", { class: "labo-plan-ligne" }, [el("span", { text: "De" }), champNombre(tx.de, .1, 0, total, function (v) { tx.de = arr(Math.min(v, tx.a - .3)); garder(p, true); }), el("span", { text: "à" }),
-          champNombre(tx.a, .1, .3, arr(total), function (v) { tx.a = arr(Math.max(v, tx.de + .3)); garder(p, true); }), el("span", { class: "aside", text: "s" }),
-          choix(STYLES, tx.style, function (v) { tx.style = v; garder(p); m.dessiner(); }, "Style"), choix(POSITIONS, tx.position, function (v) { tx.position = v; garder(p); m.dessiner(); }, "Position"),
-          el("button", { type: "button", class: "btn-texte petit", text: "Voir", onclick: function () { m.arreter(); m.aller((tx.de + tx.a) / 2); } }),
-          el("button", { type: "button", class: "btn-icone", "aria-label": "Retirer ce texte", title: "Retirer", onclick: function () { r.textes.splice(i, 1); garder(p, true); } }, [St.icone("corbeille")])])]);
-    }).concat([el("button", { type: "button", class: "btn-texte", onclick: function () { var t = Math.min(Math.max(0, total - 2), m.etat.t); r.textes.push({ de: arr(t), a: arr(Math.min(total, t + 2)), texte: "Votre texte", style: "sous-titre", position: "bas", animation: "apparait" }); garder(p, true); } }, [St.icone("plus"), "Ajouter un texte"])]));
-    var format = choix(Object.keys(FORMATS).reduce(function (o, k) { o[k] = k + " · " + FORMATS[k][2]; return o; }, {}), r.format, function (v) { r.format = v; garder(p, true); }, "Format");
-    return el("div", { class: "labo-atelier" }, [
-      el("div", { class: "labo-scene" }, [
-        el("div", { class: "labo-ecran", style: { "aspect-ratio": d[0] + " / " + d[1], "--ratio": String(d[0] / d[1]) } }, [toile]),
-        el("div", { class: "labo-commandes" }, [lecture, temps, el("span", { class: "espace" }), pasDeSon ? el("span", { class: "aside", text: "Sans son d'origine" }) : son]),
-        piste,
-        (L.zoneSortie = el("div", {}, [sortie(p)]))]),
-      el("div", { class: "labo-reglages pile" }, [
-        el("section", { class: "labo-bloc" }, [el("header", {}, [el("h3", { text: "Les plans" }), el("span", { class: "compte", text: r.plans.length + " · " + sec(total) }), format]), plans]),
-        el("section", { class: "labo-bloc" }, [el("header", {}, [el("h3", { text: "Les textes à l'écran" }), el("span", { class: "compte", text: String(r.textes.length) })]), textes]),
-        el("details", { class: "labo-bloc" }, [el("summary", { text: "Lumière et couleurs" }), curseurs(r.look, function (fin) { if (!m.etat.joue) m.dessiner(); if (fin) garder(p); })])]),
-      panneauAgent(p)]);
-  }
-  function vuePhoto(p) {
-    var r = p.recette, couleur = St.foncee((St.espace(p.espace_id) || {}).couleur || "#A9553A");
-    if (L.moteur) { L.moteur.detruire(); L.moteur = null; }
-    var cartes = r.photos.map(function (ph, i) {
-      var m = St.media(ph.media), cadreVue = el("div", { class: "labo-photo-vue" }), img = null, avant = false;
-      var peindre = function () { if (!img) return; var t = rendrePhoto(ph, img, couleur, avant); t.className = "labo-photo-toile"; cadreVue.textContent = ""; cadreVue.appendChild(t); if (avant) cadreVue.appendChild(el("span", { class: "labo-avant", text: "Avant" })); };
-      chargerImage(urlPleine(m)).catch(function () { return chargerImage(urlLegere(m)); }).then(function (x) { img = x; peindre(); }, function () { cadreVue.appendChild(el("p", { class: "aide", text: "Photo illisible." })); });
-      var comparer = el("button", { type: "button", class: "btn-texte petit", text: "Maintenir pour voir l'avant", onpointerdown: function () { avant = true; peindre(); }, onpointerup: function () { avant = false; peindre(); }, onpointerleave: function () { if (avant) { avant = false; peindre(); } },
-        onkeydown: function (ev) { if (ev.key === " " && !avant) { avant = true; peindre(); } }, onkeyup: function () { if (avant) { avant = false; peindre(); } } });
-      var texte = el("input", { type: "text", placeholder: "Texte à poser sur la photo (facultatif)", "aria-label": "Texte sur la photo", "data-auto": "1", maxlength: "160", oninput: function () { ph.texte = texte.value; peindre(); }, onchange: function () { garder(p); } }); texte.value = ph.texte || "";
-      var formats = Object.keys(FORMATS).reduce(function (o, k) { o[k] = k + " · " + FORMATS[k][2]; return o; }, { original: "Format d'origine" });
-      var cadrer = function (cle, min, max, nom) { var c = el("input", { type: "range", min: String(min), max: String(max), step: "0.01", "aria-label": nom, oninput: function () { ph[cle] = +c.value; peindre(); }, onchange: function () { garder(p); } }); c.value = String(ph[cle]); return el("label", {}, [el("span", { text: nom }), c]); };
-      return el("section", { class: "labo-photo" }, [cadreVue,
-        el("div", { class: "labo-photo-reglages pile-serree" }, [
-          el("div", { class: "labo-plan-ligne" }, [el("b", { text: "Photo " + (i + 1) }), choix(formats, ph.format, function (v) { ph.format = v; garder(p); peindre(); }, "Format"), comparer]),
-          ph.note ? el("p", { class: "aside", text: ph.note }) : null,
-          curseurs(ph.reglages, function (fin) { peindre(); if (fin) garder(p); }),
-          el("div", { class: "labo-curseurs" }, [cadrer("zoom", 1, 3, "Zoom"), cadrer("x", 0, 1, "Gauche / droite"), cadrer("y", 0, 1, "Haut / bas")]),
-          el("label", { class: "labo-coche" }, [el("input", { type: "checkbox", checked: ph.noir_blanc ? true : null, onchange: function (ev) { ph.noir_blanc = ev.currentTarget.checked; garder(p); peindre(); } }), "Noir et blanc"]),
-          texte, el("div", { class: "labo-plan-ligne" }, [choix(STYLES, ph.style, function (v) { ph.style = v; garder(p); peindre(); }, "Style du texte"), choix(POSITIONS, ph.position, function (v) { ph.position = v; garder(p); peindre(); }, "Position du texte")]),
-          el("div", { class: "rangee" }, [
-            el("button", { type: "button", class: "btn-plein petit", onclick: function () { if (img) rendrePhoto(ph, img, couleur).toBlob(function (b) { telecharger(b, nomFichier(p, "jpg").replace(/\.jpg$/, "-" + (i + 1) + ".jpg")); }, "image/jpeg", .92); } }, [St.icone("telecharger"), "Télécharger"]),
-            el("button", { type: "button", class: "btn-texte petit", text: "Ranger dans la médiathèque", onclick: function (ev) { if (!img) return; var b0 = ev.currentTarget; b0.disabled = true; rendrePhoto(ph, img, couleur).toBlob(function (b) { ranger(p, b, nomFichier(p, "jpg").replace(/\.jpg$/, "-" + (i + 1) + ".jpg")).then(function () { St.signaler("Rangée dans la médiathèque, dossier Laboratoire (Lili seule)"); }, function (x) { b0.disabled = false; St.signaler("Non rangée : " + x.message, true); }); }, "image/jpeg", .92); } })])])]);
-    });
-    return el("div", { class: "labo-atelier photos" }, [
-      el("div", { class: "labo-photos pile" }, cartes.concat([el("div", { class: "rangee" }, [el("button", { type: "button", class: "btn-texte", text: "En faire une publication avec " + (r.photos.length > 1 ? "ces photos" : "cette photo"), onclick: function () { versPublication(p); } })])])),
-      panneauAgent(p)]);
   }
   function vueProjet(p) {
     var e = St.espace(p.espace_id) || {}, r = p.recette, page = el("div", { class: "vue-labo pile", style: { "--c": e.couleur || "#A9553A" } });
@@ -772,12 +746,13 @@
       return page;
     }
     if (!(r.plans || r.photos || []).length) { page.appendChild(St.vide("Les médias de ce projet ne sont plus dans la médiathèque.")); return page; }
-    page.appendChild(p.type === "photo" ? vuePhoto(p) : vueReel(p));
-    return page;
+    // Les deux ateliers plein écran : labo-photo.js et labo-montage.js
+    var atelier = p.type === "photo" ? St.laboPhoto : St.laboMontage;
+    return atelier(p);
   }
 
   // La page garde son lecteur tant que rien n'a changé : le studio peut se redessiner sans couper la lecture ni l'export
-  function rafraichir() { if (S.route && S.route.nom === "laboratoire" && St.X.demarre) { if (L.racine && L.racine.isConnected) { var n = construire(S.route); if (n !== L.racine) { L.racine.replaceWith(n); L.racine = n; } } else St.dessiner(false); } }
+  function rafraichir() { if (S.route && S.route.nom === "laboratoire" && St.X.demarre) { if (L.racine && L.racine.isConnected) { var n = construire(S.route); if (n !== L.racine) { L.racine.replaceWith(n); L.racine = n; } plein(); } else St.dessiner(false); } }
   function construire(r) {
     var id = (r.query || {}).projet || "", p = id ? projet(id) : null;
     var agent = p && L.travail[p.id] && L.travail[p.id] !== "export" ? L.travail[p.id] : "";
@@ -788,8 +763,14 @@
     L.cle = cle;
     return id && !p ? el("div", { class: "vue-labo pile" }, [St.entete(null, "Laboratoire", "Cette création n'existe plus."), el("a", { class: "btn-texte", href: "#laboratoire", text: "Revenir au Laboratoire" })]) : p ? vueProjet(p) : accueil();
   }
-  V.laboratoire = function (r) { L.racine = construire(r); return L.racine; };
-  window.addEventListener("hashchange", function () { if (L.moteur && !/^#laboratoire\?projet=/.test(location.hash)) { if (L.annulerExport) L.annulerExport(); L.moteur.detruire(); L.moteur = null; L.cle = null; } });
+  function plein() { var id = /^#laboratoire\?projet=([^&]+)/.exec(location.hash), p = id && S.route && S.route.nom === "laboratoire" ? projet(decodeURIComponent(id[1])) : null; document.documentElement.classList.toggle("labo-plein", !!(p && p.recette && !(L.travail[p.id] && L.travail[p.id] !== "export"))); }
+  V.laboratoire = function (r) { L.racine = construire(r); plein(); return L.racine; };
+  window.addEventListener("hashchange", function () { if (!/^#laboratoire\?projet=/.test(location.hash)) document.documentElement.classList.remove("labo-plein"); if (L.moteur && !/^#laboratoire\?projet=/.test(location.hash)) { if (L.annulerExport) L.annulerExport(); L.moteur.detruire(); L.moteur = null; L.cle = null; } });
   document.addEventListener("visibilitychange", function () { if (document.hidden && L.moteur && L.moteur.etat.export) St.signaler("L'export s'arrête quand la page est cachée : revenez dessus.", true); });
-  St.laboratoire = { normaliser: normaliser, creerMoteur: creerMoteur, rendrePhoto: rendrePhoto, dureeTotale: dureeTotale, etat: L };
+  St.laboratoire = { normaliser: normaliser, creerMoteur: creerMoteur, rendrePhoto: rendrePhoto, dureeTotale: dureeTotale, etat: L,
+    FORMATS: FORMATS, STYLES: STYLES, POSITIONS: POSITIONS, MOUVEMENTS: MOUVEMENTS, TRANSITIONS: TRANSITIONS, ANIMATIONS: ANIMATIONS, REGLAGES: REGLAGES,
+    borne: borne, arr: arr, sec: sec, chrono: chrono, dims: dims, dureePlan: dureePlan, urlPleine: urlPleine, urlLegere: urlLegere, nomMedia: nomMedia, chargerImage: chargerImage,
+    cadre: cadre, filtre: filtre, finitions: finitions, couper: couper, arrondi: arrondi, vignette: vignette, choisirMedias: choisirMedias, champNombre: champNombre, choix: choix, curseurs: curseurs,
+    garder: garder, demander: demander, telecharger: telecharger, nomFichier: nomFichier, ranger: ranger, exporter: exporter, sortie: sortie, versPublication: versPublication,
+    supprimerProjet: supprimerProjet, rafraichir: rafraichir, extraire: extraire };
 })(window.Studio);

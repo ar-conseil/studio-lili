@@ -124,7 +124,10 @@ window.Studio = (function () {
     gauche: '<path d="M10 3.5 5.5 8l4.5 4.5"/>', droite: '<path d="M6 3.5 10.5 8 6 12.5"/>',
     alerte: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.8v3.6M8 10.9v.1"/>',
     fiole: '<path d="M6 1.8h4M6.6 1.8v4.3L3 12.4a1.2 1.2 0 0 0 1 1.8h8a1.2 1.2 0 0 0 1-1.8L9.4 6.1V1.8M4.9 10h6.2"/>',
-    pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', telecharger: '<path d="M8 2.2v8M4.8 7.2 8 10.4l3.2-3.2M2.8 13.2h10.4"/>',
+    pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', musique: '<path d="M6 12V3.6l6.5-1.4v8.3"/><circle cx="4.4" cy="12" r="1.7"/><circle cx="10.9" cy="10.5" r="1.7"/>',
+    ciseaux: '<circle cx="4" cy="4.4" r="1.8"/><circle cx="4" cy="11.6" r="1.8"/><path d="M5.5 5.5 14 12M5.5 10.5 14 4"/>', son: '<path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5zM10.4 5.8a3 3 0 0 1 0 4.4M12.2 4a5.6 5.6 0 0 1 0 8"/>',
+    crayon: '<path d="M2.6 13.4l.6-3L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L5.6 12.8z"/>', sticker: '<path d="M8.6 14H4.4A2.4 2.4 0 0 1 2 11.6V4.4A2.4 2.4 0 0 1 4.4 2h7.2A2.4 2.4 0 0 1 14 4.4v4.2zM14 8.6h-3a2.4 2.4 0 0 0-2.4 2.4v3"/>',
+    filtres: '<circle cx="6" cy="6.2" r="3.7"/><circle cx="10" cy="9.8" r="3.7"/>', points: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>', telecharger: '<path d="M8 2.2v8M4.8 7.2 8 10.4l3.2-3.2M2.8 13.2h10.4"/>',
     boite: '<path d="M2 9.5 3.6 3.4a1 1 0 0 1 1-.7h6.8a1 1 0 0 1 1 .7L14 9.5V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13zM2 9.5h3.4l.9 1.7h3.4l.9-1.7H14"/>'
   };
   function icone(nom, classe) { var s = el("span", { class: "ic " + (classe || ""), "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 16 16">' + (ICONES[nom] || "") + "</svg>"; return s; }
