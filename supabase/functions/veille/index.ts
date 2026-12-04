@@ -87,15 +87,16 @@ async function veilleEspace(db: any, e: any, liens: number) {
   const messages: any[] = [{ role: "user", content: JSON.stringify(donnees) }];
   const trouves = new Map<string, any>();
   let r: any = null;
-  // La recherche peut s'interrompre (pause_turn) : on relance la même conversation, trois fois au plus
+  // La recherche peut s'interrompre (pause_turn) : on relance la même conversation, trois fois au plus.
+  // En flux (stream) : la bibliothèque refuse un appel d'un seul bloc quand la réponse peut être aussi longue.
   for (let tour = 0; tour < 4; tour++) {
-    r = await client.beta.messages.create({
+    r = await client.beta.messages.stream({
       model: MODELE, max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "high" },
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: RECHERCHES,
         user_location: { type: "approximate", city: "Lille", region: "Hauts-de-France", country: "FR", timezone: "Europe/Paris" } },
         { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 8000 }],
       messages, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    } as any);
+    } as any).finalMessage();
     for (const b of r.content as any[]) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content))
         for (const x of b.content) if (x?.url) trouves.set(net(x.url), { titre: x.title ?? null, age: x.page_age ?? null });
