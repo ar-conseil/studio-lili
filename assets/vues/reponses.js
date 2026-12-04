@@ -2,8 +2,8 @@
    Page #reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug> : les commentaires et messages
    privés reçus sur Instagram et Facebook par les clientes, avec la réponse préparée par l'agent dans le ton de chaque
    marque. Lili relit, corrige, puis « Envoyer » : c'est la fonction « reponses » qui envoie, seulement sur ce clic.
-   Messages privés : Meta n'autorise la réponse que dans les 24 h qui suivent le dernier message de la personne ;
-   au-delà (ou si Meta refuse), « Copier » puis réponse depuis l'application. Lili seule. Rien d'automatique. */
+   Messages privés : Meta autorise la réponse dans les 24 h qui suivent le dernier message de la personne, jusqu'à
+   7 jours avec la fonction « Human Agent » ; au-delà (ou si Meta refuse), « Copier » puis réponse depuis l'application. Lili seule. Rien d'automatique. */
 (function (St) {
   "use strict";
   var el = St.el, S = St.S, V = St.V;
@@ -13,7 +13,7 @@
 
   function echanges() { demo(); return (S.echanges || []).filter(function (x) { return St.espace(x.espace_id); }); }
   St.reponsesAFaire = function () { return echanges().filter(function (x) { return A_FAIRE.indexOf(x.statut) >= 0; }).length; };
-  function trop24(x) { return x.type === "message" && Date.now() - new Date(x.recu_le).getTime() > H24; }
+  function trop24(x) { return x.type === "message" && Date.now() - new Date(x.recu_le).getTime() > 7 * H24; }
 
   function copier(texte) {
     var fait = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(texte) : Promise.reject();
@@ -96,7 +96,7 @@
       contexte,
       el("blockquote", { class: "rep-recu", text: x.texte || "…" }),
       x.conseil && !fait ? el("p", { class: "rep-conseil" }, [St.icone("etincelle"), x.conseil]) : null,
-      tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de 24 h depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."]) : null,
+      tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de 7 jours depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."]) : null,
       x.erreur && !fait ? el("p", { class: "rep-erreur", text: "Pas envoyé : " + x.erreur }) : null,
       el("div", { class: "prop-partie" }, [el("h4", { text: fait ? "Réponse" : x.reponse_agent && x.reponse ? "Réponse préparée par l'agent" : "Votre réponse" }), zone]),
       el("footer", { class: "prop-actions" }, actions)]);

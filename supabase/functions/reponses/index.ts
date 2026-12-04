@@ -12,9 +12,9 @@
 //    { action: "envoyer", id, texte }         -> envoie la réponse (texte relu par Lili) sous le commentaire ou en message
 //  Réglages : reglages.agents.reponses = { actif (vrai par défaut) }.
 //  Droits Meta en plus de la publication : instagram_manage_comments, pages_manage_engagement, pages_read_user_content,
-//  instagram_manage_messages, pages_messaging. Messages privés : réponse possible dans les 24 h qui suivent le dernier
-//  message de la personne (règle de Meta), et, tant que l'application n'a pas l'accès avancé validé par Meta,
-//  Instagram peut refuser l'envoi : Lili copie alors la réponse et l'envoie depuis l'application.
+//  instagram_manage_messages, pages_messaging. Messages privés : réponse dans les 24 h qui suivent le dernier message
+//  de la personne, jusqu'à 7 jours avec la fonction « Human Agent » (règles de Meta). Tant que Meta n'a pas validé
+//  l'application (accès avancé, dossier docs/validation-meta.md), Instagram peut refuser l'envoi : Lili copie alors.
 // deno-lint-ignore-file no-explicit-any
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
@@ -203,6 +203,8 @@ async function passage(db: any, demande = false) {
   const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
   if (!demande && rg?.valeur?.reponses?.actif === false) return { coupe: true };
   const { nouveaux, problemes } = await relever(db);
+  // Durée de conservation annoncée dans la page de confidentialité : 90 jours
+  await db.from("echanges").delete().lt("recu_le", new Date(Date.now() - 90 * 86400_000).toISOString());
   let prepares = 0, erreur: string | null = problemes.length ? problemes.join(" ; ") : null;
   if (Deno.env.get("ANTHROPIC_API_KEY")) {
     try { prepares = await preparer(db); } catch (e) { erreur = [erreur, "rédaction : " + (e as Error).message].filter(Boolean).join(" ; "); }
@@ -233,10 +235,14 @@ async function envoyer(db: any, a: any, id: string, texte: string) {
         ? await graph(`/${x.meta_id}/replies`, { method: "POST", jeton: c.jeton_page, params: { message: texte } })
         : await graph(`/${x.meta_id}/comments`, { method: "POST", jeton: c.jeton_page, params: { message: texte } });
     } else {
-      if (Date.now() - new Date(x.recu_le).getTime() > H24)
-        return json({ erreur: "plus de 24 h depuis son message : Meta n'autorise plus la réponse depuis le studio. Copiez la réponse et envoyez-la depuis l'application.", copier: true }, 400);
-      r = await graph(`/${c.page_id || c.meta_id}/messages`, { method: "POST", jeton: c.jeton_page,
-        params: { recipient: JSON.stringify({ id: x.auteur_id }), message: JSON.stringify({ text: texte }), messaging_type: "RESPONSE" } });
+      // Moins de 24 h : réponse ordinaire. De 24 h à 7 jours : étiquette « HUMAN_AGENT » (une personne répond), qui
+      // demande la fonction « Human Agent » accordée par Meta à l'application ; sans elle, Meta refuse et Lili copie.
+      const age = Date.now() - new Date(x.recu_le).getTime();
+      if (age > 7 * H24)
+        return json({ erreur: "plus de 7 jours depuis son message : Meta n'autorise plus la réponse depuis le studio. Copiez la réponse et envoyez-la depuis l'application.", copier: true }, 400);
+      const params: Record<string, string> = { recipient: JSON.stringify({ id: x.auteur_id }), message: JSON.stringify({ text: texte }) };
+      if (age <= H24) params.messaging_type = "RESPONSE"; else { params.messaging_type = "MESSAGE_TAG"; params.tag = "HUMAN_AGENT"; }
+      r = await graph(`/${c.page_id || c.meta_id}/messages`, { method: "POST", jeton: c.jeton_page, params });
     }
     await db.from("echanges").update({ statut: "envoyee", reponse: texte, reponse_agent: texte === x.reponse ? x.reponse_agent : false, envoyee_le: new Date().toISOString(),
       envoyee_par: a.id, reponse_meta_id: r?.id ?? r?.message_id ?? null, erreur: null }).eq("id", x.id);
