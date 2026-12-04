@@ -283,6 +283,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   au-delà, ou si Meta refuse faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application =
   `deja-repondu`. Échanges effacés après 90 jours (annoncé dans `confidentialite.html#meta`). Validation Meta (accès
   avancé + Human Agent) : dossier `docs/validation-meta.md`.
+  **Envoi groupé** (04/12/2026, demande d'Antonin) : cases à cocher sur les échanges « prêts » (réponse non vide, sans
+  `[à compléter`, moins de 7 jours), « Tout sélectionner », bouton « Répondre avec l'IA (n) » : une confirmation, puis
+  {action: envoyer} l'un après l'autre (`envoyerGroupe`, reponses.js). Toujours sur le clic de Lili.
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
@@ -362,7 +365,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - Entrée et coquille : `index.html`, `assets/app.js`, `assets/style.css`. `assets/marque.js` = LA constante du nom de
   l'outil, de la propriétaire, de l'assistant et des fichiers du logo. `MARQUE.site` (04/12/2026) : lien vers le site
   de Lili dans le menu de gauche (`lienSite` dans studio.js, nouvel onglet) : « Mon site » pour Lili, « Le site de Lili »
-  pour les clientes ; adresse provisoire de la préversion, à passer sur https://lilirouzier.com/ après le DNS. `assets/config.js` vide = mode aperçu
+  pour les clientes ; https://lilirouzier.com/ (domaine branché le 04/12/2026). `assets/config.js` vide = mode aperçu
   (écrans visibles sans base ; `?ecran=code|enrolement|nouveau|app` pour en voir un).
 - Entrée comme Evoalys : e-mail + mot de passe (ou lien par e-mail), puis **code à 6 chiffres** (Supabase MFA TOTP,
   QR code à scanner à la première connexion). Code obligatoire pour Lili et les invités, facultatif pour les clients

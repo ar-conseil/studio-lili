@@ -10,6 +10,7 @@
   var H24 = 24 * 3600000;
   var CATEGORIES = { merci: "Merci", question: "Question", horaires: "Horaires", prix: "Prix", reservation: "Réservation", plainte: "Mécontent", spam: "Indésirable", autre: "Autre" };
   var A_FAIRE = ["a-traiter", "proposee", "erreur"];
+  var choisis = {}, zones = {};   // sélection pour l'envoi groupé (gardée entre deux dessins), zones de texte affichées
 
   function echanges() { demo(); return (S.echanges || []).filter(function (x) { return St.espace(x.espace_id); }); }
   St.reponsesAFaire = function () { return echanges().filter(function (x) { return A_FAIRE.indexOf(x.statut) >= 0; }).length; };
@@ -57,6 +58,37 @@
     return St.appel("reponses", { action: "proposer", id: x.id }).then(function () { return St.charger(["echanges"]); })
       .then(function () { St.signaler("Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(fin);
   }
+  // ---------- Envoi groupé : les réponses de l'IA des échanges cochés ----------
+  function texteDe(x) { var z = zones[x.id]; return String(z ? z.value : x.reponse || "").trim(); }
+  function pret(x) {
+    var t = texteDe(x);
+    return A_FAIRE.indexOf(x.statut) >= 0 && x.statut !== "a-traiter" && !trop24(x) && t && !/\[à compléter/i.test(t);
+  }
+  function envoyerGroupe(xs, bouton) {
+    xs = xs.filter(pret);
+    if (!xs.length) return St.signaler("Aucune réponse prête parmi la sélection", true);
+    var nc = xs.filter(function (x) { return x.type === "commentaire"; }).length, nm = xs.length - nc;
+    var quoi = [nc ? nc + (nc > 1 ? " réponses sous des commentaires (tout le monde les verra)" : " réponse sous un commentaire (tout le monde la verra)") : null,
+      nm ? nm + (nm > 1 ? " messages privés" : " message privé") : null].filter(Boolean).join(" et ");
+    if (!confirm("Envoyer " + quoi + ", telles que l'IA les a préparées (avec vos corrections) ?")) return;
+    bouton.disabled = true;
+    var ok = 0, ko = [];
+    var un = function (x) {
+      var texte = texteDe(x);
+      if (St.X.demo) return new Promise(function (r) { setTimeout(r, 250); }).then(function () { Object.assign(x, { statut: "envoyee", reponse: texte, envoyee_le: new Date().toISOString(), erreur: null }); ok++; });
+      return St.appel("reponses", { action: "envoyer", id: x.id, texte: texte }).then(function () { ok++; }, function (e) { x.erreur = e.message; ko.push((x.auteur_nom || "?") + " : " + e.message); });
+    };
+    // L'un après l'autre : Meta n'aime pas les rafales, et une erreur n'arrête pas les suivantes
+    return xs.reduce(function (p, x) { return p.then(function () { St.signaler("Envoi " + (ok + ko.length + 1) + " sur " + xs.length + "…"); return un(x); }); }, Promise.resolve())
+      .then(function () { return St.X.demo ? null : St.charger(["echanges"]); })
+      .then(function () {
+        xs.forEach(function (x) { delete choisis[x.id]; });
+        if (ko.length) St.signaler(ok + " envoyée" + (ok > 1 ? "s" : "") + ", " + ko.length + " refusée" + (ko.length > 1 ? "s" : "") + " : " + ko.join(" ; "), true);
+        else St.signaler(ok + (ok > 1 ? " réponses envoyées" : " réponse envoyée") + (St.X.demo ? " (démonstration : rien n'est parti)" : ""));
+        bouton.disabled = false; St.dessiner(false);
+      });
+  }
+
   function enregistrerTexte(x, zone) {
     var v = zone.value.trim();
     if (v === String(x.reponse || "").trim()) return;
@@ -67,9 +99,12 @@
   function carte(x) {
     var e = St.espace(x.espace_id) || {}, c = x.contexte || {}, fait = A_FAIRE.indexOf(x.statut) < 0, tard = trop24(x) && !fait;
     var zone = el("textarea", { rows: Math.min(8, Math.max(3, Math.ceil(String(x.reponse || "").length / 60) + 1)), "aria-label": "Réponse", "data-auto": "1",
-      placeholder: x.statut === "a-traiter" ? "L'agent prépare une réponse…" : "Écrivez votre réponse", onchange: function () { enregistrerTexte(x, zone); } });
+      placeholder: x.statut === "a-traiter" ? "L'agent prépare une réponse…" : "Écrivez votre réponse", onchange: function () { enregistrerTexte(x, zone); var c = coche && coche.querySelector("input"); if (c) c.disabled = !pret(x); } });
     zone.value = x.reponse || "";
-    if (fait) zone.readOnly = true;
+    if (fait) zone.readOnly = true; else zones[x.id] = zone;
+    var coche = fait ? null : el("label", { class: "rep-coche", title: pret(x) ? "Sélectionner pour l'envoi groupé" : "Pas encore prête : réponse vide, [à compléter] ou trop ancienne" }, [
+      el("input", { type: "checkbox", checked: choisis[x.id] ? true : null, disabled: pret(x) ? null : true, "aria-label": "Sélectionner",
+        onchange: function (ev) { if (ev.currentTarget.checked) choisis[x.id] = true; else delete choisis[x.id]; St.dessiner(false); } })]);
     var lien = ouvrirSurReseau(x);
     var contexte = x.type === "commentaire"
       ? (c.legende || c.image ? el("a", { class: "rep-contexte", href: c.lien || null, target: "_blank", rel: "noopener" }, [
@@ -89,7 +124,7 @@
       el("button", { type: "button", class: "btn-texte petit", text: x.categorie === "spam" ? "Ne pas répondre" : "Ignorer", onclick: function () { ignorer(x); } })
     ];
     return el("article", { class: "prop-carte rep-carte" + (fait ? " fait" : ""), style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
-      el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("span", { class: "rep-qui" }, [
+      el("header", { class: "prop-tete" }, [coche, St.logoEspace(e, "petit"), el("span", { class: "rep-qui" }, [
         el("b", { text: x.auteur_nom || "Quelqu'un" }),
         el("small", { text: [e.nom, St.RESEAUX[x.reseau].nom + (x.type === "message" ? ", message privé" : ", commentaire"), St.ilya(x.recu_le)].join(" · ") })]),
         x.categorie ? el("span", { class: "rep-cat c-" + x.categorie, text: CATEGORIES[x.categorie] || x.categorie }) : null]),
@@ -115,8 +150,12 @@
     var page = el("div", { class: "vue-reponses pile" });
     var lancer = el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) {
       var b = ev.currentTarget; b.disabled = true; b.classList.add("tourne");
-      (St.X.demo ? new Promise(function (res) { setTimeout(res, 600); }) : St.appel("reponses", { action: "passage" }).then(function () { return St.charger(["echanges", "agents_passages"]); }))
-        .then(function () { St.signaler("Commentaires et messages relevés"); }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
+      (St.X.demo ? new Promise(function (res) { setTimeout(res, 600); }) : St.appel("reponses", { action: "passage" }).then(function (r) { return St.charger(["echanges", "agents_passages"]).then(function () { return r || {}; }); }))
+        .then(function (r) {
+          var pb = (r && r.problemes) || [];
+          if (pb.length) St.signaler("Relevé incomplet : " + pb.join(" ; "), true);
+          else St.signaler(r && r.nouveaux ? r.nouveaux + (r.nouveaux > 1 ? " nouveaux échanges relevés" : " nouvel échange relevé") : "Relevé fait : rien de nouveau");
+        }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
     } }, [St.icone("rafraichir"), "Relever maintenant"]);
     page.appendChild(St.entete(null, "Réponses", "Les commentaires et messages privés de vos clientes, avec la réponse préparée par votre agent dans le ton de chaque marque. Rien ne part sans votre clic.", [lancer]));
 
@@ -141,7 +180,21 @@
       if (etat === "a-faire" && a.type !== b.type) return a.type === "message" ? -1 : 1;
       return String(etat === "a-faire" ? b.recu_le : (b.envoyee_le || b.modifie_le || b.recu_le)).localeCompare(String(etat === "a-faire" ? a.recu_le : (a.envoyee_le || a.modifie_le || a.recu_le)));
     }).slice(0, 120);
-    page.appendChild(liste.length ? el("div", { class: "prop-liste rep-liste" }, liste.map(carte))
+    if (etat === "a-faire" && liste.length) {
+      zones = {};
+      var cartes = liste.map(carte);   // remplit zones, pour juger ce qui est prêt
+      var prets = liste.filter(pret), sel = prets.filter(function (x) { return choisis[x.id]; });
+      Object.keys(choisis).forEach(function (id) { if (!prets.some(function (x) { return x.id === id; })) delete choisis[id]; });
+      var tout = sel.length === prets.length && prets.length > 0;
+      page.appendChild(el("div", { class: "rep-groupe" }, [
+        el("label", { class: "rep-coche" }, [el("input", { type: "checkbox", checked: tout ? true : null, disabled: prets.length ? null : true,
+          onchange: function () { prets.forEach(function (x) { if (tout) delete choisis[x.id]; else choisis[x.id] = true; }); St.dessiner(false); } }),
+          el("span", { text: prets.length ? (tout ? "Tout décocher" : "Tout sélectionner (" + prets.length + " prête" + (prets.length > 1 ? "s" : "") + ")") : "Aucune réponse prête pour l'instant" })]),
+        el("button", { type: "button", class: "btn-plein petit", disabled: sel.length ? null : true, onclick: function (ev) { envoyerGroupe(sel, ev.currentTarget); } },
+          [St.icone("etincelle"), sel.length ? "Répondre avec l'IA (" + sel.length + ")" : "Répondre avec l'IA"]),
+        el("small", { text: "Cochez les commentaires ou messages : leurs réponses préparées partent en un clic. Celles avec un [à compléter] restent à finir à la main." })]));
+      page.appendChild(el("div", { class: "prop-liste rep-liste" }, cartes));
+    } else page.appendChild(liste.length ? el("div", { class: "prop-liste rep-liste" }, liste.map(carte))
       : St.vide(etat === "a-faire" ? "Rien à répondre pour le moment. L'agent relève les commentaires et messages toutes les 15 minutes." : "Rien ici pour le moment."));
     return page;
   };

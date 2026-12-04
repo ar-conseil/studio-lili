@@ -10,8 +10,7 @@ window.MARQUE = {
   logoClair: "assets/marque/logo-clair.svg",
   icone: "assets/marque/icone.svg",
   // Site internet de Lili, lien « Mon site » / « Le site de Lili » du menu de gauche (nouvel onglet).
-  // Adresse provisoire tant que lilirouzier.com n'est pas branché : passer alors à "https://lilirouzier.com/".
-  site: "https://ar-conseil.github.io/lili-rouzier/",
+  site: "https://lilirouzier.com/",
   // Mentions légales (page confidentialite.html#mentions) : informations publiques de l'entreprise de Lili.
   // Vides = la ligne n'est pas affichée. Communiquées par Lili le 21/11/2026 pour être publiées.
   mentions: { statut: "Entrepreneuse individuelle (micro-entreprise)", siret: "519 399 273 00050", adresse: "33 rue Jean Jaurès, 59510 Hem", email: "lilivergote@gmail.com" }
