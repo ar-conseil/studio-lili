@@ -1074,23 +1074,32 @@
     var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, auj); });
     var modifs = pubs.filter(function (p) { return p.statut === "modifs-demandees"; }), attente = pubs.filter(function (p) { return p.statut === "a-valider"; });
     var courts = St.espacesActifs().filter(function (e) { var a = St.avance(e.id); return a.jours != null && a.jours <= 2; });
-    return [modifs.length ? "À reprendre d'abord : " + modifs.map(function (p) { return "« " + (p.titre || "Sans titre") + " » (" + (St.espace(p.espace_id) || {}).nom + ")"; }).join(", ") + "." : null,
+    var rdvs = (S.rdv || []).filter(function (r) { return St.memeJour(r.debut, auj); }).sort(function (a, b) { return String(a.debut).localeCompare(String(b.debut)); });
+    return [rdvs.length ? "Aujourd'hui : " + rdvs.slice(0, 2).map(function (r) { return r.titre + " à " + St.hm(r.debut); }).join(", ") + "." : null,
+      modifs.length ? "À reprendre d'abord : " + modifs.map(function (p) { return "« " + (p.titre || "Sans titre") + " » (" + (St.espace(p.espace_id) || {}).nom + ")"; }).join(", ") + "." : null,
       duJour.length ? duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " aujourd'hui, pour " + Array.from(new Set(duJour.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).join(", ") + "." : "Aucune publication aujourd'hui.",
       attente.length ? attente.length + " publication" + (attente.length > 1 ? "s attendent" : " attend") + " une réponse des clients." : null,
-      courts.length ? "Programmation courte chez " + courts.map(function (e) { return e.nom; }).join(", ") + " : à remplir cette semaine." : null].filter(Boolean).join("\n");
+      courts.length ? "Programmation courte chez " + courts.map(function (e) { return e.nom; }).join(", ") + " : à remplir cette semaine." : null].filter(Boolean).slice(0, 5).join("\n");
   }
-  St.blocBriefDuJour = function () {
+  // o.enTete : en haut d'Aujourd'hui (mode simple), sous « Bonjour Lili »
+  St.blocBriefDuJour = function (o) {
+    o = o || {};
     var b = S.briefsJour.filter(function (x) { return x.jour === St.iso(new Date()); })[0], contenu = b ? b.contenu : St.X.demo ? briefLocal() : "";
+    var sources = (b && b.donnees && b.donnees.sources) || null;
     var bouton = el("button", { type: "button", class: "btn-texte bloc-lien", onclick: function () {
-      if (St.X.demo) { St.signaler("Démonstration : le brief est calculé sur place"); return; }
+      if (St.X.demo) { St.signaler("Démonstration : le résumé est calculé sur place"); return; }
       bouton.disabled = true; bouton.textContent = "Préparation…";
       St.appel("brief-du-jour", {}).then(function () { return St.charger(); }).then(function () { St.dessiner(false); }, function (x) { St.signaler(x.message, true); bouton.disabled = false; bouton.textContent = "Actualiser"; });
     } }, ["Actualiser"]);
-    return el("section", { class: "bloc brief-du-jour" }, [
-      el("header", {}, [el("h2", { text: "Brief du jour" }), bouton]),
+    // L'agenda Google n'est lu que si Lili a donné ce droit en reliant sa boîte (même autorisation que Gmail)
+    var agenda = sources && sources.gmail && sources.agenda_google === false && St.relierGmail
+      ? el("p", { class: "aide brief-agenda" }, ["Votre agenda Google n'est pas encore lu. ", el("button", { type: "button", class: "btn-texte petit", text: "Le relier", onclick: function () { St.relierGmail(); } })]) : null;
+    return el("section", { class: "bloc brief-du-jour" + (o.enTete ? " brief-en-tete" : "") }, [
+      el("header", {}, [el("h2", { text: o.enTete ? "Votre journée en bref" : "Brief du jour" }), bouton]),
       contenu ? el("div", { class: "brief-texte" }, contenu.split("\n").filter(Boolean).map(function (l) { return el("p", { text: l.replace(/^[-•]\s*/, "") }); }))
-        : St.vide("Le brief de ce matin n'est pas encore prêt."),
-      b ? el("small", { class: "aide", text: "Préparé " + St.ilya(b.cree_le) + (b.par_ia ? " par " + (MARQUE.assistant || "l'assistant") : "") }) : null
+        : St.vide("Le résumé de ce matin n'est pas encore prêt. Il arrive chaque jour vers 6 h, ou tout de suite avec « Actualiser »."),
+      b ? el("small", { class: "aide", text: "Préparé " + St.ilya(b.cree_le) + (b.par_ia ? " par " + (MARQUE.assistant || "l'assistant") : "") + (sources ? " · lu : " + ["le studio", sources.gmail ? "vos mails" : null, sources.agenda_google ? "votre agenda Google" : null].filter(Boolean).join(", ") : "") }) : null,
+      agenda
     ]);
   };
 })(window.Studio);

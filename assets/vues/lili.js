@@ -53,6 +53,29 @@
     });
     return L.sort(function (a, b) { return a.niveau - b.niveau || a.ordre - b.ordre; });
   }
+  // Les 3 premières lignes, puis « Afficher le reste » (demande d'Antonin, 04/12/2026 : la liste était trop longue).
+  // Le choix reste ouvert jusqu'au prochain chargement de la page (redessins du temps réel compris).
+  var prioritesOuvertes = false;
+  function listePriorites(prios) {
+    var VISIBLES = 3;
+    var ligne = function (x) {
+      var contenu = [el("i", { class: "prio-niveau n" + x.niveau, "aria-label": ["", "Urgent", "Aujourd'hui", "Bientôt"][x.niveau] }), x.espace ? St.logoEspace(x.espace, "petit") : el("span", { class: "prio-vide" }),
+        el("span", { class: "prio-texte" }, [el("b", { text: x.texte }), x.sous ? el("small", { text: x.sous }) : null]), St.icone("fleche", "prio-fleche")];
+      return el("li", {}, [x.lien ? el("a", { href: x.lien }, contenu) : el("button", { type: "button", onclick: x.action }, contenu)]);
+    };
+    var reste = prios.length - VISIBLES;
+    var liste = el("ol", { class: "priorites", id: "liste-priorites" }, (prioritesOuvertes || reste <= 0 ? prios : prios.slice(0, VISIBLES)).map(ligne));
+    if (reste <= 0) return liste;
+    var bouton = el("button", { type: "button", class: "btn-texte prio-reste", "aria-controls": "liste-priorites", "aria-expanded": prioritesOuvertes ? "true" : "false",
+      text: prioritesOuvertes ? "Afficher moins" : "Afficher le reste (" + reste + ")", onclick: function () {
+        prioritesOuvertes = !prioritesOuvertes;
+        liste.textContent = "";
+        (prioritesOuvertes ? prios : prios.slice(0, VISIBLES)).forEach(function (x) { liste.appendChild(ligne(x)); });
+        bouton.textContent = prioritesOuvertes ? "Afficher moins" : "Afficher le reste (" + reste + ")";
+        bouton.setAttribute("aria-expanded", prioritesOuvertes ? "true" : "false");
+      } });
+    return el("div", {}, [liste, bouton]);
+  }
   function phraseDuJour(duJour, aValider, modifs) {
     var m = [];
     m.push(duJour.length ? duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " aujourd'hui" : "Aucune publication aujourd'hui");
@@ -145,11 +168,8 @@
       return el("div", { class: "vue-aujourdhui simple" }, [
         St.entete(St.fmt(maintenant, { weekday: "long", day: "numeric", month: "long" }), (h < 5 || h >= 18 ? "Bonsoir" : "Bonjour") + (prenom ? " " + prenom : ""),
           prios.length ? (prios.length > 1 ? prios.length + " choses à faire, de la plus urgente à la moins urgente." : "Une seule chose à faire aujourd'hui.") : "Rien d'urgent. Bonne journée !"),
-        St.bloc("À faire en priorité", prios.length, prios.length ? el("ol", { class: "priorites" }, prios.slice(0, 12).map(function (x) {
-          var contenu = [el("i", { class: "prio-niveau n" + x.niveau, "aria-label": ["", "Urgent", "Aujourd'hui", "Bientôt"][x.niveau] }), x.espace ? St.logoEspace(x.espace, "petit") : el("span", { class: "prio-vide" }),
-            el("span", { class: "prio-texte" }, [el("b", { text: x.texte }), x.sous ? el("small", { text: x.sous }) : null]), St.icone("fleche", "prio-fleche")];
-          return el("li", {}, [x.lien ? el("a", { href: x.lien }, contenu) : el("button", { type: "button", onclick: x.action }, contenu)]);
-        })) : St.vide("Tout est à jour. Profitez-en pour avancer le calendrier de la semaine prochaine."), { classe: "bloc-priorites" }),
+        St.blocBriefDuJour ? St.blocBriefDuJour({ enTete: true }) : null,
+        St.bloc("À faire en priorité", prios.length, prios.length ? listePriorites(prios) : St.vide("Tout est à jour. Profitez-en pour avancer le calendrier de la semaine prochaine."), { classe: "bloc-priorites" }),
         semaine,
         St.blocAgents ? St.blocAgents() : null,
         St.bloc("Publications du jour", duJour.length, duJour.length ? el("div", { class: "liste-pubs" }, duJour.map(function (p) { return St.lignePublication(p); }))

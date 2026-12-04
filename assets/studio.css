@@ -1944,6 +1944,10 @@ html.page-mails .page > .bandeau-vacances { display: none; }
 .tuto-carte img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 10px; }
 .tuto-carte.actif { border-color: var(--terre); }
 @media (max-width: 900px) { .tuto-lecteur { grid-template-columns: 1fr; } .tuto-cote { position: static; max-height: none; } }
+/* Résumé du matin en haut d'Aujourd'hui, et « Afficher le reste » des priorités (04/12/2026) */
+.brief-en-tete .brief-texte p { font-size: 16px; }
+.brief-agenda { margin: 8px 0 0; }
+.prio-reste { margin: 6px 0 0 8px; }
 /* ---------- Réponses aux commentaires et messages (reponses.js, 04/12/2026) ---------- */
 .rep-liste { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
 .rep-carte.fait { border-left-color: var(--filet-fort); }
