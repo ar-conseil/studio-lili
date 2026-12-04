@@ -167,6 +167,12 @@ select cron.schedule('veille', '20 1-5 * * *', \$\$ select net.http_post(url := 
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 300000) \$\$);
+-- Agent des réponses : commentaires et messages privés relevés toutes les 15 minutes, réponses préparées (rien n'est envoyé sans Lili)
+select cron.unschedule('reponses') where exists (select 1 from cron.job where jobname = 'reponses');
+select cron.schedule('reponses', '3,18,33,48 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/reponses',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
 -- Publications programmées par Lili sur Instagram et Facebook : la file est relue toutes les 5 minutes
 select cron.unschedule('meta') where exists (select 1 from cron.job where jobname = 'meta');
 select cron.schedule('meta', '*/5 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/meta',
