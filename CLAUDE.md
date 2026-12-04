@@ -254,6 +254,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   opérations, la médiathèque, puis crée les publications manquantes des 3 semaines à venir : statut `idee`, interne,
   étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
+- **Agent de veille** (04/12/2026, demande d'Antonin ; migration `20261205110000_veille_agent.sql`, testée) : fonction
+  `veille` (pg_cron « veille » à 20 de chaque heure de 1 h à 5 h UTC ; clientes dont la veille a plus de `reglages.agents.veille.jours`
+  = 7 jours ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209` (8 recherches) et `web_fetch_20260209` (5 pages lues pour vérifier), effort high, note de 1 à 5 (sous 3 : écarté), date de parution dans le résumé,
+  position Lille). Pour chaque cliente : métier, brief, concurrents suivis, ce que Lili a gardé ou écarté ; liens
+  récents (secteur, local, tendance, concurrent, inspiration, evenement) rangés dans `veille` avec `source = 'agent'`,
+  `statut = 'proposee'`, `resume` (ce qui est intéressant), `idee` (l'idée à reprendre). Seules les adresses vraiment
+  renvoyées par la recherche sont gardées ; un lien n'est proposé qu'une fois par cliente (index unique). La base
+  refuse qu'une proposition ou un lien écarté soit partagé. Rubrique Veille : bloc « Votre agent de veille »
+  (« Chercher maintenant » = {action: cliente}), Garder / En faire une publication / Écarter ; Actualités et résumés
+  ne montrent que ce qui est gardé. Page Agents : carte « La veille », bloc « Veille à relire » ; bloc d'Aujourd'hui.
 - **Agent des réponses** (04/12/2026, demande d'Antonin ; migration `20261206100000_reponses.sql`, testée) : fonction
   `reponses` (pg_cron « reponses » toutes les 15 min) : pour chaque compte de `meta_comptes` associé à une cliente,
   commentaires des 7 derniers jours sans réponse du compte (Instagram `/{ig}/media` puis `/comments` ; Facebook
@@ -263,8 +273,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   de la marque (brief, dernières légendes, réponses déjà envoyées ; `[à compléter : …]` plutôt qu'un fait inventé ;
   catégorie, conseil). Envoi seulement par {action: envoyer, id, texte} depuis la session de Lili (refusé s'il reste un
   `[à compléter`) : commentaire Instagram `/{commentaire}/replies`, Facebook `/{commentaire}/comments`, message
-  `/{page}/messages` (`RESPONSE`, 24 h après le dernier message de la personne seulement ; au-delà, ou si Meta refuse
-  faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application = `deja-repondu`.
+  `/{page}/messages` (`RESPONSE` jusqu'à 24 h après le dernier message de la personne, puis `HUMAN_AGENT` jusqu'à 7 jours ;
+  au-delà, ou si Meta refuse faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application =
+  `deja-repondu`. Échanges effacés après 90 jours (annoncé dans `confidentialite.html#meta`). Validation Meta (accès
+  avancé + Human Agent) : dossier `docs/validation-meta.md`.
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,

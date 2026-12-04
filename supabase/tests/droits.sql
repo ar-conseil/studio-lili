@@ -211,6 +211,21 @@ select essais.verifier((select script from public.propositions_legende where id 
 select essais.doit_echouer($$update public.propositions_legende set script = 'réécrit' where id = '70000000-0000-4000-a000-000000000001'$$, 'le navigateur réécrit le contenu proposé par l''agent');
 select essais.doit_echouer($$insert into public.agents_passages (agent, resume) values ('legendes', 'faux passage')$$, 'le navigateur invente un passage d''agent');
 select essais.doit_echouer('select public.rappels_compta_passage()', 'le navigateur lance les rappels à la place de la tâche planifiée');
+-- Agent de veille : liens proposés par la fonction (service), toujours internes ; Lili les garde ou les écarte
+reset role;
+insert into public.veille (espace_id, lien, titre, idee, source, statut, categorie) values
+  ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/veille-agent', 'Lien proposé par l''agent', 'Idée à reprendre', 'agent', 'proposee', 'tendance'),
+  ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/veille-agent-2', 'Second lien de l''agent', null, 'agent', 'proposee', 'local');
+insert into public.agents_passages (agent, resume) values ('veille', '2 liens proposés');
+select essais.doit_echouer($$insert into public.veille (espace_id, lien, source, statut, visibilite) values ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/x', 'agent', 'proposee', 'partage')$$, 'une proposition de veille partagée avec le client');
+select essais.doit_echouer($$insert into public.veille (espace_id, lien, source, statut) values ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/veille-agent', 'agent', 'proposee')$$, 'le même lien proposé deux fois à la même cliente');
+set local role authenticated;
+select essais.verifier((select count(*) from public.veille where source = 'agent' and statut = 'proposee') = 2 and exists (select 1 from public.agents_passages where agent = 'veille'), 'Lili lit les liens proposés par l''agent de veille et ses passages');
+update public.veille set statut = 'gardee', traitee_le = now() where lien = 'https://exemple.invalid/veille-agent';
+select essais.verifier((select statut from public.veille where lien = 'https://exemple.invalid/veille-agent') = 'gardee', 'Lili garde un lien proposé');
+update public.veille set statut = 'ecartee', traitee_le = now() where lien = 'https://exemple.invalid/veille-agent-2';
+select essais.verifier((select statut from public.veille where lien = 'https://exemple.invalid/veille-agent-2') = 'ecartee', 'Lili écarte un lien proposé');
+select essais.doit_echouer($$update public.veille set visibilite = 'partage' where lien = 'https://exemple.invalid/veille-agent-2'$$, 'Lili partage un lien écarté');
 -- Audit du 22/11 : Lili commente une idée interne sans cocher « Lili seule » : rien ne sort vers le client
 insert into public.commentaires (publication_id, contenu, visibilite) values ('20000000-0000-4000-a000-000000000002', 'Idée à creuser, budget serré', 'partage');
 select essais.verifier((select visibilite from public.publications where id = '20000000-0000-4000-a000-000000000002') = 'interne', 'l''idée du décor est interne');
@@ -256,6 +271,7 @@ select essais.verifier(not exists (select 1 from public.notifications n join pub
 select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal1');
 set local role authenticated;
 select essais.verifier((select count(*) from public.espaces) = 1, 'A ne voit que son espace');
+select essais.verifier(not exists (select 1 from public.veille where source = 'agent'), 'A ne lit pas la veille préparée par l''agent pour son espace');
 select essais.verifier(not exists (select 1 from public.espaces where slug = 'essai-b'), 'A ne voit pas l''espace B');
 select essais.verifier(not exists (select 1 from public.espaces where slug = 'essai-c'), 'A ne voit pas le nouveau client C');
 select essais.verifier(exists (select 1 from public.comptes where identifiant = 'marque.a'), 'A voit les comptes de sa marque (aperçus)');

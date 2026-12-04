@@ -59,7 +59,7 @@ create trigger echanges_garde before update on public.echanges for each row exec
 
 alter table public.agents_passages drop constraint if exists agents_passages_agent_check;
 alter table public.agents_passages add constraint agents_passages_agent_check
-  check (agent in ('legendes', 'calendrier', 'tri-mails', 'statistiques', 'brief-du-jour', 'rappels-compta', 'reponses'));
+  check (agent in ('legendes', 'calendrier', 'veille', 'tri-mails', 'statistiques', 'brief-du-jour', 'rappels-compta', 'reponses'));
 
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

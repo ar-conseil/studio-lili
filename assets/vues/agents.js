@@ -9,6 +9,7 @@
   var AGENTS = [
     { id: "legendes", nom: "Les légendes", quand: "Chaque nuit, vers 3 h", fait: "Prépare la légende de chaque étiquette (publication, story, événement Facebook, photo de couverture) des 10 prochains jours qui n'en a pas encore, dans le ton de chaque cliente, et choisit dans sa médiathèque la photo qui convient quand il n'y a pas encore de visuel.", icone: "plume", lancer: function () { return St.appel("legendes", { action: "passage" }); }, reglage: ["agents", "legendes"] },
     { id: "calendrier", nom: "Le calendrier", quand: "Chaque lundi, tôt le matin", fait: "Regarde le rythme habituel de chaque cliente et ce qui est déjà prévu sur les 3 semaines suivantes, puis propose les publications qui manquent : date, heure, format, légende et photo de sa médiathèque. Elles arrivent en idées, invisibles pour la cliente.", icone: "calendrier", lancer: function () { return St.appel("legendes", { action: "planifier" }); }, reglage: ["agents", "calendrier"] },
+    { id: "veille", nom: "La veille", quand: "Chaque semaine, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
     { id: "reponses", nom: "Les réponses", quand: "Toutes les 15 minutes", fait: "Relève les commentaires et messages privés reçus sur Instagram et Facebook par chaque cliente, et prépare une réponse dans le ton de sa marque. Vous relisez et envoyez d'un clic ; rien ne part sans vous.", icone: "commentaire", lancer: function () { return St.appel("reponses", { action: "passage" }); }, reglage: ["agents", "reponses"], lien: "#reponses" },
     { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
     { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
@@ -157,8 +158,11 @@
   St.blocAgents = function () {
     var cal = proposeesCalendrier(), props = aRelire(), lignes = AGENTS.map(function (a) { var d = passagesDe(a.id)[0]; return d ? { a: a, d: d } : null; }).filter(Boolean)
       .sort(function (u, v) { return String(v.d.debut).localeCompare(String(u.d.debut)); }).slice(0, 4);
-    if (!props.length && !lignes.length && !cal.length) return null;
+    var vl = St.veilleProposee ? St.veilleProposee() : [];
+    if (!props.length && !lignes.length && !cal.length && !vl.length) return null;
     return St.bloc("Vos agents", null, el("div", {}, [
+      vl.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
+        el("small", { text: Array.from(new Set(vl.map(function (v) { return (St.espace(v.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       cal.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
         el("small", { text: Array.from(new Set(cal.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       props.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
@@ -183,11 +187,23 @@
       el("p", { class: "aside", text: "Garder la fait passer en création ; Écarter la met à la corbeille. Tant que vous n'avez rien fait, elle reste une idée invisible pour la cliente." }),
       el("div", { class: "prop-liste" }, cal.map(cartePub))]), { classe: "bloc-props" }));
 
+    var vl = St.veilleProposee ? St.veilleProposee() : [];
+    if (vl.length) {
+      var parCliente = {}; vl.forEach(function (v) { (parCliente[v.espace_id] = parCliente[v.espace_id] || []).push(v); });
+      page.appendChild(St.bloc("Veille à relire", vl.length, el("div", {}, [
+        el("p", { class: "aside", text: "Des liens récents trouvés pour vos clientes, avec l'idée à reprendre. Gardez, faites-en une publication ou écartez, dans la rubrique Veille de chacune." }),
+        el("div", { class: "veille-clientes" }, Object.keys(parCliente).map(function (id) {
+          var e = St.espace(id), l = parCliente[id];
+          return el("a", { class: "agents-relire", href: "#" + e.slug + "/veille" }, [el("span", { class: "pastille-client", style: "--c:" + (e.couleur || "#1E1A17") }),
+            el("span", {}, [el("b", { text: e.nom + " : " + l.length + " lien" + (l.length > 1 ? "s" : "") }), el("small", { text: l.slice(0, 2).map(function (v) { return v.titre || v.compte; }).join(" · ") })]), St.icone("fleche", "prio-fleche")]);
+        }))]), { classe: "bloc-props" }));
+    }
+
     page.appendChild(el("section", { class: "agents-cartes" }, AGENTS.map(function (a) {
       var d = passagesDe(a.id)[0], on = actif(a);
       var lancer = a.lancer ? el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) {
         var b = ev.currentTarget; b.disabled = true; b.classList.add("tourne");
-        (St.X.demo ? new Promise(function (r) { setTimeout(r, 600); }) : a.lancer()).then(function () { return St.X.demo ? null : St.charger(["agents_passages", "propositions_legende", "publications", "publication_medias", "echanges"]); })
+        (St.X.demo ? new Promise(function (r) { setTimeout(r, 600); }) : a.lancer()).then(function () { return St.X.demo ? null : St.charger(["agents_passages", "propositions_legende", "publications", "publication_medias", "veille", "echanges"]); })
           .then(function () { St.signaler(a.nom + " : passage terminé"); }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
       } }, [St.icone("rafraichir"), "Lancer maintenant"]) : null;
       return el("article", { class: "agent-carte" + (on ? "" : " coupe") }, [
@@ -255,6 +271,7 @@
     var noms = Array.from(new Set(cand.slice(0, 4).map(function (p) { return (St.espace(p.espace_id) || {}).nom; })));
     S.passages = [
       { id: 1, agent: "legendes", debut: nuit.toISOString(), fin: nuit.toISOString(), resume: Math.min(4, cand.length) + " propositions (" + noms.join(", ") + ")" },
+      { id: 9, agent: "veille", debut: h(22), fin: h(22), resume: (S.veille || []).filter(function (v) { return v.source === "agent"; }).length + " liens de veille proposés (" + Array.from(new Set((S.veille || []).filter(function (v) { return v.source === "agent"; }).map(function (v) { return (St.espace(v.espace_id) || {}).nom; }))).filter(Boolean).join(", ") + ")" },
       { id: 8, agent: "calendrier", debut: h(30), fin: h(30), resume: actives.length + " publications proposées au calendrier (" + actives.map(function (e) { return e.nom; }).join(", ") + ")" },
       { id: 2, agent: "tri-mails", debut: h(0.2), fin: h(0.2), resume: "3 mails rangés" },
       { id: 3, agent: "statistiques", debut: h(1), fin: h(1), resume: "4 comptes relevés" },
