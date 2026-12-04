@@ -38,7 +38,7 @@ Les autorisations de publication et de statistiques déjà utilisées restent en
 3. **Fiche de l'application** (« Paramètres de l'application » › « Général ») :
    - URL de la politique de confidentialité : `https://ar-conseil.github.io/studio-lili/confidentialite.html`
    - URL des instructions de suppression des données : `https://ar-conseil.github.io/studio-lili/confidentialite.html#suppression-donnees`
-   - Icône 1024 × 1024 : `assets/marque/` (logo LR)
+   - Icône 1024 × 1024 : logo LR (`assets/marque/icone.svg`, exporté en PNG 1024 dans les fichiers du projet : `studio-lili/reponses/icone-1024.png`)
    - Catégorie : « Entreprise et pages » ; adresse de contact : celle de Lili.
 4. **Instagram** : sur chaque compte de marque, dans l'application Instagram, « Paramètres » › « Messages et réponses aux stories »
    › « Outils connectés » › activer « Autoriser l'accès aux messages ».
