@@ -680,9 +680,9 @@ window.Studio = (function () {
   }
   function menu(ouvert) { document.documentElement.classList.toggle("menu-ouvert", ouvert); }
   // Menu latéral repliable en icônes (comme Evoalys), sur ordinateur. Deux réglages gardés sur cet appareil : un pour
-  // la page Mails (repliée par défaut, pour lire large) et un pour le reste du studio (déplié par défaut).
+  // la page Mails et un pour le reste du studio ; replié par défaut partout (demande d'Antonin, 04/12/2026).
   function cleCote() { return S.route && S.route.nom === "mails" ? "studio-cote-mails" : "studio-cote"; }
-  function coteReplie() { var v = null; try { v = localStorage.getItem(cleCote()); } catch (x) { /* stockage indisponible */ } return v ? v === "replie" : cleCote() === "studio-cote-mails"; }
+  function coteReplie() { var v = null; try { v = localStorage.getItem(cleCote()); } catch (x) { /* stockage indisponible */ } return v ? v === "replie" : true; }
   // Menu replié : il se déploie au passage de la souris (après un court instant, pour ne pas s'ouvrir quand on ne
   // fait que traverser), et se replie quand elle sort. Souris seulement, ordinateur seulement.
   var minuteurSurvol = null;
