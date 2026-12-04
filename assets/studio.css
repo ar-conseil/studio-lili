@@ -2067,3 +2067,16 @@ html.page-mails .page > .bandeau-vacances { display: none; }
   .labo-photo { grid-template-columns: minmax(0, 1fr); padding: 12px; } .labo-ajout { width: calc(50% - 5px); min-height: 92px; } .labo-champ { max-width: none; }
   .labo-curseurs label { grid-template-columns: 86px minmax(0, 1fr) 30px; }
 }
+
+/* Réponses : photos et vidéos reçues */
+.rep-medias { display: flex; flex-wrap: wrap; gap: 8px; }
+.rep-media { display: block; width: 132px; height: 132px; border-radius: 10px; overflow: hidden; border: 1px solid var(--filet); background: var(--fond-2, #F4EFE7); }
+.rep-media img, .rep-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rep-media.autocollant { width: 84px; height: 84px; background: transparent; border: 0; }
+.rep-media.autocollant img { object-fit: contain; }
+.rep-media.video { width: 220px; height: auto; aspect-ratio: 9 / 12; background: #000; }
+.rep-media.video video { object-fit: contain; }
+.rep-audio { max-width: 100%; }
+.rep-media-lien, .rep-media-expire { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--encre-2); padding: 6px 10px; border: 1px solid var(--filet); border-radius: 10px; text-decoration: none; }
+.rep-media-lien svg { width: 15px; height: 15px; }
+@media (max-width: 640px) { .rep-media { width: 104px; height: 104px; } .rep-media.video { width: 100%; max-width: 260px; } }

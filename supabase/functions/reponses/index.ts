@@ -41,6 +41,37 @@ async function graph(chemin: string, o: { method?: string; params?: Record<strin
 const depuis = () => new Date(Date.now() - JOURS * 86400_000);
 const court = (s: unknown, n: number) => String(s ?? "").slice(0, n);
 
+// Pièces jointes (photos, vidéos, autocollants, fichiers) : adresses du CDN de Meta, valables quelques jours ;
+// relues à chaque passage tant que l'échange est à faire (voir relever).
+function mediasMessage(m: any) {
+  const out: any[] = [];
+  for (const a of m.attachments?.data ?? []) {
+    const mime = String(a.mime_type ?? "");
+    if (a.video_data?.url || mime.startsWith("video/")) out.push({ type: "video", url: a.video_data?.url ?? a.file_url ?? null, apercu: a.video_data?.preview_url ?? null });
+    else if (a.image_data?.url || mime.startsWith("image/")) out.push({ type: a.image_data?.render_as_sticker ? "autocollant" : "image", url: a.image_data?.url ?? a.file_url ?? null, apercu: a.image_data?.preview_url ?? null });
+    else if (a.file_url) out.push({ type: mime.startsWith("audio/") ? "audio" : "fichier", url: a.file_url, nom: a.name ?? null });
+  }
+  if (m.sticker) out.push({ type: "autocollant", url: m.sticker, apercu: m.sticker });
+  for (const sh of m.shares?.data ?? []) if (sh.link || sh.template) out.push({ type: "partage", url: sh.link ?? null, nom: sh.name ?? sh.description ?? null });
+  if (m.story?.mention?.link) out.push({ type: "story", url: m.story.mention.link, nom: "Vous a mentionné dans sa story" });
+  if (m.story?.reply_to?.link) out.push({ type: "story", url: m.story.reply_to.link, nom: "Réponse à votre story" });
+  return out.filter((x) => x.url || x.apercu).slice(0, 10);
+}
+function mediaCommentaire(x: any) {
+  const a = x.attachment;
+  if (!a) return [];
+  const img = a.media?.image?.src ?? null;
+  if (/video/.test(String(a.type ?? ""))) return [{ type: "video", url: a.media?.source ?? a.url ?? null, apercu: img }];
+  if (img) return [{ type: /sticker/.test(String(a.type ?? "")) ? "autocollant" : "image", url: img, apercu: img }];
+  return a.url ? [{ type: "partage", url: a.url, nom: a.title ?? null }] : [];
+}
+function libelleMedias(ms: any[]) {
+  const n = (t: string) => ms.filter((x) => x.type === t).length;
+  const parts = [n("image") ? `${n("image")} photo${n("image") > 1 ? "s" : ""}` : "", n("video") ? `${n("video")} vidéo${n("video") > 1 ? "s" : ""}` : "",
+    n("autocollant") ? "un autocollant" : "", n("story") ? "une story" : "", n("partage") ? "un lien ou une publication partagée" : "", n("audio") ? "un message vocal" : "", n("fichier") ? "un fichier" : ""].filter(Boolean);
+  return parts.length ? `[${parts.join(", ")}]` : "[photo, vidéo ou autocollant]";
+}
+
 // ---------- Relever ----------
 // Commentaires Instagram : publications des 7 derniers jours (et un peu avant : on commente aussi les anciennes)
 async function commentairesInstagram(c: any) {
@@ -67,15 +98,17 @@ async function commentairesFacebook(c: any) {
   const posts = await graph(`/${c.meta_id}/published_posts`, { jeton: c.jeton_page, params: { fields: "id,message,permalink_url,created_time,full_picture", limit: "15" } });
   for (const m of posts.data ?? []) {
     let cs: any;
-    try { cs = await graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,message,from{id,name},created_time,comments.limit(25){from{id}}", filter: "toplevel", order: "reverse_chronological", limit: "50" } }); }
+    try { cs = await graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,message,from{id,name},created_time,attachment{type,url,title,media},comments.limit(25){from{id}}", filter: "toplevel", order: "reverse_chronological", limit: "50" } }); }
     catch { continue; }
     for (const x of cs.data ?? []) {
       if (new Date(x.created_time) < limite) continue;
       if (x.from?.id === c.meta_id) continue;
       if ((x.comments?.data ?? []).some((r: any) => r.from?.id === c.meta_id)) { repondus.push(x.id); continue; }
-      if (!String(x.message ?? "").trim()) continue;                                              // autocollant ou photo seule
-      sortie.push({ reseau: "facebook", type: "commentaire", meta_id: x.id, fil_id: m.id, auteur_id: x.from?.id ?? null, auteur_nom: x.from?.name ?? null, texte: court(x.message, 4000), recu_le: x.created_time,
-        contexte: { legende: court(m.message, 1200), lien: m.permalink_url ?? null, image: m.full_picture ?? null, date: m.created_time } });
+      const medias = mediaCommentaire(x);
+      if (!String(x.message ?? "").trim() && !medias.length) continue;
+      sortie.push({ reseau: "facebook", type: "commentaire", meta_id: x.id, fil_id: m.id, auteur_id: x.from?.id ?? null, auteur_nom: x.from?.name ?? null,
+        texte: court(String(x.message ?? "").trim() || libelleMedias(medias), 4000), recu_le: x.created_time,
+        contexte: { legende: court(m.message, 1200), lien: m.permalink_url ?? null, image: m.full_picture ?? null, date: m.created_time, medias } });
     }
   }
   return { sortie, repondus };
@@ -85,7 +118,10 @@ async function messages(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
   const plateforme = c.reseau === "instagram" ? "instagram" : "messenger";
   const nous = c.meta_id;                                                                      // compte Instagram ou Page
-  const conv = await graph(`/${c.page_id || c.meta_id}/conversations`, { jeton: c.jeton_page, params: { platform: plateforme, fields: "id,updated_time,participants,messages.limit(6){id,message,from,created_time}", limit: "25" } });
+  const champs = (riche: boolean) => `id,updated_time,participants,messages.limit(6){id,message,from,created_time${riche ? ",attachments{mime_type,name,file_url,image_data,video_data},sticker,shares{link,name,description},story" : ""}}`;
+  const lire = (riche: boolean) => graph(`/${c.page_id || c.meta_id}/conversations`, { jeton: c.jeton_page, params: { platform: plateforme, fields: champs(riche), limit: "25" } });
+  // Si Meta refuse un champ des pièces jointes sur cette plateforme, on relève quand même le texte
+  const conv = await lire(true).catch(() => lire(false));
   for (const cv of conv.data ?? []) {
     if (new Date(cv.updated_time) < limite) continue;
     const ms = (cv.messages?.data ?? []) as any[];                                                // du plus récent au plus ancien
@@ -96,10 +132,11 @@ async function messages(c: any) {
     // Les messages de la personne depuis notre dernière réponse forment la question
     const siens: any[] = [];
     for (const m of ms) { if (m.from?.id === nous || m.from?.id === c.page_id) break; siens.unshift(m); }
-    const texte = siens.map((m) => String(m.message ?? "").trim() || "[photo, vidéo ou autocollant]").join("\n");
+    const medias = siens.flatMap(mediasMessage).slice(0, 12);
+    const texte = siens.map((m) => String(m.message ?? "").trim() || libelleMedias(mediasMessage(m))).join("\n");
     sortie.push({ reseau: c.reseau, type: "message", meta_id: dernier.id, fil_id: cv.id, auteur_id: dernier.from?.id ?? null, auteur_nom: dernier.from?.username || dernier.from?.name || null,
       texte: court(texte, 4000), recu_le: dernier.created_time,
-      contexte: { avant: ms.slice(siens.length, siens.length + 4).reverse().map((m) => ({ de: m.from?.id === nous || m.from?.id === c.page_id ? "marque" : "personne", texte: court(m.message, 500) })) } });
+      contexte: { avant: ms.slice(siens.length, siens.length + 4).reverse().map((m) => ({ de: m.from?.id === nous || m.from?.id === c.page_id ? "marque" : "personne", texte: court(String(m.message ?? "").trim() || libelleMedias(mediasMessage(m)), 500) })), medias } });
   }
   return { sortie, repondus };
 }
@@ -118,6 +155,10 @@ async function relever(db: any) {
           const { data, error } = await db.from("echanges").upsert(lignes, { onConflict: "reseau,type,meta_id", ignoreDuplicates: true }).select("id");
           if (error) throw new Error(error.message);
           nouveaux += data?.length ?? 0;
+          // Les adresses des photos et vidéos expirent : on rafraîchit le contexte de ce qui reste à faire
+          for (const x of sortie.filter((x) => x.contexte?.medias?.length)) {
+            await db.from("echanges").update({ contexte: x.contexte }).eq("reseau", x.reseau).eq("type", x.type).eq("meta_id", x.meta_id).in("statut", ["a-traiter", "proposee", "erreur"]);
+          }
         }
         // Répondu depuis l'application (par Lili ou la cliente) : plus rien à faire
         if (repondus.length) await db.from("echanges").update({ statut: "deja-repondu" }).in("meta_id", repondus.slice(0, 200)).in("statut", ["a-traiter", "proposee", "erreur"]);
