@@ -283,6 +283,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   au-delà, ou si Meta refuse faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application =
   `deja-repondu`. Échanges effacés après 90 jours (annoncé dans `confidentialite.html#meta`). Validation Meta (accès
   avancé + Human Agent) : dossier `docs/validation-meta.md`.
+  **Envoi groupé** (04/12/2026, demande d'Antonin) : cases à cocher sur les échanges « prêts » (réponse non vide, sans
+  `[à compléter`, moins de 7 jours), « Tout sélectionner », bouton « Répondre avec l'IA (n) » : une confirmation, puis
+  {action: envoyer} l'un après l'autre (`envoyerGroupe`, reponses.js). Toujours sur le clic de Lili.
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
