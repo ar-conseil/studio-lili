@@ -1972,3 +1972,9 @@ html.page-mails .page > .bandeau-vacances { display: none; }
 .rep-etat { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--encre-2); } .rep-etat.ok { color: #2F5E41; }
 .rep-avertir { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--terre); background: color-mix(in srgb, var(--terre) 5%, var(--blanc)); font-size: 14px; }
 .vue-reponses .barre-filtres .puces-filtre { margin: 0; }
+/* Réponses : sélection et envoi groupé des réponses de l'IA */
+.rep-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border: 1px solid var(--filet); border-radius: 12px; background: var(--carte, #fff); position: sticky; top: 8px; z-index: 3; }
+.rep-groupe small { color: var(--encre-3); font-size: 12.5px; flex-basis: 100%; }
+.rep-coche { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; }
+.rep-coche input { width: 18px; height: 18px; accent-color: var(--terre); cursor: pointer; margin: 0; }
+.rep-coche input:disabled { cursor: not-allowed; opacity: .4; }
