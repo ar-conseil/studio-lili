@@ -283,6 +283,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   au-delà, ou si Meta refuse faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application =
   `deja-repondu`. Échanges effacés après 90 jours (annoncé dans `confidentialite.html#meta`). Validation Meta (accès
   avancé + Human Agent) : dossier `docs/validation-meta.md`.
+  **Photos et vidéos reçues** (04/12/2026) : pièces jointes des messages (`attachments`, `sticker`, `shares`, `story` ; repli sans ces
+  champs si Meta les refuse) et des commentaires Facebook (`attachment`) dans `echanges.contexte.medias` [{type, url, apercu, nom}],
+  rafraîchies à chaque relevé tant que l'échange est à faire (adresses du CDN de Meta qui expirent) ; `blocMedias` dans reponses.js
+  (vignettes, vidéo lisible, « Aperçu expiré : voir sur … » sinon). Texte « [2 photos] » au lieu de « [photo, vidéo ou autocollant] ».
   **Envoi groupé** (04/12/2026, demande d'Antonin) : cases à cocher sur les échanges « prêts » (réponse non vide, sans
   `[à compléter`, moins de 7 jours), « Tout sélectionner », bouton « Répondre avec l'IA (n) » : une confirmation, puis
   {action: envoyer} l'un après l'autre (`envoyerGroupe`, reponses.js). Toujours sur le clic de Lili.

@@ -95,6 +95,36 @@
     St.maj("echanges", x.id, { reponse: v, reponse_agent: false });
   }
 
+  // ---------- Photos, vidéos et autres pièces jointes ----------
+  // Adresses du CDN de Meta : valables quelques jours (rafraîchies à chaque relevé tant que c'est à faire). Sinon, lien
+  // vers la conversation dans l'application.
+  function blocMedias(x) {
+    var ms = ((x.contexte || {}).medias || []).filter(function (m) { return m && (m.url || m.apercu); });
+    if (!ms.length) return null;
+    var lien = ouvrirSurReseau(x);
+    var expire = function (n) {
+      var a = el("a", { class: "rep-media-expire", href: lien, target: "_blank", rel: "noopener", text: "Aperçu expiré : voir sur " + St.RESEAUX[x.reseau].nom });
+      n.replaceWith(a);
+    };
+    return el("div", { class: "rep-medias" }, ms.map(function (m) {
+      if (m.type === "image" || m.type === "autocollant") {
+        var im = el("img", { src: m.apercu || m.url, alt: m.type === "autocollant" ? "Autocollant" : "Photo envoyée", loading: "lazy", referrerpolicy: "no-referrer" });
+        var a = el("a", { class: "rep-media" + (m.type === "autocollant" ? " autocollant" : ""), href: m.url || m.apercu, target: "_blank", rel: "noopener", title: "Ouvrir en grand" }, [im]);
+        im.onerror = function () { expire(a); };
+        return a;
+      }
+      if (m.type === "video" && m.url) {
+        var v = el("video", { src: m.url, poster: m.apercu || null, controls: true, preload: "metadata", playsinline: true, referrerpolicy: "no-referrer" });
+        v.onerror = function () { expire(box); };
+        var box = el("div", { class: "rep-media video" }, [v]);
+        return box;
+      }
+      if (m.type === "audio") return el("audio", { class: "rep-audio", src: m.url, controls: true, preload: "none" });
+      var nom = m.nom || { video: "Vidéo", story: "Story", partage: "Publication ou lien partagé", fichier: "Fichier joint" }[m.type] || "Pièce jointe";
+      return el("a", { class: "rep-media-lien", href: m.url || lien, target: "_blank", rel: "noopener" }, [St.icone("lien"), nom]);
+    }));
+  }
+
   // ---------- Une carte ----------
   function carte(x) {
     var e = St.espace(x.espace_id) || {}, c = x.contexte || {}, fait = A_FAIRE.indexOf(x.statut) < 0, tard = trop24(x) && !fait;
@@ -130,6 +160,7 @@
         x.categorie ? el("span", { class: "rep-cat c-" + x.categorie, text: CATEGORIES[x.categorie] || x.categorie }) : null]),
       contexte,
       el("blockquote", { class: "rep-recu", text: x.texte || "…" }),
+      blocMedias(x),
       x.conseil && !fait ? el("p", { class: "rep-conseil" }, [St.icone("etincelle"), x.conseil]) : null,
       tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de 7 jours depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."]) : null,
       x.erreur && !fait ? el("p", { class: "rep-erreur", text: "Pas envoyé : " + x.erreur }) : null,
@@ -218,7 +249,7 @@
         contexte: { legende: "Les tulipes sont arrivées. Jaunes, blanches, perroquet : venez choisir les vôtres.", image: img("maison-ondine"), lien: "https://www.instagram.com/", date: t(20) } },
       { espace_id: E["maison-ondine"], reseau: "instagram", type: "message", auteur_nom: "julien_r", texte: "Bonjour, je voudrais commander un bouquet pour samedi, budget 40 €, c'est possible ?", recu_le: t(3), categorie: "reservation",
         reponse: "Bonjour Julien, avec plaisir ! Pour 40 €, nous pouvons composer un joli bouquet de saison. Vous préférez des couleurs douces ou vives ? Et vous passez le chercher ou on le livre ?",
-        contexte: { avant: [] } },
+        contexte: { avant: [], medias: img("maison-ondine") ? [{ type: "image", url: img("maison-ondine"), apercu: img("maison-ondine") }] : [] } },
       { espace_id: E["cafe-lumiere"], reseau: "facebook", type: "commentaire", auteur_nom: "Martine Lefebvre", texte: "Vous êtes ouverts le dimanche matin ?", recu_le: t(5), categorie: "horaires",
         reponse: "Bonjour Martine ! [à compléter : horaires du dimanche]. On vous garde une place au soleil.", conseil: "Les horaires du dimanche ne sont pas dans le brief : à compléter.",
         contexte: { legende: "Nouveau : le brunch du week-end, avec pain maison et confiture de saison.", image: img("cafe-lumiere"), lien: "https://www.facebook.com/", date: t(30) } },
