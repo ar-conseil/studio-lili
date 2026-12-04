@@ -69,7 +69,8 @@ function libelleMedias(ms: any[]) {
   const n = (t: string) => ms.filter((x) => x.type === t).length;
   const parts = [n("image") ? `${n("image")} photo${n("image") > 1 ? "s" : ""}` : "", n("video") ? `${n("video")} vidéo${n("video") > 1 ? "s" : ""}` : "",
     n("autocollant") ? "un autocollant" : "", n("story") ? "une story" : "", n("partage") ? "un lien ou une publication partagée" : "", n("audio") ? "un message vocal" : "", n("fichier") ? "un fichier" : ""].filter(Boolean);
-  return parts.length ? `[${parts.join(", ")}]` : "[photo, vidéo ou autocollant]";
+  // Message sans texte ni pièce : Meta ne transmet pas certains contenus (appel, réaction, message supprimé, note vocale…)
+  return parts.length ? `[${parts.join(", ")}]` : "[contenu que Meta ne transmet pas : à voir dans l'application]";
 }
 
 // ---------- Relever ----------
@@ -118,10 +119,11 @@ async function messages(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
   const plateforme = c.reseau === "instagram" ? "instagram" : "messenger";
   const nous = c.meta_id;                                                                      // compte Instagram ou Page
-  const champs = (riche: boolean) => `id,updated_time,participants,messages.limit(6){id,message,from,created_time${riche ? ",attachments{mime_type,name,file_url,image_data,video_data},sticker,shares{link,name,description},story" : ""}}`;
-  const lire = (riche: boolean) => graph(`/${c.page_id || c.meta_id}/conversations`, { jeton: c.jeton_page, params: { platform: plateforme, fields: champs(riche), limit: "25" } });
+  const champs = (riche: boolean, n = 6) => `id,updated_time,participants,messages.limit(${n}){id,message,from,created_time${riche ? ",attachments{mime_type,name,file_url,image_data,video_data},sticker,shares{link,name,description},story" : ""}}`;
+  const lire = (riche: boolean, convs = 25, n = 6) => graph(`/${c.page_id || c.meta_id}/conversations`, { jeton: c.jeton_page, params: { platform: plateforme, fields: champs(riche, n), limit: String(convs) } });
   // Si Meta refuse un champ des pièces jointes sur cette plateforme, on relève quand même le texte
-  const conv = await lire(true).catch(() => lire(false));
+  // Meta échoue aussi par moments (« reduce the amount of data », erreur inconnue) : on redemande alors moins de conversations
+  const conv = await lire(true).catch(() => lire(true, 10, 4)).catch(() => lire(false, 10, 4));
   for (const cv of conv.data ?? []) {
     if (new Date(cv.updated_time) < limite) continue;
     const ms = (cv.messages?.data ?? []) as any[];                                                // du plus récent au plus ancien
@@ -156,8 +158,8 @@ async function relever(db: any) {
           if (error) throw new Error(error.message);
           nouveaux += data?.length ?? 0;
           // Les adresses des photos et vidéos expirent : on rafraîchit le contexte de ce qui reste à faire
-          for (const x of sortie.filter((x) => x.contexte?.medias?.length)) {
-            await db.from("echanges").update({ contexte: x.contexte }).eq("reseau", x.reseau).eq("type", x.type).eq("meta_id", x.meta_id).in("statut", ["a-traiter", "proposee", "erreur"]);
+          for (const x of sortie.filter((x) => x.type === "message" || x.contexte?.medias?.length)) {
+            await db.from("echanges").update({ contexte: x.contexte, texte: x.texte }).eq("reseau", x.reseau).eq("type", x.type).eq("meta_id", x.meta_id).in("statut", ["a-traiter", "proposee", "erreur"]);
           }
         }
         // Répondu depuis l'application (par Lili ou la cliente) : plus rien à faire
