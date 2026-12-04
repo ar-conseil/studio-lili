@@ -6,8 +6,10 @@ const env = (k: string) => Deno.env.get(k) ?? "";
 export const urlRetour = () => `${env("SUPABASE_URL")}/functions/v1/connexion-google`;
 // gmail.settings.basic : la réponse automatique de vacances, réglée depuis le studio
 // contacts.readonly et contacts.other.readonly : carnet d'adresses Google, lu seulement pour proposer les destinataires
+// calendar.events.readonly : l'agenda Google de Lili, lu seulement pour le résumé du matin (04/12/2026)
 const SCOPES = "openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic " +
-  "https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly";
+  "https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly " +
+  "https://www.googleapis.com/auth/calendar.events.readonly";
 export type CompteMail = { id: string; personne_id: string; email: string; refresh_token: string | null; jeton_acces: string | null; jeton_expire_le: string | null; droits: string | null };
 
 const b64 = (o: Uint8Array) => btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

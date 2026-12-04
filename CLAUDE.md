@@ -84,7 +84,13 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Fonctions : `inviter` (lien de connexion 24 h, envoyé depuis le Gmail de Lili ou rendu pour qu'elle le copie ;
   rôle posé côté serveur), `assistant` (Claude Opus 5.5, outils sur les données du studio, crée seulement des
   brouillons « idée » internes ; repli automatique de modèle activé, beta `server-side-fallback-2026-07-01`),
-  `brief-du-jour` (pg_cron 5 h UTC ; texte sans IA si pas de clé). `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
+  `brief-du-jour` (pg_cron 5 h UTC ; texte sans IA si pas de clé). **Résumé du matin** (04/12/2026, demande d'Antonin) :
+  lit aussi les mails non lus des dernières 24 h (Gmail, lecture seule, sans publicités), l'agenda Google du jour (droit
+  `calendar.events.readonly`, demandé à la liaison de la boîte ; API Google Calendar à activer dans le projet Google
+  Cloud), les rendez-vous du studio, messages des clientes, rappels URSSAF/TVA, factures, propositions des agents et
+  veille ; 3 à 5 phrases. `briefs_jour.donnees.sources` = {gmail, agenda_google} (texte des mails non gardé).
+  Affiché en tête d'Aujourd'hui en mode simple (« Votre journée en bref »), avec « Le relier » si l'agenda manque ;
+  « À faire en priorité » montre 3 lignes puis « Afficher le reste » (`listePriorites`, lili.js). `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
   Migration `20261121130000_etape7.sql` : `reglages`, `briefs_jour`, `assistant_journal`, numérotation des devis.
   Clé `ANTHROPIC_API_KEY` dans `~/.lili/anthropic.env` (posée le 21/11/2026), envoyée en secret Supabase par le déploiement.
 - Page Mails (`#mails`, touche E, Lili seule) : `assets/vues/mails.js`, une vraie messagerie : conversations (fils
