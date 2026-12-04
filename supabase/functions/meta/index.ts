@@ -14,7 +14,9 @@ const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
 const GRAPH = `https://graph.facebook.com/${V}`;
 const RETOUR = `${Deno.env.get("SUPABASE_URL")}/functions/v1/meta`;
 const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_read_user_content", "pages_manage_posts", "business_management",
-  "instagram_basic", "instagram_content_publish", "instagram_manage_insights", "read_insights", "publish_video", "ads_read"];
+  "instagram_basic", "instagram_content_publish", "instagram_manage_insights", "read_insights", "publish_video", "ads_read",
+  // Agent des réponses (04/12/2026) : lire et répondre aux commentaires et messages privés
+  "instagram_manage_comments", "pages_manage_engagement", "instagram_manage_messages", "pages_messaging"];
 const retourSite = (m: string) => Response.redirect(`${SITE}#reglages?onglet=reseaux&meta=${encodeURIComponent(m)}`, 302);
 const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

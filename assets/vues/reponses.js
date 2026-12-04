@@ -1,0 +1,189 @@
+/* L'agent des réponses (04/12/2026, demande d'Antonin).
+   Page #reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug> : les commentaires et messages
+   privés reçus sur Instagram et Facebook par les clientes, avec la réponse préparée par l'agent dans le ton de chaque
+   marque. Lili relit, corrige, puis « Envoyer » : c'est la fonction « reponses » qui envoie, seulement sur ce clic.
+   Messages privés : Meta n'autorise la réponse que dans les 24 h qui suivent le dernier message de la personne ;
+   au-delà (ou si Meta refuse), « Copier » puis réponse depuis l'application. Lili seule. Rien d'automatique. */
+(function (St) {
+  "use strict";
+  var el = St.el, S = St.S, V = St.V;
+  var H24 = 24 * 3600000;
+  var CATEGORIES = { merci: "Merci", question: "Question", horaires: "Horaires", prix: "Prix", reservation: "Réservation", plainte: "Mécontent", spam: "Indésirable", autre: "Autre" };
+  var A_FAIRE = ["a-traiter", "proposee", "erreur"];
+
+  function echanges() { demo(); return (S.echanges || []).filter(function (x) { return St.espace(x.espace_id); }); }
+  St.reponsesAFaire = function () { return echanges().filter(function (x) { return A_FAIRE.indexOf(x.statut) >= 0; }).length; };
+  function trop24(x) { return x.type === "message" && Date.now() - new Date(x.recu_le).getTime() > H24; }
+
+  function copier(texte) {
+    var fait = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(texte) : Promise.reject();
+    return fait.then(function () { St.signaler("Réponse copiée"); }, function () { St.signaler("Copie impossible : sélectionnez le texte à la main", true); });
+  }
+  function ouvrirSurReseau(x) {
+    if (x.type === "commentaire") return (x.contexte || {}).lien || null;
+    return x.reseau === "instagram" ? "https://www.instagram.com/direct/inbox/" : "https://business.facebook.com/latest/inbox/all";
+  }
+
+  // ---------- Gestes ----------
+  function envoyer(x, texte, bouton) {
+    texte = String(texte || "").trim();
+    if (!texte) return St.signaler("La réponse est vide", true);
+    if (/\[à compléter/i.test(texte)) return St.signaler("Il reste un [à compléter] : remplissez-le avant d'envoyer", true);
+    var ou = x.type === "commentaire" ? "sous le commentaire de " + (x.auteur_nom || "cette personne") + " sur " + St.RESEAUX[x.reseau].nom + ". Tout le monde la verra."
+      : "en message privé à " + (x.auteur_nom || "cette personne") + " sur " + St.RESEAUX[x.reseau].nom + ".";
+    if (!confirm("Envoyer cette réponse " + ou)) return;
+    bouton.disabled = true;
+    var fini = function () { bouton.disabled = false; St.dessiner(false); };
+    if (St.X.demo) {
+      return new Promise(function (r) { setTimeout(r, 400); }).then(function () {
+        Object.assign(x, { statut: "envoyee", reponse: texte, envoyee_le: new Date().toISOString(), erreur: null });
+        St.signaler("Réponse envoyée (démonstration : rien n'est parti)"); fini();
+      });
+    }
+    return St.appel("reponses", { action: "envoyer", id: x.id, texte: texte })
+      .then(function () { St.signaler("Réponse envoyée"); }, function (e) { x.erreur = e.message; St.signaler(e.message, true); })
+      .then(function () { return St.charger(["echanges"]); }).then(fini, fini);
+  }
+  function ignorer(x) {
+    return St.maj("echanges", x.id, { statut: "ignoree" }).then(function () { St.signaler("Mis de côté"); St.dessiner(false); });
+  }
+  function reprendre(x) {
+    return St.maj("echanges", x.id, { statut: "proposee" }).then(function () { St.signaler("Remis dans « À faire »"); St.dessiner(false); });
+  }
+  function refaire(x, bouton) {
+    bouton.disabled = true; bouton.classList.add("tourne");
+    var fin = function () { bouton.disabled = false; bouton.classList.remove("tourne"); St.dessiner(false); };
+    if (St.X.demo) return new Promise(function (r) { setTimeout(r, 500); }).then(function () { x.reponse = autreDemo(x); x.reponse_agent = true; St.signaler("Nouvelle proposition (démonstration)"); fin(); });
+    return St.appel("reponses", { action: "proposer", id: x.id }).then(function () { return St.charger(["echanges"]); })
+      .then(function () { St.signaler("Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(fin);
+  }
+  function enregistrerTexte(x, zone) {
+    var v = zone.value.trim();
+    if (v === String(x.reponse || "").trim()) return;
+    St.maj("echanges", x.id, { reponse: v, reponse_agent: false });
+  }
+
+  // ---------- Une carte ----------
+  function carte(x) {
+    var e = St.espace(x.espace_id) || {}, c = x.contexte || {}, fait = A_FAIRE.indexOf(x.statut) < 0, tard = trop24(x) && !fait;
+    var zone = el("textarea", { rows: Math.min(8, Math.max(3, Math.ceil(String(x.reponse || "").length / 60) + 1)), "aria-label": "Réponse", "data-auto": "1",
+      placeholder: x.statut === "a-traiter" ? "L'agent prépare une réponse…" : "Écrivez votre réponse", onchange: function () { enregistrerTexte(x, zone); } });
+    zone.value = x.reponse || "";
+    if (fait) zone.readOnly = true;
+    var lien = ouvrirSurReseau(x);
+    var contexte = x.type === "commentaire"
+      ? (c.legende || c.image ? el("a", { class: "rep-contexte", href: c.lien || null, target: "_blank", rel: "noopener" }, [
+          c.image ? el("img", { src: c.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
+          el("span", {}, [el("small", { text: "Sous la publication" + (c.date ? " du " + St.fmt(c.date, { day: "numeric", month: "short" }) : "") }), el("span", { class: "rep-legende", text: c.legende || "(sans légende)" })])]) : null)
+      : ((c.avant || []).length ? el("ol", { class: "rep-fil" }, c.avant.map(function (m) { return el("li", { class: m.de === "marque" ? "marque" : "", text: (m.de === "marque" ? e.nom + " : " : "") + (m.texte || "…") }); })) : null);
+    var actions = fait ? [
+      x.statut === "envoyee" ? el("span", { class: "rep-etat ok" }, [St.icone("valider"), "Envoyée " + St.ilya(x.envoyee_le || x.modifie_le)]) : null,
+      x.statut === "deja-repondu" ? el("span", { class: "rep-etat" }, [St.icone("lu"), "Répondu depuis l'application"]) : null,
+      x.statut === "ignoree" ? el("button", { type: "button", class: "btn-texte petit", text: "Remettre à faire", onclick: function () { reprendre(x); } }) : null,
+      lien ? el("a", { class: "btn-texte petit", href: lien, target: "_blank", rel: "noopener", text: "Voir sur " + St.RESEAUX[x.reseau].nom }) : null
+    ] : [
+      tard ? el("button", { type: "button", class: "btn-plein petit", onclick: function () { copier(zone.value).then(function () { if (lien) window.open(lien, "_blank", "noopener"); }); } }, [St.icone("copier"), "Copier et ouvrir " + St.RESEAUX[x.reseau].nom])
+        : el("button", { type: "button", class: "btn-plein petit", disabled: x.statut === "a-traiter" && !zone.value ? true : null, onclick: function (ev) { envoyer(x, zone.value, ev.currentTarget); } }, [St.icone("envoyer"), "Envoyer"]),
+      el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", onclick: function (ev) { refaire(x, ev.currentTarget); } }, [St.icone("rafraichir"), "Refaire"]),
+      tard ? null : el("button", { type: "button", class: "btn-texte petit", title: "Copier la réponse", onclick: function () { copier(zone.value); } }, [St.icone("copier"), "Copier"]),
+      el("button", { type: "button", class: "btn-texte petit", text: x.categorie === "spam" ? "Ne pas répondre" : "Ignorer", onclick: function () { ignorer(x); } })
+    ];
+    return el("article", { class: "prop-carte rep-carte" + (fait ? " fait" : ""), style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
+      el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("span", { class: "rep-qui" }, [
+        el("b", { text: x.auteur_nom || "Quelqu'un" }),
+        el("small", { text: [e.nom, St.RESEAUX[x.reseau].nom + (x.type === "message" ? ", message privé" : ", commentaire"), St.ilya(x.recu_le)].join(" · ") })]),
+        x.categorie ? el("span", { class: "rep-cat c-" + x.categorie, text: CATEGORIES[x.categorie] || x.categorie }) : null]),
+      contexte,
+      el("blockquote", { class: "rep-recu", text: x.texte || "…" }),
+      x.conseil && !fait ? el("p", { class: "rep-conseil" }, [St.icone("etincelle"), x.conseil]) : null,
+      tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de 24 h depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."]) : null,
+      x.erreur && !fait ? el("p", { class: "rep-erreur", text: "Pas envoyé : " + x.erreur }) : null,
+      el("div", { class: "prop-partie" }, [el("h4", { text: fait ? "Réponse" : x.reponse_agent && x.reponse ? "Réponse préparée par l'agent" : "Votre réponse" }), zone]),
+      el("footer", { class: "prop-actions" }, actions)]);
+  }
+
+  // ---------- Page ----------
+  V.reponses = function (r) {
+    var q = r.query || {}, etat = q.etat || "a-faire", type = q.type || "", ec = q.client ? St.espaceSlug(q.client) : null;
+    var tous = echanges();
+    var parEtat = { "a-faire": function (x) { return A_FAIRE.indexOf(x.statut) >= 0; }, envoyees: function (x) { return x.statut === "envoyee" || x.statut === "deja-repondu"; }, ignorees: function (x) { return x.statut === "ignoree"; } };
+    var filtre = function (x, sauf) {
+      return (sauf === "etat" || parEtat[etat](x)) && (sauf === "type" || !type || x.type === type) && (sauf === "client" || !ec || x.espace_id === ec.id);
+    };
+    var adr = function (o) { var p = Object.assign({ etat: etat, type: type, client: ec ? ec.slug : "" }, o), s = new URLSearchParams(); Object.keys(p).forEach(function (k) { if (p[k] && !(k === "etat" && p[k] === "a-faire")) s.set(k, p[k]); }); var t = s.toString(); return "#reponses" + (t ? "?" + t : ""); };
+    var puce = function (texte, href, actif, n) { return el("a", { class: "puce" + (actif ? " active" : ""), href: href }, [texte, n != null ? el("span", { text: String(n) }) : null]); };
+    var page = el("div", { class: "vue-reponses pile" });
+    var lancer = el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) {
+      var b = ev.currentTarget; b.disabled = true; b.classList.add("tourne");
+      (St.X.demo ? new Promise(function (res) { setTimeout(res, 600); }) : St.appel("reponses", { action: "passage" }).then(function () { return St.charger(["echanges", "agents_passages"]); }))
+        .then(function () { St.signaler("Commentaires et messages relevés"); }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
+    } }, [St.icone("rafraichir"), "Relever maintenant"]);
+    page.appendChild(St.entete(null, "Réponses", "Les commentaires et messages privés de vos clientes, avec la réponse préparée par votre agent dans le ton de chaque marque. Rien ne part sans votre clic.", [lancer]));
+
+    var relies = (S.metaComptes || []).filter(function (c) { return c.espace_id; });
+    if (!St.X.demo && !relies.length) page.appendChild(el("p", { class: "rep-avertir" }, ["Aucun compte Instagram ou Facebook n'est encore associé à une cliente. ",
+      el("a", { href: "#reglages?onglet=reseaux", text: "Réglages › Réseaux sociaux" }), " : reliez Facebook et Instagram, puis associez chaque compte à sa cliente."]));
+
+    var espacesAvec = St.espacesActifs().filter(function (e) { return tous.some(function (x) { return x.espace_id === e.id; }); });
+    page.appendChild(el("div", { class: "barre-filtres" }, [
+      el("div", { class: "puces-filtre" }, [
+        puce("À faire", adr({ etat: "a-faire" }), etat === "a-faire", tous.filter(function (x) { return parEtat["a-faire"](x) && filtre(x, "etat"); }).length),
+        puce("Répondus", adr({ etat: "envoyees" }), etat === "envoyees", null),
+        puce("Mis de côté", adr({ etat: "ignorees" }), etat === "ignorees", null)]),
+      el("div", { class: "puces-filtre" }, [
+        puce("Tout", adr({ type: "" }), !type), puce("Commentaires", adr({ type: "commentaire" }), type === "commentaire"), puce("Messages privés", adr({ type: "message" }), type === "message")])]));
+    if (espacesAvec.length > 1) page.appendChild(el("div", { class: "puces-filtre" }, [puce("Toutes les clientes", adr({ client: "" }), !ec)].concat(espacesAvec.map(function (e) {
+      return puce(e.nom, adr({ client: e.slug }), ec && ec.id === e.id, tous.filter(function (x) { return x.espace_id === e.id && filtre(x, "client"); }).length || null);
+    }))));
+
+    var liste = tous.filter(function (x) { return filtre(x); }).sort(function (a, b) {
+      // À faire : les messages privés d'abord (fenêtre de 24 h), puis du plus récent au plus ancien
+      if (etat === "a-faire" && a.type !== b.type) return a.type === "message" ? -1 : 1;
+      return String(etat === "a-faire" ? b.recu_le : (b.envoyee_le || b.modifie_le || b.recu_le)).localeCompare(String(etat === "a-faire" ? a.recu_le : (a.envoyee_le || a.modifie_le || a.recu_le)));
+    }).slice(0, 120);
+    page.appendChild(liste.length ? el("div", { class: "prop-liste rep-liste" }, liste.map(carte))
+      : St.vide(etat === "a-faire" ? "Rien à répondre pour le moment. L'agent relève les commentaires et messages toutes les 15 minutes." : "Rien ici pour le moment."));
+    return page;
+  };
+
+  // ======================================================================
+  // Démonstration : échanges fictifs (marques de démonstration)
+  // ======================================================================
+  function autreDemo(x) {
+    var e = St.espace(x.espace_id) || {};
+    return x.type === "message" ? "Bonjour et merci pour votre message ! Je regarde ça avec l'équipe de " + e.nom + " et je reviens vers vous dans la journée."
+      : "Merci beaucoup, ça nous fait très plaisir ! À très vite chez " + e.nom + ".";
+  }
+  function demo() {
+    if (!St.X.demo || S.echanges) return;
+    var t = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+    var E = {}; S.espaces.forEach(function (e) { E[e.slug] = e.id; });
+    var img = function (slug) { var m = S.medias.filter(function (x) { return x.espace_id === E[slug] && x.type === "image"; })[0]; return m ? St.urlMedia(m, true) : null; };
+    var L = [
+      { espace_id: E["maison-ondine"], reseau: "instagram", type: "commentaire", auteur_nom: "claire.dmt", texte: "Sublime ce bouquet ! Vous livrez sur Roubaix ?", recu_le: t(1.2), categorie: "question",
+        reponse: "Merci Claire ! Oui, nous livrons sur Roubaix [à compléter : jours et frais de livraison]. Le plus simple : nous écrire en message privé avec la date souhaitée.", conseil: "Vérifiez les jours et frais de livraison avant d'envoyer.",
+        contexte: { legende: "Les tulipes sont arrivées. Jaunes, blanches, perroquet : venez choisir les vôtres.", image: img("maison-ondine"), lien: "https://www.instagram.com/", date: t(20) } },
+      { espace_id: E["maison-ondine"], reseau: "instagram", type: "message", auteur_nom: "julien_r", texte: "Bonjour, je voudrais commander un bouquet pour samedi, budget 40 €, c'est possible ?", recu_le: t(3), categorie: "reservation",
+        reponse: "Bonjour Julien, avec plaisir ! Pour 40 €, nous pouvons composer un joli bouquet de saison. Vous préférez des couleurs douces ou vives ? Et vous passez le chercher ou on le livre ?",
+        contexte: { avant: [] } },
+      { espace_id: E["cafe-lumiere"], reseau: "facebook", type: "commentaire", auteur_nom: "Martine Lefebvre", texte: "Vous êtes ouverts le dimanche matin ?", recu_le: t(5), categorie: "horaires",
+        reponse: "Bonjour Martine ! [à compléter : horaires du dimanche]. On vous garde une place au soleil.", conseil: "Les horaires du dimanche ne sont pas dans le brief : à compléter.",
+        contexte: { legende: "Nouveau : le brunch du week-end, avec pain maison et confiture de saison.", image: img("cafe-lumiere"), lien: "https://www.facebook.com/", date: t(30) } },
+      { espace_id: E["cafe-lumiere"], reseau: "instagram", type: "commentaire", auteur_nom: "promo.followers.247", texte: "Envie de 10k abonnés ? Écris-nous en DM", recu_le: t(6), categorie: "spam", reponse: null,
+        conseil: "Message indésirable : mieux vaut ne pas répondre (vous pouvez le masquer depuis Instagram).", contexte: { legende: "Le latte du mois : noisette et cannelle.", image: img("cafe-lumiere"), lien: "https://www.instagram.com/", date: t(28) } },
+      { espace_id: E["studio-ecrin"], reseau: "instagram", type: "commentaire", auteur_nom: "ines.nails", texte: "Trop belle cette couleur, c'est quelle référence ?", recu_le: t(9), categorie: "question",
+        reponse: "Merci Inès ! C'est notre [à compléter : nom de la teinte]. Elle est disponible en salon, on vous la pose quand vous voulez.",
+        contexte: { legende: "Le bordeaux, la couleur de la saison.", image: img("studio-ecrin"), lien: "https://www.instagram.com/", date: t(40) } },
+      { espace_id: E["studio-ecrin"], reseau: "facebook", type: "message", auteur_nom: "Sophie Martin", texte: "Bonjour, ma pose a sauté au bout de 3 jours, je suis déçue.", recu_le: t(30), categorie: "plainte",
+        reponse: "Bonjour Sophie, merci de nous l'avoir dit, et désolées pour ce désagrément. Pouvez-vous nous dire quand vous êtes disponible ? Nous regardons ça ensemble au salon.", conseil: "Sujet délicat : relisez bien le ton avant d'envoyer.",
+        contexte: { avant: [{ de: "marque", texte: "Merci pour votre visite, à bientôt !" }] } },
+      { espace_id: E["atelier-sable"], reseau: "instagram", type: "commentaire", auteur_nom: "marie.ceram", texte: "Magnifique", recu_le: t(26), categorie: "merci", reponse: "Merci Marie !", statut: "envoyee", envoyee_le: t(25),
+        contexte: { legende: "Sortie du four : la série « Dune ».", image: img("atelier-sable"), lien: "https://www.instagram.com/", date: t(48) } }
+    ];
+    S.echanges = L.filter(function (x) { return x.espace_id; }).map(function (x, i) {
+      return Object.assign({ id: "rep-demo-" + i, compte_id: null, meta_id: "demo-" + i, statut: "proposee", reponse_agent: true, cree_le: x.recu_le, modifie_le: x.recu_le }, x);
+    });
+    if (S.passages && !S.passages.some(function (p) { return p.agent === "reponses"; }))
+      S.passages.push({ id: 99, agent: "reponses", debut: t(0.3), fin: t(0.3), resume: "2 nouveaux commentaires ou messages, 2 réponses préparées" });
+  }
+})(window.Studio);

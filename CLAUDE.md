@@ -254,6 +254,23 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   opérations, la médiathèque, puis crée les publications manquantes des 3 semaines à venir : statut `idee`, interne,
   étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
+- **Agent des réponses** (04/12/2026, demande d'Antonin ; migration `20261206100000_reponses.sql`, testée) : fonction
+  `reponses` (pg_cron « reponses » toutes les 15 min) : pour chaque compte de `meta_comptes` associé à une cliente,
+  commentaires des 7 derniers jours sans réponse du compte (Instagram `/{ig}/media` puis `/comments` ; Facebook
+  `/{page}/published_posts` puis `/comments`) et messages privés (`/{page}/conversations?platform=instagram|messenger`,
+  dernier message écrit par la personne) -> table `echanges` (Lili seule ; le navigateur corrige `reponse` et passe en
+  `ignoree`, jamais en `envoyee` : déclencheur `echanges_garde`), puis Claude Opus 5.5 prépare la réponse dans le ton
+  de la marque (brief, dernières légendes, réponses déjà envoyées ; `[à compléter : …]` plutôt qu'un fait inventé ;
+  catégorie, conseil). Envoi seulement par {action: envoyer, id, texte} depuis la session de Lili (refusé s'il reste un
+  `[à compléter`) : commentaire Instagram `/{commentaire}/replies`, Facebook `/{commentaire}/comments`, message
+  `/{page}/messages` (`RESPONSE`, 24 h après le dernier message de la personne seulement ; au-delà, ou si Meta refuse
+  faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application = `deja-repondu`.
+  **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
+  Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
+  pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
+  page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
+  latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
+  (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
