@@ -10,7 +10,22 @@
         [70, "L'agent prépare légende et photos"], [101, "Les visuels"], [128, "L'aperçu fidèle"], [140, "Légende, hashtags et mentions"],
         [151, "Lien, opération et note interne"], [160, "Commentaires épinglés"], [173, "Échanges avec la cliente"], [185, "Envoyer à la cliente"],
         [200, "Ce que voit la cliente"], [222, "La modification demandée"], [244, "La cliente valide"], [251, "Programmer"],
-        [281, "Page Programmation"], [286, "Calendrier"], [292, "Statistiques"]] }
+        [281, "Page Programmation"], [286, "Calendrier"], [292, "Statistiques"]] },
+    { id: "mails", titre: "La page Mails", duree: "1 min 20",
+      resume: "Votre Gmail dans le studio : dossiers, tri automatique, répondre, programmer un envoi, écrire, rechercher.",
+      chapitres: [[0, "Les mails"], [6, "Les dossiers"], [12, "Le tri automatique"], [26, "Lire un mail"], [38, "Répondre"], [51, "Programmer l'envoi"], [59, "Écrire un nouveau mail"], [67, "Rechercher"], [71, "Raccourcis"]] },
+    { id: "factures", titre: "Devis et factures", duree: "1 min 05",
+      resume: "Le temps passé, créer un devis et le faire signer en ligne, les factures, les factures automatiques de fin de mois et leur suivi.",
+      chapitres: [[0, "Devis et factures"], [6, "Le temps passé"], [13, "Créer un devis"], [26, "Envoyer à signer"], [35, "Les factures"], [49, "Factures automatiques"], [57, "Le suivi"]] },
+    { id: "compta", titre: "La comptabilité", duree: "1 min",
+      resume: "L'URSSAF du mois, la TVA, ce qu'il faut mettre de côté, les rappels, les réglages et le relevé bancaire.",
+      chapitres: [[0, "La comptabilité"], [6, "L'URSSAF du mois"], [15, "La TVA"], [23, "À mettre de côté"], [28, "Les rappels"], [37, "Taux et régime"], [46, "Le relevé bancaire"]] },
+    { id: "statistiques", titre: "Les statistiques", duree: "1 min 05",
+      resume: "Instagram et Facebook de toutes les clientes : période, fiche d'une cliente, meilleures publications, public, concurrents, rapport.",
+      chapitres: [[0, "Les statistiques"], [7, "La période"], [17, "Par cliente"], [23, "La fiche d'une cliente"], [30, "Les meilleures publications"], [37, "Formats et stories"], [44, "Le public"], [50, "Les concurrents"], [54, "Le rapport"]] },
+    { id: "agents", titre: "Les agents et les réglages", duree: "1 min 30",
+      resume: "Ce que préparent les agents pendant que vous n'êtes pas là, puis les réglages : entreprise, signature, vacances, sécurité, apparence.",
+      chapitres: [[0, "Les agents"], [6, "Les propositions"], [22, "Les autres agents"], [34, "Le journal"], [37, "Les réglages"], [42, "L'entreprise"], [49, "Ma signature"], [57, "Les vacances"], [73, "La sécurité"], [81, "Apparence"]] }
   ];
   St.TUTORIELS = TUTOS;
   function hms(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
