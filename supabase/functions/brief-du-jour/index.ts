@@ -22,7 +22,8 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 // Minuit à Paris pour un jour donné, en heure UTC (hiver +1, été +2)
 function minuitParis(jour: string) {
   const midi = new Date(jour + "T12:00:00Z");
-  const h = +paris(midi, { hour: "2-digit", hour12: false });
+  // Heure de Paris en chiffres seuls : « 13 h » en français chez Supabase, donc ni texte ni langue (04/12/2026)
+  const h = +(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(midi).find((x) => x.type === "hour")?.value ?? "13");
   return new Date(Date.parse(jour + "T00:00:00Z") - (h - 12) * 3600000);
 }
 
