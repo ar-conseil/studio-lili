@@ -254,6 +254,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   opérations, la médiathèque, puis crée les publications manquantes des 3 semaines à venir : statut `idee`, interne,
   étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
+- **Agent de veille** (04/12/2026, demande d'Antonin ; migration `20261205110000_veille_agent.sql`, testée) : fonction
+  `veille` (pg_cron « veille » 3 h 20 et 4 h 20 UTC ; clientes dont la veille a plus de `reglages.agents.veille.jours`
+  = 7 jours ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209`, 5 recherches au plus,
+  position Lille). Pour chaque cliente : métier, brief, concurrents suivis, ce que Lili a gardé ou écarté ; liens
+  récents (secteur, local, tendance, concurrent, inspiration, evenement) rangés dans `veille` avec `source = 'agent'`,
+  `statut = 'proposee'`, `resume` (ce qui est intéressant), `idee` (l'idée à reprendre). Seules les adresses vraiment
+  renvoyées par la recherche sont gardées ; un lien n'est proposé qu'une fois par cliente (index unique). La base
+  refuse qu'une proposition ou un lien écarté soit partagé. Rubrique Veille : bloc « Votre agent de veille »
+  (« Chercher maintenant » = {action: cliente}), Garder / En faire une publication / Écarter ; Actualités et résumés
+  ne montrent que ce qui est gardé. Page Agents : carte « La veille », bloc « Veille à relire » ; bloc d'Aujourd'hui.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé

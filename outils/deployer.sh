@@ -161,6 +161,12 @@ select cron.schedule('calendrier', '0 1-6 * * 1', \$\$ select net.http_post(url 
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{"action": "planifier"}'::jsonb, timeout_milliseconds := 300000) \$\$);
+-- Agent de veille : chaque nuit à 3 h 20 et 4 h 20 UTC, les clientes dont la veille a plus de 7 jours (liens internes proposés à Lili)
+select cron.unschedule('veille') where exists (select 1 from cron.job where jobname = 'veille');
+select cron.schedule('veille', '20 3,4 * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/veille',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{}'::jsonb, timeout_milliseconds := 300000) \$\$);
 -- Publications programmées par Lili sur Instagram et Facebook : la file est relue toutes les 5 minutes
 select cron.unschedule('meta') where exists (select 1 from cron.job where jobname = 'meta');
 select cron.schedule('meta', '*/5 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/meta',
@@ -174,7 +180,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « legendes » (chaque nuit), « calendrier » (chaque lundi), « tri-mails » (15 min), « statistiques » (1 h), « banque » (1 h), « meta » (5 min) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), « tri-mails » (15 min), « statistiques » (1 h), « banque » (1 h), « meta » (5 min) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"
