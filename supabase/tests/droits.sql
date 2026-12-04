@@ -264,7 +264,8 @@ select essais.verifier((select count(distinct n.personne_id) from public.notific
 -- L'envoi pour validation (geste de Lili, partagé) prévient les deux personnes du client A, et personne d'autre
 select essais.verifier((select count(distinct personne_id) from public.notifications n join public.journal j on j.id = n.journal_id
   where j.objet_id = '20000000-0000-4000-a000-000000000001' and j.details ->> 'vers' = 'a-valider') = 2, 'l''envoi pour validation prévient les 2 personnes du client A');
-select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.visibilite = 'interne'), 'aucune notification pour une activité interne');
+select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id join public.personnes pe on pe.id = n.personne_id
+  where j.visibilite = 'interne' and pe.role <> 'proprietaire'), 'aucune notification pour une activité interne, sauf aux propriétaires (agents, rappels)');
 select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where n.personne_id = '00000000-0000-4000-a000-0000000000b1' and j.espace_id = '10000000-0000-4000-a000-00000000000a'), 'le client B n''est prévenu de rien chez A');
 
 -- ---------- Client A ----------
@@ -496,6 +497,38 @@ select essais.devenir('00000000-0000-4000-a000-0000000000b1', 'aal2');
 set local role authenticated;
 select essais.verifier(not exists (select 1 from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a'), 'B ne lit pas le cadrage d''un visuel de A');
 reset role;
+
+-- Agent des réponses : commentaires et messages privés des clientes, à Lili seule ; rien ne part sans la fonction
+insert into public.echanges (id, espace_id, compte_id, reseau, type, meta_id, auteur_nom, texte, reponse, statut) values
+  ('71000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', '50000000-0000-4000-a000-0000000000a1', 'instagram', 'commentaire', 'c-1', 'une_abonnee', 'Vous ouvrez dimanche ?', 'Bonjour ! [à compléter : horaires]', 'proposee'),
+  ('71000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', '50000000-0000-4000-a000-0000000000a1', 'instagram', 'message', 'm-1', 'un_client', 'Message privé', 'Merci pour votre message', 'proposee');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.echanges) = 0, 'Lili sans code ne lit pas les commentaires et messages relevés');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.echanges) = 2, 'Lili lit les commentaires et messages relevés');
+update public.echanges set reponse = 'Bonjour, oui de 10 h à 13 h !', reponse_agent = false where id = '71000000-0000-4000-a000-000000000001';
+select essais.verifier((select reponse from public.echanges where id = '71000000-0000-4000-a000-000000000001') = 'Bonjour, oui de 10 h à 13 h !', 'Lili corrige la réponse proposée');
+update public.echanges set statut = 'ignoree' where id = '71000000-0000-4000-a000-000000000002';
+select essais.verifier((select statut from public.echanges where id = '71000000-0000-4000-a000-000000000002') = 'ignoree', 'Lili ignore un message');
+select essais.doit_echouer($q$update public.echanges set statut = 'envoyee' where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur marque une réponse comme envoyée');
+select essais.doit_echouer($q$update public.echanges set texte = 'réécrit' where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur réécrit le commentaire reçu');
+select essais.doit_echouer($q$insert into public.echanges (espace_id, reseau, type, meta_id) values ('10000000-0000-4000-a000-00000000000a', 'instagram', 'commentaire', 'faux')$q$, 'le navigateur invente un commentaire');
+select essais.doit_echouer($q$delete from public.echanges where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur efface un échange');
+reset role;
+update public.echanges set statut = 'envoyee', envoyee_le = now() where id = '71000000-0000-4000-a000-000000000001';
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.doit_echouer($q$update public.echanges set statut = 'proposee' where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur fait revenir une réponse envoyée');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.echanges) = 0, 'une cliente ne lit pas les commentaires et messages relevés, même les siens');
+update public.echanges set reponse = 'réécrite par la cliente';
+reset role;
+select essais.verifier(not exists (select 1 from public.echanges where reponse = 'réécrite par la cliente'), 'une cliente touche aux échanges');
 
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;
