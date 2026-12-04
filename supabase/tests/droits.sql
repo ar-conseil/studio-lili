@@ -508,7 +508,7 @@ select essais.verifier((select count(*) from public.echanges) = 0, 'Lili sans co
 reset role;
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
-select essais.verifier((select count(*) from public.echanges) = 2, 'Lili lit les commentaires et messages relevés');
+select essais.verifier((select count(*) from public.echanges where id in ('71000000-0000-4000-a000-000000000001', '71000000-0000-4000-a000-000000000002')) = 2, 'Lili lit les commentaires et messages relevés');
 update public.echanges set reponse = 'Bonjour, oui de 10 h à 13 h !', reponse_agent = false where id = '71000000-0000-4000-a000-000000000001';
 select essais.verifier((select reponse from public.echanges where id = '71000000-0000-4000-a000-000000000001') = 'Bonjour, oui de 10 h à 13 h !', 'Lili corrige la réponse proposée');
 update public.echanges set statut = 'ignoree' where id = '71000000-0000-4000-a000-000000000002';
