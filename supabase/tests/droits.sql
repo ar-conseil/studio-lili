@@ -264,7 +264,8 @@ select essais.verifier((select count(distinct n.personne_id) from public.notific
 -- L'envoi pour validation (geste de Lili, partagé) prévient les deux personnes du client A, et personne d'autre
 select essais.verifier((select count(distinct personne_id) from public.notifications n join public.journal j on j.id = n.journal_id
   where j.objet_id = '20000000-0000-4000-a000-000000000001' and j.details ->> 'vers' = 'a-valider') = 2, 'l''envoi pour validation prévient les 2 personnes du client A');
-select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.visibilite = 'interne'), 'aucune notification pour une activité interne');
+select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id join public.personnes pe on pe.id = n.personne_id
+  where j.visibilite = 'interne' and pe.role <> 'proprietaire'), 'aucune notification pour une activité interne, sauf aux propriétaires (agents, rappels)');
 select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where n.personne_id = '00000000-0000-4000-a000-0000000000b1' and j.espace_id = '10000000-0000-4000-a000-00000000000a'), 'le client B n''est prévenu de rien chez A');
 
 -- ---------- Client A ----------
