@@ -228,20 +228,35 @@ pour annoncer la nouvelle carte, dynamique, avec une accroche ». Tu choisis la 
 
 L'agent regarde tes images et prépare le montage : les meilleurs moments, l'ordre, le rythme, l'accroche des trois
 premières secondes, les textes à l'écran placés hors des zones cachées par Instagram, la lumière, le cadrage au bon
-format, l'image de couverture, la légende et un conseil de musique.
+format, la musique, l'image de couverture et la légende.
 
-- **Tu regardes** le résultat tout de suite, et tu corriges à la main : durée et ordre des plans, mouvement,
-  transition, textes, lumière et couleurs. Ou tu demandes un changement en une phrase (« plus court », « commence
-  par le gros plan ») puis « Refaire avec l'agent ».
-- **« Exporter la vidéo »** fabrique le fichier sur ton Mac (cela dure le temps de la vidéo, garde l'onglet ouvert).
-  Ensuite : la télécharger, la ranger dans la médiathèque (dossier Laboratoire, visible de toi seule) ou « En faire
-  une publication » (une idée interne, avec la légende).
-- **Photos** : même principe. Lumière, contraste, chaleur, cadrage par réseau, noir et blanc, texte sur la photo ;
-  « Maintenir pour voir l'avant » compare avec l'original, qui n'est jamais modifié.
+Le résultat s'ouvre dans la **table de montage**, sur fond sombre, comme dans CapCut :
 
-Ce qu'il ne fait pas : ajouter une musique du commerce (elle se pose dans Instagram ou TikTok au moment de publier,
-c'est là que les droits sont réglés), écrire des sous-titres à partir de la voix (il ne voit que les images), effacer
-un objet ou changer un décor. Rien n'est envoyé à la cliente ni publié : c'est toi qui décides.
+- **Au centre**, la vidéo. Tu attrapes un texte à la souris pour le déplacer.
+- **En bas**, les pistes : les textes, les plans (tu glisses un plan pour changer l'ordre, tu tires ses bords pour le
+  raccourcir) et la musique avec son dessin. Espace = lecture, S = couper à l'endroit du trait, Suppr = retirer,
+  Cmd+Z = annuler, Cmd+D = dupliquer.
+- **À gauche**, quatre onglets : Médias (ajouter une vidéo ou une photo), Texte (titre, accroche, sous-titre…),
+  Musique, Agent (« plus court », « commence par le gros plan », puis « Refaire avec l'agent »).
+- **À droite**, les réglages de ce que tu as sélectionné (vitesse, mouvement, transition, filtres, lumière, volume)
+  et l'onglet Exporter.
+- **Musique** : huit musiques fabriquées par le studio, libres de droits, utilisables partout sans rien citer. Tu
+  peux aussi importer une musique à toi (seulement si tu en as les droits). « Caler sur le rythme » place chaque
+  coupe sur un temps de la musique.
+- **« Exporter »** fabrique le fichier sur ton Mac, musique comprise (cela dure le temps de la vidéo, garde l'onglet
+  ouvert). Ensuite : la télécharger, la ranger dans la médiathèque (dossier Laboratoire, visible de toi seule) ou
+  « En faire une publication » (une idée interne, avec la légende).
+
+**Photos** : l'atelier ressemble à l'écran des stories d'Instagram. La photo en grand, et à droite les outils :
+Texte (quatre styles, couleurs, taille, rotation), Stickers (lieu, mention, hashtag, date, « Nouveau », offre,
+flèche, cœur, logo de la cliente), Filtres, Réglages (lumière, contraste, chaleur…), Cadrer (portrait, carré,
+story), Dessiner, Agent, Télécharger. Tu attrapes ce que tu as posé pour le déplacer. Dans « Plus » : « Maintenir
+pour voir l'avant », ranger dans la médiathèque. L'original n'est jamais modifié.
+
+Ce qu'il ne fait pas : fournir les musiques du commerce et les sons en tendance (ils se posent dans Instagram ou
+TikTok au moment de publier, c'est là que les droits sont réglés), écrire des sous-titres à partir de la voix (il ne
+voit que les images), effacer un objet ou changer un décor. Rien n'est envoyé à la cliente ni publié : c'est toi qui
+décides.
 
 ## 8. Temps et factures
 

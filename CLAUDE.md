@@ -310,8 +310,20 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Sorties : télécharger, ranger dans la médiathèque (dossier « Laboratoire », interne), « En faire une publication »
   (idée interne, étiquette `laboratoire`). Coût noté dans `agents_passages` (agent `laboratoire`, `details.cout`),
   plafond du mois `reglages.agents.laboratoire.plafond` (6 $ par défaut ; environ 0,15 $ le montage, 0,05 $ la
-  retouche). Limites dites dans la page : pas de musique du commerce, l'agent n'entend pas le son, pas d'effacement
+  retouche). Limites dites dans la page : pas de musique du commerce (bibliothèque du studio à la place), l'agent n'entend pas le son, pas d'effacement
   d'objet. Démonstration : recette fabriquée sur place (`recetteDemo`).
+  **Table de montage et atelier photo** (04/12/2026, demande d'Antonin : « comme CapCut », « comme Instagram pour
+  les photos », « des musiques libres de droits ») : `assets/vues/labo-montage.js` (`St.laboMontage(p)`, plein écran
+  sombre `html.labo-plein`, classes `lm-*` : onglets Médias / Texte / Musique / Agent, aperçu avec textes à glisser
+  (`px`, `py`), inspecteur, pistes textes / plans / musique, aimant sur la tête de lecture, les coupes et les temps,
+  annuler / rétablir, Espace, S, Suppr, Cmd+Z, Cmd+D, « Caler sur le rythme »), `assets/vues/labo-musique.js`
+  (`St.laboMusique` : 8 boucles synthétisées dans le navigateur avec tempo connu, donc libres de droits ; import d'un
+  fichier audio de Lili = média `document` du dossier « Musiques », identifiant `media:<id>`),
+  `recette.musique.piste {id, debut, volume, fondu, bpm}` et `volume_origine` ; le moteur mélange musique et son
+  d'origine à la lecture comme à l'export. L'agent choisit `musique.bibliotheque` et cale ses plans sur les temps.
+  `assets/vues/labo-photo.js` (`St.laboPhoto(p)`, classes `lp-*`) : `photos[].calques` (texte, pastille, forme, logo,
+  trait) dessinés par `St.laboCalques` à l'aperçu comme à l'export ; filtres `Lb.FILTRES`. Les musiques du commerce
+  restent à poser dans Instagram ou TikTok.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
