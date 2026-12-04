@@ -115,8 +115,12 @@
     var page = el("div", { class: "vue-reponses pile" });
     var lancer = el("button", { type: "button", class: "btn-texte petit mx-actualiser", onclick: function (ev) {
       var b = ev.currentTarget; b.disabled = true; b.classList.add("tourne");
-      (St.X.demo ? new Promise(function (res) { setTimeout(res, 600); }) : St.appel("reponses", { action: "passage" }).then(function () { return St.charger(["echanges", "agents_passages"]); }))
-        .then(function () { St.signaler("Commentaires et messages relevés"); }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
+      (St.X.demo ? new Promise(function (res) { setTimeout(res, 600); }) : St.appel("reponses", { action: "passage" }).then(function (r) { return St.charger(["echanges", "agents_passages"]).then(function () { return r || {}; }); }))
+        .then(function (r) {
+          var pb = (r && r.problemes) || [];
+          if (pb.length) St.signaler("Relevé incomplet : " + pb.join(" ; "), true);
+          else St.signaler(r && r.nouveaux ? r.nouveaux + (r.nouveaux > 1 ? " nouveaux échanges relevés" : " nouvel échange relevé") : "Relevé fait : rien de nouveau");
+        }, function (e) { St.signaler(e.message, true); }).then(function () { St.dessiner(false); });
     } }, [St.icone("rafraichir"), "Relever maintenant"]);
     page.appendChild(St.entete(null, "Réponses", "Les commentaires et messages privés de vos clientes, avec la réponse préparée par votre agent dans le ton de chaque marque. Rien ne part sans votre clic.", [lancer]));
 
