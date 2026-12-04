@@ -197,12 +197,15 @@
   // ======================================================================
   V.mails = function (r, sansCharger) {
     var q = (r && r.query) || {};
-    if (q.message) { St.signaler(q.message, /impossible|refusée|expiré/i.test(q.message)); history.replaceState(null, "", "#mails"); M.boites = null; M.dossiers = []; }
+    // Retour de Google après « Relier » : message affiché une seule fois, puis la boîte est relue. Le message est retiré
+    // de la route aussi, sinon un redessin du studio remettait la boîte à zéro après sa lecture (bloqué sur
+    // « Ouverture de la boîte… », 04/12/2026).
+    if (q.message) { St.signaler(q.message, /impossible|refusée|expiré/i.test(q.message)); history.replaceState(null, "", "#mails"); delete q.message; M.boites = null; M.dossiers = []; M.chargeLe = 0; M.hashCharge = null; }
     // Recherche lancée depuis la barre du haut : #mails?q=… cherche dans toute la boîte Gmail
     if (q.q) { M.q = q.q; M.dossier = "TOUS"; M.client = ""; M.filtre = ""; M.onglet = ""; M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; M.chargeLe = 0; M.hashCharge = null; history.replaceState(null, "", "#mails"); }
     var page = el("div", { class: "vue-mails" + (M.rail ? " rail-replie" : "") + (M.railTel ? " rail-ouvert" : "") + (M.volet && !etroit() ? " avec-volet" : "") + (M.ouvert ? " en-lecture" : ""), id: "vue-mails" });
     // Gmail n'est interrogé qu'en arrivant sur la page (ou après une minute), pas à chaque rafraîchissement du studio
-    if (!sansCharger && !M.charge && (M.hashCharge !== location.hash || Date.now() - (M.chargeLe || 0) > 60000)) { charger("meme").then(redessiner); }
+    if (!sansCharger && !M.charge && (!M.boites || M.hashCharge !== location.hash || Date.now() - (M.chargeLe || 0) > 60000)) { charger("meme").then(redessiner); }
     if (M.boites && !M.boites.length) {
       page.classList.add("mx-seul");
       page.appendChild(el("div", { class: "relier-boite" }, [St.icone("mail", "grande-ic"), el("h2", { text: "Reliez votre boîte Gmail" }),
@@ -210,7 +213,13 @@
         el("button", { type: "button", class: "btn-plein", onclick: relier }, ["Relier ma boîte Gmail"])]));
       return page;
     }
-    if (!M.boites) { page.classList.add("mx-seul"); page.appendChild(el("p", { class: "aside", text: "Ouverture de la boîte…" })); return page; }
+    if (!M.boites) {
+      page.classList.add("mx-seul");
+      page.appendChild(M.erreur && !M.charge ? el("div", { class: "relier-boite" }, [el("p", { text: "La boîte n'a pas pu être ouverte : " + M.erreur }),
+        el("button", { type: "button", class: "btn-plein", text: "Réessayer", onclick: function () { M.erreur = ""; charger("meme").then(redessiner); redessiner(); } })])
+        : el("p", { class: "aside", text: "Ouverture de la boîte…" }));
+      return page;
+    }
     page.appendChild(rail());
     page.appendChild(el("div", { class: "mx-voile", onclick: function () { M.railTel = false; redessiner(); } }));
     page.appendChild(principal());
