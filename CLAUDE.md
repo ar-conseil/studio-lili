@@ -255,8 +255,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   étiquette `agent-calendrier`, légende, visuels, note « Proposé par l'agent du calendrier ». Page Agents : « Proposées
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
 - **Agent de veille** (04/12/2026, demande d'Antonin ; migration `20261205110000_veille_agent.sql`, testée) : fonction
-  `veille` (pg_cron « veille » 3 h 20 et 4 h 20 UTC ; clientes dont la veille a plus de `reglages.agents.veille.jours`
-  = 7 jours ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209`, 5 recherches au plus,
+  `veille` (pg_cron « veille » à 20 de chaque heure de 1 h à 5 h UTC ; clientes dont la veille a plus de `reglages.agents.veille.jours`
+  = 7 jours ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209` (8 recherches) et `web_fetch_20260209` (5 pages lues pour vérifier), effort high, note de 1 à 5 (sous 3 : écarté), date de parution dans le résumé,
   position Lille). Pour chaque cliente : métier, brief, concurrents suivis, ce que Lili a gardé ou écarté ; liens
   récents (secteur, local, tendance, concurrent, inspiration, evenement) rangés dans `veille` avec `source = 'agent'`,
   `statut = 'proposee'`, `resume` (ce qui est intéressant), `idee` (l'idée à reprendre). Seules les adresses vraiment

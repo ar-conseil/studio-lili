@@ -161,9 +161,9 @@ select cron.schedule('calendrier', '0 1-6 * * 1', \$\$ select net.http_post(url 
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{"action": "planifier"}'::jsonb, timeout_milliseconds := 300000) \$\$);
--- Agent de veille : chaque nuit à 3 h 20 et 4 h 20 UTC, les clientes dont la veille a plus de 7 jours (liens internes proposés à Lili)
+-- Agent de veille : chaque nuit, à 20 de chaque heure de 1 h à 5 h UTC, les clientes dont la veille a plus de 7 jours (liens internes proposés à Lili)
 select cron.unschedule('veille') where exists (select 1 from cron.job where jobname = 'veille');
-select cron.schedule('veille', '20 3,4 * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/veille',
+select cron.schedule('veille', '20 1-5 * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/veille',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 300000) \$\$);

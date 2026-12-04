@@ -371,7 +371,7 @@
     return v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, n || 60) }) : null;
   }
   function chercherVeille(e, b) {
-    b.disabled = true; b.classList.add("tourne"); var lib = b.lastChild, avant = lib.textContent; lib.textContent = "Recherche en cours (une minute environ)…";
+    b.disabled = true; b.classList.add("tourne"); var lib = b.lastChild, avant = lib.textContent; lib.textContent = "Recherche en cours (deux à trois minutes)…";
     var fini = function () { b.disabled = false; b.classList.remove("tourne"); lib.textContent = avant; };
     if (St.X.demo) { setTimeout(function () { fini(); St.signaler("En démonstration, rien n'est cherché"); }, 900); return; }
     St.appel("veille", { action: "cliente", espace_id: e.id }).then(function (r) {
