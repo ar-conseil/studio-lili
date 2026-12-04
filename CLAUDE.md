@@ -326,7 +326,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
   `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).
 - **Tutoriels** (04/12/2026, demande d'Antonin) : `assets/vues/tutoriels.js`, page `#tutoriels?video=<id>` (Lili seule, lien
-  « Tutoriels » de la barre latérale, icône `lecture`) : vidéo avec chapitres cliquables, liste des vidéos (`TUTOS`) : publication, mails, factures, compta, statistiques, agents (et réglages).
+  « Tutoriels » de la barre latérale, icône `lecture`) : vidéo avec chapitres cliquables, liste des vidéos (`TUTOS`) : publication, mails, factures, compta, statistiques, agents (et réglages), matin, reponses, veille.
   Fichiers `assets/videos/<id>.mp4` et `<id>.jpg`, tournés en mode démonstration seulement (marques fictives : rien de
   privé dans le dépôt public). Voix off ElevenLabs, même voix que les vidéos Evoalys. Outils de tournage hors dépôt.
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »

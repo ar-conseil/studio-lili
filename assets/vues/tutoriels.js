@@ -25,7 +25,16 @@
       chapitres: [[0, "Les statistiques"], [7, "La période"], [17, "Par cliente"], [23, "La fiche d'une cliente"], [30, "Les meilleures publications"], [37, "Formats et stories"], [44, "Le public"], [50, "Les concurrents"], [54, "Le rapport"]] },
     { id: "agents", titre: "Les agents et les réglages", duree: "1 min 30",
       resume: "Ce que préparent les agents pendant que vous n'êtes pas là, puis les réglages : entreprise, signature, vacances, sécurité, apparence.",
-      chapitres: [[0, "Les agents"], [6, "Les propositions"], [22, "Les autres agents"], [34, "Le journal"], [37, "Les réglages"], [42, "L'entreprise"], [49, "Ma signature"], [57, "Les vacances"], [73, "La sécurité"], [81, "Apparence"]] }
+      chapitres: [[0, "Les agents"], [6, "Les propositions"], [22, "Les autres agents"], [34, "Le journal"], [37, "Les réglages"], [42, "L'entreprise"], [49, "Ma signature"], [57, "Les vacances"], [73, "La sécurité"], [81, "Apparence"]] },
+    { id: "matin", titre: "Le résumé du matin", duree: "1 min",
+      resume: "La page Aujourd'hui : votre journée en bref, les trois priorités, la semaine et ce que les agents ont préparé.",
+      chapitres: [[0, "Le résumé du matin"], [8, "Ce qu'il lit"], [19, "Actualiser"], [24, "Les priorités"], [33, "Afficher le reste"], [40, "La semaine"], [45, "Vos agents"], [55, "Publications du jour"]] },
+    { id: "reponses", titre: "Répondre aux commentaires et messages", duree: "1 min 15",
+      resume: "Les commentaires et messages privés Instagram et Facebook de vos clientes, la réponse préparée par l'agent, l'envoi un par un ou groupé.",
+      chapitres: [[0, "Les réponses"], [8, "Les filtres"], [17, "Une carte"], [26, "La réponse préparée"], [32, "Envoyer"], [41, "À compléter"], [48, "Refaire, copier, ignorer"], [57, "Répondre avec l'IA"], [65, "Relever maintenant"], [71, "Répondus"]] },
+    { id: "veille", titre: "La veille automatique", duree: "55 s",
+      resume: "Chaque semaine, l'agent propose des liens récents pour chaque cliente, avec l'idée à reprendre : garder, écarter ou en faire une publication.",
+      chapitres: [[0, "La veille"], [8, "Ce qu'il cherche"], [16, "Une proposition"], [24, "Garder"], [28, "Écarter"], [33, "En faire une publication"], [39, "Chercher maintenant"], [44, "Ajouter un lien"], [49, "La page Agents"]] }
   ];
   St.TUTORIELS = TUTOS;
   function hms(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
