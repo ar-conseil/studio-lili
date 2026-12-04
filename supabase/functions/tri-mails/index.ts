@@ -2,6 +2,7 @@
 //  Tâche planifiée (x-cle-synchro), toutes les 15 minutes : regarde les conversations arrivées depuis 3 jours dans la
 //  boîte de réception Gmail de Lili (propriétaire la plus ancienne) et leur pose un libellé :
 //    Clientes · Factures · Administratif · Réseaux sociaux · Publicités
+//  Chaque mail trié est marqué « lu » dans Gmail (04/12/2026).
 //  Les autres mails RESTENT dans la boîte de réception (libellé seulement), pour que Lili s'y retrouve ; les publicités
 //  vont à la corbeille de Gmail (récupérables 30 jours ; demande d'Antonin, 03/12/2026).
 //  Jamais touchées : conversations suivies (étoile), conversations où Lili a répondu, conversations déjà triées.
@@ -133,10 +134,13 @@ async function passage(db: any) {
   let n = 0;
   for (const x of lignes) {
     const pub = x.categorie === "publicites";
-    if (!x.garde && ids[x.categorie]) {
-      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]], removeLabelIds: [] }) });
-      if (pub) await g(`/threads/${x.fil_id}/trash`, { method: "POST" });
-      n++;
+    // Un mail lu et trié par l'agent est marqué « lu » dans Gmail et reste dans la boîte de réception (demande
+    // d'Antonin du 04/12/2026) ; seules les publicités partent à la corbeille. Ce que Lili suit ou à quoi elle a
+    // répondu (garde) n'est pas touché.
+    if (!x.garde) {
+      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: ids[x.categorie] ? [ids[x.categorie]] : [], removeLabelIds: ["UNREAD"] }) });
+      if (pub && ids[x.categorie]) await g(`/threads/${x.fil_id}/trash`, { method: "POST" });
+      if (ids[x.categorie]) n++;
     }
     const jete = pub && !x.garde && !!ids[x.categorie];
     await db.from("mails_tries").upsert({ fil_id: x.fil_id, categorie: x.categorie, raison: x.raison, expediteur: x.expediteur, objet: x.objet, archive: false, corbeille_le: jete ? new Date().toISOString() : null, trie_le: new Date().toISOString() }, { onConflict: "fil_id" });

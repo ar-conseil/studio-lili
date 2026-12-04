@@ -922,7 +922,11 @@ window.Studio = (function () {
         S.moi = p.data || { id: u.id, nom: u.email, role: S.role }; S.role = S.moi.role || S.role;
       });
     }).then(charger);
-    return pret.then(function () { X.demarre = true; S.route = lireRoute(); dessiner(false); abonner(); })
+    return pret.then(function () {
+      X.demarre = true; S.route = lireRoute(); dessiner(false); abonner();
+      // La boîte mail est lue en arrière-plan dès l'arrivée : la page Mails s'ouvre ensuite tout de suite (04/12/2026)
+      if (!X.demo && estLili() && window.Studio.prechargerMails) setTimeout(window.Studio.prechargerMails, 1200);
+    })
       .catch(function (e) { X.coquille.textContent = ""; X.coquille.appendChild(el("p", { class: "erreur-page", text: "Le studio n'a pas pu se charger : " + e.message })); });
   }
   function fermer() { X.demarre = false; if (X.canal && X.db) { X.db.removeChannel(X.canal); X.canal = null; } if (V.quitterPresence) V.quitterPresence(); }

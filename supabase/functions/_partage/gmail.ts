@@ -14,11 +14,22 @@ export const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&
 // En-tête encodé (accents, émojis) : RFC 2047
 export const enteteUtf8 = (t: string) => /^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${b64(new TextEncoder().encode(t))}?=`;
 
-async function appel(jeton: string, url: string, init: RequestInit = {}) {
+async function appel(jeton: string, url: string, init: RequestInit = {}, essai = 0): Promise<any> {
   const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
   const t = await r.text();
+  // Trop de demandes à la fois (429) ou Google surchargé (503) : on attend un peu et on réessaie, deux fois au plus
+  if ((r.status === 429 || r.status === 503) && essai < 2) { await new Promise((ok) => setTimeout(ok, 400 * (essai + 1) + Math.random() * 300)); return appel(jeton, url, init, essai + 1); }
   if (!r.ok) throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
   return t ? JSON.parse(t) : {};
+}
+
+// Lire une liste en gardant toujours n demandes en cours (au lieu de paquets attendus l'un après l'autre) ; l'ordre est gardé
+async function enParallele<T, R>(liste: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const res: R[] = new Array(liste.length);
+  let i = 0;
+  const ouvrier = async () => { while (i < liste.length) { const k = i++; res[k] = await f(liste[k]); } };
+  await Promise.all(Array.from({ length: Math.min(n, liste.length) }, ouvrier));
+  return res;
 }
 
 export type PieceJointe = { nom: string; type: string; octets: Uint8Array };
@@ -90,7 +101,7 @@ export function gmail(c: CompteMail, jeton: string) {
     async dossiers() {
       const l = (await g("/labels")).labels ?? [];
       const voulus = l.filter((x: any) => SYSTEME[x.id] || x.type === "user");
-      const infos = await Promise.all(voulus.map((x: any) => g(`/labels/${x.id}`).catch(() => x)));
+      const infos = await enParallele(voulus, 20, (x: any) => g(`/labels/${x.id}`).catch(() => x));
       return infos.map((x: any) => ({ id: x.id, nom: SYSTEME[x.id]?.[1] ?? x.name, type: SYSTEME[x.id]?.[0] ?? "perso",
         non_lus: x.id === "DRAFT" || x.id === "SENT" ? 0 : x.messagesUnread ?? 0 }))
         .sort((a: any, b: any) => (Object.keys(SYSTEME).indexOf(a.id) + 1 || 99) - (Object.keys(SYSTEME).indexOf(b.id) + 1 || 99) || a.nom.localeCompare(b.nom, "fr"));
@@ -99,14 +110,13 @@ export function gmail(c: CompteMail, jeton: string) {
       const etiquette = dossier || "INBOX";
       const l = await g(`/messages?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
       const ids = (l.messages ?? []).map((m: any) => m.id) as string[];
-      const mails: any[] = [];
-      for (let i = 0; i < ids.length; i += 10) mails.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
+      const mails = await enParallele(ids, 20, async (id) => {
         const d = await g(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`);
         const h = (k: string) => (d.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";
         const lab: string[] = d.labelIds ?? [];
         return { id, dossier: etiquette, de: h("from"), a: h("to"), objet: h("subject"), date: new Date(+d.internalDate).toISOString(),
           extrait: entites(d.snippet ?? ""), lu: !lab.includes("UNREAD"), suivi: lab.includes("STARRED"), brouillon: lab.includes("DRAFT"), pieces: /mixed/.test(d.payload?.mimeType ?? "") };
-      })));
+      });
       return { mails, suite: l.nextPageToken ?? null };
     },
     async lire(id: string) {
@@ -142,8 +152,8 @@ export function gmail(c: CompteMail, jeton: string) {
       const etiquette = dossier || "INBOX";
       const l = await g(`/threads?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
       const ids = (l.threads ?? []).map((t: any) => t.id) as string[];
-      const fils: any[] = [];
-      for (let i = 0; i < ids.length; i += 10) fils.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
+      // Les 40 conversations sont lues 20 à la fois (avant : 4 paquets de 10, chacun attendant le précédent)
+      const fils = await enParallele(ids, 20, async (id) => {
         const t = await g(`/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`);
         const ms = t.messages ?? [], dernier = ms[ms.length - 1] ?? {};
         const h = (m: any, k: string) => (m.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";
@@ -153,7 +163,7 @@ export function gmail(c: CompteMail, jeton: string) {
           extrait: entites(dernier.snippet ?? t.snippet ?? ""), lu: !ms.some((m: any) => (m.labelIds ?? []).includes("UNREAD")), suivi: labels.has("STARRED"),
           important: labels.has("IMPORTANT"), libelles: [...labels].filter((x) => /^Label_/.test(x)), brouillon: labels.has("DRAFT"),
           pieces: ms.some((m: any) => /mixed/.test(m.payload?.mimeType ?? "")), dernier: dernier.id };
-      })));
+      });
       return { fils, suite: l.nextPageToken ?? null, estimation: l.resultSizeEstimate ?? null };
     },
     async lireFil(id: string) {

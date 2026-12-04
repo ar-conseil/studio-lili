@@ -151,29 +151,54 @@
       M.suite = null; M.estimation = M.fils.length; return Promise.resolve();
     }
     M.charge = true; M.erreur = ""; M.chargeLe = Date.now(); M.hashCharge = location.hash;
+    var q = requete(), dossier = M.dossier === "TOUS" || M.client || M.dossier === "PROGRAMMES" ? "" : M.dossier;
+    if (M.dossier === "TOUS" && !q) q = "-in:trash -in:spam";
+    var tables = function () {
+      return Promise.all([
+        St.X.db.from("mails_tries").select("*").gte("trie_le", new Date(Date.now() - 14 * 86400000).toISOString()).order("trie_le", { ascending: false }).limit(1000).then(function (r) {
+          if (r.error) return; M.tries = {}; (r.data || []).forEach(function (x) { M.tries[x.fil_id] = x; });
+        }),
+        St.X.db.from("mails_programmes").select("id, envoyer_le, statut, erreur, contenu").in("statut", ["prevu", "erreur"]).order("envoyer_le").then(function (r) {
+          M.programmes = (r.data || []).map(function (x) { var c = x.contenu || {}; return { id: x.id, envoyer_le: x.envoyer_le, statut: x.statut, erreur: x.erreur, a: c.a, objet: c.objet, html: c.html, cc: c.cc }; });
+        })]);
+    };
+    // Première ouverture (boîte réception, sans onglet) : un seul appel au serveur, qui lit en même temps la boîte,
+    // les dossiers et la première page (04/12/2026 : avant, trois allers-retours l'un après l'autre).
+    // Si le serveur n'a pas encore cette action, on revient à l'ancien chemin.
+    if (!M.boites && !M.onglet && M.dossier !== "PROGRAMMES") {
+      var ouvert = appel({ action: "ouvrir", dossier: dossier, q: q, suite: M.jetons[M.page] || "" }).then(function (r) {
+        M.boites = r.boites || []; if (!M.boites.length) return;
+        majDossiers(r); M.fils = r.fils || []; M.suite = r.suite; M.estimation = r.estimation;
+      }, function (e) { if (!/action inconnue/i.test(e.message)) throw e; });
+      return Promise.all([ouvert, tables()]).then(function () { if (!M.boites) { M.charge = false; return charger("meme"); } })
+        .catch(function (e) { M.erreur = e.message; }).then(function () { M.charge = false; });
+    }
     var p = M.boites ? Promise.resolve() : appel({ action: "etat" }).then(function (r) { M.boites = r.boites || []; });
     return p.then(function () {
       if (!M.boites.length) return;
-      var q = requete(), dossier = M.dossier === "TOUS" || M.client || M.dossier === "PROGRAMMES" ? "" : M.dossier;
-      if (M.dossier === "TOUS" && !q) q = "-in:trash -in:spam";
       // Onglet de la réception : le libellé du tri, limité à ce qui est encore dans la boîte de réception
-      // Les dossiers (compteurs) sont relus à chaque fois ; au premier passage, la liste les attend (onglets du tri)
-      var listes = appel({ action: "dossiers" }).then(majDossiers), avant = M.dossiers.length ? Promise.resolve() : listes;
+      // Les dossiers (compteurs) sont relus à chaque fois ; la liste ne les attend que pour un onglet du tri pas encore connu
+      var listes = appel({ action: "dossiers" }).then(majDossiers), avant = M.dossiers.length || !(enReception() && M.onglet) ? Promise.resolve() : listes;
       return Promise.all([
         listes,
         M.dossier === "PROGRAMMES" ? null : avant.then(function () {
           if (enReception() && M.onglet) { var lab = libelleCat(M.onglet); if (lab) { dossier = lab.id; q = (q + " in:inbox").trim(); } }
           return appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "" });
         }).then(function (r) { if (!r) return; M.fils = r.fils || []; M.suite = r.suite; M.estimation = r.estimation; }),
-        St.X.db.from("mails_tries").select("*").gte("trie_le", new Date(Date.now() - 14 * 86400000).toISOString()).order("trie_le", { ascending: false }).limit(1000).then(function (r) {
-          if (r.error) return; M.tries = {}; (r.data || []).forEach(function (x) { M.tries[x.fil_id] = x; });
-        }),
-        St.X.db.from("mails_programmes").select("id, envoyer_le, statut, erreur, contenu").in("statut", ["prevu", "erreur"]).order("envoyer_le").then(function (r) {
-          M.programmes = (r.data || []).map(function (x) { var c = x.contenu || {}; return { id: x.id, envoyer_le: x.envoyer_le, statut: x.statut, erreur: x.erreur, a: c.a, objet: c.objet, html: c.html, cc: c.cc }; });
-        })
+        tables()
       ]);
     }).catch(function (e) { M.erreur = e.message; }).then(function () { M.charge = false; });
   }
+  // Lecture de la boîte en arrière-plan à l'arrivée dans le studio (studio.js) : quand Lili clique sur Mails, la liste
+  // est déjà là. Un échec ici reste silencieux : la page Mails réessaiera à l'ouverture.
+  St.prechargerMails = function () {
+    if (St.X.demo || M.boites || M.charge) return;
+    charger("meme").then(function () {
+      if (M.erreur) { M.erreur = ""; M.boites = null; M.chargeLe = 0; M.hashCharge = null; return; }
+      M.hashCharge = "#mails";
+      if (S.route && S.route.nom === "mails") redessiner();
+    });
+  };
   function majDossiers(r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }
   function redessiner() {
     var z = document.getElementById("vue-mails"); if (!z) return;
