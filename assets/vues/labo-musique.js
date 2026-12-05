@@ -27,6 +27,62 @@
       nappe: .07, arp: [null, null, 3, null, null, null, 4, null], pas: 2, timbre: "cloche", coup: true, basse: [[0, 4]] }
   ];
   var cache = {}, ecoute = { ctx: null, source: null, id: "" };
+  // Les vrais morceaux (05/12/2026) : fichiers du domaine public (CC0) rangés dans assets/musiques/, décrits par catalogue.json
+  // (titre, auteur, page d'origine, tempo mesuré, « decalage » = seconde du premier temps). Ils passent devant les boucles.
+  var VRAIS = [], liste = MORCEAUX.map(function (d) { return { id: d.id, nom: d.nom, ambiance: d.ambiance, bpm: d.bpm, decalage: 0 }; });
+  var pret = fetch("assets/musiques/catalogue.json?v=20261207a").then(function (r) { return r.ok ? r.json() : []; }).then(function (c) {
+    VRAIS = (Array.isArray(c) ? c : []).filter(function (m) { return m && /^[a-z0-9-]{2,40}$/.test(m.id || ""); });
+    VRAIS.slice().reverse().forEach(function (m) { liste.unshift({ id: m.id, nom: m.nom || m.titre, ambiance: m.ambiance || "", bpm: +m.bpm || 0, decalage: +m.decalage || 0, vrai: true, titre: m.titre, auteur: m.auteur, source: m.source }); });
+  }).catch(function () { /* hors ligne : il reste les boucles du studio */ });
+  function fiche(id) { return liste.filter(function (x) { return x.id === id; })[0] || null; }
+  // Tempo estimé des musiques importées, gardé sur l'appareil pour le redonner à l'agent
+  function connus() { try { return JSON.parse(localStorage.getItem("studio-labo-bpm") || "{}"); } catch (e) { return {}; } }
+  function noterBpm(id, v) { try { var c = connus(); c[id] = v; localStorage.setItem("studio-labo-bpm", JSON.stringify(c)); } catch (e) { /* stockage refusé */ } }
+  // « Ma bibliothèque » : les musiques que Lili a déposées (Pixabay, achats…), rangées dans son propre espace, dossier
+  // « Musiques » : privées, proposées pour toutes les clientes et à l'agent.
+  function espaceBiblio() { var es = St.S.espaces || []; return es.filter(function (e) { return e.slug === "lili-rouzier"; })[0] || es[0] || null; }
+  function biblio(espace_id) {
+    var eb = espaceBiblio();
+    return (St.S.medias || []).filter(function (m) { return !m.corbeille_le && (m.mime || "").indexOf("audio/") === 0 && m.dossier !== "Bruitages" && (m.espace_id === espace_id || (eb && m.espace_id === eb.id)); });
+  }
+  function bruitsBiblio(espace_id) {
+    var eb = espaceBiblio();
+    return (St.S.medias || []).filter(function (m) { return !m.corbeille_le && (m.mime || "").indexOf("audio/") === 0 && m.dossier === "Bruitages" && (m.espace_id === espace_id || (eb && m.espace_id === eb.id)); });
+  }
+  // Les bruitages du studio : fabriqués sur place eux aussi (souffles de transition, impacts, petits sons d'habillage)
+  var BRUITS = [["bruit:souffle", "Souffle (transition rapide)"], ["bruit:souffle-long", "Souffle long"], ["bruit:impact", "Impact grave"], ["bruit:montee", "Montée avant la coupe"],
+    ["bruit:pop", "Pop"], ["bruit:clic", "Déclic d'appareil photo"], ["bruit:cloche", "Clochette"], ["bruit:scintille", "Scintillement"]];
+  function fabriquerBruit(id) {
+    var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return Promise.reject(new Error("Ce navigateur ne sait pas fabriquer ce son."));
+    var genre = id.slice(6), duree = ({ souffle: .55, "souffle-long": 1.1, impact: 1.3, montee: 1.5, pop: .22, clic: .25, cloche: 1.4, scintille: .9 })[genre]; if (!duree) return Promise.reject(new Error("Bruitage inconnu"));
+    var sr = 44100, c = new OC(2, Math.ceil(duree * sr), sr), blanc = c.createBuffer(1, sr * 2, sr), d = blanc.getChannelData(0), g0 = 11;
+    for (var i = 0; i < d.length; i++) { g0 = (g0 * 16807) % 2147483647; d[i] = g0 / 1073741823.5 - 1; }
+    function souffle(t, dur, f0, f1, f2, vol, q) {
+      var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : null; s.buffer = blanc; s.loop = true;
+      f.type = "bandpass"; f.Q.value = q || 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * .55); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * .55); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      s.connect(f); f.connect(g); if (pan) { pan.pan.setValueAtTime(-.7, t); pan.pan.linearRampToValueAtTime(.7, t + dur); g.connect(pan); pan.connect(c.destination); } else g.connect(c.destination);
+      s.start(t); s.stop(t + dur + .02);
+    }
+    function note(type, f0, f1, t, dur, vol) { var o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * .8); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0002, t + dur); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .02); }
+    function claque(t, dur, f, vol) { var s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = blanc; fl.type = "highpass"; fl.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0002, t + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(t, t * 3.1 % 1); s.stop(t + dur + .02); }
+    if (genre === "souffle") souffle(0, duree, 300, 3800, 700, .8);
+    else if (genre === "souffle-long") { souffle(0, duree, 180, 2600, 400, .7, .9); souffle(.1, duree - .15, 900, 6000, 1500, .25, 2); }
+    else if (genre === "impact") { note("sine", 130, 34, 0, 1.2, .95); note("triangle", 70, 40, 0, .5, .4); claque(0, .18, 900, .5); souffle(0, .5, 1200, 300, 120, .3, .7); }
+    else if (genre === "montee") { souffle(0, duree, 250, 5200, 9000, .0001, 1.5); var s2 = c.createBufferSource(), f2 = c.createBiquadFilter(), g2 = c.createGain(); s2.buffer = blanc; f2.type = "bandpass"; f2.Q.value = 1.6; f2.frequency.setValueAtTime(250, 0); f2.frequency.exponentialRampToValueAtTime(7000, duree - .06); g2.gain.setValueAtTime(.0001, 0); g2.gain.exponentialRampToValueAtTime(.75, duree - .06); g2.gain.linearRampToValueAtTime(.0001, duree); s2.connect(f2); f2.connect(g2); g2.connect(c.destination); s2.start(0); note("sine", 220, 880, 0, duree - .05, .12); }
+    else if (genre === "pop") note("sine", 380, 900, 0, .16, .7);
+    else if (genre === "clic") { claque(0, .03, 2500, .7); claque(.07, .05, 1800, .55); note("square", 1200, 600, .07, .03, .1); }
+    else if (genre === "cloche") { note("sine", 1318, 1318, 0, 1.3, .4); note("sine", 2637, 2637, 0, .8, .16); note("sine", 3951, 3951, 0, .5, .07); }
+    else { [1568, 1976, 2349, 3136, 2637, 3520].forEach(function (f, k) { note("sine", f, f, k * .07, .5, .2); }); }
+    return c.startRendering();
+  }
+  // Seconde où le son est le plus fort : c'est elle que le montage pose sur la coupe
+  function sommet(b) {
+    if (b._sommet != null) return b._sommet;
+    var d = b.getChannelData(0), pas = Math.floor(b.sampleRate / 50), mx = 0, ou = 0;
+    for (var i = 0; i + pas < d.length; i += pas) { var e = 0; for (var k = i; k < i + pas; k += 4) e += d[k] * d[k]; if (e > mx * 1.05) { mx = e; ou = i; } }
+    return (b._sommet = ou / b.sampleRate);
+  }
   function freq(n) { return 440 * Math.pow(2, (n - 69) / 12); }
 
   // Une boucle de 8 mesures rendue hors ligne (moins d'une seconde de calcul)
@@ -102,9 +158,14 @@
     if (/^media:/.test(id)) {
       var m = St.media(id.slice(6)); if (!m) return Promise.reject(new Error("Musique introuvable"));
       p = St.fichierBlob({ media: m }).then(function (b) { return b.arrayBuffer(); }).then(function (a) { return decoder(ctx || contexte(), a); });
-    } else {
-      var def = MORCEAUX.filter(function (x) { return x.id === id; })[0]; if (!def) return Promise.reject(new Error("Musique inconnue"));
-      p = fabriquer(def);
+    } else if (id.indexOf("bruit:") === 0) p = fabriquerBruit(id);
+    else {
+      var def = MORCEAUX.filter(function (x) { return x.id === id; })[0];
+      if (def) p = fabriquer(def);
+      else p = pret.then(function () {
+        if (!VRAIS.some(function (x) { return x.id === id; })) throw new Error("Musique inconnue");
+        return fetch("assets/musiques/" + id + ".mp3").then(function (r) { if (!r.ok) throw new Error("Musique introuvable"); return r.arrayBuffer(); }).then(function (a) { return decoder(ctx || contexte(), a); });
+      });
     }
     cache[id] = p; p.catch(function () { delete cache[id]; });
     return p;
@@ -141,8 +202,10 @@
   }
   function nom(id) {
     if (/^media:/.test(id || "")) { var m = St.media(id.slice(6)); return m ? (m.nom_fichier || "Musique importée").replace(/\.[a-z0-9]+$/i, "") : "Musique importée"; }
-    var d = MORCEAUX.filter(function (x) { return x.id === id; })[0]; return d ? d.nom : "";
+    var br = BRUITS.filter(function (x) { return x[0] === id; })[0]; if (br) return br[1];
+    var d = fiche(id); return d ? d.nom : "";
   }
-  St.laboMusique = { liste: MORCEAUX.map(function (d) { return { id: d.id, nom: d.nom, ambiance: d.ambiance, bpm: d.bpm }; }), nom: nom, tampon: tampon, cretes: cretes, bpmDe: bpmDe, ecouter: ecouter, taire: taire,
-    bpm: function (id) { var d = MORCEAUX.filter(function (x) { return x.id === id; })[0]; return d ? d.bpm : 0; }, enEcoute: function () { return ecoute.id; } };
+  St.laboMusique = { liste: liste, pret: pret, fiche: fiche, nom: nom, tampon: tampon, cretes: cretes, bpmDe: bpmDe, ecouter: ecouter, taire: taire, noterBpm: noterBpm, biblio: biblio, espaceBiblio: espaceBiblio, bruitsBiblio: bruitsBiblio, sommet: sommet,
+    bruits: BRUITS.map(function (x) { return { id: x[0], nom: x[1] }; }),
+    bpm: function (id) { var d = fiche(id); return d ? d.bpm : (connus()[id] || 0); }, decalage: function (id) { var d = fiche(id); return d ? d.decalage || 0 : 0; }, enEcoute: function () { return ecoute.id; } };
 })(window.Studio);

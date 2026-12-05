@@ -26,7 +26,8 @@
     var f = Lb.FILTRES.filter(function (x) { return x[0] === id; })[0]; if (!f) return;
     Lb.REGLAGES.forEach(function (k) { look[k[0]] = f[2][k[0]] || 0; }); if (f[2].noir_blanc) look.noir_blanc = true; else delete look.noir_blanc; look.filtre = id;
   };
-  var COULEURS = ["#ffffff", "#1E1A17", "#F4D35E", "#F28482", "#84A59D", "#5B8DEF"];
+  var COULEURS = ["#ffffff", "#1E1A17", "#F4D35E", "#F28482", "#84A59D", "#5B8DEF"], ACCENTS = ["#FFD84A", "#FF5C5C", "#FF8A3D", "#6EE7B7", "#7CC4FF", "#F5A8FF", "#ffffff"];
+  var EXEMPLES = { accroche: "Accroche", impact: "IMPACT", "sous-titre": "Sous-titre", bulle: "Bulle", surligne: "Surligné", titre: "Titre", neon: "Néon", contour: "CONTOUR", retro: "RÉTRO", minimal: "M I N I M A L", etiquette: "Nouveau", appel: "Enregistrez", carton: "Carton" };
   // État de l'atelier, gardé d'un dessin à l'autre pour un même projet
   var E = { id: null, sel: null, ech: 90, onglet: "medias", droite: "reglages", pile: [], avenir: [] };
   var A = null;   // l'atelier affiché : { p, r, m, racine, ... }
@@ -85,7 +86,8 @@
   function ajouterTexte(style) {
     memoriser();
     var t = Math.min(Math.max(0, A.m.total - 1), A.m.etat.t), a = Math.min(A.m.total, t + 2.5);
-    A.r.textes.push({ de: arr(t), a: arr(a), texte: style === "appel" ? "Enregistrez pour plus tard" : "Votre texte", style: style, position: style === "accroche" || style === "titre" ? "centre" : "bas", animation: style === "accroche" ? "mot-a-mot" : "apparait" });
+    A.r.textes.push({ de: arr(t), a: arr(a), texte: style === "appel" ? "Enregistrez pour plus tard" : style === "carton" ? "À très vite" : style === "sous-titre" || style === "etiquette" || style === "minimal" ? "Votre texte" : "Votre *texte*", style: style,
+      position: /^(accroche|titre|impact|neon|contour|retro|carton)$/.test(style) ? "centre" : "bas", animation: ({ accroche: "mot-a-mot", impact: "zoom", bulle: "pop", surligne: "balayage", neon: "flou", contour: "lettres", retro: "tombe", minimal: "lettres", "sous-titre": "karaoke", appel: "pop", etiquette: "glisse-gauche", carton: "apparait" })[style] || "apparait" });
     E.sel = { type: "texte", i: A.r.textes.length - 1 }; valider(true);
     A.m.aller((t + a) / 2);
     var z = A.droite.querySelector("textarea"); if (z) { z.focus(); z.select(); }
@@ -102,7 +104,7 @@
     if (local < .25 || x.duree - local < .25) return St.signaler("Placez la tête de lecture au milieu d'un plan pour le diviser.", true);
     memoriser();
     var pl = A.r.plans[i], b = Object.assign({}, pl, { transition: "coupe", note: "" });
-    if (x.video) { var c = arr(pl.debut + local * (pl.vitesse || 1)); b.debut = c; pl.fin = c; } else { b.fin = arr(x.duree - local); pl.fin = arr(local); }
+    if (x.video) { var c = arr(pl.debut + Lb.sourceA(pl, local)); b.debut = c; pl.fin = c; } else { b.fin = arr(x.duree - local); pl.fin = arr(local); }
     A.r.plans.splice(i + 1, 0, b); E.sel = { type: "plan", i: i + 1 }; valider(true);
   }
   function dupliquer() {
@@ -122,11 +124,11 @@
   function poserMusique(id) {
     memoriser(); Mu.taire();
     if (!id) delete A.r.musique.piste;
-    else A.r.musique.piste = { id: id, debut: 0, volume: 70, fondu: true, bpm: Mu.bpm(id) || 0 };
+    else A.r.musique.piste = { id: id, debut: Mu.decalage(id), volume: 70, fondu: true, bpm: Mu.bpm(id) || 0 };
     E.sel = id ? { type: "musique" } : null;
     A.m.musique().then(function () {
       // Tempo d'un fichier importé : estimé une fois, modifiable ensuite
-      var pi = piste(); if (pi && pi.id === id && !pi.bpm && /^media:/.test(id)) Mu.tampon(id, A.m.contexte()).then(function (b) { var v = Mu.bpmDe(b); if (v && piste() && piste().id === id) { piste().bpm = v; Lb.garder(A.p); peindrePistes(); peindreDroite(); } }, function () {});
+      var pi = piste(); if (pi && pi.id === id && !pi.bpm && /^media:/.test(id)) Mu.tampon(id, A.m.contexte()).then(function (b) { var v = Mu.bpmDe(b); if (v) Mu.noterBpm(id, v); if (v && piste() && piste().id === id) { piste().bpm = v; Lb.garder(A.p); peindrePistes(); peindreDroite(); } }, function () {});
       peindrePistes();
     });
     valider(true); peindreGauche();
@@ -137,7 +139,7 @@
     memoriser();
     var temps = 60 / b, decal = (piste().debut || 0) % temps, cumul = 0, n = 0, grille = function (t) { return Math.round((t + decal) / temps) * temps - decal; };
     A.r.plans.forEach(function (pl) {
-      var m = St.media(pl.media), video = m.type === "video", d = dureePlan(pl), v = pl.vitesse || 1, cible = grille(cumul + d);
+      var m = St.media(pl.media), video = m.type === "video", d = dureePlan(pl), v = (pl.vitesse || 1) * (pl.fin - pl.debut) / (pl.vitesse || 1) / Math.max(.2, d), cible = grille(cumul + d);
       if (cible - cumul < temps * .6) cible += temps;
       var nd = cible - cumul;
       if (video) { var max = durees()[m.id] || 3600; while (pl.debut + nd * v > max + .01 && nd > temps * 1.5) nd -= temps; pl.fin = Math.round(Math.min(max, pl.debut + nd * v) * 100) / 100; }
@@ -313,7 +315,7 @@
     } else if (E.onglet === "texte") {
       corps.appendChild(el("p", { class: "lm-aide", text: "Le texte se pose à la tête de lecture. Ensuite, attrapez-le sur l'image pour le déplacer." }));
       corps.appendChild(el("div", { class: "lm-styles" }, Object.keys(Lb.STYLES).map(function (k) {
-        return el("button", { type: "button", class: "lm-style s-" + k, onclick: function () { ajouterTexte(k); } }, [el("span", { text: k === "appel" ? "Enregistrez" : k === "etiquette" ? "Nouveau" : k === "titre" ? "Titre" : k === "accroche" ? "Accroche" : "Sous-titre" }), el("small", { text: Lb.STYLES[k] })]);
+        return el("button", { type: "button", class: "lm-style s-" + k, onclick: function () { ajouterTexte(k); } }, [el("span", { text: EXEMPLES[k] || "Texte" }), el("small", { text: Lb.STYLES[k] })]);
       })));
     } else if (E.onglet === "musique") {
       var pi = piste(), ligne = function (id, nom, sous) {
@@ -329,13 +331,28 @@
         var f = audio.files[0]; if (!f) return; St.signaler("Import de la musique…");
         St.televerser(f, p.espace_id, "Musiques", { visibilite: "interne" }).then(function (m) { poserMusique("media:" + m.id); St.signaler("Musique importée"); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
       } });
-      var importees = S.medias.filter(function (m) { return m.espace_id === p.espace_id && !m.corbeille_le && /^audio\//.test(m.mime || ""); });
-      corps.appendChild(el("p", { class: "lm-aide", text: "Musiques fabriquées par le studio : libres de droits, utilisables partout, sans rien citer." }));
-      Mu.liste.forEach(function (d) { corps.appendChild(ligne(d.id, d.nom, d.ambiance + " · " + d.bpm + " par minute")); });
-      corps.appendChild(el("h4", { text: "Vos musiques" }));
-      importees.forEach(function (m) { corps.appendChild(ligne("media:" + m.id, Mu.nom("media:" + m.id), "Fichier importé")); });
-      corps.appendChild(el("div", { class: "lm-rangee" }, [bouton("deposer", "Importer une musique", function () { audio.click(); }), pi ? bouton("corbeille", "Sans musique", function () { poserMusique(""); }) : null, audio]));
-      corps.appendChild(el("p", { class: "lm-aide", text: "N'importez que des musiques dont vous avez les droits. Pour un audio tendance d'Instagram ou de TikTok, exportez sans musique et posez le son dans l'application." }));
+      var eb = Mu.espaceBiblio(), importees = Mu.biblio(p.espace_id), vrais = Mu.liste.filter(function (d) { return d.vrai; }), boucles = Mu.liste.filter(function (d) { return !d.vrai; });
+      // Un son court (16 s au plus) est rangé comme bruitage, un son long comme musique
+      var dureeDe = function (f) { return new Promise(function (ok) { var a = new Audio(), u = URL.createObjectURL(f), fin = function (d) { URL.revokeObjectURL(u); ok(d); }; a.preload = "metadata"; a.onloadedmetadata = function () { fin(isFinite(a.duration) ? a.duration : 60); }; a.onerror = function () { fin(60); }; setTimeout(function () { fin(60); }, 5000); a.src = u; }); };
+      audio.onchange = function () {
+        var fs = [].slice.call(audio.files), nb = 0, dernier = null; if (!fs.length) return; St.signaler("Import en cours…");
+        fs.reduce(function (pr, f) { return pr.then(function () { return dureeDe(f); }).then(function (d) { var bruit = d <= 16; if (bruit) nb++; return St.televerser(f, (eb || {}).id || p.espace_id, bruit ? "Bruitages" : "Musiques", { visibilite: "interne" }).then(function (m) { if (!bruit) dernier = m; }); }); }, Promise.resolve())
+          .then(function () { var mus = fs.length - nb; St.signaler([mus ? mus + (mus > 1 ? " musiques" : " musique") : "", nb ? nb + (nb > 1 ? " bruitages" : " bruitage") : ""].filter(Boolean).join(" et ") + " dans votre bibliothèque"); if (fs.length === 1 && dernier) poserMusique("media:" + dernier.id); else peindreGauche(); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
+      };
+      audio.multiple = true;
+      corps.appendChild(el("h4", { text: "Ma bibliothèque" }));
+      importees.forEach(function (m) { corps.appendChild(ligne("media:" + m.id, Mu.nom("media:" + m.id), "Votre fichier" + (Mu.bpm("media:" + m.id) ? " · " + Mu.bpm("media:" + m.id) + " par minute" : ""))); });
+      if (!importees.length) corps.appendChild(el("p", { class: "lm-aide", text: "Déposez ici les musiques et les bruitages que vous téléchargez (Pixabay, par exemple), plusieurs à la fois si vous voulez : ils restent privés et sont proposés pour toutes vos clientes, et à l'agent." }));
+      var nbBruits = Mu.bruitsBiblio(p.espace_id).length;
+      if (nbBruits) corps.appendChild(el("p", { class: "lm-aide", text: nbBruits + (nbBruits > 1 ? " bruitages déposés : ils" : " bruitage déposé : il") + " se choisi" + (nbBruits > 1 ? "ssent" : "t") + " dans les réglages d'un plan, ligne « Bruitage »." }));
+      corps.appendChild(el("div", { class: "lm-rangee" }, [bouton("deposer", "Ajouter mes sons", function () { audio.click(); }), pi ? bouton("corbeille", "Sans musique", function () { poserMusique(""); }) : null, audio]));
+      corps.appendChild(el("h4", { text: "Musiques libres de droits" }));
+      corps.appendChild(el("p", { class: "lm-aide", text: "De vrais morceaux du domaine public (licence CC0) : utilisables partout, pour toutes vos clientes, sans rien citer." }));
+      vrais.forEach(function (d) { corps.appendChild(ligne(d.id, d.nom, d.ambiance + (d.bpm ? " · " + Math.round(d.bpm) + " par minute" : ""))); });
+      if (!vrais.length) Mu.pret.then(function () { if (Mu.liste.some(function (d) { return d.vrai; }) && E.onglet === "musique") peindreGauche(); });
+      corps.appendChild(el("h4", { text: "Boucles du studio" }));
+      boucles.forEach(function (d) { corps.appendChild(ligne(d.id, d.nom, d.ambiance + " · " + d.bpm + " par minute")); });
+      corps.appendChild(el("p", { class: "lm-aide", text: "N'ajoutez que des musiques dont vous avez les droits. Pour un audio tendance d'Instagram ou de TikTok, exportez sans musique et posez le son dans l'application." }));
       if (r.musique.ambiance) corps.appendChild(el("p", { class: "lm-aide", text: "Conseil de l'agent : " + [r.musique.ambiance, r.musique.tempo].filter(Boolean).join(", ") + "." }));
     } else {
       corps.appendChild(el("section", { class: "lm-agent" }, [el("h4", {}, [St.icone("etincelle"), "Ce que l'agent a fait"]), el("p", { text: r.explication || "Voici le montage." }),
@@ -370,7 +387,7 @@
   function liste(obj, v, sur, nom) { return Lb.choix(obj, v, function (x) { memoriser(); sur(x); }, nom); }
   function peindreDroite() {
     if (!A) return;
-    var p = A.p, r = A.r, m = A.m, z = A.droite; z.textContent = "";
+    var p = A.p, r = A.r, m = A.m, z = A.droite, e = St.espace(p.espace_id) || {}; z.textContent = "";
     z.appendChild(el("div", { class: "lm-onglets", role: "tablist" }, [["reglages", "Réglages", "reglage"], ["export", "Exporter", "telecharger"]].map(function (o) {
       return el("button", { type: "button", role: "tab", "aria-selected": E.droite === o[0] ? "true" : "false", class: E.droite === o[0] ? "actif" : "", onclick: function () { E.droite = o[0]; peindreDroite(); } }, [St.icone(o[2]), el("span", { text: o[1] })]);
     })));
@@ -388,7 +405,12 @@
         nombre(pl.fin, .3, dmax || 3600, function (v) { pl.fin = arr(Math.max(v, pl.debut + .3)); valider(true); }), el("span", { class: "lm-aide", text: "s" + (dmax ? " sur " + sec(dmax) : "") })]));
       else corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "Durée" }), nombre(pl.fin, .4, 10, function (v) { pl.fin = arr(v); valider(true); }), el("span", { class: "lm-aide", text: "s" })]));
       if (video) corps.appendChild(champ("Vitesse", liste({ "0.5": "Ralenti x0,5", "0.75": "x0,75", "1": "Normale", "1.5": "x1,5", "2": "Accéléré x2" }, String(pl.vitesse || 1), function (v) { pl.vitesse = +v; valider(true); }, "Vitesse")));
+      if (video) corps.appendChild(champ("Variation", liste(Lb.RAMPES, pl.rampe || "aucune", function (v) { pl.rampe = v; valider(true); }, "Variation de vitesse")));
       corps.appendChild(champ("Mouvement", liste(Lb.MOUVEMENTS, pl.mouvement, function (v) { pl.mouvement = v; valider(false); }, "Mouvement")));
+      var bruits = { "": "Aucun" }; Mu.bruits.forEach(function (b) { bruits[b.id] = b.nom; }); Mu.bruitsBiblio(p.espace_id).forEach(function (b) { bruits["media:" + b.id] = "Le vôtre : " + Mu.nom("media:" + b.id); });
+      corps.appendChild(champ("Bruitage", liste(bruits, pl.bruit || "", function (v) { pl.bruit = v; valider(false); peindrePistes(); Mu.taire(); m.arreter(); m.musique().then(function () { m.aller(Math.max(0, m.plans[s.i].debut - 1)); m.jouer(); }); peindreDroite(); }, "Bruitage à l'entrée du plan")));
+      if (pl.bruit) corps.appendChild(glissiere("Volume des bruitages", r.musique.volume_bruits == null ? 80 : r.musique.volume_bruits, 0, 100, 1, function (v) { r.musique.volume_bruits = v; }, function () { valider(false, true); }, " %"));
+      corps.appendChild(champ("Effet", liste(Lb.EFFETS, pl.effet || "aucun", function (v) { pl.effet = v; valider(false); m.arreter(); m.aller(Math.max(0, m.plans[s.i].debut - (s.i ? .5 : 0))); m.jouer(); }, "Effet à l'entrée du plan")));
       if (s.i) corps.appendChild(champ("Transition d'entrée", liste(Lb.TRANSITIONS, pl.transition, function (v) { pl.transition = v; valider(false); peindrePistes(); m.arreter(); m.aller(Math.max(0, m.plans[s.i].debut - .6)); m.jouer(); }, "Transition avec le plan d'avant")));
       corps.appendChild(el("h4", { text: "Cadrage" }));
       corps.appendChild(glissiere("Zoom", pl.zoom, 1, 3, .01, function (v) { pl.zoom = v; if (!m.etat.joue) m.dessiner(); }));
@@ -405,9 +427,17 @@
       corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "Place" })].concat(Object.keys(Lb.POSITIONS).map(function (k) {
         return el("button", { type: "button", class: "lm-puce" + (tx.px == null && tx.position === k ? " actif" : ""), text: Lb.POSITIONS[k], onclick: function () { memoriser(); delete tx.px; delete tx.py; tx.position = k; valider(false); } });
       }))));
-      if (tx.style === "accroche" || tx.style === "titre") corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "Couleur" })].concat(COULEURS.map(function (c) {
+      var sansFond = !/^(sous-titre|bulle|surligne|etiquette|appel)$/.test(tx.style);
+      if (sansFond) corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "Couleur" })].concat(COULEURS.map(function (c) {
         return el("button", { type: "button", class: "lm-couleur" + ((tx.couleur || "#ffffff") === c ? " actif" : ""), style: { background: c }, "aria-label": "Couleur " + c, onclick: function () { memoriser(); if (c === "#ffffff") delete tx.couleur; else tx.couleur = c; valider(false); } });
       }))));
+      corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "Accent" })].concat(ACCENTS.concat([St.foncee(e.couleur || "#A9553A")]).map(function (c) {
+        return el("button", { type: "button", class: "lm-couleur" + ((tx.accent || "#FFD84A").toLowerCase() === c.toLowerCase() ? " actif" : ""), style: { background: c }, "aria-label": "Couleur d'accent " + c, onclick: function () { memoriser(); tx.accent = c; valider(false); } });
+      }))));
+      if (tx.style === "carton") corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "Fond" })].concat([St.foncee(e.couleur || "#A9553A"), "#1E1A17", "#FBF8F3", "#000000"].map(function (c) {
+        return el("button", { type: "button", class: "lm-couleur" + ((tx.fond || St.foncee(e.couleur || "#A9553A")).toLowerCase() === c.toLowerCase() ? " actif" : ""), style: { background: c }, "aria-label": "Fond " + c, onclick: function () { memoriser(); tx.fond = c; if (c === "#FBF8F3") tx.couleur = "#1E1A17"; valider(false); } });
+      }))));
+      corps.appendChild(el("p", { class: "lm-aide", text: "Astuce : entourez un mot d'étoiles, comme *ceci*, pour le mettre en couleur d'accent." }));
       corps.appendChild(el("div", { class: "lm-ligne" }, [el("span", { text: "De" }), nombre(tx.de, 0, m.total, function (v) { tx.de = arr(Math.min(v, tx.a - .3)); valider(true); }), el("span", { text: "à" }),
         nombre(tx.a, .3, arr(m.total), function (v) { tx.a = arr(Math.max(v, tx.de + .3)); valider(true); }), el("span", { class: "lm-aide", text: "s" })]));
       corps.appendChild(el("p", { class: "lm-aide", text: "Haut, centre et bas restent hors des zones cachées par Instagram et TikTok." }));
@@ -429,6 +459,10 @@
       corps.appendChild(el("div", { class: "lm-filtres" }, Lb.FILTRES.map(function (f) {
         return el("button", { type: "button", class: "lm-puce" + (r.look.filtre === f[0] ? " actif" : ""), text: f[1], onclick: function () { memoriser(); Lb.appliquerFiltre(r.look, f[0]); valider(false); } });
       })));
+      corps.appendChild(champ("Ambiance", liste(Lb.AMBIANCES, r.look.ambiance || "", function (v) { if (v) r.look.ambiance = v; else delete r.look.ambiance; valider(false); }, "Ambiance de couleur")));
+      corps.appendChild(el("h4", { text: "Habillage" }));
+      corps.appendChild(el("label", { class: "lm-coche" }, [el("input", { type: "checkbox", checked: r.habillage.bandes ? true : null, onchange: function (ev) { memoriser(); r.habillage.bandes = ev.currentTarget.checked; valider(false); } }), "Bandes de cinéma"]));
+      corps.appendChild(el("label", { class: "lm-coche" }, [el("input", { type: "checkbox", checked: r.habillage.progression ? true : null, onchange: function (ev) { memoriser(); r.habillage.progression = ev.currentTarget.checked; valider(false); } }), "Barre de progression"]));
       corps.appendChild(el("h4", { text: "Lumière et couleurs" }));
       var cu = Lb.curseurs(r.look, function (fin) { delete r.look.filtre; if (!m.etat.joue) m.dessiner(); if (fin) Lb.garder(p); }); cu.addEventListener("pointerdown", memoriser);
       corps.appendChild(cu);
@@ -439,6 +473,7 @@
   // ---------- L'atelier ----------
   St.laboMontage = function (p) {
     var r = p.recette, e = St.espace(p.espace_id) || {};
+    if (!r.habillage) r.habillage = { bandes: false, progression: false };
     if (E.id !== p.id) { E.id = p.id; E.sel = null; E.pile = []; E.avenir = []; E.onglet = "medias"; E.droite = "reglages"; }
     if (L.moteur) L.moteur.detruire();
     Mu.taire();

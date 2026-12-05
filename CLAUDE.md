@@ -330,6 +330,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   le navigateur tire jusqu'à 8 images du résultat (`apercusMontage`), puis il relit son montage et le corrige
   ({action: monter, relecture: true, apercus}) avant de le montrer. Coupure : `reglages.agents.laboratoire.relecture
   = false`. Coût estimé : environ 0,40 $ le montage (non mesuré avant le déploiement).
+  **Montage professionnel** (05/12/2026, retour d'Antonin après le premier vrai montage : « trop simple ») :
+  13 styles de texte (`STYLES`) et 16 animations (`ANIMATIONS`), mot entre étoiles = couleur d'accent (`composer`,
+  `tracerTexte`), 12 transitions, effets d'entrée de plan (`EFFETS`), variation de vitesse (`RAMPES`, temps non
+  linéaire : `dureePlan`, `sourceA`, `localA`, `tauxA`), ambiances de couleur (`AMBIANCES`, `look.ambiance`),
+  habillage (`recette.habillage {bandes, progression}`). **Vraies musiques** : 14 morceaux CC0 (HoliznaCC0) dans
+  `assets/musiques/` avec `catalogue.json` (tempo et premier temps mesurés : `bpm`, `decalage`) ; les coupes se
+  calent seules sur les temps (`calerSurMusique`). **Bruitages** : 8 fabriqués dans le navigateur (`bruit:<id>`,
+  labo-musique.js), `plans[].bruit`, pic du son aligné sur la coupe, mélangés à l'export. **Ma bibliothèque** :
+  sons déposés par Lili (« Ajouter mes sons », plusieurs fichiers) dans son espace `lili-rouzier`, dossiers
+  « Musiques » et « Bruitages » (moins de 16 s), privés, proposés pour toutes les clientes et à l'agent
+  (`musiques` et `bruitages` envoyés par le navigateur). **Les sons de Pixabay ne vont jamais dans le dépôt** (sa
+  licence interdit de les redistribuer). Agent : consigne de monteur (`METIER`), réflexion adaptative, jusqu'à
+  96 images vues et 12 à la relecture ; coût estimé 0,60 à 0,80 $ le montage (non mesuré).
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé

@@ -241,9 +241,18 @@ Le résultat s'ouvre dans la **table de montage**, sur fond sombre, comme dans C
   Musique, Agent (« plus court », « commence par le gros plan », puis « Refaire avec l'agent »).
 - **À droite**, les réglages de ce que tu as sélectionné (vitesse, mouvement, transition, filtres, lumière, volume)
   et l'onglet Exporter.
-- **Musique** : huit musiques fabriquées par le studio, libres de droits, utilisables partout sans rien citer. Tu
-  peux aussi importer une musique à toi (seulement si tu en as les droits). « Caler sur le rythme » place chaque
-  coupe sur un temps de la musique.
+- **Musique** : quatorze vraies musiques libres de droits (domaine public), utilisables partout sans rien citer,
+  plus les boucles du studio. **Ma bibliothèque** : « Ajouter mes sons » pour déposer, plusieurs à la fois, les
+  musiques et les bruitages que tu télécharges (Pixabay, par exemple). Ils restent privés, servent pour toutes tes
+  clientes et l'agent peut les choisir. Un son court (moins de 16 secondes) est rangé en bruitage. Les coupes se
+  calent toutes seules sur le rythme ; « Caler sur le rythme » le refait après tes retouches.
+- **Texte** : treize styles (accroche, impact, néon, contour, rétro, étiquette, carton plein écran…) et seize
+  animations (mot à mot, karaoké, machine à écrire, vague…). Un mot entre étoiles, comme `*secret*`, prend la
+  couleur d'accent.
+- **Un plan** : douze transitions, un effet à l'entrée (impact, secousse, éclat, glitch…), une variation de
+  vitesse (accélère ou ralentit) et un bruitage (souffle, impact, montée…) calé sur la coupe.
+- **La vidéo** : une ambiance de couleur (cinéma, heure dorée, argentique…), des bandes de cinéma, une barre de
+  progression.
 - **« Exporter »** fabrique le fichier sur ton Mac, musique comprise (cela dure le temps de la vidéo, garde l'onglet
   ouvert). Ensuite : la télécharger, la ranger dans la médiathèque (dossier Laboratoire, visible de toi seule) ou
   « En faire une publication » (une idée interne, avec la légende).
