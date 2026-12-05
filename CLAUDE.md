@@ -367,7 +367,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `assets/demo.js` (dates calculées autour d'aujourd'hui), rien n'est enregistré ; un sélecteur « Voir comme » est dans
   la barre latérale. Sert aussi à vérifier chaque écran avant mise en ligne.
 - Entrée et coquille : `index.html`, `assets/app.js`, `assets/style.css`. `assets/marque.js` = LA constante du nom de
-  l'outil, de la propriétaire, de l'assistant et des fichiers du logo. `assets/config.js` vide = mode aperçu
+  l'outil, de la propriétaire, de l'assistant et des fichiers du logo. `MARQUE.site` (04/12/2026) : lien vers le site
+  de Lili dans le menu de gauche (`lienSite` dans studio.js, nouvel onglet) : « Mon site » pour Lili, « Le site de Lili »
+  pour les clientes ; https://lilirouzier.com/ (domaine branché le 04/12/2026). `assets/config.js` vide = mode aperçu
   (écrans visibles sans base ; `?ecran=code|enrolement|nouveau|app` pour en voir un).
 - Entrée comme Evoalys : e-mail + mot de passe (ou lien par e-mail), puis **code à 6 chiffres** (Supabase MFA TOTP,
   QR code à scanner à la première connexion). Code obligatoire pour Lili et les invités, facultatif pour les clients
