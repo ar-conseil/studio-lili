@@ -34,7 +34,22 @@
       chapitres: [[0, "Les réponses"], [8, "Les filtres"], [17, "Une carte"], [26, "La réponse préparée"], [32, "Envoyer"], [41, "À compléter"], [48, "Refaire, copier, ignorer"], [57, "Répondre avec l'IA"], [65, "Relever maintenant"], [71, "Répondus"]] },
     { id: "veille", titre: "La veille automatique", duree: "55 s",
       resume: "Chaque semaine, l'agent propose des liens récents pour chaque cliente, avec l'idée à reprendre : garder, écarter ou en faire une publication.",
-      chapitres: [[0, "La veille"], [8, "Ce qu'il cherche"], [16, "Une proposition"], [24, "Garder"], [28, "Écarter"], [33, "En faire une publication"], [39, "Chercher maintenant"], [44, "Ajouter un lien"], [49, "La page Agents"]] }
+      chapitres: [[0, "La veille"], [8, "Ce qu'il cherche"], [16, "Une proposition"], [24, "Garder"], [28, "Écarter"], [33, "En faire une publication"], [39, "Chercher maintenant"], [44, "Ajouter un lien"], [49, "La page Agents"]] },
+    { id: "laboratoire", titre: "Le Laboratoire : monter un réel", duree: "1 min 45",
+      resume: "Choisir les vidéos et les photos, écrire la consigne, laisser l'agent monter, puis corriger dans la table de montage : plans, textes, musique, export.",
+      chapitres: [[0, "Le Laboratoire"], [10, "La cliente et les médias"], [19, "La consigne"], [24, "Monter la vidéo"], [32, "La table de montage"], [40, "Les plans"], [49, "Les réglages"], [60, "Les textes"], [68, "La musique"], [77, "Redemander à l'agent"], [87, "Exporter"], [96, "À savoir"]] },
+    { id: "labo-photo", titre: "Le Laboratoire : retoucher des photos", duree: "1 min 05",
+      resume: "L'atelier photo, comme l'écran des stories : texte, stickers, filtres, réglages, cadrage, puis téléchargement, carrousel ou publication.",
+      chapitres: [[0, "Retoucher des photos"], [6, "Photos et consigne"], [19, "L'atelier"], [25, "Texte et stickers"], [35, "Filtres et réglages"], [43, "Cadrer"], [48, "L'agent"], [54, "La suite"]] },
+    { id: "calendrier", titre: "Le calendrier", duree: "1 min 05",
+      resume: "Toutes les publications de toutes les clientes : couleurs et états, temps forts, déplacer une publication, vues mois, semaine, jour et liste, rendez-vous.",
+      chapitres: [[0, "Le calendrier"], [5, "Les couleurs"], [17, "Temps forts"], [26, "Changer de jour"], [30, "Une seule cliente"], [33, "La semaine"], [36, "Le jour"], [45, "La liste"], [50, "Rendez-vous"], [57, "Raccourcis"]] },
+    { id: "mediatheque", titre: "La médiathèque", duree: "55 s",
+      resume: "Photos, vidéos et documents de toutes les clientes : dossiers, tri, dépôt, fiche d'un fichier, médiathèque et documents d'une cliente.",
+      chapitres: [[0, "La médiathèque"], [6, "Par cliente"], [11, "Les dossiers"], [16, "Trier"], [21, "Déposer"], [28, "La fiche d'un fichier"], [36, "Chez une cliente"], [43, "Les documents"]] },
+    { id: "clientes", titre: "Les clientes et leur espace", duree: "1 min 10",
+      resume: "Créer l'espace d'une cliente, régler sa fiche, parcourir sa page et ses rubriques, l'inviter, voir ce qu'elle voit, l'archiver.",
+      chapitres: [[0, "Vos clientes"], [7, "La liste"], [13, "Nouveau client"], [20, "La fiche"], [30, "La page d'une cliente"], [39, "Les rubriques"], [48, "Inviter"], [56, "Ce qu'elle voit"], [64, "Archiver"]] }
   ];
   St.TUTORIELS = TUTOS;
   function hms(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
