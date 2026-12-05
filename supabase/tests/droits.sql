@@ -220,7 +220,7 @@ insert into public.agents_passages (agent, resume) values ('veille', '2 liens pr
 select essais.doit_echouer($$insert into public.veille (espace_id, lien, source, statut, visibilite) values ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/x', 'agent', 'proposee', 'partage')$$, 'une proposition de veille partagée avec le client');
 select essais.doit_echouer($$insert into public.veille (espace_id, lien, source, statut) values ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/veille-agent', 'agent', 'proposee')$$, 'le même lien proposé deux fois à la même cliente');
 set local role authenticated;
-select essais.verifier((select count(*) from public.veille where source = 'agent' and statut = 'proposee') = 2 and exists (select 1 from public.agents_passages where agent = 'veille'), 'Lili lit les liens proposés par l''agent de veille et ses passages');
+select essais.verifier((select count(*) from public.veille where source = 'agent' and statut = 'proposee' and espace_id = '10000000-0000-4000-a000-00000000000a') = 2 and exists (select 1 from public.agents_passages where agent = 'veille'), 'Lili lit les liens proposés par l''agent de veille et ses passages');
 update public.veille set statut = 'gardee', traitee_le = now() where lien = 'https://exemple.invalid/veille-agent';
 select essais.verifier((select statut from public.veille where lien = 'https://exemple.invalid/veille-agent') = 'gardee', 'Lili garde un lien proposé');
 update public.veille set statut = 'ecartee', traitee_le = now() where lien = 'https://exemple.invalid/veille-agent-2';
