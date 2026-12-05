@@ -73,6 +73,7 @@ window.Studio = (function () {
   function enSaisie() { var a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)); }
 
   var ICONES = {
+    externe: '<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/><path d="M12 9.5v3.2c0 .5-.4.8-.8.8H3.3c-.5 0-.8-.3-.8-.8V4.8c0-.5.3-.8.8-.8h3.2"/>',
     lecture: '<circle cx="8" cy="8" r="6.3"/><path d="M6.6 5.4v5.2L10.6 8z"/>',
     aujourdhui: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
     cadrage: '<path d="M4.5 1.5v10h10M1.5 4.5h10v10"/>',
@@ -545,6 +546,11 @@ window.Studio = (function () {
     ]);
     return a;
   }
+  // Lien vers le site internet de Lili (MARQUE.site), ouvert dans un nouvel onglet
+  function lienSite(nom) {
+    if (!MARQUE.site) return null;
+    return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
+  }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
   function dessinerCoquille() {
     appliquerCote();
@@ -571,6 +577,7 @@ window.Studio = (function () {
       lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
+      lienSite("Mon site"),
       el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
         el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
         el("div", { class: "cote-plus-liens" }, [
@@ -593,7 +600,8 @@ window.Studio = (function () {
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
-      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels")
+      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
+      lienSite("Mon site")
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
       lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null),
@@ -605,7 +613,8 @@ window.Studio = (function () {
       lienCote("#rapports", "Rapports", "rapports", r.nom === "rapports"),
       lienCote("#messages", "Messages", "commentaire", r.nom === "messages"),
       devisDuClient().length ? lienCote("#devis", "Devis", "euro", r.nom === "devis", devisDuClient().filter(function (d) { return d.statut === "envoye"; }).length || null) : null,
-      window.Studio.facturesClient && window.Studio.facturesClient().length ? lienCote("#factures", "Factures", "brief", r.nom === "factures", window.Studio.facturesClient().filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < iso(new Date()); }).length || null) : null
+      window.Studio.facturesClient && window.Studio.facturesClient().length ? lienCote("#factures", "Factures", "brief", r.nom === "factures", window.Studio.facturesClient().filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < iso(new Date()); }).length || null) : null,
+      lienSite("Le site de " + (MARQUE.proprietaire || "Lili").split(" ")[0])
     ]);
     var clients = lili ? [el("div", { class: "cote-titre-ligne" }, [el("a", { class: "cote-titre", href: "#clients", title: "Tous les clients", "aria-current": r.nom === "clients" ? "page" : null, text: "Clients" }),
       el("button", { type: "button", class: "btn-icone cote-ajout", "aria-label": "Nouveau client", title: "Nouveau client", onclick: function () { menu(false); if (window.Studio.nouveauClient) window.Studio.nouveauClient(); } }, [icone("plus")])]), el("nav", { class: "cote-clients", "aria-label": "Clients" }, espacesActifs().map(function (e, i) {
