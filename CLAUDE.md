@@ -385,6 +385,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Tutoriels** (04/12/2026, demande d'Antonin) : `assets/vues/tutoriels.js`, page `#tutoriels?video=<id>` (Lili seule, lien
   « Tutoriels » de la barre latérale, icône `lecture`) : vidéo avec chapitres cliquables, liste des vidéos (`TUTOS`) : publication, mails, factures, compta, statistiques, agents (et réglages), matin, reponses, veille, laboratoire, labo-photo, calendrier, mediatheque, clientes, programmation, espace-cliente, rapports, taches, labo-pro.
   **Menu par thème** (05/12/2026, demande d'Antonin : « un menu propre ») : `THEMES` (Pour commencer, Publier, Le Laboratoire, Échanger, Les agents, Gérer et mesurer ; une vidéo absente d'un thème tombe dans « Autres vidéos »), `#tutoriels?theme=<id>`, recherche, pastilles « Nouveau » (`nouveau: true`) et « Vue » (`studio-tutos-vus`, sur cet appareil) ; lecteur : précédente / suivante et « Dans le même thème ».
+  **Vitesse de lecture** (05/12/2026, demande d'Antonin) : boutons x1, x1,25, x1,5, x2 sous la vidéo (`.tuto-vitesse`), choix gardé pour toutes les vidéos (`studio-tutos-vitesse`, sur cet appareil).
   Fichiers `assets/videos/<id>.mp4` et `<id>.jpg`, tournés en mode démonstration seulement (marques fictives : rien de
   privé dans le dépôt public). Voix off ElevenLabs, même voix que les vidéos Evoalys. Outils de tournage hors dépôt.
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
