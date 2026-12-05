@@ -126,7 +126,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   du bucket livrables), `St.ouvrirFichier`, `St.envoyerParMail`, `St.vignette` (carte pour un document),
   `St.trierFichiers`, `St.pdfDemo` (PDF fabriqué pour la démonstration). Documents déposés : « Lili seule » par défaut.
   Médiathèque : tri (`?tri=recents|anciens|nom|type|taille`, gardé dans `studio.tri-medias`), genre (`?type=`),
-  et « Par client » (une carte par client) dans la vue Tous les clients. `St.televerser(f, espace, dossier, {visibilite})`.
+  et « Par client » (une carte par client) dans la vue Tous les clients.
+  Beaucoup de dossiers (plus de 12, au moins 2 années) : puces des années d'abord (`?annee=`, année tirée du nom du
+  dossier, sinon des dates dans les noms de fichiers, sinon « Autres »), puis les dossiers de l'année ; grille par
+  paquets de 120 (« Afficher 120 de plus ») (05/12/2026). `St.televerser(f, espace, dossier, {visibilite})`.
 - **PDF des devis et factures** (22/11/2026) : `assets/vues/pdf.js`, fabriqués dans le navigateur sans bibliothèque
   (Helvetica et Times des lecteurs PDF, WinAnsi, largeurs mesurées sur Arial et Times New Roman, logo et signature en
   JPEG). `St.pdfPiece(table, f)` -> Blob ; `St.ouvrirPdfPiece`, `St.nomPdfPiece`, `St.envoyerPieceParMail` (documents.js).
