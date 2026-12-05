@@ -1940,6 +1940,9 @@ html.page-mails .page > .bandeau-vacances { display: none; }
 .tuto-titre { font: 500 28px/1.2 var(--titres); letter-spacing: -.01em; margin: 16px 0 4px; }
 .tuto-fil { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--encre-2); }
 .tuto-fil a { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; } .tuto-fil a:hover { color: var(--terre); }
+.tuto-vitesse { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.tuto-vitesse > span { font-size: 13px; color: var(--encre-3); margin-right: 4px; }
+.tuto-vitesse .puce { cursor: pointer; font-family: var(--mono); font-size: 12.5px; min-height: 32px; padding: 5px 11px; }
 .tuto-suite { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .tuto-suite a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .tuto-barre { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
