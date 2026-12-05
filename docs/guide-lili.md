@@ -244,7 +244,9 @@ Le résultat s'ouvre dans la **table de montage**, sur fond sombre, comme dans C
 - **Musique** : quatorze vraies musiques libres de droits (domaine public), utilisables partout sans rien citer,
   plus les boucles du studio. **Ma bibliothèque** : « Ajouter mes sons » pour déposer, plusieurs à la fois, les
   musiques et les bruitages que tu télécharges (Pixabay, par exemple). Ils restent privés, servent pour toutes tes
-  clientes et l'agent peut les choisir. Un son court (moins de 16 secondes) est rangé en bruitage. Les coupes se
+  clientes et l'agent peut les choisir. Un son court (moins de 16 secondes) est rangé en bruitage. Tu peux aussi
+  les déposer dans la Médiathèque, comme une photo, ou dans « Mes sons » sur la page du Laboratoire : ils arrivent
+  au même endroit (Lili Rouzier, dossiers Musiques et Bruitages). Les coupes se
   calent toutes seules sur le rythme ; « Caler sur le rythme » le refait après tes retouches.
 - **Texte** : treize styles (accroche, impact, néon, contour, rétro, étiquette, carton plein écran…) et seize
   animations (mot à mot, karaoké, machine à écrire, vague…). Un mot entre étoiles, comme `*secret*`, prend la

@@ -345,6 +345,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`musiques` et `bruitages` envoyés par le navigateur). **Les sons de Pixabay ne vont jamais dans le dépôt** (sa
   licence interdit de les redistribuer). Agent : consigne de monteur (`METIER`), réflexion adaptative, jusqu'à
   96 images vues et 12 à la relecture ; coût estimé 0,60 à 0,80 $ le montage (non mesuré).
+  **Dépôt des sons** (05/12/2026, demande d'Antonin : « dans la médiathèque, plus simple pour Lili ») : un son
+  déposé par Lili dans la médiathèque (n'importe quelle vue), dans le bloc « Mes sons » de la page du Laboratoire ou
+  par « Ajouter mes sons » de la table de montage passe par `St.laboMusique.importer(fichiers, repli)` : espace
+  `lili-rouzier`, dossier « Musiques » ou « Bruitages » selon la durée, interne.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
