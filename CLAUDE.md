@@ -386,6 +386,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (cochées si visuel ou légende), passées « à valider » d'un clic ; notifier regroupe en un e-mail par cliente.
   `St.relancer(espace)` : message prérempli et modifiable dans la conversation de la cliente (rubrique Messages,
   donc e-mail), pour ce qui attend depuis 3 jours ; plus proposée si Lili a écrit à la cliente depuis 3 jours.
+  Cliente sans validation (05/12/2026, Camp Rouzier - Maréchal) : case de la fiche, `reglages.validation.sans` = liste
+  d'espaces (`St.sansValidation`, `St.reglerValidation`) : ni envoi à valider ni relance, bouton « Marquer prête (sans
+  validation) » dans la fiche d'une publication.
   Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
   (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
   `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).
