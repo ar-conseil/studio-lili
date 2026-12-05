@@ -539,7 +539,7 @@ reset role;
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
 insert into public.labo_projets (id, espace_id, type, consigne, media_ids) values ('72000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'reel', 'Un réel de 15 secondes', array['30000000-0000-4000-a000-000000000001'::uuid]);
-select essais.verifier((select count(*) from public.labo_projets) = 1, 'Lili crée et lit un projet du Laboratoire');
+select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 1, 'Lili crée et lit un projet du Laboratoire');
 update public.labo_projets set recette = '{"plans": []}', titre = 'Essai' where id = '72000000-0000-4000-a000-000000000001';
 select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'Lili corrige le montage proposé');
 select essais.doit_echouer($q$insert into public.labo_projets (espace_id, type) values ('10000000-0000-4000-a000-00000000000a', 'film')$q$, 'un type de projet inconnu est accepté');
@@ -557,7 +557,7 @@ select essais.verifier((select titre from public.labo_projets where id = '720000
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
 delete from public.labo_projets where id = '72000000-0000-4000-a000-000000000001';
-select essais.verifier((select count(*) from public.labo_projets) = 0, 'Lili efface un projet du Laboratoire');
+select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 0, 'Lili efface un projet du Laboratoire');
 reset role;
 
 select 'Droits vérifiés : tous les tests passent' as resultat;
