@@ -281,8 +281,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   de la marque (brief, dernières légendes, réponses déjà envoyées ; `[à compléter : …]` plutôt qu'un fait inventé ;
   catégorie, conseil). Envoi seulement par {action: envoyer, id, texte} depuis la session de Lili (refusé s'il reste un
   `[à compléter`) : commentaire Instagram `/{commentaire}/replies`, Facebook `/{commentaire}/comments`, message
-  `/{page}/messages` (`RESPONSE` jusqu'à 24 h après le dernier message de la personne, puis `HUMAN_AGENT` jusqu'à 7 jours ;
-  au-delà, ou si Meta refuse faute d'accès avancé, « Copier et ouvrir » l'application). Répondu depuis l'application =
+  `/{page}/messages` (`RESPONSE` jusqu'à 24 h après le dernier message de la personne ; `HUMAN_AGENT` jusqu'à 7 jours seulement quand
+  Meta aura accordé la fonction Human Agent : constante `HUMAN_AGENT = false` dans la fonction et dans reponses.js,
+  à passer à true ensemble (05/12/2026, erreur #100 sinon) ; au-delà, « Copier et ouvrir » l'application, et un
+  rappel « Plus que n h » dans les 6 dernières heures). Répondu depuis l'application =
   `deja-repondu`. Échanges effacés après 90 jours (annoncé dans `confidentialite.html#meta`). Validation Meta (accès
   avancé + Human Agent) : dossier `docs/validation-meta.md`.
   **Photos et vidéos reçues** (04/12/2026) : pièces jointes des messages (`attachments`, `sticker`, `shares`, `story` ; repli sans ces

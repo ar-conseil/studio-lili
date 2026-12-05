@@ -21,6 +21,9 @@ import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_
 
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
 const GRAPH = `https://graph.facebook.com/${V}`;
+// Fonction « Human Agent » (réponse de 24 h à 7 jours) : pas encore accordée par Meta (erreur #100 du 05/12/2026).
+// Passer à true quand elle le sera, en même temps que HUMAN_AGENT dans assets/vues/reponses.js.
+const HUMAN_AGENT = false;
 const MODELE = "claude-opus-5-5", PAR_PASSAGE = 40, JOURS = 7, H24 = 24 * 3600_000;
 const CATEGORIES = ["merci", "question", "horaires", "prix", "reservation", "plainte", "spam", "autre"];
 
@@ -278,11 +281,11 @@ async function envoyer(db: any, a: any, id: string, texte: string) {
         ? await graph(`/${x.meta_id}/replies`, { method: "POST", jeton: c.jeton_page, params: { message: texte } })
         : await graph(`/${x.meta_id}/comments`, { method: "POST", jeton: c.jeton_page, params: { message: texte } });
     } else {
-      // Moins de 24 h : réponse ordinaire. De 24 h à 7 jours : étiquette « HUMAN_AGENT » (une personne répond), qui
-      // demande la fonction « Human Agent » accordée par Meta à l'application ; sans elle, Meta refuse et Lili copie.
+      // Moins de 24 h : réponse ordinaire. De 24 h à 7 jours : étiquette « HUMAN_AGENT » (une personne répond), seulement
+      // quand Meta a accordé la fonction « Human Agent » à l'application (sinon erreur #100) ; avant, Lili copie.
       const age = Date.now() - new Date(x.recu_le).getTime();
-      if (age > 7 * H24)
-        return json({ erreur: "plus de 7 jours depuis son message : Meta n'autorise plus la réponse depuis le studio. Copiez la réponse et envoyez-la depuis l'application.", copier: true }, 400);
+      if (age > (HUMAN_AGENT ? 7 * H24 : H24))
+        return json({ erreur: `plus de ${HUMAN_AGENT ? "7 jours" : "24 h"} depuis son message : Meta n'autorise plus la réponse depuis le studio. Copiez la réponse et envoyez-la depuis l'application.`, copier: true }, 400);
       const params: Record<string, string> = { recipient: JSON.stringify({ id: x.auteur_id }), message: JSON.stringify({ text: texte }) };
       if (age <= H24) params.messaging_type = "RESPONSE"; else { params.messaging_type = "MESSAGE_TAG"; params.tag = "HUMAN_AGENT"; }
       r = await graph(`/${c.page_id || c.meta_id}/messages`, { method: "POST", jeton: c.jeton_page, params });

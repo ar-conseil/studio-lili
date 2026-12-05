@@ -3,18 +3,23 @@
    privés reçus sur Instagram et Facebook par les clientes, avec la réponse préparée par l'agent dans le ton de chaque
    marque. Lili relit, corrige, puis « Envoyer » : c'est la fonction « reponses » qui envoie, seulement sur ce clic.
    Messages privés : Meta autorise la réponse dans les 24 h qui suivent le dernier message de la personne, jusqu'à
-   7 jours avec la fonction « Human Agent » ; au-delà (ou si Meta refuse), « Copier » puis réponse depuis l'application. Lili seule. Rien d'automatique. */
+   7 jours avec la fonction « Human Agent » une fois accordée par Meta (HUMAN_AGENT) ; au-delà, « Copier » puis réponse
+   depuis l'application. Lili seule. Rien d'automatique. */
 (function (St) {
   "use strict";
   var el = St.el, S = St.S, V = St.V;
   var H24 = 24 * 3600000;
+  // Fonction « Human Agent » de Meta (réponse jusqu'à 7 jours) : pas encore accordée à l'appli (05/12/2026, erreur #100).
+  // Passer à true quand Meta l'aura validée, en même temps que HUMAN_AGENT dans supabase/functions/reponses.
+  var HUMAN_AGENT = false, DELAI = HUMAN_AGENT ? 7 * H24 : H24;
   var CATEGORIES = { merci: "Merci", question: "Question", horaires: "Horaires", prix: "Prix", reservation: "Réservation", plainte: "Mécontent", spam: "Indésirable", autre: "Autre" };
   var A_FAIRE = ["a-traiter", "proposee", "erreur"];
   var choisis = {}, zones = {};   // sélection pour l'envoi groupé (gardée entre deux dessins), zones de texte affichées
 
   function echanges() { demo(); return (S.echanges || []).filter(function (x) { return St.espace(x.espace_id); }); }
   St.reponsesAFaire = function () { return echanges().filter(function (x) { return A_FAIRE.indexOf(x.statut) >= 0; }).length; };
-  function trop24(x) { return x.type === "message" && Date.now() - new Date(x.recu_le).getTime() > 7 * H24; }
+  function trop24(x) { return x.type === "message" && Date.now() - new Date(x.recu_le).getTime() > DELAI; }
+  function resteMessage(x) { return x.type === "message" ? DELAI - (Date.now() - new Date(x.recu_le).getTime()) : null; }
 
   function copier(texte) {
     var fait = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(texte) : Promise.reject();
@@ -162,8 +167,9 @@
       el("blockquote", { class: "rep-recu", text: x.texte || "…" }),
       blocMedias(x),
       x.conseil && !fait ? el("p", { class: "rep-conseil" }, [St.icone("etincelle"), x.conseil]) : null,
-      tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de 7 jours depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."]) : null,
-      x.erreur && !fait ? el("p", { class: "rep-erreur", text: "Pas envoyé : " + x.erreur }) : null,
+      tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de " + (HUMAN_AGENT ? "7 jours" : "24 h") + " depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."])
+        : (!fait && resteMessage(x) !== null && resteMessage(x) < 6 * 3600000 ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus que " + Math.max(1, Math.round(resteMessage(x) / 3600000)) + " h pour répondre depuis le studio (Meta ferme ensuite la conversation aux outils)."]) : null),
+      x.erreur && !fait && !(tard && /HUMAN_AGENT/.test(x.erreur)) ? el("p", { class: "rep-erreur", text: "Pas envoyé : " + x.erreur }) : null,
       el("div", { class: "prop-partie" }, [el("h4", { text: fait ? "Réponse" : x.reponse_agent && x.reponse ? "Réponse préparée par l'agent" : "Votre réponse" }), zone]),
       el("footer", { class: "prop-actions" }, actions)]);
   }
