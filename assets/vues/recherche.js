@@ -33,7 +33,7 @@
     // Pages du studio
     (lili ? [["Aujourd'hui", "#", "aujourdhui"], ["Calendrier", "#calendrier", "calendrier"], ["Publications", "#publications", "publications"],
       ["Médiathèque", "#mediatheque", "mediatheque"], ["Mails", "#mails", "mail"], ["Tâches", "#taches", "taches"], ["Prospects", "#prospects", "prospects"],
-      ["Clients", "#clients", "personnes"], ["Clients archivés", "#clients?etat=archive", "archiver"], ["Réglages", "#reglages", "reglages"],
+      ["Laboratoire", "#laboratoire", "fiole"], ["Clients", "#clients", "personnes"], ["Clients archivés", "#clients?etat=archive", "archiver"], ["Réglages", "#reglages", "reglages"],
       ["Signatures de mail", "#reglages?onglet=signatures", "plume"], ["Réponses types", "#reglages?onglet=modeles", "mail"], ["Mails et vacances", "#reglages?onglet=mails", "soleil"],
       ["Entreprise et facturation", "#reglages?onglet=entreprise", "euro"], ["Sécurité", "#reglages?onglet=securite", "bouclier"], ["Apparence", "#reglages?onglet=apparence", "reglages"]]
       : [["Accueil", "#", "aujourdhui"], ["À valider", "#valider", "valider"], ["Calendrier", "#calendrier", "calendrier"], ["Publications", "#publications", "publications"],

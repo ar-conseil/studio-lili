@@ -63,7 +63,7 @@ async function ronde(db: any) {
     const r = await (await fetch(`${URL_BASE}/auth/v1/settings`, { headers: { apikey: ANON } })).json();
     if (r.disable_signup === false) alertes.push({ cle: "inscriptions", niveau: "critique", titre: "Les inscriptions sont ouvertes à tous", details: {} });
   } catch { /* réglages illisibles : on retente à la prochaine ronde */ }
-  for (const f of ["messagerie", "inviter", "assistant", "signer-devis"]) {
+  for (const f of ["messagerie", "inviter", "assistant", "signer-devis", "laboratoire"]) {
     const r = await fetch(`${URL_BASE}/functions/v1/${f}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
     if (r && r.status < 400) alertes.push({ cle: "fonction-ouverte-" + f, niveau: "critique", titre: `La fonction « ${f} » répond sans connexion`, details: { statut: r.status } });
   }

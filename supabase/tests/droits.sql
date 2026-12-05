@@ -220,7 +220,7 @@ insert into public.agents_passages (agent, resume) values ('veille', '2 liens pr
 select essais.doit_echouer($$insert into public.veille (espace_id, lien, source, statut, visibilite) values ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/x', 'agent', 'proposee', 'partage')$$, 'une proposition de veille partagée avec le client');
 select essais.doit_echouer($$insert into public.veille (espace_id, lien, source, statut) values ('10000000-0000-4000-a000-00000000000a', 'https://exemple.invalid/veille-agent', 'agent', 'proposee')$$, 'le même lien proposé deux fois à la même cliente');
 set local role authenticated;
-select essais.verifier((select count(*) from public.veille where source = 'agent' and statut = 'proposee') = 2 and exists (select 1 from public.agents_passages where agent = 'veille'), 'Lili lit les liens proposés par l''agent de veille et ses passages');
+select essais.verifier((select count(*) from public.veille where source = 'agent' and statut = 'proposee' and espace_id = '10000000-0000-4000-a000-00000000000a') = 2 and exists (select 1 from public.agents_passages where agent = 'veille'), 'Lili lit les liens proposés par l''agent de veille et ses passages');
 update public.veille set statut = 'gardee', traitee_le = now() where lien = 'https://exemple.invalid/veille-agent';
 select essais.verifier((select statut from public.veille where lien = 'https://exemple.invalid/veille-agent') = 'gardee', 'Lili garde un lien proposé');
 update public.veille set statut = 'ecartee', traitee_le = now() where lien = 'https://exemple.invalid/veille-agent-2';
@@ -529,6 +529,36 @@ select essais.verifier((select count(*) from public.echanges) = 0, 'une cliente 
 update public.echanges set reponse = 'réécrite par la cliente';
 reset role;
 select essais.verifier(not exists (select 1 from public.echanges where reponse = 'réécrite par la cliente'), 'une cliente touche aux échanges');
+
+-- Laboratoire : les montages et retouches préparés avec l'agent, à Lili seule (avec son code)
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.labo_projets) = 0, 'Lili sans code ne lit aucun projet du Laboratoire');
+select essais.doit_echouer($q$insert into public.labo_projets (espace_id, consigne) values ('10000000-0000-4000-a000-00000000000a', 'sans code')$q$, 'Lili sans code crée un projet du Laboratoire');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.labo_projets (id, espace_id, type, consigne, media_ids) values ('72000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'reel', 'Un réel de 15 secondes', array['30000000-0000-4000-a000-000000000001'::uuid]);
+select essais.verifier((select count(*) from public.labo_projets) = 1, 'Lili crée et lit un projet du Laboratoire');
+update public.labo_projets set recette = '{"plans": []}', titre = 'Essai' where id = '72000000-0000-4000-a000-000000000001';
+select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'Lili corrige le montage proposé');
+select essais.doit_echouer($q$insert into public.labo_projets (espace_id, type) values ('10000000-0000-4000-a000-00000000000a', 'film')$q$, 'un type de projet inconnu est accepté');
+select essais.doit_echouer($q$insert into public.agents_passages (agent, resume) values ('laboratoire', 'faux passage')$q$, 'le navigateur invente un passage du Laboratoire');
+reset role;
+insert into public.agents_passages (agent, resume, details) values ('laboratoire', 'Montage préparé', '{"cout": 0.12}');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.labo_projets) = 0, 'une cliente ne lit pas les projets du Laboratoire, même ceux de son espace');
+select essais.doit_echouer($q$insert into public.labo_projets (espace_id, consigne) values ('10000000-0000-4000-a000-00000000000a', 'par la cliente')$q$, 'une cliente crée un projet du Laboratoire');
+update public.labo_projets set titre = 'réécrit par la cliente';
+delete from public.labo_projets;
+reset role;
+select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'une cliente modifie ou efface un projet du Laboratoire');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+delete from public.labo_projets where id = '72000000-0000-4000-a000-000000000001';
+select essais.verifier((select count(*) from public.labo_projets) = 0, 'Lili efface un projet du Laboratoire');
+reset role;
 
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;
