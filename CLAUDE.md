@@ -491,6 +491,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Une version est figée à chaque passage « à valider » (c'est ce que le client compare). Facture émise : numéro
   suivant (suite de Notion : 92). Les automatismes qui imposent « partage » ne jouent que pour un client connecté
   (l'import et les fonctions serveur, sans personne connectée, décident eux-mêmes).
+- Chargement (05/12/2026) : la base renvoie 1 000 lignes au plus par demande ; `medias`, `publications`,
+  `publication_medias`, `commentaires`, `versions` sont lues par pages (`PAGINEES`, `toutLire` dans studio.js).
+  Adresses signées par lots de 500.
 - Tests des droits : `supabase/tests/droits.sql` (une transaction annulée, « ÉCHEC : … » au premier écart). En local :
   `npm test` (PGlite + `supabase/tests/supabase-local.sql`, imitation d'auth et de storage) ; en ligne : étape 3 du
   déploiement. Tout nouveau droit = un test qui le prouve, et un test qui prouve le refus.

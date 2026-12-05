@@ -227,7 +227,8 @@ window.Studio = (function () {
     return Promise.all(liste.map(function (t) {
       var n = generations[t[0]] = (generations[t[0]] || 0) + 1;   // seule la réponse la plus récente compte
       var q = X.db.from(t[0]).select(t[2] || "*");
-      if (t[0] === "journal") q = q.order("cree_le", { ascending: false }).limit(300);
+      if (PAGINEES[t[0]]) q = toutLire(t[0], t[2] || "*", PAGINEES[t[0]]);
+      else if (t[0] === "journal") q = q.order("cree_le", { ascending: false }).limit(300);
       if (t[0] === "notifications") q = q.order("cree_le", { ascending: false }).limit(100);
       if (t[0] === "messages") q = q.order("cree_le", { ascending: false }).limit(500);
       if (t[0] === "briefs_jour") q = q.order("jour", { ascending: false }).limit(7);
@@ -243,6 +244,22 @@ window.Studio = (function () {
     }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
   }
   var generations = {};
+  // La base ne renvoie que 1 000 lignes par demande (05/12/2026 : 4 174 médias importés du Drive d'une cliente, seuls
+  // ~830 s'affichaient). Ces tables sont lues par pages de 1 000, dans un ordre stable, jusqu'à la dernière.
+  var PAGINEES = { medias: ["id"], publications: ["id"], publication_medias: ["publication_id", "media_id"], commentaires: ["id"], versions: ["id"] };
+  function toutLire(table, colonnes, ordre) {
+    var PAGE = 1000, lignes = [];
+    function page(debut) {
+      var q = X.db.from(table).select(colonnes);
+      ordre.forEach(function (c) { q = q.order(c); });
+      return q.range(debut, debut + PAGE - 1).then(function (r) {
+        if (r.error) return r;
+        lignes = lignes.concat(r.data || []);
+        return (r.data || []).length < PAGE ? { data: lignes } : page(debut + PAGE);
+      });
+    }
+    return page(0);
+  }
   // Fichiers privés : adresses signées (1 h), par lots. Celles qui expirent dans moins de 15 min sont renouvelées
   // (au rechargement et toutes les 5 min) ; les images déjà affichées reçoivent la nouvelle adresse sans redessiner.
   var DUREE_URL = 3600, MARGE_URL = 15 * 60 * 1000, expirations = {};
@@ -252,7 +269,7 @@ window.Studio = (function () {
     S.medias.forEach(function (m) { if (aSigner(m.chemin)) chemins.push(m.chemin); if (aSigner(m.apercu_chemin)) chemins.push(m.apercu_chemin); });
     S.espaces.forEach(function (e) { [e.logo_path, e.couverture_path].forEach(function (c) { if (aSigner(c)) chemins.push(c); }); });
     if (!chemins.length) return Promise.resolve();
-    var lots = []; for (var i = 0; i < chemins.length; i += 100) lots.push(chemins.slice(i, i + 100));
+    var lots = []; for (var i = 0; i < chemins.length; i += 500) lots.push(chemins.slice(i, i + 500));
     var echeance = Date.now() + DUREE_URL * 1000, remplacees = {};
     return Promise.all(lots.map(function (lot) {
       return X.db.storage.from("medias").createSignedUrls(lot, DUREE_URL).then(function (r) {
