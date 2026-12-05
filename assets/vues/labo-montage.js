@@ -332,12 +332,9 @@
         St.televerser(f, p.espace_id, "Musiques", { visibilite: "interne" }).then(function (m) { poserMusique("media:" + m.id); St.signaler("Musique importée"); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
       } });
       var eb = Mu.espaceBiblio(), importees = Mu.biblio(p.espace_id), vrais = Mu.liste.filter(function (d) { return d.vrai; }), boucles = Mu.liste.filter(function (d) { return !d.vrai; });
-      // Un son court (16 s au plus) est rangé comme bruitage, un son long comme musique
-      var dureeDe = function (f) { return new Promise(function (ok) { var a = new Audio(), u = URL.createObjectURL(f), fin = function (d) { URL.revokeObjectURL(u); ok(d); }; a.preload = "metadata"; a.onloadedmetadata = function () { fin(isFinite(a.duration) ? a.duration : 60); }; a.onerror = function () { fin(60); }; setTimeout(function () { fin(60); }, 5000); a.src = u; }); };
       audio.onchange = function () {
-        var fs = [].slice.call(audio.files), nb = 0, dernier = null; if (!fs.length) return; St.signaler("Import en cours…");
-        fs.reduce(function (pr, f) { return pr.then(function () { return dureeDe(f); }).then(function (d) { var bruit = d <= 16; if (bruit) nb++; return St.televerser(f, (eb || {}).id || p.espace_id, bruit ? "Bruitages" : "Musiques", { visibilite: "interne" }).then(function (m) { if (!bruit) dernier = m; }); }); }, Promise.resolve())
-          .then(function () { var mus = fs.length - nb; St.signaler([mus ? mus + (mus > 1 ? " musiques" : " musique") : "", nb ? nb + (nb > 1 ? " bruitages" : " bruitage") : ""].filter(Boolean).join(" et ") + " dans votre bibliothèque"); if (fs.length === 1 && dernier) poserMusique("media:" + dernier.id); else peindreGauche(); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
+        var fs = [].slice.call(audio.files); if (!fs.length) return; St.signaler("Import en cours…");
+        Mu.importer(fs, p.espace_id).then(function (x) { St.signaler(x.texte); if (fs.length === 1 && x.dernier) poserMusique("media:" + x.dernier.id); else peindreGauche(); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
       };
       audio.multiple = true;
       corps.appendChild(el("h4", { text: "Ma bibliothèque" }));

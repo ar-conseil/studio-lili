@@ -49,6 +49,13 @@
     var eb = espaceBiblio();
     return (St.S.medias || []).filter(function (m) { return !m.corbeille_le && (m.mime || "").indexOf("audio/") === 0 && m.dossier === "Bruitages" && (m.espace_id === espace_id || (eb && m.espace_id === eb.id)); });
   }
+  // Import de plusieurs sons : un son court (16 s au plus) est rangé comme bruitage, un son long comme musique
+  function dureeFichier(f) { return new Promise(function (ok) { var a = new Audio(), u = URL.createObjectURL(f), fait = false, fin = function (d) { if (fait) return; fait = true; URL.revokeObjectURL(u); ok(d); }; a.preload = "metadata"; a.onloadedmetadata = function () { fin(isFinite(a.duration) ? a.duration : 60); }; a.onerror = function () { fin(60); }; setTimeout(function () { fin(60); }, 5000); a.src = u; }); }
+  function importer(fichiers, repli) {
+    var fs = [].slice.call(fichiers || []), eb = espaceBiblio(), res = { musiques: 0, bruitages: 0, dernier: null, texte: "" };
+    return fs.reduce(function (pr, f) { return pr.then(function () { return dureeFichier(f); }).then(function (d) { var bruit = d <= 16; return St.televerser(f, (eb || {}).id || repli, bruit ? "Bruitages" : "Musiques", { visibilite: "interne" }).then(function (m) { if (bruit) res.bruitages++; else { res.musiques++; res.dernier = m; } }); }); }, Promise.resolve())
+      .then(function () { res.texte = [res.musiques ? res.musiques + (res.musiques > 1 ? " musiques" : " musique") : "", res.bruitages ? res.bruitages + (res.bruitages > 1 ? " bruitages" : " bruitage") : ""].filter(Boolean).join(" et ") + " dans votre bibliothèque"; return res; });
+  }
   // Les bruitages du studio : fabriqués sur place eux aussi (souffles de transition, impacts, petits sons d'habillage)
   var BRUITS = [["bruit:souffle", "Souffle (transition rapide)"], ["bruit:souffle-long", "Souffle long"], ["bruit:impact", "Impact grave"], ["bruit:montee", "Montée avant la coupe"],
     ["bruit:pop", "Pop"], ["bruit:clic", "Déclic d'appareil photo"], ["bruit:cloche", "Clochette"], ["bruit:scintille", "Scintillement"]];
@@ -205,7 +212,7 @@
     var br = BRUITS.filter(function (x) { return x[0] === id; })[0]; if (br) return br[1];
     var d = fiche(id); return d ? d.nom : "";
   }
-  St.laboMusique = { liste: liste, pret: pret, fiche: fiche, nom: nom, tampon: tampon, cretes: cretes, bpmDe: bpmDe, ecouter: ecouter, taire: taire, noterBpm: noterBpm, biblio: biblio, espaceBiblio: espaceBiblio, bruitsBiblio: bruitsBiblio, sommet: sommet,
+  St.laboMusique = { liste: liste, pret: pret, fiche: fiche, nom: nom, tampon: tampon, cretes: cretes, bpmDe: bpmDe, ecouter: ecouter, taire: taire, noterBpm: noterBpm, biblio: biblio, espaceBiblio: espaceBiblio, importer: importer, bruitsBiblio: bruitsBiblio, sommet: sommet,
     bruits: BRUITS.map(function (x) { return { id: x[0], nom: x[1] }; }),
     bpm: function (id) { var d = fiche(id); return d ? d.bpm : (connus()[id] || 0); }, decalage: function (id) { var d = fiche(id); return d ? d.decalage || 0 : 0; }, enEcoute: function () { return ecoute.id; } };
 })(window.Studio);

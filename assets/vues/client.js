@@ -227,6 +227,14 @@
     var cibleDepot = eId || (lili ? null : (St.espacesClient()[0] || {}).id);
     function deposer(fichiers) {
       var l = Array.prototype.slice.call(fichiers || []); if (!l.length) return;
+      // Les sons que Lili dépose vont dans sa bibliothèque privée (espace Lili Rouzier, dossiers Musiques et Bruitages) : le Laboratoire et son agent les proposent pour toutes les clientes
+      var sons = lili && St.laboMusique ? l.filter(function (f) { return /^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg)$/i.test(f.name); }) : [];
+      if (sons.length) {
+        l = l.filter(function (f) { return sons.indexOf(f) < 0; });
+        if (St.X.demo) St.signaler("Démonstration : les sons ne sont pas enregistrés.");
+        else { St.signaler("Import de " + sons.length + (sons.length > 1 ? " sons…" : " son…")); St.laboMusique.importer(sons, cibleDepot).then(function (x) { St.signaler(x.texte + " (Lili Rouzier, dossiers Musiques et Bruitages)"); St.dessiner(false); }, function (e) { St.signaler("Import des sons impossible : " + e.message, true); }); }
+        if (!l.length) return;
+      }
       if (!cibleDepot) { St.signaler("Choisissez d'abord un client.", true); return; }
       page.classList.add("envoi"); St.signaler("Envoi de " + l.length + " fichier" + (l.length > 1 ? "s" : "") + "…");
       Promise.all(l.map(function (f) { return St.televerser(f, cibleDepot, dossier && dossier !== "Sans dossier" ? dossier : (lili ? null : "Déposé par le client")); }))

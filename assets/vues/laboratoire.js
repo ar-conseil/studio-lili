@@ -891,6 +891,7 @@
         el("span", { class: "labo-carte-visuel" }, [m ? vignette(m) : null, el("span", { class: "labo-carte-type", text: p.type === "photo" ? "Photos" : r ? sec(dureeTotale(r)) : "Réel" })]),
         el("b", { text: (r && r.titre) || p.titre || (L.travail[p.id] ? "En préparation…" : "Sans titre") }), el("small", { text: e.nom + " · " + St.ilya(p.modifie_le || p.cree_le) })]);
     })) : St.vide("Vos montages et retouches apparaîtront ici.")));
+    page.appendChild(mesSons());
     page.appendChild(el("details", { class: "labo-savoir" }, [el("summary", { text: "Ce que le Laboratoire sait faire, et ce qu'il ne fait pas" }),
       el("div", { class: "labo-savoir-corps" }, [
         el("div", {}, [el("h3", { text: "Il sait" }), el("ul", {}, ["Choisir les meilleurs passages de vos vidéos et les monter au bon rythme.", "Recadrer en vertical, portrait ou carré autour du sujet.", "Écrire l'accroche des trois premières secondes et les textes à l'écran, dans les marges des réseaux.",
@@ -898,6 +899,23 @@
         el("div", {}, [el("h3", { text: "Il ne fait pas" }), el("ul", {}, ["Fournir les musiques du commerce ni les sons en tendance : ils se posent dans Instagram ou TikTok au moment de publier, c'est là que les droits sont compris. Les musiques du studio, elles, sont libres de droits ; vous pouvez aussi importer les vôtres.",
           "Écouter les vidéos : pour sous-titrer quelqu'un qui parle, donnez-lui le texte dans la consigne.", "Effacer un objet, changer un fond ou lisser une peau.", "Publier : il prépare, vous décidez."].map(function (t) { return el("li", { text: t }); }))])])]));
     return page;
+  }
+  // Ma bibliothèque de sons, accessible sans ouvrir un montage
+  function mesSons() {
+    var Mu = St.laboMusique, eb = Mu.espaceBiblio(), id = (eb || {}).id, mus = Mu.biblio(id), br = Mu.bruitsBiblio(id);
+    var compte = function (n, un, pl) { return n + " " + (n > 1 ? pl : un); };
+    var audio = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true, multiple: true });
+    audio.multiple = true;
+    audio.onchange = function () {
+      var fs = [].slice.call(audio.files); if (!fs.length) return;
+      if (St.X.demo) return St.signaler("Démonstration : rien n'est enregistré.");
+      if (!id) return St.signaler("Créez d'abord une cliente.", true);
+      St.signaler("Import de " + compte(fs.length, "son", "sons") + " en cours…");
+      Mu.importer(fs, id).then(function (x) { St.signaler(x.texte); L.cle = null; rafraichir(); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
+    };
+    return el("section", { class: "labo-sons" }, [el("h2", { text: "Mes sons" }),
+      el("p", { class: "aide", text: (mus.length || br.length ? "Votre bibliothèque : " + compte(mus.length, "musique", "musiques") + " et " + compte(br.length, "bruitage", "bruitages") + ". " : "") + "Déposez ici, ou dans la médiathèque, les musiques et les bruitages que vous téléchargez (Pixabay, par exemple), plusieurs à la fois. Ils restent privés, servent pour toutes vos clientes, et l'agent peut les choisir. Un son de moins de 16 secondes est rangé en bruitage." }),
+      el("button", { type: "button", class: "btn-plein", onclick: function () { audio.click(); } }, [St.icone("deposer"), "Ajouter mes sons"]), audio]);
   }
   function budget() {
     if (St.X.demo) return el("p", { class: "aide", text: "Démonstration : le montage est fabriqué sur place, sans agent, et rien n'est enregistré." });
@@ -909,7 +927,7 @@
       var reg = Object.assign({}, ((S.reglages.filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur) || {}); reg.laboratoire = Object.assign({}, reg.laboratoire || {}, { plafond: v });
       St.enregistrer("reglages", { cle: "agents", valeur: reg, modifie_le: new Date().toISOString() }).then(function () { if (L.budget) L.budget.plafond = v; St.signaler("Budget du Laboratoire : " + v + " $ par mois"); L.cle = null; rafraichir(); }, function () {});
     } });
-    return el("p", { class: "aide labo-budget" }, [bu ? "Ce mois-ci : " + bu.demandes + (bu.demandes > 1 ? " demandes" : " demande") + ", environ " + String(bu.depense.toFixed(2)).replace(".", ",") + " $ sur " + plafond + " $. " : "Budget : " + plafond + " $ par mois, un montage coûte environ 0,15 $. ", changer]);
+    return el("p", { class: "aide labo-budget" }, [bu ? "Ce mois-ci : " + bu.demandes + (bu.demandes > 1 ? " demandes" : " demande") + ", environ " + String(bu.depense.toFixed(2)).replace(".", ",") + " $ sur " + plafond + " $. " : "Budget : " + plafond + " $ par mois, un montage coûte environ 0,70 $. ", changer]);
   }
 
   // ======================================================================
