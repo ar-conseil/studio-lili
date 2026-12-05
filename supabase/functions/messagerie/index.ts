@@ -1,5 +1,6 @@
 // La messagerie de Lili (sa boîte Gmail) dans le studio. Session de Lili avec son code à 6 chiffres uniquement.
 //  { action: "etat" }                                      -> boîtes reliées (et droit « réponse automatique »)
+//  { action: "ouvrir", dossier?, q?, suite? }              -> boîtes + dossiers + conversations, en un seul appel
 //  { action: "dossiers" }                                  -> réception, suivis, envoyés, brouillons, corbeille, libellés
 //  { action: "fils", dossier?, q?, suite? }                -> conversations du dossier (recherche Gmail avec q)
 //  { action: "fil", id }                                   -> tous les messages d'une conversation (la marque lue)
@@ -103,8 +104,11 @@ Deno.serve(async (req) => {
   if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
   try {
     const { data: comptes } = await db.from("comptes_mail").select("*").eq("personne_id", a!.id).order("cree_le");
-    if (b.action === "etat") return json({ boites: (comptes ?? []).map((c: any) => ({ email: c.email, erreur: c.derniere_erreur, vacances_possible: /gmail\.settings\.basic/.test(c.droits ?? ""), contacts_possible: /contacts\.readonly/.test(c.droits ?? "") })) });
+    const boites = (comptes ?? []).map((c: any) => ({ email: c.email, erreur: c.derniere_erreur, vacances_possible: /gmail\.settings\.basic/.test(c.droits ?? ""), contacts_possible: /contacts\.readonly/.test(c.droits ?? "") }));
+    if (b.action === "etat") return json({ boites });
     const c = (comptes ?? []).find((x: any) => !b.boite || x.email === b.boite) as CompteMail | undefined;
+    // Ouverture de la page Mails en un seul appel : boîtes, dossiers et première page de la liste, lus en même temps
+    if (b.action === "ouvrir" && !c) return json({ boites });
     if (!c) return json({ erreur: "aucune boîte reliée" }, 404);
     if (b.action === "contacts") return json(await contactsGoogle(c, await jetonAcces(db, c)));
     const g = gmail(c, await jetonAcces(db, c));
@@ -112,6 +116,10 @@ Deno.serve(async (req) => {
     const ids: string[] = (Array.isArray(b.ids) ? b.ids : id ? [id] : []).map(String).slice(0, 100);
     const nomExp = a!.personne?.nom || "Lili Rouzier";
     switch (b.action) {
+      case "ouvrir": {
+        const [dossiers, liste] = await Promise.all([g.dossiers(), g.fils(String(b.dossier ?? ""), String(b.q ?? "").trim().slice(0, 300), String(b.suite ?? ""))]);
+        return json({ boites, dossiers, ...liste });
+      }
       case "dossiers": return json({ dossiers: await g.dossiers() });
       case "fils": return json(await g.fils(String(b.dossier ?? ""), String(b.q ?? "").trim().slice(0, 300), String(b.suite ?? "")));
       case "fil": return json(await g.lireFil(id));

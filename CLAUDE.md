@@ -100,6 +100,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   cron « mails-programmes » chaque minute -> `messagerie` {action: programmes}), « Créer une tâche », raccourcis
   façon Gmail (`V.toucheMails`, prioritaire sur la page Mails ; ? pour la liste ; G puis I/S/T/D/A, [ et ], !, L) ;
   bouton « Actualiser » (flèche qui tourne) au-dessus de la liste.
+  **Ouverture rapide** (04/12/2026) : boîte lue en arrière-plan 1,2 s après l'arrivée dans le studio
+  (`St.prechargerMails`) ; première ouverture en un seul appel `{action: ouvrir}` (boîtes + dossiers + liste, lus en
+  même temps ; repli sur etat/dossiers/fils si la fonction n'est pas à jour) ; côté serveur, 20 lectures Gmail en
+  cours à la fois (`enParallele`, gmail.ts) au lieu de paquets de 10 attendus l'un après l'autre, 2 essais sur 429/503.
   Destinataires (03/12/2026) : propositions dès la première lettre (`champAdresses`), tirées du carnet `M.carnet`
   (clientes du studio, destinataires des 120 dernières conversations du dossier Envoyés chargées en arrière-plan par
   `chargerCarnet`, expéditeurs de la boîte), classées comme Gmail ; flèches, Entrée ou Tab. Gardé en mémoire seulement.
@@ -198,7 +202,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   toutes les 15 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
   répondues ; règles (`regle()` : corrections `mails_regles`, adresses des clientes, domaines connus, objet « facture »,
   onglet Promotions), puis Claude Haiku pour le doute (expéditeur, objet, extrait). Libellés Gmail Clientes, Factures,
-  Administratif, Réseaux sociaux, Publicités ; **les mails triés restent dans la boîte de réception, les publicités
+  Administratif, Réseaux sociaux, Publicités ; **les mails triés sont marqués « lus » dans Gmail (04/12/2026) et restent dans la boîte de réception, les publicités
   vont à la corbeille Gmail** (30 jours ; demande d'Antonin du 03/12/2026, « pour que Lili ne soit pas perdue »).
   Lili : {action: trier | corriger {fil, categorie} (sort de la corbeille au besoin) | vider_publicites (anciennes
   publicités archivées)}. Tables `mails_tries`,
