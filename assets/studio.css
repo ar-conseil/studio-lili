@@ -2279,3 +2279,9 @@ html.labo-plein .page { padding: 0; } html.labo-plein .page > .bandeau-vacances 
 .labo-micro.actif { color: #fff; background: var(--terre); border-color: var(--terre); }
 .lm .labo-micro, .lp .labo-micro { background: var(--f2); border-color: var(--trait); color: var(--t0); align-self: flex-start; }
 .lm .labo-micro.actif, .lp .labo-micro.actif { background: var(--or); border-color: var(--or); color: #131211; }
+/* Médiathèque : années puis dossiers, grille par paquets (05/12/2026) */
+.med-annees { margin-bottom: 10px; }
+.med-annees .puce { font-family: "Geist Mono", ui-monospace, monospace; }
+.med-dossiers { padding-left: 12px; border-left: 2px solid var(--filet, #E7E0D5); }
+.med-plus { display: block; margin: 22px auto 8px; }
+.med-plus[hidden] { display: none; }
