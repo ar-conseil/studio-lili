@@ -26,9 +26,17 @@ async function graph(chemin: string, params: Record<string, string>, jeton: stri
   const p = new URLSearchParams({ ...params, access_token: jeton });
   const r = await fetch(`${GRAPH}${chemin}?${p}`);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(j.error?.error_user_msg || j.error?.message || `Meta a refusé (${r.status})`);
+  if (!r.ok || j.error) {
+    const e = new Error(j.error?.error_user_msg || j.error?.message || `Meta a refusé (${r.status})`) as Error & { code?: number };
+    e.code = j.error?.code;
+    throw e;
+  }
   return j;
 }
+// Refus passager de Meta : limite d'appels (4, 17, 32, 613, 80001…), erreur temporaire (1, 2), panne ou réseau (pas de
+// code). On réessaiera plus tard, sans le prendre pour « pas de chiffre ». Les autres refus (mesure retirée #100, droit
+// manquant) veulent dire que ce chiffre n'existe pas pour ce compte.
+const passager = (e: unknown) => { const c = (e as { code?: number })?.code; return c == null || [1, 2, 4, 17, 32, 341, 613].includes(c) || (c >= 80000 && c < 80100); };
 
 // Jour à Paris (AAAA-MM-JJ) et bornes en secondes UNIX
 const jourParis = (d = new Date()) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -59,9 +67,13 @@ async function totaux(chemin: string, mesures: string[], params: Record<string, 
     return o;
   };
   try { return lire(await graph(chemin, { ...params, metric: mesures.join(",") }, jeton)); }
-  catch {
+  catch (e) {
+    if (passager(e)) throw e;
     const o: Record<string, any> = {};
-    for (const m of mesures) { try { Object.assign(o, lire(await graph(chemin, { ...params, metric: m }, jeton))); } catch { /* mesure indisponible */ } }
+    for (const m of mesures) {
+      try { Object.assign(o, lire(await graph(chemin, { ...params, metric: m }, jeton))); }
+      catch (x) { if (passager(x)) throw x; /* mesure indisponible */ }
+    }
     return o;
   }
 }
@@ -173,7 +185,7 @@ async function releverInstagram(db: any, c: any, complet: boolean) {
 }
 
 // ---------- Facebook ----------
-const FB_JOUR = ["page_media_view", "page_total_media_view_unique", "page_post_engagements", "page_daily_follows_unique", "page_daily_unfollows_unique", "page_views_total"];
+const FB_JOUR = ["page_media_view", "page_total_media_view_unique", "page_post_engagements", "page_daily_follows_unique", "page_daily_unfollows_unique", "page_views_total", "page_follows"];
 async function releverFacebook(db: any, c: any, complet: boolean) {
   const j = c.jeton_page, aujourdhui = jourParis();
   const page = await graph(`/${c.meta_id}`, { fields: "followers_count,fan_count" }, j);
@@ -201,7 +213,8 @@ async function postsFacebook(c: any, params: Record<string, string>) {
 async function jourFacebook(c: any, jour: string): Promise<Record<string, any>> {
   const v = await totaux(`/${c.meta_id}/insights`, FB_JOUR, { period: "day", ...bornes(jour) }, c.jeton_page);
   return { views: v.page_media_view ?? null, reach: v.page_total_media_view_unique ?? null, total_interactions: v.page_post_engagements ?? null,
-    gagnes: v.page_daily_follows_unique ?? null, perdus: v.page_daily_unfollows_unique ?? null, visites: v.page_views_total ?? null };
+    gagnes: v.page_daily_follows_unique ?? null, perdus: v.page_daily_unfollows_unique ?? null, visites: v.page_views_total ?? null,
+    abonnes: typeof v.page_follows === "number" ? v.page_follows : null };
 }
 async function postFacebook(db: any, c: any, p: any) {
   const v = { likes: p.reactions?.summary?.total_count ?? 0, shares: p.shares?.count ?? 0 } as Record<string, number>;
@@ -227,12 +240,19 @@ async function rattraper(db: any, c: any, avant: number) {
     let suivant: Record<string, any> = lendemain?.valeurs ?? {};
     for (let i = 0; i < RATTRAPAGE_JOURS && Date.now() < avant && jour >= limite; i++) {
       let v: Record<string, any> = {};
-      try { v = c.reseau === "instagram" ? await jourInstagram(c, jour) : await jourFacebook(c, jour); } catch { /* Meta refuse ce jour : compté comme vide */ }
+      try { v = c.reseau === "instagram" ? await jourInstagram(c, jour) : await jourFacebook(c, jour); }
+      catch (e) {
+        // Refus passager (souvent la limite d'appels de Meta) : on s'arrête là, sans compter ce jour comme vide ; le
+        // passage suivant reprendra au même jour. Avant le 05/12/2026, ces refus arrêtaient la remontée pour de bon.
+        console.error("rattrapage", c.id, jour, (e as Error).message);
+        break;
+      }
+      if (v.abonnes == null) delete v.abonnes;
       const plein = Object.values(v).some((x) => typeof x === "number");
       vides = plein ? 0 : vides + 1;
       const { data: deja } = await db.from("stats_jours").select("valeurs").eq("compte_id", c.id).eq("jour", jour).maybeSingle();
       const valeurs: Record<string, any> = { ...v };
-      if (deja?.valeurs?.abonnes == null && suivant.abonnes != null && suivant.gagnes != null) {
+      if (valeurs.abonnes == null && deja?.valeurs?.abonnes == null && suivant.abonnes != null && suivant.gagnes != null) {
         valeurs.abonnes = Math.max(0, +suivant.abonnes - (+suivant.gagnes || 0) + (+suivant.perdus || 0));
         valeurs.abonnes_estime = true;
       }
