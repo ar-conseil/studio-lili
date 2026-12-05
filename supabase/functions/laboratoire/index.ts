@@ -181,7 +181,7 @@ function lireApercus(brut: any): any[] {
     .slice(0, 8).map((i: any) => ({ t: Math.round((+i.t || 0) * 10) / 10, data: i.data }));
 }
 async function demander(client: Anthropic, type: string, donnees: any, medias: any[], avecFormat: boolean, apercus: any[] = []) {
-  return await client.beta.messages.create({
+  return await client.beta.messages.stream({   // en flux : le SDK refuse une longue réponse autrement
     model: MODELE, max_tokens: 24000, system: METIER + (type === "photo" ? RETOUCHE : ""),
     output_config: { effort: apercus.length ? "medium" : "high", ...(avecFormat ? { format: { type: "json_schema", schema: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL } } : {}) },
     messages: [{ role: "user", content: [
@@ -192,7 +192,7 @@ async function demander(client: Anthropic, type: string, donnees: any, medias: a
       { type: "text", text: (apercus.length ? "Rends le montage relu et corrigé." : type === "photo" ? "Prépare la retouche." : "Prépare le montage.") + (avecFormat ? "" : " Réponds seulement par l'objet JSON, sans texte autour.") },
     ] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-  } as any);
+  } as any).finalMessage();
 }
 
 async function monter(db: any, b: any) {
