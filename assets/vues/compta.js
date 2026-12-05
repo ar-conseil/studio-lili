@@ -39,9 +39,19 @@
     var ht = arrondi(fs.reduce(function (s, f) { return s + (+f.total_ht || 0); }, 0)), tva = arrondi(fs.reduce(function (s, f) { return s + (+f.total_tva || 0); }, 0));
     var taux = (+c.taux_cotisations || 0) + (+c.taux_cfp || 0) + (c.versement_liberatoire ? (+c.taux_vl || 0) : 0);
     var cotisations = arrondi(ht * taux / 100), deductible = arrondi((c.deductible || {})[m] || 0);
-    var annee = m.slice(0, 4), caAnnee = arrondi(S.factures.filter(function (f) { return f.payee_le && String(f.payee_le).slice(0, 4) === annee && f.statut !== "annulee"; })
-      .reduce(function (s, f) { return s + (+f.total_ht || 0); }, 0));
-    return { factures: fs, ht: ht, tva: tva, taux: taux, cotisations: cotisations, deductible: deductible, tvaNette: arrondi(Math.max(0, tva - deductible)), caAnnee: caAnnee, plafond: +c.plafond || 0, c: c };
+    var annee = m.slice(0, 4), ca = caAnnee(annee, c);
+    return { factures: fs, ht: ht, tva: tva, taux: taux, cotisations: cotisations, deductible: deductible, tvaNette: arrondi(Math.max(0, tva - deductible)), caAnnee: ca.total, caSaisi: ca.saisis, plafond: +c.plafond || 0, c: c };
+  }
+  // Chiffre de l'année : mois par mois, le chiffre noté par Lili (reglages.compta.ca_saisi, son tableau de suivi)
+  // s'il existe, sinon les factures payées ce mois-là. Sert aux mois d'avant le studio (05/12/2026, demande d'Antonin).
+  function caAnnee(annee, c) {
+    var saisi = (c || cfg()).ca_saisi || {}, total = 0, saisis = 0;
+    for (var i = 1; i <= 12; i++) {
+      var mm = annee + "-" + String(i).padStart(2, "0");
+      if (saisi[mm] !== undefined && saisi[mm] !== null && saisi[mm] !== "") { total += +saisi[mm] || 0; saisis++; }
+      else total += encaisseesDu(mm).reduce(function (s, f) { return s + (+f.total_ht || 0); }, 0);
+    }
+    return { total: arrondi(total), saisis: saisis };
   }
 
   // ---------- Prochaines dates limites (URSSAF chaque mois, TVA aux dates réglées) ----------
@@ -110,8 +120,10 @@
         regimeTva(k.c, m) === "mensuel" ? "Déclaration CA3 le mois suivant" : regimeTva(k.c, m) === "trimestriel" ? "Déclaration CA3 à la fin du trimestre" : datesTva(k.c), null, "encre",
         el("button", { type: "button", class: "btn-texte petit", onclick: function () { noterDeductible(m); } }, [St.icone("plume"), "Noter la TVA déductible"])),
       carteChiffre("À mettre de côté", euros(arrondi(k.cotisations + k.tvaNette)), "Cotisations URSSAF" + (k.c.versement_liberatoire ? " et impôt (versement libératoire)" : "") + " + TVA du mois.", null, null, "creme"),
-      carteChiffre("Chiffre " + m.slice(0, 4), euros(k.caAnnee), k.plafond ? part + " % du plafond de la micro-entreprise (" + euros(k.plafond) + ")." : "", null, null, "",
-        k.plafond ? el("div", { class: "jauge" + (part >= 90 ? " depasse" : "") }, [el("i", { style: { width: part + "%" } })]) : null)
+      carteChiffre("Chiffre " + m.slice(0, 4), euros(k.caAnnee), (k.plafond ? part + " % du plafond de la micro-entreprise (" + euros(k.plafond) + ")." : "") +
+        (k.caSaisi ? " " + (k.caSaisi === 12 ? "Chiffres de votre tableau." : k.caSaisi + " mois tirés de votre tableau, les autres de vos factures payées.") : ""), null, null, "",
+        el("div", {}, [k.plafond ? el("div", { class: "jauge" + (part >= 90 ? " depasse" : "") }, [el("i", { style: { width: part + "%" } })]) : null,
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { chiffreParMois(m.slice(0, 4)); } }, [St.icone("plume"), "Chiffre par mois"])]))
     ]));
 
     page.appendChild(blocFacturesDuMois(m));
@@ -400,6 +412,21 @@
       actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
         var v = Object.assign({}, reglage("compta"), { taux_cotisations: +t.value || 0, taux_cfp: +cfp.value || 0, versement_liberatoire: vl.checked, taux_vl: +tvl.value || 0, plafond: +plafond.value || 0, regime_tva: regime.value,
           echeances_tva: lignesTva.map(function (l) { return Object.assign({}, l.r, { jour: Math.min(28, Math.max(1, +l.jour.value || 15)), mois: +l.mois.value }); }) });
+        St.enregistrer("reglages", { cle: "compta", valeur: v, modifie_le: new Date().toISOString() }).then(function () { fermer(); St.dessiner(false); });
+      } }] });
+  }
+  // Le chiffre encaissé HT de chaque mois, noté à la main (mois d'avant le studio) ; vide = les factures payées
+  function chiffreParMois(annee) {
+    var A = St.aides, saisi = cfg().ca_saisi || {};
+    var champs = MOIS.map(function (n, i) {
+      var mm = annee + "-" + String(i + 1).padStart(2, "0"), f = encaisseesDu(mm).reduce(function (s, x) { return s + (+x.total_ht || 0); }, 0);
+      return { mm: mm, nom: n, champ: A.texte(saisi[mm] !== undefined && saisi[mm] !== null ? saisi[mm] : "", { type: "number", attrs: { step: "0.01", min: 0, placeholder: arrondi(f) + " (factures)" } }) };
+    });
+    St.fenetre({ titre: "Chiffre encaissé " + annee, sous: "Le chiffre d'affaires HT encaissé chaque mois. Laissez vide pour prendre les factures payées ce mois-là.", corps: [
+      el("div", { class: "deux-colonnes" }, champs.map(function (l) { return A.champ(l.nom.charAt(0).toUpperCase() + l.nom.slice(1), l.champ); }))],
+      actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
+        var v = Object.assign({}, reglage("compta")); v.ca_saisi = Object.assign({}, v.ca_saisi || {});
+        champs.forEach(function (l) { var t = String(l.champ.value).trim(); if (t === "") delete v.ca_saisi[l.mm]; else v.ca_saisi[l.mm] = arrondi(t.replace(",", ".")); });
         St.enregistrer("reglages", { cle: "compta", valeur: v, modifie_le: new Date().toISOString() }).then(function () { fermer(); St.dessiner(false); });
       } }] });
   }
