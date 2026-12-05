@@ -41,7 +41,9 @@
     var cotisations = arrondi(ht * taux / 100), deductible = arrondi((c.deductible || {})[m] || 0);
     var annee = m.slice(0, 4), caAnnee = arrondi(S.factures.filter(function (f) { return f.payee_le && String(f.payee_le).slice(0, 4) === annee && f.statut !== "annulee"; })
       .reduce(function (s, f) { return s + (+f.total_ht || 0); }, 0));
-    return { factures: fs, ht: ht, tva: tva, taux: taux, cotisations: cotisations, deductible: deductible, tvaNette: arrondi(Math.max(0, tva - deductible)), caAnnee: caAnnee, plafond: +c.plafond || 0, c: c };
+    // Encaissé hors du studio (factures d'avant le studio, jamais saisies) : noté à la main par année, ajouté au chiffre de l'année
+    var horsStudio = arrondi(+((c.hors_studio || {})[annee]) || 0); caAnnee = arrondi(caAnnee + horsStudio);
+    return { horsStudio: horsStudio, factures: fs, ht: ht, tva: tva, taux: taux, cotisations: cotisations, deductible: deductible, tvaNette: arrondi(Math.max(0, tva - deductible)), caAnnee: caAnnee, plafond: +c.plafond || 0, c: c };
   }
 
   // ---------- Prochaines dates limites (URSSAF chaque mois, TVA aux dates réglées) ----------
@@ -110,8 +112,10 @@
         regimeTva(k.c, m) === "mensuel" ? "Déclaration CA3 le mois suivant" : regimeTva(k.c, m) === "trimestriel" ? "Déclaration CA3 à la fin du trimestre" : datesTva(k.c), null, "encre",
         el("button", { type: "button", class: "btn-texte petit", onclick: function () { noterDeductible(m); } }, [St.icone("plume"), "Noter la TVA déductible"])),
       carteChiffre("À mettre de côté", euros(arrondi(k.cotisations + k.tvaNette)), "Cotisations URSSAF" + (k.c.versement_liberatoire ? " et impôt (versement libératoire)" : "") + " + TVA du mois.", null, null, "creme"),
-      carteChiffre("Chiffre " + m.slice(0, 4), euros(k.caAnnee), k.plafond ? part + " % du plafond de la micro-entreprise (" + euros(k.plafond) + ")." : "", null, null, "",
-        k.plafond ? el("div", { class: "jauge" + (part >= 90 ? " depasse" : "") }, [el("i", { style: { width: part + "%" } })]) : null)
+      carteChiffre("Chiffre " + m.slice(0, 4), euros(k.caAnnee), (k.plafond ? part + " % du plafond de la micro-entreprise (" + euros(k.plafond) + ")." : "") +
+        (k.horsStudio ? " Dont " + euros(k.horsStudio) + " encaissés hors du studio." : ""), null, null, "",
+        el("div", {}, [k.plafond ? el("div", { class: "jauge" + (part >= 90 ? " depasse" : "") }, [el("i", { style: { width: part + "%" } })]) : null,
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { noterHorsStudio(m.slice(0, 4)); } }, [St.icone("plume"), k.horsStudio ? "Corriger l'encaissé hors studio" : "Ajouter l'encaissé hors studio"])]))
     ]));
 
     page.appendChild(blocFacturesDuMois(m));
@@ -400,6 +404,15 @@
       actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
         var v = Object.assign({}, reglage("compta"), { taux_cotisations: +t.value || 0, taux_cfp: +cfp.value || 0, versement_liberatoire: vl.checked, taux_vl: +tvl.value || 0, plafond: +plafond.value || 0, regime_tva: regime.value,
           echeances_tva: lignesTva.map(function (l) { return Object.assign({}, l.r, { jour: Math.min(28, Math.max(1, +l.jour.value || 15)), mois: +l.mois.value }); }) });
+        St.enregistrer("reglages", { cle: "compta", valeur: v, modifie_le: new Date().toISOString() }).then(function () { fermer(); St.dessiner(false); });
+      } }] });
+  }
+  // Chiffre encaissé en dehors des factures du studio (ex. : factures de début d'année faites avant le studio)
+  function noterHorsStudio(an) {
+    var c = cfg(), A = St.aides, champ = A.texte((c.hors_studio || {})[an] || "", { type: "number", attrs: { step: "0.01", min: 0 } });
+    St.fenetre({ titre: "Encaissé hors du studio · " + an, sous: "Le chiffre HT encaissé en " + an + " pour des factures qui ne sont pas dans le studio (faites avant lui, ou ailleurs). Il s'ajoute au chiffre de l'année ; les factures du studio ne sont pas à compter ici.", corps: [A.champ("Montant HT (€)", champ)],
+      actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
+        var v = Object.assign({}, reglage("compta")); v.hors_studio = Object.assign({}, v.hors_studio || {}); v.hors_studio[an] = Math.max(0, +String(champ.value).replace(",", ".") || 0);
         St.enregistrer("reglages", { cle: "compta", valeur: v, modifie_le: new Date().toISOString() }).then(function () { fermer(); St.dessiner(false); });
       } }] });
   }
