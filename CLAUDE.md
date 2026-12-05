@@ -349,6 +349,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   déposé par Lili dans la médiathèque (n'importe quelle vue), dans le bloc « Mes sons » de la page du Laboratoire ou
   par « Ajouter mes sons » de la table de montage passe par `St.laboMusique.importer(fichiers, repli)` : espace
   `lili-rouzier`, dossier « Musiques » ou « Bruitages » selon la durée, interne.
+  Médiathèque : onglet « Sons » (`?type=son`, médias dont `mime` commence par `audio/`, toujours affiché pour Lili ;
+  sortis de l'onglet Documents), carte « Musique » ou « Bruitage », lecteur dans la fiche.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
