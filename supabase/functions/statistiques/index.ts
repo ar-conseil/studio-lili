@@ -299,10 +299,15 @@ async function relever(db: any, espace_id?: string, passe = false) {
       await db.from("meta_comptes").update({ stats_erreur: (e as Error).message.slice(0, 300) }).eq("id", c.id);
     }
   }
-  // Puis le passé, dans le temps qui reste (une fonction Supabase a environ 150 secondes)
-  for (const c of comptes ?? []) {
-    if (!passe || c.rattrapage_fini || Date.now() > debut + 100000) continue;
-    try { await rattraper(db, c, debut + 110000); } catch (e) { console.error("rattrapage", (e as Error).message); }
+  // Puis le passé, dans le temps qui reste (une fonction Supabase a environ 150 secondes). Le temps est partagé entre
+  // les comptes et l'ordre tourne chaque heure : sinon les premiers de la liste prenaient tout (05/12/2026).
+  const aRattraper = passe ? (comptes ?? []).filter((c: any) => !c.rattrapage_fini) : [];
+  const depart = aRattraper.length ? new Date().getUTCHours() % aRattraper.length : 0;
+  const ordre = [...aRattraper.slice(depart), ...aRattraper.slice(0, depart)];
+  for (let i = 0; i < ordre.length; i++) {
+    const reste = debut + 110000 - Date.now();
+    if (reste < 8000) break;
+    try { await rattraper(db, ordre[i], Date.now() + reste / (ordre.length - i)); } catch (e) { console.error("rattrapage", (e as Error).message); }
   }
   return n;
 }
