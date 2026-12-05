@@ -773,6 +773,7 @@
       forfait_mensuel_ht: texte(pr.forfait_mensuel_ht, { type: "number", attrs: { min: 0, step: "10" } }), heures_forfait: texte(pr.heures_forfait, { type: "number", attrs: { min: 0, step: "0.5" } }),
       note_interne: texte(pr.note_interne, { lignes: 3, aide: "Ce qu'il faut savoir sur ce client (jamais visible de lui)" }) };
     var factureAuto = el("input", { type: "checkbox", checked: !!pr.facture_auto });
+    var sansValid = el("input", { type: "checkbox", checked: !!(St.sansValidation && St.sansValidation(e.id)) });
     var factureLibelle = texte(pr.facture_libelle, { aide: "Prestation social media & community manager" });
 
     St.fenetre({ titre: "Fiche de " + e.nom, classe: "large", sous: "Adresse de son espace : #" + e.slug + ". La couleur, le logo et la couverture habillent son espace ; la facturation reste entre vous et le studio.", corps: [
@@ -780,6 +781,7 @@
       el("div", { class: "deux-colonnes" }, [champ("Nom", nom), champ("Métier", metier)]),
       el("div", { class: "deux-colonnes" }, [champ("État", statut, "« Archivé » le retire du studio ; il reste dans la page Clients"), champ("Couleur de la marque", couleur)]),
       champ("Ce que le client voit en arrivant", vueClient, "« Planning façon Notion » : pour les clients habitués à Notion. Aperçu : rubrique « Planning (vue client) »."),
+      St.reglerValidation ? el("label", { class: "case" }, [sansValid, el("span", { text: "Pas de validation par le client : Lili marque elle-même les publications « validées », rien ne lui est envoyé à valider ni relancé" })]) : null,
       el("div", { class: "deux-colonnes" }, [champ("Logo", zoneLogo, "PNG ou JPG carré"), champ("Photo de couverture", zoneCouv, "Paysage, sur les cartes et en tête de son espace")]),
       el("h3", { class: "titre-fiche", text: "Réseaux et heures de publication" }),
       el("p", { class: "aide", text: "Cochez les réseaux suivis. L'heure sert de proposition pour chaque nouvelle publication (vide : heure habituelle)." }),
@@ -810,7 +812,7 @@
         });
         var comptesValides = comptes.filter(function (c) { return String(c.nom_affiche || "").trim(); });
         Promise.all(envois).then(function () {
-          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive)]);
+          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]);
         }).then(function () {
           // Comptes : retirés, ajoutés, modifiés (dans l'ordre affiché)
           return Promise.all(supprimes.map(function (id) { return St.supprimer("comptes", { id: id }); }).concat(comptesValides.map(function (c, n) {

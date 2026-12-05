@@ -17,10 +17,21 @@
     var d = new Date(p.date_prevue), debut = St.debutJour(new Date());
     return d >= debut && d < St.ajouterJours(debut, jours + 1);
   }
+  // Clientes sans validation (05/12/2026, Camp Rouzier - Maréchal : le client, c'est Antonin) : Lili passe elle-même
+  // ses publications en « validée » ; ni envoi à valider, ni relance. Liste d'espaces dans reglages « validation ».sans.
+  function listeSans() { return (((S.reglages || []).filter(function (r) { return r.cle === "validation"; })[0] || {}).valeur || {}).sans || []; }
+  St.sansValidation = function (espaceId) { return listeSans().indexOf(espaceId) >= 0; };
+  St.reglerValidation = function (espaceId, sans) {
+    if (St.sansValidation(espaceId) === !!sans) return Promise.resolve();
+    var l = listeSans().filter(function (x) { return x !== espaceId; }); if (sans) l.push(espaceId);
+    var r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0], v = Object.assign({}, r && r.valeur, { sans: l });
+    if (St.X.demo) { if (r) r.valeur = v; else S.reglages.push({ cle: "validation", valeur: v }); return Promise.resolve(); }
+    return St.enregistrer("reglages", { cle: "validation", valeur: v, modifie_le: new Date().toISOString() });
+  };
   function candidates(espaceId, jours) {
     return S.publications.filter(function (p) {
       var e = St.espace(p.espace_id);
-      return !p.corbeille_le && e && e.statut !== "archive" && (!espaceId || p.espace_id === espaceId)
+      return !p.corbeille_le && e && e.statut !== "archive" && !St.sansValidation(e.id) && (!espaceId || p.espace_id === espaceId)
         && ["en-creation", "modifs-demandees"].indexOf(p.statut) >= 0 && aVenir(p, jours);
     }).sort(function (a, b) { return String(a.date_prevue).localeCompare(String(b.date_prevue)); });
   }
@@ -33,7 +44,7 @@
     var limite = Date.now() - ATTENTE_RELANCE * 86400000, parEspace = {};
     S.publications.forEach(function (p) {
       var e = St.espace(p.espace_id);
-      if (p.corbeille_le || !e || e.statut === "archive" || p.statut !== "a-valider" || !p.envoye_le || new Date(p.envoye_le) > limite) return;
+      if (p.corbeille_le || !e || e.statut === "archive" || St.sansValidation(e.id) || p.statut !== "a-valider" || !p.envoye_le || new Date(p.envoye_le) > limite) return;
       (parEspace[p.espace_id] = parEspace[p.espace_id] || []).push(p);
     });
     return Object.keys(parEspace).map(function (id) { return { espace: St.espace(id), pubs: parEspace[id] }; }).filter(function (x) {
