@@ -296,6 +296,40 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
+  migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
+  claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
+  lien de la barre latérale, Lili seule) et `#laboratoire?projet=<id>`. Table `labo_projets` (Lili avec code seule :
+  consigne, `media_ids`, `recette`, `echanges`, `resultat_media_id`, `publication_id`). Fonction `laboratoire`
+  ({action: monter | budget}, Claude Opus 5.5, sortie JSON imposée) : le navigateur tire jusqu'à 48 images réduites
+  (12 par vidéo, `extraire` / `regarder`), l'agent rend une **recette** (plans {media, debut, fin, vitesse,
+  mouvement, cadrage, transition}, textes à l'écran, look, conseil de musique, couverture, légende) ; photo :
+  réglages, cadrage et texte par photo. Le navigateur joue la recette (`creerMoteur` : canvas, une vidéo par plan,
+  horloge de la vidéo, transitions, textes dans les zones sûres) et l'exporte en temps réel (`captureStream` +
+  `MediaRecorder`, MP4 si le navigateur le sait, sinon WebM). Tout se corrige à la main ; « Refaire avec l'agent ».
+  Sorties : télécharger, ranger dans la médiathèque (dossier « Laboratoire », interne), « En faire une publication »
+  (idée interne, étiquette `laboratoire`). Coût noté dans `agents_passages` (agent `laboratoire`, `details.cout`),
+  plafond du mois `reglages.agents.laboratoire.plafond` (6 $ par défaut ; environ 0,40 $ le montage avec relecture, 0,05 $ la
+  retouche). Limites dites dans la page : pas de musique du commerce (bibliothèque du studio à la place), l'agent n'entend pas le son, pas d'effacement
+  d'objet. Démonstration : recette fabriquée sur place (`recetteDemo`).
+  **Table de montage et atelier photo** (04/12/2026, demande d'Antonin : « comme CapCut », « comme Instagram pour
+  les photos », « des musiques libres de droits ») : `assets/vues/labo-montage.js` (`St.laboMontage(p)`, plein écran
+  sombre `html.labo-plein`, classes `lm-*` : onglets Médias / Texte / Musique / Agent, aperçu avec textes à glisser
+  (`px`, `py`), inspecteur, pistes textes / plans / musique, aimant sur la tête de lecture, les coupes et les temps,
+  annuler / rétablir, Espace, S, Suppr, Cmd+Z, Cmd+D, « Caler sur le rythme »), `assets/vues/labo-musique.js`
+  (`St.laboMusique` : 8 boucles synthétisées dans le navigateur avec tempo connu, donc libres de droits ; import d'un
+  fichier audio de Lili = média `document` du dossier « Musiques », identifiant `media:<id>`),
+  `recette.musique.piste {id, debut, volume, fondu, bpm}` et `volume_origine` ; le moteur mélange musique et son
+  d'origine à la lecture comme à l'export. L'agent choisit `musique.bibliotheque` et cale ses plans sur les temps.
+  `assets/vues/labo-photo.js` (`St.laboPhoto(p)`, classes `lp-*`) : `photos[].calques` (texte, pastille, forme, logo,
+  trait) dessinés par `St.laboCalques` à l'aperçu comme à l'export ; filtres `Lb.FILTRES`. Les musiques du commerce
+  restent à poser dans Instagram ou TikTok.
+  **Consigne au micro et relecture** (05/12/2026, demande d'Antonin : déposer dans le logiciel, expliquer par écrit
+  ou à l'oral, l'agent monte, Lili corrige) : bouton « Dicter » (`Lb.micro`, reconnaissance vocale du navigateur) sur
+  la consigne et dans les panneaux Agent. Pour une vidéo, l'agent travaille en deux passes : il monte (effort high),
+  le navigateur tire jusqu'à 8 images du résultat (`apercusMontage`), puis il relit son montage et le corrige
+  ({action: monter, relecture: true, apercus}) avant de le montrer. Coupure : `reglages.agents.laboratoire.relecture
+  = false`. Coût estimé : environ 0,40 $ le montage (non mesuré avant le déploiement).
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
