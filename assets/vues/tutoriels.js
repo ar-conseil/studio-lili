@@ -138,8 +138,23 @@
       Array.prototype.forEach.call(chapitres.children, function (li, j) { li.classList.toggle("actif", j === k); });
       if (video.duration && video.currentTime > video.duration * 0.8) noterVue(t.id);
     });
+    // Vitesse de lecture : gardée sur cet appareil, la même pour toutes les vidéos
+    var VITESSES = [[1, "x1"], [1.25, "x1,25"], [1.5, "x1,5"], [2, "x2"]], vitesse = 1;
+    try { vitesse = parseFloat(localStorage.getItem("studio-tutos-vitesse")) || 1; } catch (e) {}
+    if (!VITESSES.some(function (v) { return v[0] === vitesse; })) vitesse = 1;
+    var boutons = VITESSES.map(function (v) {
+      return el("button", { type: "button", class: "puce", "aria-pressed": "false", text: v[1], onclick: function () { regler(v[0]); } });
+    });
+    function regler(v) {
+      vitesse = v; video.defaultPlaybackRate = v; video.playbackRate = v;
+      boutons.forEach(function (b, j) { var oui = VITESSES[j][0] === v; b.classList.toggle("active", oui); b.setAttribute("aria-pressed", oui ? "true" : "false"); });
+      try { localStorage.setItem("studio-tutos-vitesse", String(v)); } catch (e) {}
+    }
+    regler(vitesse);
+    video.addEventListener("loadedmetadata", function () { video.playbackRate = vitesse; });
+    video.addEventListener("play", function () { if (video.playbackRate !== vitesse) video.playbackRate = vitesse; });
     page.appendChild(el("section", { class: "tuto-lecteur" }, [
-      el("div", { class: "tuto-ecran" }, [video, el("h1", { class: "tuto-titre", text: t.titre }), el("p", { class: "aside", text: t.duree + " · " + t.resume }),
+      el("div", { class: "tuto-ecran" }, [video, el("div", { class: "tuto-vitesse", role: "group", "aria-label": "Vitesse de lecture" }, [el("span", { text: "Vitesse" })].concat(boutons)), el("h1", { class: "tuto-titre", text: t.titre }), el("p", { class: "aside", text: t.duree + " · " + t.resume }),
         el("div", { class: "tuto-suite" }, [
           avant ? el("a", { class: "btn-texte", href: "#tutoriels?video=" + avant.id }, [St.icone("gauche"), el("span", { text: avant.titre })]) : el("span"),
           apres ? el("a", { class: "btn-texte", href: "#tutoriels?video=" + apres.id }, [el("span", { text: "Suivante : " + apres.titre }), St.icone("droite")]) : el("span")])]),
