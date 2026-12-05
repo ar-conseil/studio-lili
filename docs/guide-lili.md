@@ -224,7 +224,8 @@ Pinterest et Google restent à publier à la main.
 
 Lien « Laboratoire » du menu, ou touche **L**. Tu écris ce que tu veux, comme à un monteur : « un réel de 15 secondes
 pour annoncer la nouvelle carte, dynamique, avec une accroche ». Tu choisis la cliente, les vidéos et les photos
-(dans sa médiathèque, ou importées depuis l'ordinateur), puis « Monter la vidéo ».
+(dans sa médiathèque, ou importées depuis l'ordinateur), puis « Monter la vidéo ». Tu peux aussi parler : bouton
+« Dicter » à côté de la consigne. L'agent monte, puis relit son propre montage et le corrige avant de te le montrer.
 
 L'agent regarde tes images et prépare le montage : les meilleurs moments, l'ordre, le rythme, l'accroche des trois
 premières secondes, les textes à l'écran placés hors des zones cachées par Instagram, la lumière, le cadrage au bon

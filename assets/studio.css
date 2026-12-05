@@ -2243,3 +2243,10 @@ html.labo-plein .page { padding: 0; } html.labo-plein .page > .bandeau-vacances 
   .lp-outils { right: 14px; top: 14px; gap: 7px; } .lp-outil > span { display: none; } .lp-rond { width: 40px; height: 40px; }
   .lp-tiroir { bottom: 50px; } .lp-pilule { padding: 0 12px; font-size: 0; gap: 0; } .lp-bas { padding: 6px 10px 10px; }
 }
+
+/* Dicter une consigne au Laboratoire */
+.labo-micro { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--filet); background: var(--blanc); color: var(--encre-2, inherit); border-radius: 999px; padding: 4px 11px; font: 500 12.5px var(--sans, inherit); cursor: pointer; text-transform: none; letter-spacing: 0; }
+.labo-micro .ic svg { width: 14px; height: 14px; } .labo-etiquette .labo-micro { margin-left: 10px; vertical-align: middle; }
+.labo-micro.actif { color: #fff; background: var(--terre); border-color: var(--terre); }
+.lm .labo-micro, .lp .labo-micro { background: var(--f2); border-color: var(--trait); color: var(--t0); align-self: flex-start; }
+.lm .labo-micro.actif, .lp .labo-micro.actif { background: var(--or); border-color: var(--or); color: #131211; }

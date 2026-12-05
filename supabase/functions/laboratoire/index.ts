@@ -169,15 +169,27 @@ function lireMedias(brut: any): any[] {
   }).filter((m: any) => m.images.length);
 }
 
-async function demander(client: Anthropic, type: string, donnees: any, medias: any[], avecFormat: boolean) {
+const RELECTURE = `Voici maintenant des images de TON montage tel qu'il sort réellement du studio (textes posés, cadrage,
+lumière), avec leur seconde dans le montage. Relis-le comme un chef monteur exigeant avant de le montrer à Lili :
+l'accroche se lit-elle dès la première seconde ? un texte recouvre-t-il un visage, le produit ou un texte déjà présent
+dans l'image ? un cadrage coupe-t-il le sujet ? un plan est-il trop long, redondant ou moins beau que les autres ? la
+lumière est-elle juste ? le rythme tient-il jusqu'au bout ? Corrige tout ce qui doit l'être dans « montage_actuel »
+(ici tu peux tout changer, pas seulement ce que Lili a demandé) et rends la recette complète. Si le montage est déjà
+bon, rends-le tel quel. Dans « explication », décris le montage final pour Lili, sans parler de cette relecture.`;
+function lireApercus(brut: any): any[] {
+  return (Array.isArray(brut) ? brut : []).filter((i: any) => i && typeof i.data === "string" && i.data.length < MAX_OCTETS_IMAGE * 1.4 && /^[A-Za-z0-9+/=]+$/.test(i.data))
+    .slice(0, 8).map((i: any) => ({ t: Math.round((+i.t || 0) * 10) / 10, data: i.data }));
+}
+async function demander(client: Anthropic, type: string, donnees: any, medias: any[], avecFormat: boolean, apercus: any[] = []) {
   return await client.beta.messages.create({
-    model: MODELE, max_tokens: 14000, system: METIER + (type === "photo" ? RETOUCHE : ""),
-    output_config: { effort: "medium", ...(avecFormat ? { format: { type: "json_schema", schema: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL } } : {}) },
+    model: MODELE, max_tokens: 24000, system: METIER + (type === "photo" ? RETOUCHE : ""),
+    output_config: { effort: apercus.length ? "medium" : "high", ...(avecFormat ? { format: { type: "json_schema", schema: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL } } : {}) },
     messages: [{ role: "user", content: [
       { type: "text", text: JSON.stringify(donnees) },
       { type: "text", text: "Les médias choisis par Lili" + (type === "photo" ? " :" : " (pour une vidéo, des images extraites à intervalles réguliers, avec leur seconde) :") },
       ...images(medias),
-      { type: "text", text: (type === "photo" ? "Prépare la retouche." : "Prépare le montage.") + (avecFormat ? "" : " Réponds seulement par l'objet JSON, sans texte autour.") },
+      ...(apercus.length ? [{ type: "text", text: RELECTURE }, ...apercus.flatMap((a) => [{ type: "text", text: "montage à " + a.t + " s" }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: a.data } }])] : []),
+      { type: "text", text: (apercus.length ? "Rends le montage relu et corrigé." : type === "photo" ? "Prépare la retouche." : "Prépare le montage.") + (avecFormat ? "" : " Réponds seulement par l'objet JSON, sans texte autour.") },
     ] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
   } as any);
@@ -203,11 +215,12 @@ async function monter(db: any, b: any) {
     echanges_precedents: (Array.isArray(b.echanges) ? b.echanges : []).slice(-8).map((x: any) => ({ de: x?.de === "agent" ? "agent" : "lili", texte: String(x?.texte ?? "").slice(0, 1200) })) };
   const client = new Anthropic();
   let r: any;
-  try { r = await demander(client, type, donnees, medias, true); }
+  const apercus = b.relecture === true && type === "reel" && donnees.montage_actuel ? lireApercus(b.apercus) : [];
+  try { r = await demander(client, type, donnees, medias, true, apercus); }
   catch (e) {
     // Schéma de réponse refusé par l'API : on redemande sans lui (la consigne décrit déjà la forme attendue)
     if (!(e instanceof Anthropic.BadRequestError) || !/output_config|format|schema/i.test((e as Error).message)) throw e;
-    r = await demander(client, type, { ...donnees, forme_attendue: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL }, medias, false);
+    r = await demander(client, type, { ...donnees, forme_attendue: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL }, medias, false, apercus);
   }
   const u = r.usage ?? {};
   const cout = Math.round((((+u.input_tokens || 0) + (+u.cache_creation_input_tokens || 0) * 1.25 + (+u.cache_read_input_tokens || 0) * 0.1) * PRIX.entree + (+u.output_tokens || 0) * PRIX.sortie) / 1e6 * 10000) / 10000;
@@ -222,7 +235,7 @@ async function monter(db: any, b: any) {
   if (recette && type === "photo") recette.photos = (Array.isArray(recette.photos) ? recette.photos : []).filter((p: any) => p && connus.has(p.media));
   if (!recette || !(type === "reel" ? recette.plans : recette.photos).length) { await noter("Réponse illisible", "réponse illisible"); return json({ erreur: "L'agent n'a pas rendu de montage utilisable. Réessayez." }, 502); }
   recette.type = type;
-  await noter((type === "photo" ? "Retouche préparée" : "Montage préparé") + " pour " + ctx.cliente);
+  await noter((apercus.length ? "Montage relu" : type === "photo" ? "Retouche préparée" : "Montage préparé") + " pour " + ctx.cliente);
   return json({ recette, cout, mois: { ...mois, depense: Math.round((mois.depense + cout) * 100) / 100, demandes: mois.demandes + 1 } });
 }
 

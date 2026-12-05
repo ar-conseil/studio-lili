@@ -189,7 +189,7 @@
     } else if (o === "agent") {
       var demande = el("textarea", { rows: 2, class: "lp-saisie", "aria-label": "Demander un changement", "data-auto": "1", placeholder: "Demandez un changement : plus lumineux, plus chaud, cadré pour une story…" });
       z.appendChild(el("div", { class: "lp-feuille" }, [el("p", { text: A.r.explication || "Voici la retouche." }), ph.note ? el("p", { class: "lp-aide", text: "Cette photo : " + ph.note }) : null, demande,
-        el("div", { class: "lp-rangee" }, [el("button", { type: "button", class: "lp-puce actif", onclick: function () { var t = demande.value.trim(); if (!t) return St.signaler("Écrivez ce qu'il faut changer.", true); Lb.demander(A.p, t); } }, [St.icone("etincelle"), "Refaire avec l'agent"])]),
+        el("div", { class: "lp-rangee" }, [el("button", { type: "button", class: "lp-puce actif", onclick: function () { var t = demande.value.trim(); if (!t) return St.signaler("Écrivez ce qu'il faut changer.", true); Lb.demander(A.p, t); } }, [St.icone("etincelle"), "Refaire avec l'agent"]), Lb.micro(demande)]),
         A.r.conseils.length ? el("p", { class: "lp-aide", text: "Conseil : " + A.r.conseils.join(" ") }) : null]));
     } else if (o === "plus") {
       var comparer = el("button", { type: "button", class: "lp-puce", text: "Maintenir pour voir l'avant", onpointerdown: function () { A.avant = true; peindre(); }, onpointerup: function () { A.avant = false; peindre(); }, onpointerleave: function () { if (A.avant) { A.avant = false; peindre(); } } });

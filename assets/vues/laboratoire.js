@@ -460,6 +460,30 @@
   // Demander à l'agent (ou fabriquer un montage sur place en démonstration)
   // ======================================================================
   function reglageLabo() { return (((S.reglages || []).filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur || {}).laboratoire || {}; }
+  // L'agent relit son propre montage : quelques images du résultat tel qu'il sort (textes posés, cadrage, lumière)
+  function apercusMontage(r, couleur) {
+    var toile = document.createElement("canvas"), m = creerMoteur(r, toile, { couleur: couleur }), total = dureeTotale(r), ts = [Math.min(.5, total / 2)];
+    (r.textes || []).slice(0, 4).forEach(function (t) { ts.push((t.de + Math.min(t.a, total)) / 2); });
+    for (var i = 1; i <= 4; i++) ts.push(total * i / 5);
+    ts = ts.map(function (t) { return Math.round(borne(t, 0, Math.max(0, total - .1), 0) * 10) / 10; }).filter(function (t, i, a) { return a.indexOf(t) === i; }).sort(function (a, b) { return a - b; }).slice(0, 8);
+    var vus = [];
+    var suite = ts.reduce(function (p, t) { return p.then(function () { return m.image(t); }).then(function () { vus.push({ t: t, data: versBase64(reduire(toile, toile.width, toile.height, 640), .7) }); }); }, m.prets);
+    var delai = new Promise(function (ok) { setTimeout(ok, 25000); });
+    return Promise.race([suite, delai]).then(function () { m.detruire(); return vus; }, function () { m.detruire(); return vus; });
+  }
+  // Dicter une consigne : un bouton micro qui écrit dans le champ (Chrome et Safari)
+  function micro(champ, sur) {
+    var Reco = window.SpeechRecognition || window.webkitSpeechRecognition, reco = null; if (!Reco) return null;
+    var b = el("button", { type: "button", class: "labo-micro", "aria-label": "Dicter", title: "Dicter votre demande", onclick: function () {
+      if (reco) { reco.stop(); return; }
+      reco = new Reco(); reco.lang = "fr-FR"; reco.interimResults = true; reco.continuous = true; var avant = champ.value ? champ.value.replace(/\s+$/, "") + " " : "";
+      reco.onresult = function (ev) { champ.value = avant + Array.from(ev.results).map(function (x) { return x[0].transcript; }).join(""); if (sur) sur(champ.value); };
+      reco.onend = function () { reco = null; b.classList.remove("actif"); b.lastChild.textContent = "Dicter"; champ.focus(); };
+      reco.onerror = function (ev) { if (ev.error !== "no-speech" && ev.error !== "aborted") St.signaler("Le micro n'est pas disponible : autorisez-le dans le navigateur.", true); };
+      b.classList.add("actif"); b.lastChild.textContent = "J'écoute… cliquez pour arrêter"; reco.start();
+    } }, [St.icone("micro"), el("span", { text: "Dicter" })]);
+    return b;
+  }
   function demander(p, demande) {
     var medias = (p.media_ids || []).map(St.media).filter(Boolean);
     if (!medias.length) return Promise.reject(new Error("Choisissez au moins une photo ou une vidéo."));
@@ -473,6 +497,17 @@
       var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 1100); }).then(function () { return { recette: recetteDemo(p, vus, demande), cout: 0 }; })
         : St.appel("laboratoire", { action: "monter", type: p.type, espace_id: p.espace_id, consigne: p.consigne, options: p.options, medias: vus, recette: demande ? p.recette : null, echanges: demande ? echanges : [] });
       return appel.then(function (rep) {
+        // Deuxième passe (vidéo, vrai agent) : il regarde des images de son montage et le corrige avant de le montrer
+        if (St.X.demo || p.type !== "reel" || reglageLabo().relecture === false) return rep;
+        var brouillon = normaliser(Object.assign(JSON.parse(JSON.stringify(rep.recette)), { type: "reel" }), durees);
+        if (!brouillon.plans.length) return rep;
+        etape("Je relis mon montage…");
+        return apercusMontage(brouillon, St.foncee((St.espace(p.espace_id) || {}).couleur || "#A9553A")).then(function (ap) {
+          if (!ap.length) return rep;
+          return St.appel("laboratoire", { action: "monter", type: "reel", espace_id: p.espace_id, consigne: p.consigne, options: p.options, medias: vus, recette: rep.recette, echanges: echanges, relecture: true, apercus: ap })
+            .then(function (rep2) { return rep2 && rep2.recette ? rep2 : rep; }, function () { return rep; });
+        }, function () { return rep; });
+      }).then(function (rep) {
         var r = normaliser(Object.assign(rep.recette, { type: p.type }), durees);
         if (!(r.plans || r.photos || []).length) throw new Error("L'agent n'a rien pu monter avec ces médias.");
         if (rep.mois) L.budget = rep.mois;
@@ -660,7 +695,7 @@
       })),
       el("div", { class: "labo-rangee" }, [champ("Cliente", cliente), champ("Format", format), b.type === "reel" ? champ("Durée", duree) : null]),
       el("div", {}, [el("p", { class: "labo-etiquette", text: b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
-      el("div", {}, [el("p", { class: "labo-etiquette", text: "Votre consigne" }), consigne,
+      el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", micro(consigne, function (v) { b.consigne = v; })]), consigne,
         el("div", { class: "labo-idees" }, IDEES[b.type].map(function (t) { return el("button", { type: "button", class: "puce", text: t, onclick: function () { b.consigne = t; consigne.value = t; consigne.focus(); } }); }))]),
       el("div", { class: "labo-lancer" }, [lancer, budget()])
     ]));
@@ -684,7 +719,7 @@
     var plafond = borne(reglageLabo().plafond, 0, 50, 6), bu = L.budget;
     if (!bu && !L.attentes.budget) { L.attentes.budget = true; St.appel("laboratoire", { action: "budget" }).then(function (x) { L.budget = x; var p = L.racine && L.racine.querySelector(".labo-budget"); if (p) p.replaceWith(budget()); }, function () { /* fonction pas encore en ligne */ }); }
     var changer = el("button", { type: "button", class: "btn-texte petit", text: "Modifier", onclick: function () {
-      var v = prompt("Budget du Laboratoire par mois, en dollars (un montage coûte environ 0,15 $, une retouche 0,05 $) :", String(plafond)); if (v == null) return;
+      var v = prompt("Budget du Laboratoire par mois, en dollars (un montage coûte environ 0,40 $, une retouche 0,05 $) :", String(plafond)); if (v == null) return;
       v = Math.round(borne(String(v).replace(",", "."), 0, 50, plafond) * 100) / 100;
       var reg = Object.assign({}, ((S.reglages.filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur) || {}); reg.laboratoire = Object.assign({}, reg.laboratoire || {}, { plafond: v });
       St.enregistrer("reglages", { cle: "agents", valeur: reg, modifie_le: new Date().toISOString() }).then(function () { if (L.budget) L.budget.plafond = v; St.signaler("Budget du Laboratoire : " + v + " $ par mois"); L.cle = null; rafraichir(); }, function () {});
@@ -769,7 +804,7 @@
   document.addEventListener("visibilitychange", function () { if (document.hidden && L.moteur && L.moteur.etat.export) St.signaler("L'export s'arrête quand la page est cachée : revenez dessus.", true); });
   St.laboratoire = { normaliser: normaliser, creerMoteur: creerMoteur, rendrePhoto: rendrePhoto, dureeTotale: dureeTotale, etat: L,
     FORMATS: FORMATS, STYLES: STYLES, POSITIONS: POSITIONS, MOUVEMENTS: MOUVEMENTS, TRANSITIONS: TRANSITIONS, ANIMATIONS: ANIMATIONS, REGLAGES: REGLAGES,
-    borne: borne, arr: arr, sec: sec, chrono: chrono, dims: dims, dureePlan: dureePlan, urlPleine: urlPleine, urlLegere: urlLegere, nomMedia: nomMedia, chargerImage: chargerImage,
+    borne: borne, arr: arr, sec: sec, chrono: chrono, dims: dims, dureePlan: dureePlan, urlPleine: urlPleine, urlLegere: urlLegere, nomMedia: nomMedia, micro: micro, apercusMontage: apercusMontage, chargerImage: chargerImage,
     cadre: cadre, filtre: filtre, finitions: finitions, couper: couper, arrondi: arrondi, vignette: vignette, choisirMedias: choisirMedias, champNombre: champNombre, choix: choix, curseurs: curseurs,
     garder: garder, demander: demander, telecharger: telecharger, nomFichier: nomFichier, ranger: ranger, exporter: exporter, sortie: sortie, versPublication: versPublication,
     supprimerProjet: supprimerProjet, rafraichir: rafraichir, extraire: extraire };

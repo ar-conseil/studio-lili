@@ -309,7 +309,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `MediaRecorder`, MP4 si le navigateur le sait, sinon WebM). Tout se corrige à la main ; « Refaire avec l'agent ».
   Sorties : télécharger, ranger dans la médiathèque (dossier « Laboratoire », interne), « En faire une publication »
   (idée interne, étiquette `laboratoire`). Coût noté dans `agents_passages` (agent `laboratoire`, `details.cout`),
-  plafond du mois `reglages.agents.laboratoire.plafond` (6 $ par défaut ; environ 0,15 $ le montage, 0,05 $ la
+  plafond du mois `reglages.agents.laboratoire.plafond` (6 $ par défaut ; environ 0,40 $ le montage avec relecture, 0,05 $ la
   retouche). Limites dites dans la page : pas de musique du commerce (bibliothèque du studio à la place), l'agent n'entend pas le son, pas d'effacement
   d'objet. Démonstration : recette fabriquée sur place (`recetteDemo`).
   **Table de montage et atelier photo** (04/12/2026, demande d'Antonin : « comme CapCut », « comme Instagram pour
@@ -324,6 +324,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `assets/vues/labo-photo.js` (`St.laboPhoto(p)`, classes `lp-*`) : `photos[].calques` (texte, pastille, forme, logo,
   trait) dessinés par `St.laboCalques` à l'aperçu comme à l'export ; filtres `Lb.FILTRES`. Les musiques du commerce
   restent à poser dans Instagram ou TikTok.
+  **Consigne au micro et relecture** (05/12/2026, demande d'Antonin : déposer dans le logiciel, expliquer par écrit
+  ou à l'oral, l'agent monte, Lili corrige) : bouton « Dicter » (`Lb.micro`, reconnaissance vocale du navigateur) sur
+  la consigne et dans les panneaux Agent. Pour une vidéo, l'agent travaille en deux passes : il monte (effort high),
+  le navigateur tire jusqu'à 8 images du résultat (`apercusMontage`), puis il relit son montage et le corrige
+  ({action: monter, relecture: true, apercus}) avant de le montrer. Coupure : `reglages.agents.laboratoire.relecture
+  = false`. Coût estimé : environ 0,40 $ le montage (non mesuré avant le déploiement).
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé

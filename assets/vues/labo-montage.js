@@ -341,7 +341,7 @@
       corps.appendChild(el("section", { class: "lm-agent" }, [el("h4", {}, [St.icone("etincelle"), "Ce que l'agent a fait"]), el("p", { text: r.explication || "Voici le montage." }),
         r.manque.length ? el("ul", {}, r.manque.map(function (t) { return el("li", { text: "Il manque : " + t }); })) : null]));
       var demande = el("textarea", { rows: 3, "aria-label": "Demander un changement", "data-auto": "1", placeholder: "Demandez un changement : plus court, une autre accroche, commencer par le gros plan, plus de rythme…" });
-      corps.appendChild(demande);
+      corps.appendChild(demande); var mic = Lb.micro(demande); if (mic) corps.appendChild(mic);
       corps.appendChild(bouton("etincelle", "Refaire avec l'agent", function () { var t = demande.value.trim(); if (!t) return St.signaler("Écrivez ce qu'il faut changer.", true); A.m.arreter(); Lb.demander(p, t); }, { classe: "plein large" }));
       if (r.legende) {
         var zl = el("textarea", { rows: 5, "aria-label": "Légende proposée", "data-auto": "1", onchange: function () { r.legende = zl.value; Lb.garder(p); } }); zl.value = r.legende;
