@@ -224,7 +224,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   passage horaire (cron seulement, pas « Actualiser »), dans le temps qui reste (~100 s), chaque compte remonte
   20 jours de plus (jusqu'à 2 ans, arrêt après 21 jours de suite sans chiffre) et une page d'anciennes publications ;
   abonnés d'un jour passé recalculés à rebours (`abonnes_estime`). Colonnes `meta_comptes.rattrapage_*` (Lili lit
-  le jour atteint et `rattrapage_fini`). Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  le jour atteint et `rattrapage_fini`). Un refus passager de Meta (limite d'appels, panne) arrête le passage sans compter de jour
+  vide (05/12/2026 : ces refus avaient arrêté Facebook fin octobre à tort ; migration `20261207100000_rattrapage_relance.sql`
+  relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
   **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
   -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
   entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
