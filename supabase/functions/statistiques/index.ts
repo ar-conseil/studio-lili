@@ -283,8 +283,7 @@ async function rattraper(db: any, c: any, avant: number) {
   if (joursFinis && curseur === "fini") await db.from("meta_comptes").update({ rattrapage_fini: true }).eq("id", c.id);
 }
 
-async function relever(db: any, espace_id?: string, passe = false) {
-  const debut = Date.now();
+async function relever(db: any, espace_id?: string) {
   let q = db.from("meta_comptes").select("*").not("espace_id", "is", null);
   if (espace_id) q = q.eq("espace_id", espace_id);
   const { data: comptes } = await q;
@@ -299,17 +298,25 @@ async function relever(db: any, espace_id?: string, passe = false) {
       await db.from("meta_comptes").update({ stats_erreur: (e as Error).message.slice(0, 300) }).eq("id", c.id);
     }
   }
-  // Puis le passé, dans le temps qui reste (une fonction Supabase a environ 150 secondes). Le temps est partagé entre
-  // les comptes et l'ordre tourne chaque heure : sinon les premiers de la liste prenaient tout (05/12/2026).
-  const aRattraper = passe ? (comptes ?? []).filter((c: any) => !c.rattrapage_fini) : [];
-  const depart = aRattraper.length ? new Date().getUTCHours() % aRattraper.length : 0;
-  const ordre = [...aRattraper.slice(depart), ...aRattraper.slice(0, depart)];
-  for (let i = 0; i < ordre.length; i++) {
-    const reste = debut + 110000 - Date.now();
-    if (reste < 8000) break;
-    try { await rattraper(db, ordre[i], Date.now() + reste / (ordre.length - i)); } catch (e) { console.error("rattrapage", (e as Error).message); }
-  }
   return n;
+}
+
+// Remontée de l'historique, dans son propre passage (tâche « statistiques-historique », à la 40e minute) : le relevé du
+// jour de 7 comptes prenait déjà 77 s sur les 150 d'une fonction, il ne restait rien pour le passé (05/12/2026). Le
+// temps est partagé entre les comptes et l'ordre tourne chaque heure, pour que chacun avance.
+async function historique(db: any) {
+  const debut = Date.now(), fin = debut + 120000;
+  const { data: comptes } = await db.from("meta_comptes").select("*").not("espace_id", "is", null).eq("rattrapage_fini", false).order("id");
+  const liste = comptes ?? [];
+  const depart = liste.length ? new Date().getUTCHours() % liste.length : 0;
+  const ordre = [...liste.slice(depart), ...liste.slice(0, depart)];
+  let faits = 0;
+  for (let i = 0; i < ordre.length; i++) {
+    const reste = fin - Date.now();
+    if (reste < 8000) break;
+    try { await rattraper(db, ordre[i], Date.now() + reste / (ordre.length - i)); faits++; } catch (e) { console.error("rattrapage", ordre[i].id, (e as Error).message); }
+  }
+  return { comptes: ordre.length, faits };
 }
 
 // ---------- Concurrents (comptes Instagram publics) ----------
@@ -430,10 +437,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
   try {
+    if (parCron(req) && b.action === "historique") return json(await historique(db));
     if (parCron(req)) {
       const debut = new Date();
       try {
-        const n = await relever(db, undefined, true);
+        const n = await relever(db);
         await concurrents(db);
         const jour = jourParis();
         let rapports = 0;

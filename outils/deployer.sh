@@ -146,6 +146,12 @@ select cron.schedule('statistiques', '12 * * * *', \$\$ select net.http_post(url
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
+-- Remontée de l'historique des statistiques : son propre passage, à la 40e minute (le relevé du jour prend déjà son temps)
+select cron.unschedule('statistiques-historique') where exists (select 1 from cron.job where jobname = 'statistiques-historique');
+select cron.schedule('statistiques-historique', '40 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/statistiques',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{"action":"historique"}'::jsonb, timeout_milliseconds := 150000) \$\$);
 -- Rappels URSSAF et TVA : chaque matin à 6 h UTC, 7 jours puis 1 jour avant chaque date limite (notification à Lili)
 select cron.unschedule('rappels-compta') where exists (select 1 from cron.job where jobname = 'rappels-compta');
 select cron.schedule('rappels-compta', '0 6 * * *', \$\$ select public.rappels_compta_passage() \$\$);
@@ -186,7 +192,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), « tri-mails » (15 min), « statistiques » (1 h), « banque » (1 h), « meta » (5 min) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), « tri-mails » (15 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « meta » (5 min) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"
