@@ -210,7 +210,8 @@
     var triGarde = ""; try { triGarde = localStorage.getItem("studio.tri-medias") || ""; } catch (x) {}
     var tri = q.tri || triGarde || "recents", genre = q.type || "";
     var tousGenres = St.trierFichiers(S.medias.filter(function (m) { return !m.corbeille_le && (!eId || m.espace_id === eId) && (lili || m.visibilite === "partage"); }), tri);
-    var tous = tousGenres.filter(function (m) { return !genre || m.type === genre; });
+    var estSon = function (m) { return (m.mime || "").indexOf("audio/") === 0; };
+    var tous = tousGenres.filter(function (m) { return !genre || (genre === "son" ? estSon(m) : m.type === genre && !estSon(m)); });
     var dossiers = Array.from(new Set(tous.map(function (m) { return m.dossier || "Sans dossier"; }))).sort(function (a, b) { return a.localeCompare(b, "fr"); });
     var dossier = q.dossier || "";
     var liste = tous.filter(function (m) { return !dossier || (m.dossier || "Sans dossier") === dossier; });
@@ -264,7 +265,7 @@
       page.appendChild(el("h2", { class: "med-titre", text: "Tous les fichiers" }));
     }
     // Genre et tri
-    var genres = [["", "Tout"], ["image", "Photos"], ["video", "Vidéos"], ["document", "Documents"]].filter(function (g) { return !g[0] || tousGenres.some(function (m) { return m.type === g[0]; }); });
+    var genres = [["", "Tout"], ["image", "Photos"], ["video", "Vidéos"], ["son", "Sons"], ["document", "Documents"]].filter(function (g) { return !g[0] || (g[0] === "son" ? lili || tousGenres.some(estSon) : tousGenres.some(function (m) { return m.type === g[0] && !estSon(m); })); });
     page.appendChild(el("div", { class: "med-outils" }, [
       genres.length > 2 ? el("nav", { class: "vues", "aria-label": "Genre" }, genres.map(function (g) { return el("a", { href: lien({ type: g[0], dossier: "" }), class: genre === g[0] ? "actif" : "", "aria-current": genre === g[0] ? "true" : null, text: g[1] }); })) : el("span"),
       el("label", { class: "tri" }, [el("span", { text: "Trier" }), el("select", { "aria-label": "Trier les fichiers", onchange: function (ev) { try { localStorage.setItem("studio.tri-medias", ev.target.value); } catch (x) {} St.aller(lien({ tri: ev.target.value }).slice(1)); } },
@@ -274,11 +275,11 @@
     page.appendChild(liste.length ? el("div", { class: "grille-medias" }, liste.map(function (m) {
       var e = St.espace(m.espace_id) || {}, utilise = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).length;
       return el("button", { type: "button", class: "media-tuile", style: { "--c": e.couleur }, onclick: function () { ouvrirMedia(m); } }, [
-        St.vignette(m), m.type === "video" ? el("span", { class: "media-type", text: "Vidéo" }) : null,
+        estSon(m) ? el("div", { class: "doc-vignette son-vignette" }, [St.icone("musique"), el("b", { text: m.dossier === "Bruitages" ? "BRUITAGE" : "MUSIQUE" }), el("small", { text: m.nom_fichier || "Son" })]) : St.vignette(m), m.type === "video" ? el("span", { class: "media-type", text: "Vidéo" }) : null,
         m.visibilite === "interne" ? el("span", { class: "etiquette-interne", text: "Lili seule" }) : null,
         el("span", { class: "media-legende" }, [!eId ? el("i", { class: "pastille-client", style: { "--c": e.couleur } }) : null, el("span", { text: m.dossier || "Sans dossier" }), utilise ? el("small", { text: " · " + utilise + " publi." }) : null])
       ]);
-    })) : el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("p", { text: "Aucun fichier ici pour l'instant." }), el("small", { text: "Glissez vos photos et vidéos, ou touchez pour les choisir." })]));
+    })) : el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("p", { text: genre === "son" ? "Aucun son pour l'instant." : "Aucun fichier ici pour l'instant." }), el("small", { text: genre === "son" ? "Glissez ici vos musiques et bruitages (mp3, wav, m4a), plusieurs à la fois. Ils restent privés et servent dans le Laboratoire." : "Glissez vos photos et vidéos, ou touchez pour les choisir." })]));
     return page;
   };
   St.ouvrirMedia = function (m) { return ouvrirMedia(m); };
@@ -293,7 +294,9 @@
     var datePub = pubs.map(function (p) { return p.date_prevue; }).filter(Boolean).sort().pop();
     var quand = m.notion_id && datePub ? "publication du " + St.fmt(datePub, { day: "numeric", month: "long", year: "numeric" }) : "ajouté " + St.ilya(m.cree_le);
     var infos = [nomLisible, auteur.nom ? "déposé par " + auteur.nom : null, quand, lili ? e.nom : null].filter(Boolean).join(" · ");
-    var corps = [el("div", { class: "media-grand" }, [St.vignette(m, { apercu: false })]), el("p", { class: "aside", text: infos })];
+    var son = (m.mime || "").indexOf("audio/") === 0, lecteur = son ? el("audio", { controls: true, preload: "none", style: { width: "100%" } }) : null;
+    if (son) (St.X.demo ? Promise.resolve(m.url || S.urls[m.chemin]) : St.fichierBlob ? St.fichierBlob(m).then(function (b) { return URL.createObjectURL(b); }) : Promise.reject()).then(function (u) { if (u) lecteur.src = u; }, function () {});
+    var corps = [son ? el("div", { class: "pile-serree" }, [el("b", { text: m.nom_fichier || "Son" }), lecteur]) : el("div", { class: "media-grand" }, [St.vignette(m, { apercu: false })]), el("p", { class: "aside", text: infos })];
     var liens = [m.type === "document" ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.ouvrirFichier(m); } }, [St.icone("oeil"), "Ouvrir"]) : null,
       lili && St.envoyerParMail ? el("button", { type: "button", class: "btn-texte", onclick: function () { var d = document.querySelector("dialog[open]"); if (d) d.close(); St.envoyerParMail(m); } }, [St.icone("mail"), "Envoyer par mail"]) : null].filter(Boolean);
     if (liens.length) corps.push(el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, liens));
