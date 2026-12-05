@@ -137,7 +137,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Comptabilité** (`#compta?mois=AAAA-MM`, Lili seule, 22/11/2026) : `assets/vues/compta.js`. URSSAF du mois (chiffre
   encaissé HT = factures `payee_le` du mois ; taux 2026 : 25,6 % + CFP 0,2 %, versement libératoire 2,2 % en option,
   plafond 83 600 €), TVA à mettre de côté (collectée sur encaissements − déductible notée), total à mettre de côté,
-  chiffre de l'année. Réglages dans `reglages.compta` (taux, plafond, régime TVA ; le réel simplifié disparaît en 2027).
+  chiffre de l'année. Chiffre de l'année (05/12/2026) : `caAnnee()`, mois par mois le chiffre HT noté par Lili
+  (`reglages.compta.ca_saisi` {"AAAA-MM": montant}, bouton « Chiffre par mois ») sinon les factures payées ; sert aux mois
+  d'avant le studio (factures absentes de l'export Notion). URSSAF et TVA du mois restent sur les factures. Réglages dans `reglages.compta` (taux, plafond, régime TVA ; le réel simplifié disparaît en 2027).
   Factures de fin de mois : `espaces_prive.facture_auto` / `facture_libelle` (fiche client), fonction SQL
   `preparer_factures_du_mois()` (pg_cron « factures-du-mois », dernier jour du mois 6 h UTC ; brouillons seulement,
   `factures.auto_mois` unique par client), puis « Émettre et envoyer » : numéro, PDF, envoi par `messagerie` depuis
