@@ -1,0 +1,156 @@
+[
+  {
+    "id": "lofi-matin",
+    "fichier": "assets/musiques/lofi-matin.mp3",
+    "titre": "Morning Coffee",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/lo-fi-and-chill/morning-coffee/",
+    "ambiance": "Lo-fi hip-hop posé et chaleureux : routine du matin, café, coulisses tranquilles.",
+    "duree": 90,
+    "bpm": 86
+  },
+  {
+    "id": "lofi-toits",
+    "fichier": "assets/musiques/lofi-toits.mp3",
+    "titre": "Roof Tops",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/summer-air-lo-fi/roof-tops/",
+    "ambiance": "Lo-fi chill aérien, un peu nostalgique : ambiance de fin de journée, lieux, ambiance d'une boutique.",
+    "duree": 90,
+    "bpm": 81
+  },
+  {
+    "id": "pop-reveries",
+    "fichier": "assets/musiques/pop-reveries.mp3",
+    "titre": "Day Dreams",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/power-pop/day-dreams/",
+    "ambiance": "Pop synthé lumineuse et joyeuse : nouveautés, présentation d'un produit, bonne humeur.",
+    "duree": 90,
+    "bpm": 129
+  },
+  {
+    "id": "pop-coeur",
+    "fichier": "assets/musiques/pop-coeur.mp3",
+    "titre": "Love Love Love",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/power-pop/love-love-love/",
+    "ambiance": "Pop dansante et pétillante, touche disco : réel positif, avant-après, annonce enjouée.",
+    "duree": 90,
+    "bpm": 117
+  },
+  {
+    "id": "electro-route",
+    "fichier": "assets/musiques/electro-route.mp3",
+    "titre": "50 Over The Speed Limit",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/power-pop/50-over-the-speed-limit/",
+    "ambiance": "Électro rapide et énergique : montage dynamique, transitions rapides, lancement.",
+    "duree": 90,
+    "bpm": 144
+  },
+  {
+    "id": "house-retro",
+    "fichier": "assets/musiques/house-retro.mp3",
+    "titre": "Retro Synths",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/power-pop/retro-synths/",
+    "ambiance": "House rétro aux synthés, entraînante : défilé de produits, mode, soirée.",
+    "duree": 90,
+    "bpm": 117
+  },
+  {
+    "id": "funk-groove",
+    "fichier": "assets/musiques/funk-groove.mp3",
+    "titre": "Funky Pop",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/power-pop/funky-pop/",
+    "ambiance": "Groove funky et pop : vidéo décalée, coulisses rythmées, tendance.",
+    "duree": 90,
+    "bpm": 123
+  },
+  {
+    "id": "hiphop-detente",
+    "fichier": "assets/musiques/hiphop-detente.mp3",
+    "titre": "Unwind",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/kick-it-laid-back-hiphop/unwind/",
+    "ambiance": "Hip-hop instrumental décontracté, jazzy : street, lifestyle, présentation d'une équipe.",
+    "duree": 90,
+    "bpm": 96
+  },
+  {
+    "id": "jazz-salon",
+    "fichier": "assets/musiques/jazz-salon.mp3",
+    "titre": "1 (jazz)",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/busted-guitar-jazz/1-jazz/",
+    "ambiance": "Jazz doux à la guitare, élégant : restaurant, déco, savoir-faire, ambiance feutrée.",
+    "duree": 90,
+    "bpm": 92
+  },
+  {
+    "id": "guitare-douce",
+    "fichier": "assets/musiques/guitare-douce.mp3",
+    "titre": "VST guitar",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/background-music/vst-guitar/",
+    "ambiance": "Guitare douce et chaleureuse : artisanat, nature, moments simples.",
+    "duree": 90,
+    "bpm": 0
+  },
+  {
+    "id": "cinema-emotion",
+    "fichier": "assets/musiques/cinema-emotion.mp3",
+    "titre": "Ukraine",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/scores/ukraine/",
+    "ambiance": "Musique de film au piano et aux cordes, émouvante : histoire de la marque, portrait, remerciements.",
+    "duree": 90,
+    "bpm": 0
+  },
+  {
+    "id": "fete-danse",
+    "fichier": "assets/musiques/fete-danse.mp3",
+    "titre": "Happy Dance",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/",
+    "ambiance": "Électro-pop festive et joyeuse : anniversaire, fête, jeu concours, temps fort.",
+    "duree": 90,
+    "bpm": 117
+  },
+  {
+    "id": "piano-voix",
+    "fichier": "assets/musiques/piano-voix.mp3",
+    "titre": "Drifting Piano",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/background-music/drifting-piano/",
+    "ambiance": "Piano doux et minimal, discret : à glisser sous une voix off ou un témoignage.",
+    "duree": 90,
+    "bpm": 0
+  },
+  {
+    "id": "rock-leger",
+    "fichier": "assets/musiques/rock-leger.mp3",
+    "titre": "Jams",
+    "auteur": "HoliznaCC0",
+    "licence": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/holiznacc0/rock-montage/jams/",
+    "ambiance": "Rock léger et funky à la guitare : sport, extérieur, énergie détendue.",
+    "duree": 90,
+    "bpm": 96
+  }
+]
