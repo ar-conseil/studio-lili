@@ -47,7 +47,7 @@
       el("ul", { class: "liste-comptes-meta" }, comptes.map(function (c) {
         var choix = el("select", { "aria-label": "Client de " + (c.nom || ""), onchange: function () {
           St.maj("meta_comptes", c.id, { espace_id: choix.value || null }).then(function () { St.signaler(choix.value ? "Associé à " + St.espace(choix.value).nom : "Association retirée"); St.dessiner(false); });
-        } }, [el("option", { value: "", text: "Aucun client" })].concat(St.espacesActifs().map(function (e) { return el("option", { value: e.id, selected: e.id === c.espace_id, text: e.nom }); })));
+        } }, [el("option", { value: "", text: "Aucun client" })].concat(St.espacesActifs().concat(St.S.espaces.filter(function (e) { return e.slug === "lili-rouzier" && e.statut === "archive"; })).map(function (e) { return el("option", { value: e.id, selected: e.id === c.espace_id, text: e.nom }); })));
         return el("li", {}, [c.photo_url ? el("img", { src: c.photo_url, alt: "", class: "meta-avatar" }) : el("span", { class: "meta-avatar vide" }),
           el("span", { class: "meta-nom" }, [el("b", { text: c.nom || c.identifiant || c.meta_id }), el("small", { text: (c.reseau === "instagram" ? "Instagram" : "Page Facebook") + (c.identifiant ? " · @" + c.identifiant : "") })]), choix]);
       }))]));
