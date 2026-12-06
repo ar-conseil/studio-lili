@@ -502,6 +502,32 @@ set local role authenticated;
 select essais.verifier(not exists (select 1 from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a'), 'B ne lit pas le cadrage d''un visuel de A');
 reset role;
 
+-- Stickers interactifs (quiz, lien…) : rappel « à publier depuis le téléphone » pour Lili seule, jamais pour la cliente
+select set_config('request.jwt.claims', '', true);
+insert into public.publications (id, espace_id, titre, statut, format, date_prevue) values
+  ('20000000-0000-4000-a000-0000000000f1', '10000000-0000-4000-a000-00000000000a', 'Story au quiz (essai)', 'valide', 'story', now() + interval '5 minutes');
+insert into public.publication_medias (publication_id, media_id, cadrage) values ('20000000-0000-4000-a000-0000000000f1', '30000000-0000-4000-a000-000000000001',
+  '{"habillage": {"calques": [{"t": "texte", "texte": "Bonjour"}, {"t": "interactif", "genre": "quiz", "question": "En quelle année ?"}]}}');
+select essais.verifier(public.rappels_publications() >= 1, 'rappel pour une story avec un quiz qui part dans 5 minutes');
+select essais.verifier(public.rappels_publications() = 0, 'le même rappel ne part pas deux fois');
+insert into public.publications (id, espace_id, titre, statut, format, date_prevue) values
+  ('20000000-0000-4000-a000-0000000000f2', '10000000-0000-4000-a000-00000000000a', 'Réel au sondage (essai)', 'valide', 'reel', now() + interval '5 minutes');
+insert into public.publication_medias (publication_id, media_id, cadrage) values ('20000000-0000-4000-a000-0000000000f2', '30000000-0000-4000-a000-000000000001',
+  '{"habillage": {"calques": [{"t": "interactif", "genre": "mention", "texte": "@partenaire"}, {"t": "interactif", "genre": "sondage", "options": "Oui\nNon"}]}}');
+select essais.verifier(public.rappels_publications() = 0, 'pas de rappel pour ce que Meta publie (mention, sondage d''un réel)');
+select essais.verifier((select details ->> 'texte' from public.journal where action = 'publication.a_publier' and objet_id = '20000000-0000-4000-a000-0000000000f1') like '%quiz à ajouter dans Instagram%', 'le rappel nomme le sticker à ajouter');
+select essais.verifier((select count(*) from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'publication.a_publier' and j.objet_id = '20000000-0000-4000-a000-0000000000f1')
+  = (select count(*) from public.personnes where role = 'proprietaire'), 'une notification par propriétaire, aucune pour la cliente');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier(exists (select 1 from public.journal where action = 'publication.a_publier' and objet_id = '20000000-0000-4000-a000-0000000000f1'), 'Lili lit le rappel');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier(not exists (select 1 from public.journal where action = 'publication.a_publier'), 'la cliente ne lit pas le rappel de Lili');
+select essais.doit_echouer('select public.rappels_publications()', 'une cliente lance les rappels de publication');
+reset role;
+
 -- Agent des réponses : commentaires et messages privés des clientes, à Lili seule ; rien ne part sans la fonction
 insert into public.echanges (id, espace_id, compte_id, reseau, type, meta_id, auteur_nom, texte, reponse, statut) values
   ('71000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', '50000000-0000-4000-a000-0000000000a1', 'instagram', 'commentaire', 'c-1', 'une_abonnee', 'Vous ouvrez dimanche ?', 'Bonjour ! [à compléter : horaires]', 'proposee'),

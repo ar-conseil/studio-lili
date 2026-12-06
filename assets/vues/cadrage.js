@@ -45,6 +45,8 @@
     });
   }
 
+  St.ecrireCadrage = ecrire;
+
   // ---------- Le cadre d'un visuel pour un format ----------
   // d = { l, h } dimensions de la photo. Renvoie { x, y, l, h } en fractions de la photo.
   function borner(c) {

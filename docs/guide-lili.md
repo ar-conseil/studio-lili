@@ -94,6 +94,24 @@ C'est la page d'ouverture (touche **0**). De haut en bas :
 
 Une publication supprimée part dans une corbeille de 30 jours.
 
+### Éditer les visuels comme dans Instagram
+
+Dans **Visuels**, le crayon sur une vignette (ou « Éditer comme sur Instagram ») ouvre le visuel en grand, au format
+du réseau (story en 9:16, carrousel en 4:5…). Les outils sont ceux de l'appli : **Texte** (13 styles, un mot entre
+*étoiles* prend la couleur d'accent), **Stickers** (lieu, @mention, #hashtag, date, « Nouveau », offre, flèche, cœur,
+logo de la cliente), **Interactifs**, **Dessiner**, **Filtres**, **Réglages**, **Cadrer**, et **Texte prévu** qui pose
+d'un geste le texte et le sticker écrits par l'agent. On attrape un élément pour le déplacer ; Échap ferme.
+Le texte, les stickers dessinés et les filtres partent collés dans l'image publiée. Sur une vidéo, touche
+« Graver dans la vidéo » : la vidéo est rejouée une fois avec les textes et remplace l'originale dans la publication
+(« Modifier les textes » la remet pour changer quelque chose).
+
+**Les stickers interactifs** (lien, quiz, sondage, questions, compte à rebours, curseur, musique…) : Instagram ne laisse
+aucun logiciel les publier dans une story. Le studio publie tout seul ce qu'Instagram accepte : la **mention**
+(identification du compte) et, sous un réel ou un post, le **sondage** ou l'**invitation à commenter**. Pour le reste,
+tu reçois une notification sur ton téléphone 15 minutes avant l'heure : elle ouvre la page **À publier**. Le bouton
+« Ouvrir dans Instagram » ouvre le partage avec le visuel prêt et copie le lien ou le texte du sticker : choisis
+Instagram, Story, ajoute le sticker, colle, publie, puis « C'est publié ».
+
 ### Publier directement sur Instagram et Facebook
 
 Une fois ton compte Facebook relié (Réglages › Réseaux sociaux, puis associe chaque compte à son client), la fiche
