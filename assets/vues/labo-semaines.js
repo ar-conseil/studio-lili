@@ -123,13 +123,16 @@
   // ======================================================================
   // L'agent : le plan de campagne, puis chaque semaine
   // ======================================================================
-  function proposerThemes(p) {
+  function proposerThemes(p, libres) {
     var o = p.options || {};
     E.travail[p.id] = "Je prépare un thème pour chaque semaine…"; rafraichir();
     var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 900); }).then(function () { return { semaines: themesDemo(debuts(o.du, o.au)) }; })
       : St.appel("semaine", { action: "themes", espace_id: p.espace_id, du: o.du, au: o.au, consigne: p.consigne, site: o.site });
     return appel.then(function (rep) {
-      p.recette = { semaines: (rep.semaines || []).map(function (s) { return { debut: s.debut, fin: finDe(s.debut), theme: s.theme || "", idee: s.idee || "" }; }) };
+      var neuves = (rep.semaines || []).map(function (s) { return { debut: s.debut, fin: finDe(s.debut), theme: s.theme || "", idee: s.idee || "" }; });
+      // Recommencer en gardant les semaines déjà créées : seules les semaines libres prennent un nouveau thème
+      if (libres) { var par = {}; neuves.forEach(function (s) { par[s.debut] = s; }); p.recette.semaines = semaines(p).map(function (s, i) { var n = par[s.debut]; return libres[i] && n ? Object.assign({}, s, { theme: n.theme, idee: n.idee }) : s; }); }
+      else p.recette = { semaines: neuves };
       if (!St.X.demo && o.site && !rep.site_lu) St.signaler("Le site n'a pas pu être lu : l'agent s'est servi du brief seulement.", true);
       E.budget = null; E.attenteBudget = false;
       return enregistrer(p);
@@ -276,6 +279,7 @@
     var titre = p.titre || "Campagne " + e.nom;
     page.appendChild(St.entete(e.nom + " · semaines programmées", titre, p.consigne && p.consigne !== titre ? "« " + p.consigne + " »" : null, [
       el("a", { class: "btn-texte", href: "#laboratoire" }, [St.icone("gauche"), "Laboratoire"]),
+      el("button", { type: "button", class: "btn-texte", disabled: Sm.enCours(p), onclick: function () { modifierConsigne(p); } }, [St.icone("crayon"), "Modifier la consigne"]),
       el("button", { type: "button", class: "btn-texte danger", text: "Supprimer", onclick: function () { supprimer(p, "Supprimer ce plan ? Les étiquettes déjà créées restent dans le calendrier."); } })]));
     var faites = ss.filter(function (s) { return pubsDe(s).length; }).length;
     var tout = E.travail[p.id + ":tout"];
@@ -294,6 +298,42 @@
     else page.appendChild(el("div", { class: "sem-liste" }, ss.map(function (s, i) { return carteSemaine(p, s, i); })));
     return page;
   };
+  // Modifier la consigne de départ et recommencer : les idées pas encore gardées vont à la corbeille (au choix), les
+  // semaines sans étiquette reçoivent de nouveaux thèmes (plan) ou la nouvelle consigne (une seule semaine) ; ce que
+  // Lili a déjà gardé reste dans le calendrier.
+  function modifierConsigne(p) {
+    var ss = semaines(p), seule = ss.length === 1;
+    var idees = []; ss.forEach(function (s) { pubsDe(s).forEach(function (x) { if (x.statut === "idee") idees.push(x); }); });
+    var gardees = 0; ss.forEach(function (s) { gardees += pubsDe(s).filter(function (x) { return x.statut !== "idee"; }).length; });
+    var champ = el("textarea", { rows: 7, class: "sem-consigne", "aria-label": "Consigne de la campagne" }); champ.value = p.consigne || "";
+    var mic = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(champ, function (v) { champ.value = v; }) : null;
+    var effacer = el("input", { type: "checkbox", checked: true });
+    St.fenetre({ titre: "Modifier la consigne", sous: seule ? "L'agent refait la semaine avec votre nouveau texte." : "L'agent propose de nouveaux thèmes à partir de votre nouveau texte.",
+      corps: [el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", mic]), champ]),
+        idees.length ? el("label", { class: "case" }, [effacer, " Mettre à la corbeille les " + idees.length + " idées déjà créées (pas encore gardées) et tout recommencer"]) : null,
+        gardees ? el("p", { class: "aide", text: gardees + (gardees > 1 ? " étiquettes déjà gardées restent" : " étiquette déjà gardée reste") + " dans le calendrier, et leurs semaines aussi." }) : null],
+      actions: [{ texte: "Annuler" }, { texte: "Enregistrer et recommencer", principal: true, action: function (fermer) {
+        var t = champ.value.trim();
+        if (!t) return St.signaler("Écrivez une consigne.", true);
+        fermer();
+        recommencer(p, t, idees.length && effacer.checked ? idees : []);
+      } }] });
+  }
+  function recommencer(p, t, aJeter) {
+    var ss = semaines(p), seule = ss.length === 1, quand = new Date().toISOString();
+    p.consigne = t; if (seule) p.titre = t.split(/\n/)[0].slice(0, 80);
+    E.travail[p.id] = "Je reprends avec votre nouvelle consigne…"; rafraichir();
+    return Promise.all(aJeter.map(function (x) { return St.maj("publications", x.id, { corbeille_le: quand }); })).then(function () {
+      ss.forEach(function (s) { s.publication_ids = (s.publication_ids || []).filter(function (id) { var x = St.publication(id); return x && !x.corbeille_le; }); });
+      return St.maj("labo_projets", p.id, { consigne: p.consigne, titre: p.titre, recette: p.recette });
+    }).then(function () {
+      delete E.travail[p.id];
+      if (seule) { var s = ss[0]; if (!pubsDe(s).length) { s.theme = t.slice(0, 300); s.idee = ""; return enregistrer(p).then(function () { return creerSemaine(p, 0); }); } St.signaler("Consigne enregistrée"); rafraichir(); return; }
+      var libres = ss.filter(function (s) { return !pubsDe(s).length; });
+      if (!libres.length) { St.signaler("Consigne enregistrée : toutes les semaines ont déjà des étiquettes gardées."); rafraichir(); return; }
+      return proposerThemes(p, libres.length < ss.length ? ss.map(function (s) { return !pubsDe(s).length; }) : null);
+    }).catch(function (x) { delete E.travail[p.id]; St.signaler("Consigne non enregistrée : " + x.message, true); rafraichir(); });
+  }
   // Petit résumé pour la carte de « Vos créations »
   Sm.resume = function (p) { var ss = semaines(p), n = ss.filter(function (s) { return pubsDe(s).length; }).length; return ss.length > 1 ? n + " / " + ss.length + " semaines" : n ? "Semaine prête" : "Semaine"; };
   Sm.media = function (p) { var m = null; semaines(p).some(function (s) { return pubsDe(s).some(function (x) { m = St.mediasDe(x.id)[0] || null; return !!m; }); }); return m; };
