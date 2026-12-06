@@ -2363,3 +2363,20 @@ html.editeur-ouvert { overflow: hidden; }
   .lp.ev .lp-tiroir { left: 24px; top: 76px; bottom: auto; transform: none; width: min(380px, calc(50vw - 300px)); }
   .lp.ev .lp-feuille { max-height: calc(100dvh - 170px); }
 }
+/* Photo entière dans un format vertical : centrée sur un fond flou (cadrage.js) */
+.ap-visuel.fond-flou::before, .cad-vue.fond-flou::before { content: ""; position: absolute; inset: -12%; background: var(--fond) center / cover no-repeat; filter: blur(18px) brightness(.8); }
+.ap-visuel.fond-flou > img.cadree, .cad-vue.fond-flou > img { z-index: 1; }
+/* Barre d'outils de l'éditeur à côté de l'aperçu d'une publication (publication.js, editeur-visuel.js) */
+.pub-apercu-cadre.avec-outils { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 14px; }
+.pub-apercu-cadre.avec-outils > :first-child { justify-self: center; }
+.ev-barre { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; padding-top: 6px; }
+.ev-barre .lp-outil { color: var(--encre); text-shadow: none; font-weight: 600; }
+.ev-barre .lp-rond { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier, #FBF8F3); }
+.ev-barre .lp-outil:hover .lp-rond { background: var(--cf, var(--terre)); }
+.ev-barre .lp-rond b { font: 700 14px var(--sans); }
+.ap-visuel.editable { cursor: pointer; }
+@media (max-width: 760px) {
+  .pub-apercu-cadre.avec-outils { grid-template-columns: minmax(0, 1fr); }
+  .ev-barre { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .ev-barre .lp-outil > span { display: none; }
+}
