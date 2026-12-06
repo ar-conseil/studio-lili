@@ -301,6 +301,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Envoi groupé** (04/12/2026, demande d'Antonin) : cases à cocher sur les échanges « prêts » (réponse non vide, sans
   `[à compléter`, moins de 7 jours), « Tout sélectionner », bouton « Répondre avec l'IA (n) » : une confirmation, puis
   {action: envoyer} l'un après l'autre (`envoyerGroupe`, reponses.js). Toujours sur le clic de Lili.
+  Passage en parallèle (06/12/2026 : tout en file, il dépassait les 150 s de pg_cron) : 4 comptes, 5 publications et
+  3 clientes à la fois (`parallele`) ; la tâche planifiée reçoit une réponse aussitôt et le passage continue en
+  arrière-plan (`EdgeRuntime.waitUntil`).
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
