@@ -130,6 +130,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Beaucoup de dossiers (plus de 12, au moins 2 années) : puces des années d'abord (`?annee=`, année tirée du nom du
   dossier, sinon des dates dans les noms de fichiers, sinon « Autres »), puis les dossiers de l'année ; grille par
   paquets de 120 (« Afficher 120 de plus ») (05/12/2026). `St.televerser(f, espace, dossier, {visibilite})`.
+  Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
+  images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
+  (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
 - **PDF des devis et factures** (22/11/2026) : `assets/vues/pdf.js`, fabriqués dans le navigateur sans bibliothèque
   (Helvetica et Times des lecteurs PDF, WinAnsi, largeurs mesurées sur Arial et Times New Roman, logo et signature en
   JPEG). `St.pdfPiece(table, f)` -> Blob ; `St.ouvrirPdfPiece`, `St.nomPdfPiece`, `St.envoyerPieceParMail` (documents.js).
