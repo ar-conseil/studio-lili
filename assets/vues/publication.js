@@ -149,8 +149,9 @@
         St.blocProposition ? St.blocProposition(p, function () { dessinerFiche(); dessinerApercu(); }) : null,
         groupe("Légende", el("div", {}, [legende, el("div", { class: "sous-champ" }, [compteur])])),
         groupe("Hashtags et mentions", el("div", { class: "pile-serree" }, [tags, mentions])),
-        ["reel", "video", "carrousel", "story", "post"].indexOf(p.format) >= 0 ? groupe(St.libelleContenu ? St.libelleContenu(p.format) : "Contenu", champTexte("script", { multi: true, rows: 3, label: "Contenu",
-          placeholder: p.format === "carrousel" ? "Visuel 1 : …, Visuel 2 : …" : p.format === "story" ? "Texte sur l'image, sticker" : p.format === "post" ? "Texte à poser sur le visuel (facultatif)" : "Ce qui est dit ou montré, plan par plan" })) : null,
+        ["reel", "video", "carrousel", "story", "post"].indexOf(p.format) >= 0 ? groupe(St.libelleContenu ? St.libelleContenu(p.format) : "Contenu", el("div", { class: "pile-serree" }, [champTexte("script", { multi: true, rows: 3, label: "Contenu",
+          placeholder: p.format === "carrousel" ? "Visuel 1 : …, Visuel 2 : …" : p.format === "story" ? "Texte sur l'image, sticker" : p.format === "post" ? "Texte à poser sur le visuel (facultatif)" : "Ce qui est dit ou montré, plan par plan" }),
+          p.script && St.mediasDe(p.id).length && St.editeurVisuel ? el("div", { class: "rangee" }, [el("button", { type: "button", class: "btn-texte", onclick: function () { St.editeurVisuel(p, 0, { outil: "prevu", apres: function () { dessinerFiche(); dessinerApercu(); } }); } }, [St.icone("etincelle"), "Poser ce texte sur le visuel"])]) : null])) : null,
         groupe("Lien", champTexte("lien", { label: "Lien", placeholder: "https://…" })),
         etapes ? groupe("Étapes de création", etapes) : null,
         operation ? groupe("Opération", operation) : null,
@@ -193,7 +194,9 @@
       var ms = St.mediasDe(p.id), zone = el("div", { class: "visuels" });
       var liste = el("ol", { class: "visuels-liste" }, ms.map(function (m, i) {
         var li = el("li", { draggable: "true", "data-id": m.id }, [St.image(m), el("span", { class: "visuels-rang", text: String(i + 1) }),
+          St.habillageVisible && St.habillageVisible(St.habillageDe(p.id, m.id)) ? el("span", { class: "visuels-habille", title: "Textes ou stickers posés", text: "Aa" }) : null,
           el("span", { class: "visuels-outils" }, [
+            St.editeurVisuel ? el("button", { type: "button", "aria-label": "Éditer : texte, stickers, filtres", title: "Éditer : texte, stickers, filtres", onclick: function () { St.editeurVisuel(p, i, { apres: maj }); } }, [St.icone("crayon")]) : null,
             m.type === "image" ? el("button", { type: "button", "aria-label": "Cadrage selon les réseaux", title: "Cadrage selon les réseaux", onclick: function () { St.ouvrirCadrage(p, m, function () { etat.index = i; dessinerApercu(); }); } }, [St.icone("cadrage")]) : null,
             i > 0 ? el("button", { type: "button", "aria-label": "Avancer", onclick: function () { deplacer(i, i - 1); } }, [St.icone("retour")]) : null,
             i < ms.length - 1 ? el("button", { type: "button", "aria-label": "Reculer", onclick: function () { deplacer(i, i + 1); } }, [St.icone("fleche")]) : null,
@@ -222,7 +225,8 @@
       zone.appendChild(ms.length ? liste : el("p", { class: "visuels-vide", text: "Glissez ici photos et vidéos, ou choisissez-les." }));
       zone.appendChild(el("div", { class: "rangee" }, [
         el("button", { type: "button", class: "btn-texte", onclick: function () { fichier.click(); } }, [St.icone("deposer"), "Déposer des fichiers"]),
-        el("button", { type: "button", class: "btn-texte", onclick: function () { choisirDansMediatheque(); } }, [St.icone("mediatheque"), "Depuis la médiathèque"]), fichier
+        el("button", { type: "button", class: "btn-texte", onclick: function () { choisirDansMediatheque(); } }, [St.icone("mediatheque"), "Depuis la médiathèque"]),
+        ms.length && St.editeurVisuel ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.editeurVisuel(p, 0, { apres: maj }); } }, [St.icone("crayon"), "Éditer comme sur Instagram"]) : null, fichier
       ]));
       // Choix des visuels dans la médiathèque de la cliente (06/12/2026 : des milliers de médias pour certaines
       // clientes) : puces des dossiers, recherche, vignettes légères chargées par paquets de 120.

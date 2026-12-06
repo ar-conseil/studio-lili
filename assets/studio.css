@@ -2323,3 +2323,42 @@ html.labo-plein .page { padding: 0; } html.labo-plein .page > .bandeau-vacances 
 .sem-pub > span:last-child > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 1100px) { .sem-jours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .sem-jours { grid-template-columns: minmax(0, 1fr); } .sem-carte { padding: 14px; } }
+/* Éditeur des visuels d'une publication, façon Instagram (06/12/2026) : plein écran sombre, outils de l'atelier photo */
+html.editeur-ouvert { overflow: hidden; }
+.lp.ev { position: fixed; inset: 0; z-index: 900; height: 100dvh; min-height: 0; background: var(--f0); color: var(--t0); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.ev-photo { cursor: default; }
+.ev-dessus { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ev-photo .lp-cadre { z-index: 2; }
+.ev-info { flex: none; color: var(--t1); font: 12.5px var(--sans, inherit); min-height: 20px; }
+.ev-video { display: flex; gap: 8px; }
+.ev-graver { background: var(--or) !important; color: #131211 !important; }
+.ev-champ { display: flex; flex-direction: column; gap: 5px; color: var(--t1); font-size: 12.5px; }
+.ev-statut { color: var(--t1); font-size: 12.5px; } .ev-statut b { color: var(--t0); } .ev-statut.ok b { color: var(--vert); }
+.ev-accent { display: flex; align-items: center; gap: 10px; }
+.ev-styles { max-height: 96px; overflow-y: auto; }
+.lp-sticker.ev-inter { background: #fff; color: #1E1A17; border: 1.5px dashed #9a928a; }
+.lp-sticker.ev-inter.api { border-style: solid; border-color: var(--vert); }
+.ev-prevus { margin: 0; padding-left: 18px; color: var(--t0); font-size: 13px; line-height: 1.5; }
+/* Textes et stickers dans les aperçus */
+.ap-habillage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.visuels-habille { position: absolute; right: 6px; top: 6px; height: 22px; padding: 0 7px; display: grid; place-items: center; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; font: 700 11px var(--sans); }
+.bloc-telephone { margin: 0 0 8px; }
+/* Page « À publier » (depuis le téléphone) */
+.vue-a-publier .etape-publier { display: flex; flex-direction: column; gap: 12px; }
+.vue-a-publier h2 { font-size: 20px; margin: 0; }
+.pub-a-publier-visuels { display: flex; gap: 12px; overflow-x: auto; }
+.pub-a-publier-visuels figure { margin: 0; flex: none; width: min(46vw, 220px); display: flex; flex-direction: column; gap: 6px; }
+.pub-a-publier-visuels img, .pub-a-publier-visuels video { width: 100%; border-radius: var(--rayon-image); border: 1px solid var(--filet); background: #000; }
+.pub-a-publier-legende { white-space: pre-wrap; font: 14px/1.5 var(--sans); background: var(--creme); border-radius: 10px; padding: 12px; margin: 0; max-height: 220px; overflow: auto; }
+.liste-stickers-main { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.liste-stickers-main li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--filet); border-radius: 12px; background: var(--blanc); }
+.liste-stickers-main li b { grid-column: 1; } .liste-stickers-main li span { grid-column: 1; color: var(--encre-2, inherit); font-size: 14px; word-break: break-word; } .liste-stickers-main li button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.pub-a-publier-guide img { width: min(100%, 320px); border-radius: var(--rayon-image); border: 1px solid var(--filet); }
+@media (max-width: 760px) {
+  .lp.ev { height: 100dvh; }
+  .lp.ev .lp-scene { padding: 8px 60px 4px 8px; }
+}
+@media (min-width: 1100px) {
+  .lp.ev .lp-tiroir { left: 24px; top: 76px; bottom: auto; transform: none; width: min(380px, calc(50vw - 300px)); }
+  .lp.ev .lp-feuille { max-height: calc(100dvh - 170px); }
+}
