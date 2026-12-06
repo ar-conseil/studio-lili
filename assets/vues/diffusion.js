@@ -88,9 +88,11 @@
   St.blocDiffusion = function (p) {
     var cibles = RESEAUX.filter(function (r) { return (p.reseaux || []).indexOf(r[0]) >= 0; });
     if (!cibles.length) return el("p", { class: "aide", text: "Choisissez Instagram ou Facebook dans « Réseaux » pour publier directement depuis le studio." });
+    var tel = St.aPublierTelephone && St.aPublierTelephone(p);   // stickers qu'Instagram refuse aux logiciels (editeur-visuel.js)
     var ds = diffusionsDe(p.id), lignes = cibles.map(function (r) {
       var c = compteDe(p.espace_id, r[0]), d = ds.filter(function (x) { return x.reseau === r[0]; })[0];
-      var etat = !c ? el("small", { class: "alerte-texte", text: "aucun compte associé (Réglages › Réseaux sociaux)" })
+      var etat = tel && r[0] === "instagram" && !(d && ["programmee", "en-cours", "publiee"].indexOf(d.etat) >= 0) ? el("small", {}, ["depuis votre téléphone, pour poser les stickers · ", el("a", { href: "#publier?id=" + p.id, text: "ouvrir la page À publier" })])
+        : !c ? el("small", { class: "alerte-texte", text: "aucun compte associé (Réglages › Réseaux sociaux)" })
         : !d || d.etat === "annulee" ? el("small", { text: (c.identifiant ? "@" + c.identifiant : c.nom || "") + " · pas encore programmée" })
         : d.etat === "publiee" ? el("small", { class: "ok-texte" }, ["En ligne " + (d.publiee_le ? St.ilya(d.publiee_le) : "") + " · ", d.lien ? el("a", { href: d.lien, target: "_blank", rel: "noopener", text: "voir" }) : null])
         : d.etat === "erreur" ? el("small", { class: "alerte-texte", text: "Erreur : " + (d.erreur || "inconnue") })
@@ -99,9 +101,12 @@
       var annuler = d && (d.etat === "programmee" || d.etat === "erreur") ? el("button", { type: "button", class: "btn-texte petit", text: "Annuler", onclick: function () { annulerDiffusion(p, r[0]); } }) : null;
       return el("li", {}, [el("span", { class: "diff-reseau" }, [St.pastillesReseaux ? St.pastillesReseaux([r[0]]) : null, el("b", { text: r[1] })]), etat, annuler]);
     });
-    var possibles = cibles.filter(function (r) { var c = compteDe(p.espace_id, r[0]), d = ds.filter(function (x) { return x.reseau === r[0]; })[0]; return c && (!d || ["annulee", "erreur", "programmee"].indexOf(d.etat) >= 0); });
+    var possibles = cibles.filter(function (r) { var c = compteDe(p.espace_id, r[0]), d = ds.filter(function (x) { return x.reseau === r[0]; })[0]; return c && !(tel && r[0] === "instagram") && (!d || ["annulee", "erreur", "programmee"].indexOf(d.etat) >= 0); });
+    var noteTel = tel ? el("p", { class: "aide bloc-telephone" }, ["Cette " + (p.format === "story" ? "story" : "publication") + " a des stickers qu'Instagram refuse aux logiciels (" + St.interactifsDe(p).filter(function (x) { return !x.api; }).map(function (x) { return St.nomInteractif(x.c.genre).toLowerCase(); }).join(", ") + "). " +
+      (p.date_prevue ? "Vous recevrez une notification sur votre téléphone 15 minutes avant l'heure prévue : un bouton ouvre Instagram avec le visuel prêt et le texte du sticker copié." : "Choisissez une date : vous recevrez une notification sur votre téléphone un peu avant."), " ",
+      el("a", { href: "#publier?id=" + p.id, text: "Voir la page À publier" })]) : null;
     var futur = p.date_prevue && new Date(p.date_prevue) > new Date();
-    return el("div", { class: "bloc-diffusion" }, [el("ul", { class: "liste-diffusion" }, lignes),
+    return el("div", { class: "bloc-diffusion" }, [noteTel, el("ul", { class: "liste-diffusion" }, lignes),
       possibles.length ? el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [
         futur && possibles.some(function (r) { var d = ds.filter(function (x) { return x.reseau === r[0]; })[0]; return !d || d.etat !== "programmee"; }) ? el("button", { type: "button", class: "btn-plein", onclick: function () { lancer(p, possibles, "prevu"); } }, [St.icone("horloge"), "Programmer le " + St.fmt(p.date_prevue, { day: "numeric", month: "short" }) + " à " + St.hm(p.date_prevue)]) : null,
         el("button", { type: "button", class: futur ? "btn-texte" : "btn-plein", onclick: function () { lancer(p, possibles, "maintenant"); } }, [St.icone("envoyer"), "Publier maintenant"])]) : null]);
@@ -120,11 +125,11 @@
     return r;
   }
   function preparerImage(p, m, chemin, r) {
-    return St.sujetPret(p.id, m).then(function () { return St.fichierBlob({ media: m }); }).then(function (b) {
+    return St.sujetPret(p.id, m).then(function () { return St.polices ? St.polices() : null; }).then(function () { return St.fichierBlob({ media: m }); }).then(function (b) {
       return new Promise(function (ok, ko) {
         var u = URL.createObjectURL(b), i = new Image();
         i.onload = function () {
-          var c = St.imageCadree(i, p.id, m, r, 1440);
+          var c = St.imageHabillee ? St.imageHabillee(i, p, m, r, 1440) : St.imageCadree(i, p.id, m, r, 1440);   // textes et stickers collés (editeur-visuel.js)
           URL.revokeObjectURL(u);
           c.toBlob(function (jpg) { jpg ? ok(jpg) : ko(new Error("image illisible")); }, "image/jpeg", 0.92);
         };
@@ -139,9 +144,13 @@
     var ms = St.mediasDe(p.id), noms = cibles.map(function (r) { return r[1]; }).join(" et ");
     var avert = p.statut !== "valide" && p.statut !== "programme" ? el("p", { class: "alerte-texte", text: "Le client n'a pas validé cette publication (statut : " + (St.STATUTS[p.statut] || p.statut).toLowerCase() + ")." }) : null;
     var sansVisuel = !ms.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "alerte-texte", text: "Instagram demande au moins un visuel." }) : null;
+    var nonGraves = ms.filter(function (m) { return m.type === "video" && St.aColler && St.aColler(p.id, m.id) && !St.habillageDe(p.id, m.id).grave; });
+    if (nonGraves.length) return St.fenetre({ titre: "Textes à graver d'abord", sous: "Des textes sont posés sur une vidéo mais pas encore gravés dedans. Ouvrez l'éditeur (crayon sur la vidéo) et touchez « Graver dans la vidéo » : la vidéo publiée les portera.", actions: [{ texte: "Ouvrir l'éditeur", principal: true, action: function (f) { f(); St.editeurVisuel(p, ms.indexOf(nonGraves[0])); } }, { texte: "Fermer" }] });
+    var parStudio = St.interactifsDe ? St.interactifsDe(p).filter(function (x) { return x.api; }) : [];
+    var noteApi = parStudio.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "aide", text: "Publié avec : " + parStudio.map(function (x) { return x.c.genre === "mention" ? "identification de @" + String(x.c.texte || "").replace(/^@/, "") : St.nomInteractif(x.c.genre).toLowerCase() + " sous la légende"; }).join(", ") + "." }) : null;
     St.fenetre({ titre: quand === "maintenant" ? "Publier maintenant sur " + noms + " ?" : "Programmer sur " + noms + " ?",
       sous: quand === "maintenant" ? "La publication part tout de suite, avec ses " + ms.length + " visuel" + (ms.length > 1 ? "s" : "") + " et sa légende." : "Elle partira toute seule le " + St.fmt(p.date_prevue, { weekday: "long", day: "numeric", month: "long" }) + " à " + St.hm(p.date_prevue) + ". Vous pouvez annuler jusque-là.",
-      corps: [avert, sansVisuel, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
+      corps: [avert, sansVisuel, noteApi, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
       actions: [{ texte: "Annuler" }, { texte: quand === "maintenant" ? "Publier" : "Programmer", principal: true, action: function (fermer) {
         if (sansVisuel) return;
         fermer();
@@ -184,6 +193,7 @@
       var nom = (St.RESEAUX[x] || {}).nom || x, auto = RESEAUX.some(function (r) { return r[0] === x; });
       if (!auto) return { reseau: x, nom: nom, etat: "main", texte: "à publier à la main" };
       var c = compteDe(p.espace_id, x), d = ds.filter(function (y) { return y.reseau === x; })[0];
+      if (x === "instagram" && St.aPublierTelephone && St.aPublierTelephone(p) && !(d && ["programmee", "en-cours", "publiee"].indexOf(d.etat) >= 0)) return { reseau: x, nom: nom, etat: "telephone", texte: "depuis le téléphone (stickers)", lien: "#publier?id=" + p.id };
       if (!c) return { reseau: x, nom: nom, etat: "sans-compte", texte: "compte à associer" };
       if (!d || d.etat === "annulee") return { reseau: x, nom: nom, etat: "a-programmer", texte: "à programmer", possible: true };
       if (d.etat === "publiee") return { reseau: x, nom: nom, etat: "publiee", texte: "en ligne", lien: d.lien };

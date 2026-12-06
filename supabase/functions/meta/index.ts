@@ -87,36 +87,68 @@ async function attendreConteneur(id: string, jeton: string, essais: number) {
   }
   return false;   // encore en préparation (vidéo) : on reprendra au prochain passage
 }
+// Stickers posés dans l'éditeur des visuels (publication_medias.cadrage.habillage.calques, t = "interactif") que
+// l'API de Meta accepte (06/12/2026) : les mentions deviennent des identifications (user_tags, stories, réels, photos),
+// le sondage ou l'invitation à commenter d'un réel ou d'un post deviennent un « caption add-on » (poll_attachment,
+// is_comment_prompt_used ; pas dans les stories). Le reste (lien, quiz, questions…) se pose depuis le téléphone de Lili.
+async function extrasInstagram(db: any, p: any) {
+  const { data: liens } = await db.from("publication_medias").select("rang, cadrage").eq("publication_id", p.id).order("rang");
+  const parVisuel = (liens ?? []).map((l: any) => (Array.isArray(l.cadrage?.habillage?.calques) ? l.cadrage.habillage.calques : []).filter((c: any) => c?.t === "interactif"));
+  const nom = (t: string) => String(t || "").trim().replace(/^@/, "").replace(/[^\w.]/g, "").slice(0, 30);
+  const borne = (v: any) => Math.min(1, Math.max(0, Number(v) || 0.5));
+  const tags = (i: number, avecPlace: boolean) => (parVisuel[i] ?? []).filter((c: any) => c.genre === "mention" && nom(c.texte))
+    .slice(0, 20).map((c: any) => avecPlace ? { username: nom(c.texte), x: borne(c.x), y: borne(c.y) } : { username: nom(c.texte) });
+  const tous = parVisuel.flat();
+  const ajout: Record<string, string> = {};
+  if (p.format !== "story") {
+    const sondage = tous.find((c: any) => c.genre === "sondage");
+    const options = sondage ? String(sondage.options || "").split(/\n+/).map((o) => o.trim().slice(0, 25)).filter(Boolean).slice(0, 4) : [];
+    if (options.length >= 2) ajout.poll_attachment = JSON.stringify(Object.fromEntries(options.map((o, k) => ["option_" + "abcd"[k], o])));
+    else if (tous.some((c: any) => c.genre === "commenter")) ajout.is_comment_prompt_used = "true";
+  }
+  return { tags, ajout };
+}
+// Crée un conteneur avec les extras ; si Meta les refuse, recommence sans eux et le dit (la publication part quand même)
+async function conteneurAvec(ig: string, jeton: string, params: Record<string, string>, extras: Record<string, string>, avert: string[]) {
+  if (!Object.keys(extras).length) return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
+  try { return (await graph(`/${ig}/media`, { method: "POST", jeton, params: { ...params, ...extras } })).id; }
+  catch (e) {
+    avert.push(`publiée sans ${Object.keys(extras).map((k) => k === "user_tags" ? "les identifications" : k === "poll_attachment" ? "le sondage" : "l'invitation à commenter").join(" ni ")} (Meta : ${(e as Error).message.slice(0, 160)})`);
+    return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
+  }
+}
 async function publierInstagram(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, ig = c.meta_id, legende = legendeDe(p);
   const urls = await urlsSignees(db, (d.medias ?? []).map((m: any) => m.chemin));
   const types = (d.medias ?? []).map((m: any) => m.type);
+  const ex = await extrasInstagram(db, p), avert: string[] = [];
+  const avecTags = (t: any[]) => t.length ? { user_tags: JSON.stringify(t) } : {};
   let conteneur = d.conteneur as string | null;
   if (!conteneur) {
     if (!urls.length) throw new Error("Instagram demande au moins un visuel");
     if (p.format === "story") {
-      conteneur = (await graph(`/${ig}/media`, { method: "POST", jeton, params: { media_type: "STORIES", [types[0] === "video" ? "video_url" : "image_url"]: urls[0] } })).id;
+      conteneur = await conteneurAvec(ig, jeton, { media_type: "STORIES", [types[0] === "video" ? "video_url" : "image_url"]: urls[0] }, avecTags(ex.tags(0, true)), avert);
     } else if (types[0] === "video" && urls.length === 1) {
-      conteneur = (await graph(`/${ig}/media`, { method: "POST", jeton, params: { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" } })).id;
+      conteneur = await conteneurAvec(ig, jeton, { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" }, { ...avecTags(ex.tags(0, false)), ...ex.ajout }, avert);
     } else if (urls.length === 1) {
-      conteneur = (await graph(`/${ig}/media`, { method: "POST", jeton, params: { image_url: urls[0], caption: legende } })).id;
+      conteneur = await conteneurAvec(ig, jeton, { image_url: urls[0], caption: legende }, { ...avecTags(ex.tags(0, true)), ...ex.ajout }, avert);
     } else {
       const enfants: string[] = [];
       for (let i = 0; i < Math.min(urls.length, 20); i++) {
         const params: Record<string, string> = types[i] === "video" ? { media_type: "VIDEO", video_url: urls[i], is_carousel_item: "true" } : { image_url: urls[i], is_carousel_item: "true" };
-        const id = (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
+        const id = await conteneurAvec(ig, jeton, params, avecTags(ex.tags(i, types[i] !== "video")), avert);
         if (types[i] === "video") await attendreConteneur(id, jeton, 40);
         enfants.push(id);
       }
-      conteneur = (await graph(`/${ig}/media`, { method: "POST", jeton, params: { media_type: "CAROUSEL", children: enfants.join(","), caption: legende } })).id;
+      conteneur = await conteneurAvec(ig, jeton, { media_type: "CAROUSEL", children: enfants.join(","), caption: legende }, ex.ajout, avert);
     }
-    await db.from("diffusions").update({ conteneur }).eq("id", d.id);
+    await db.from("diffusions").update({ conteneur, erreur: avert.length ? avert.join(" ; ").slice(0, 400) : null }).eq("id", d.id);
   }
   const pret = await attendreConteneur(conteneur!, jeton, types.includes("video") ? 15 : 10);
   if (!pret) return { enCours: true };
   const pub = await graph(`/${ig}/media_publish`, { method: "POST", jeton, params: { creation_id: conteneur! } });
   const info = await graph(`/${pub.id}`, { params: { fields: "permalink" }, jeton }).catch(() => ({}));
-  return { id: pub.id, lien: info.permalink ?? null };
+  return { id: pub.id, lien: info.permalink ?? null, avert: avert.length ? avert.join(" ; ").slice(0, 400) : (d.erreur && /^publiée sans/.test(d.erreur) ? d.erreur : null) };
 }
 async function publierFacebook(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, page = c.meta_id, message = legendeDe(p);
@@ -151,7 +183,7 @@ async function executer(db: any, d: any) {
   try {
     const r: any = d.reseau === "instagram" ? await publierInstagram(db, d, p, c) : await publierFacebook(db, d, p, c);
     if (r.enCours) { await db.from("diffusions").update({ etat: "en-cours" }).eq("id", d.id); return; }   // vidéo en préparation : prochain passage
-    await db.from("diffusions").update({ etat: "publiee", meta_media_id: r.id, lien: r.lien, erreur: null, publiee_le: new Date().toISOString() }).eq("id", d.id);
+    await db.from("diffusions").update({ etat: "publiee", meta_media_id: r.id, lien: r.lien, erreur: r.avert ?? null, publiee_le: new Date().toISOString() }).eq("id", d.id);
     // Toutes les diffusions demandées sont en ligne : la publication passe « publiée » (le client voit le lien)
     const { data: reste } = await db.from("diffusions").select("id").eq("publication_id", p.id).in("etat", ["programmee", "en-cours", "erreur"]);
     if (!reste?.length) {

@@ -88,6 +88,7 @@
     });
     return boites;
   };
+  St.laboCalques.logos = logos;   // partagé avec l'éditeur des visuels d'une publication (editeur-visuel.js)
 
   // ---------- Historique, enregistrement ----------
   function memoriser() { P.pile.push(JSON.stringify(A.r.photos)); if (P.pile.length > 60) P.pile.shift(); P.avenir = []; }

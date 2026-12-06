@@ -383,6 +383,27 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   qu'une) ; ce qui est gardé reste.
   « Écarter ». Budget : agent `semaine` dans `agents_passages` (`details.cout`), plafond
   `reglages.agents.semaine.plafond` (8 $ par défaut ; environ 0,30 $ la semaine, 0,03 $ le plan, estimations non mesurées).
+- **Éditeur des visuels façon Instagram** (06/12/2026, demande d'Antonin : « tout faire pour la publication, comme
+  l'appli Instagram ») : `assets/vues/editeur-visuel.js`. `St.editeurVisuel(p, index, {outil, apres})` (crayon des
+  Visuels de la fiche, « Éditer comme sur Instagram », « Poser ce texte sur le visuel ») : plein écran sombre (classes
+  `lp-*` de l'atelier photo + `ev-*`), Texte (styles `Lb.STYLES`, `Lb.tracerTexte`), Stickers (`St.laboCalques`),
+  Interactifs, Dessiner, Filtres, Réglages, Cadrer, Texte prévu (`St.calquesPrevus` lit `publications.script`,
+  « Visuel N : … », lignes « Sticker : quiz « … » a / b (bonne réponse : b) »), Télécharger. Rangé dans
+  `publication_medias.cadrage.habillage = {calques, reglages, source?, grave?}` (pas de migration ; positions en
+  fractions du visuel cadré). `St.imageHabillee` colle texte, stickers et réglages dans l'image publiée (diffusion.js,
+  jamais les interactifs) ; `St.habillerApercu` les montre dans les aperçus (communs.js). Vidéo : « Graver dans la
+  vidéo » (canvas + MediaRecorder, temps réel) crée un nouveau média qui remplace l'original dans la publication
+  (`habillage.source` garde l'original et ses calques, « Modifier les textes » le remet).
+  **Stickers interactifs** (`t: "interactif"`, `genre`) : l'API de Meta ne publie aucun sticker de story (vérifié le
+  06/12/2026). Publiés par `meta` : mention -> `user_tags` (stories, réels, photos) ; hors stories, sondage ->
+  `poll_attachment` {option_a…d} ou invitation à commenter -> `is_comment_prompt_used` (« caption add-ons »,
+  septembre 2026) ; si Meta les refuse, la publication part sans eux et `diffusions.erreur` le dit. Le reste :
+  `rappels_publications()` (pg_cron « rappels-publications » toutes les 5 min, migration
+  `20261209100000_rappel_stickers.sql`, testée) écrit `publication.a_publier` (interne) 15 min avant l'heure ; notifier
+  pousse vers `#publier?id=<id>` (`V.publier`, Lili seule) : visuels prêts, « Ouvrir dans Instagram » (Web Share avec
+  les fichiers + lien ou texte du sticker copié), stickers à poser avec image guide, « C'est publié ». Pour ces
+  publications, Instagram n'est plus programmable par l'API (bloc « Publication en ligne », Programmation :
+  « depuis le téléphone »). Pas d'automatisation non officielle de l'appli (règles d'Instagram, comptes des clientes).
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
