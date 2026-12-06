@@ -142,16 +142,18 @@ insert into public.banque_liaisons (id, cle_api, nom) values ('30000000-0000-400
 insert into public.banque_operations (id, liaison_id, date, montant, libelle) values ('op-essai-1', '30000000-0000-4000-a000-000000000001', now(), 1980, 'Virement client');
 update public.espaces_prive set facture_auto = true, forfait_mensuel_ht = 500 where espace_id::text like '10000000-%';
 set local role authenticated;
-select essais.verifier((select count(*) from public.banque_operations) = 1 and (select nom from public.banque_liaisons) = 'Compte pro', 'Lili voit son compte pro et ses opérations');
+select essais.verifier(exists (select 1 from public.banque_operations where id = 'op-essai-1') and exists (select 1 from public.banque_liaisons where id = '30000000-0000-4000-a000-000000000001' and nom = 'Compte pro'), 'Lili voit son compte pro et ses opérations');
 select essais.doit_echouer('select cle_api from public.banque_liaisons', 'le navigateur de Lili lit la clé API Revolut');
 select essais.doit_echouer($$update public.banque_operations set montant = 1$$, 'Lili change le montant d''une opération bancaire');
 update public.banque_operations set categorie = 'client' where id = 'op-essai-1';
 insert into public.banque_operations (id, date, montant, libelle) values ('csv:essai', now(), -50, 'Import du relevé');
 select essais.verifier(exists (select 1 from public.banque_operations where id = 'csv:essai'), 'Lili importe une opération de son relevé');
 select essais.verifier((select categorie from public.banque_operations where id = 'op-essai-1') = 'client', 'Lili classe une opération');
-select essais.verifier(public.preparer_factures_du_mois() = 1, 'Lili prépare la facture du mois du client au forfait');
+-- En ligne, de vraies clientes peuvent aussi avoir leur facture automatique : on ne compte que celles des espaces d'essai
+select public.preparer_factures_du_mois();
+select essais.verifier((select count(*) from public.factures where espace_id::text like '10000000-%' and auto_mois = to_char(current_date, 'YYYY-MM')) = 1, 'Lili prépare la facture du mois du client au forfait');
 select essais.verifier(public.preparer_factures_du_mois() = 0, 'une seule facture automatique par client et par mois');
-select essais.verifier((select statut from public.factures where auto_mois = to_char(current_date, 'YYYY-MM')) = 'brouillon', 'la facture automatique reste un brouillon (rien n''est émis ni envoyé)');
+select essais.verifier((select statut from public.factures where espace_id::text like '10000000-%' and auto_mois = to_char(current_date, 'YYYY-MM')) = 'brouillon', 'la facture automatique reste un brouillon (rien n''est émis ni envoyé)');
 -- Espace client : factures émises et rendez-vous partagés
 insert into public.factures (id, espace_id, objet, statut) values ('40000000-0000-4000-a000-00000000000a', '10000000-0000-4000-a000-00000000000a', 'Facture A', 'emise'),
   ('40000000-0000-4000-a000-0000000000aa', '10000000-0000-4000-a000-00000000000a', 'Brouillon A', 'brouillon'), ('40000000-0000-4000-a000-00000000000b', '10000000-0000-4000-a000-00000000000b', 'Facture B', 'emise');
