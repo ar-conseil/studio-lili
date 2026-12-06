@@ -144,16 +144,18 @@ insert into public.banque_operations (id, liaison_id, date, montant, libelle) va
 update public.espaces_prive set facture_auto = false where espace_id::text not like '10000000-%';
 update public.espaces_prive set facture_auto = true, forfait_mensuel_ht = 500 where espace_id::text like '10000000-%';
 set local role authenticated;
-select essais.verifier((select count(*) from public.banque_operations) = 1 and (select nom from public.banque_liaisons) = 'Compte pro', 'Lili voit son compte pro et ses opérations');
+select essais.verifier(exists (select 1 from public.banque_operations where id = 'op-essai-1') and exists (select 1 from public.banque_liaisons where id = '30000000-0000-4000-a000-000000000001' and nom = 'Compte pro'), 'Lili voit son compte pro et ses opérations');
 select essais.doit_echouer('select cle_api from public.banque_liaisons', 'le navigateur de Lili lit la clé API Revolut');
 select essais.doit_echouer($$update public.banque_operations set montant = 1$$, 'Lili change le montant d''une opération bancaire');
 update public.banque_operations set categorie = 'client' where id = 'op-essai-1';
 insert into public.banque_operations (id, date, montant, libelle) values ('csv:essai', now(), -50, 'Import du relevé');
 select essais.verifier(exists (select 1 from public.banque_operations where id = 'csv:essai'), 'Lili importe une opération de son relevé');
 select essais.verifier((select categorie from public.banque_operations where id = 'op-essai-1') = 'client', 'Lili classe une opération');
-select essais.verifier(public.preparer_factures_du_mois() = 1, 'Lili prépare la facture du mois du client au forfait');
+-- En ligne, de vraies clientes peuvent aussi avoir leur facture automatique : on ne compte que celles des espaces d'essai
+select public.preparer_factures_du_mois();
+select essais.verifier((select count(*) from public.factures where espace_id::text like '10000000-%' and auto_mois = to_char(current_date, 'YYYY-MM')) = 1, 'Lili prépare la facture du mois du client au forfait');
 select essais.verifier(public.preparer_factures_du_mois() = 0, 'une seule facture automatique par client et par mois');
-select essais.verifier((select statut from public.factures where auto_mois = to_char(current_date, 'YYYY-MM') and espace_id::text like '10000000-%') = 'brouillon', 'la facture automatique reste un brouillon (rien n''est émis ni envoyé)');
+select essais.verifier((select statut from public.factures where espace_id::text like '10000000-%' and auto_mois = to_char(current_date, 'YYYY-MM')) = 'brouillon', 'la facture automatique reste un brouillon (rien n''est émis ni envoyé)');
 -- Espace client : factures émises et rendez-vous partagés
 insert into public.factures (id, espace_id, objet, statut) values ('40000000-0000-4000-a000-00000000000a', '10000000-0000-4000-a000-00000000000a', 'Facture A', 'emise'),
   ('40000000-0000-4000-a000-0000000000aa', '10000000-0000-4000-a000-00000000000a', 'Brouillon A', 'brouillon'), ('40000000-0000-4000-a000-00000000000b', '10000000-0000-4000-a000-00000000000b', 'Facture B', 'emise');
@@ -546,8 +548,12 @@ update public.labo_projets set recette = '{"plans": []}', titre = 'Essai' where 
 select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'Lili corrige le montage proposé');
 select essais.doit_echouer($q$insert into public.labo_projets (espace_id, type) values ('10000000-0000-4000-a000-00000000000a', 'film')$q$, 'un type de projet inconnu est accepté');
 select essais.doit_echouer($q$insert into public.agents_passages (agent, resume) values ('laboratoire', 'faux passage')$q$, 'le navigateur invente un passage du Laboratoire');
+insert into public.labo_projets (id, espace_id, type, consigne, options, recette) values ('72000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', 'campagne', 'Faire connaître le camp', '{"stories": 2, "posts": 2}', '{"semaines": [{"debut": "2026-12-07", "theme": "Les coulisses"}]}');
+select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000002') = 1, 'Lili prépare une campagne de semaines au Laboratoire');
+select essais.doit_echouer($q$insert into public.agents_passages (agent, resume, details) values ('semaine', 'faux passage', '{"cout": 0}')$q$, 'le navigateur invente un passage des semaines programmées');
 reset role;
 insert into public.agents_passages (agent, resume, details) values ('laboratoire', 'Montage préparé', '{"cout": 0.12}');
+insert into public.agents_passages (agent, resume, details) values ('semaine', 'Semaine préparée', '{"cout": 0.3}');
 select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
 set local role authenticated;
 select essais.verifier((select count(*) from public.labo_projets) = 0, 'une cliente ne lit pas les projets du Laboratoire, même ceux de son espace');
@@ -558,7 +564,7 @@ reset role;
 select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'une cliente modifie ou efface un projet du Laboratoire');
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
-delete from public.labo_projets where id = '72000000-0000-4000-a000-000000000001';
+delete from public.labo_projets where id in ('72000000-0000-4000-a000-000000000001', '72000000-0000-4000-a000-000000000002');
 select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 0, 'Lili efface un projet du Laboratoire');
 reset role;
 

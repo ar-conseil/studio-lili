@@ -363,6 +363,20 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `lili-rouzier`, dossier « Musiques » ou « Bruitages » selon la durée, interne.
   Médiathèque : onglet « Sons » (`?type=son`, médias dont `mime` commence par `audio/`, toujours affiché pour Lili ;
   sortis de l'onglet Documents), carte « Musique » ou « Bruitage », lecteur dans la fiche.
+  **Semaines programmées par thème** (06/12/2026, demande d'Antonin : « tu donnes un thème à l'IA et elle crée une
+  semaine de programmation complète », pour toutes les clientes ; Metricool abandonné pour la programmation) : onglet
+  « Programmer des semaines » du Laboratoire, `assets/vues/labo-semaines.js` (`St.laboSemaines` : `compo`, `vue`).
+  Projet `labo_projets` de type `campagne` (migration `20261208100000_semaines.sql`, testée) : options {du, au, site,
+  rythme {stories par jour, posts par semaine, formats}}, recette {semaines: [{debut, fin, theme, idee, publication_ids,
+  cout}]}. Semaines du lundi au dimanche (la première part du jour choisi, au moins 3 jours). Fonction `semaine`
+  (Lili avec code ; Claude Opus 5.5) : {action: themes} = un thème par semaine (plan de campagne, effort bas) ;
+  {action: semaine} = stories et publications de la semaine (trois demandes en parallèle), visuels choisis parmi
+  24 vignettes de la médiathèque (dossier ou nom proches du thème, pas encore utilisées, pas déjà prises par la
+  campagne) ; texte de la page d'accueil du site de la cliente lu si Lili le donne (https, 6 s, 9 000 signes).
+  La fonction n'écrit rien : le navigateur crée les étiquettes (idée, interne, étiquette `agent-semaine`, note
+  interne), « Tout garder » = en création, « Marquer prêtes » pour une cliente sans validation, « Refaire »,
+  « Écarter ». Budget : agent `semaine` dans `agents_passages` (`details.cout`), plafond
+  `reglages.agents.semaine.plafond` (8 $ par défaut ; environ 0,30 $ la semaine, 0,03 $ le plan, estimations non mesurées).
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
