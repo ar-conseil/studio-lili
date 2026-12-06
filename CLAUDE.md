@@ -378,6 +378,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   campagne) ; texte de la page d'accueil du site de la cliente lu si Lili le donne (https, 6 s, 9 000 signes).
   La fonction n'écrit rien : le navigateur crée les étiquettes (idée, interne, étiquette `agent-semaine`, note
   interne), « Tout garder » = en création, « Marquer prêtes » pour une cliente sans validation, « Refaire »,
+  « Écarter ». « Modifier la consigne » (06/12/2026, `modifierConsigne`) : nouveau texte, idées pas encore gardées à la
+  corbeille (case cochée par défaut), nouveaux thèmes pour les semaines sans étiquette (ou semaine refaite s'il n'y en a
+  qu'une) ; ce qui est gardé reste.
   « Écarter ». Budget : agent `semaine` dans `agents_passages` (`details.cout`), plafond
   `reglages.agents.semaine.plafond` (8 $ par défaut ; environ 0,30 $ la semaine, 0,03 $ le plan, estimations non mesurées).
 - **Éditeur des visuels façon Instagram** (06/12/2026, demande d'Antonin : « tout faire pour la publication, comme
