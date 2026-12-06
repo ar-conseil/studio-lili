@@ -41,6 +41,12 @@ async function graph(chemin: string, o: { method?: string; params?: Record<strin
   }
   return j;
 }
+// Plusieurs appels à la fois, n au plus (06/12/2026 : tout en file, 9 comptes dépassaient les 150 s du passage)
+async function parallele<T, R>(items: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await f(items[k]); } }));
+  return out;
+}
 const depuis = () => new Date(Date.now() - JOURS * 86400_000);
 const court = (s: unknown, n: number) => String(s ?? "").slice(0, n);
 
@@ -81,9 +87,10 @@ function libelleMedias(ms: any[]) {
 async function commentairesInstagram(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
   const medias = await graph(`/${c.meta_id}/media`, { jeton: c.jeton_page, params: { fields: "id,caption,permalink,timestamp,comments_count,media_type,thumbnail_url,media_url", limit: "15" } });
-  for (const m of medias.data ?? []) {
-    if (!m.comments_count) continue;
-    const cs = await graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,text,username,timestamp,from{id,username},replies{id,username,from{id}}", limit: "50" } });
+  const avec = (medias.data ?? []).filter((m: any) => m.comments_count);
+  const listes = await parallele(avec, 5, (m: any) => graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,text,username,timestamp,from{id,username},replies{id,username,from{id}}", limit: "50" } }));
+  avec.forEach((m: any, k: number) => {
+    const cs = listes[k];
     for (const x of cs.data ?? []) {
       if (new Date(x.timestamp) < limite) continue;
       const auteur = x.from?.id ?? null;
@@ -93,17 +100,17 @@ async function commentairesInstagram(c: any) {
       sortie.push({ reseau: "instagram", type: "commentaire", meta_id: x.id, fil_id: m.id, auteur_id: auteur, auteur_nom: x.username ?? null, texte: court(x.text, 4000), recu_le: x.timestamp,
         contexte: { legende: court(m.caption, 1200), lien: m.permalink ?? null, image: m.thumbnail_url || (m.media_type !== "VIDEO" ? m.media_url : null) || null, date: m.timestamp } });
     }
-  }
+  });
   return { sortie, repondus };
 }
 // Commentaires Facebook : publications de la Page
 async function commentairesFacebook(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
   const posts = await graph(`/${c.meta_id}/published_posts`, { jeton: c.jeton_page, params: { fields: "id,message,permalink_url,created_time,full_picture", limit: "15" } });
-  for (const m of posts.data ?? []) {
-    let cs: any;
-    try { cs = await graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,message,from{id,name},created_time,attachment{type,url,title,media},comments.limit(25){from{id}}", filter: "toplevel", order: "reverse_chronological", limit: "50" } }); }
-    catch { continue; }
+  const tous = posts.data ?? [];
+  const listes = await parallele(tous, 5, (m: any) => graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,message,from{id,name},created_time,attachment{type,url,title,media},comments.limit(25){from{id}}", filter: "toplevel", order: "reverse_chronological", limit: "50" } }).catch(() => null));
+  tous.forEach((m: any, k: number) => {
+    const cs = listes[k]; if (!cs) return;
     for (const x of cs.data ?? []) {
       if (new Date(x.created_time) < limite) continue;
       if (x.from?.id === c.meta_id) continue;
@@ -114,7 +121,7 @@ async function commentairesFacebook(c: any) {
         texte: court(String(x.message ?? "").trim() || libelleMedias(medias), 4000), recu_le: x.created_time,
         contexte: { legende: court(m.message, 1200), lien: m.permalink_url ?? null, image: m.full_picture ?? null, date: m.created_time, medias } });
     }
-  }
+  });
   return { sortie, repondus };
 }
 // Messages privés : conversations de la Page (Messenger) ou du compte Instagram relié à la Page
@@ -150,7 +157,7 @@ async function relever(db: any) {
   const { data: comptes } = await db.from("meta_comptes").select("*").not("espace_id", "is", null).not("jeton_page", "is", null);
   let nouveaux = 0;
   const problemes: string[] = [];
-  for (const c of comptes ?? []) {
+  await parallele(comptes ?? [], 4, async (c: any) => {
     const lots = [c.reseau === "instagram" ? commentairesInstagram : commentairesFacebook, messages];
     for (const f of lots) {
       try {
@@ -171,7 +178,7 @@ async function relever(db: any) {
         problemes.push(`${c.nom ?? c.reseau} (${f === messages ? "messages" : "commentaires"}) : ${(e as Error).message.slice(0, 120)}`);
       }
     }
-  }
+  });
   return { nouveaux, problemes };
 }
 
@@ -234,13 +241,13 @@ async function preparer(db: any, ids?: string[]) {
   const parEspace = new Map<string, any[]>();
   for (const x of lot ?? []) parEspace.set(x.espace_id, [...(parEspace.get(x.espace_id) ?? []), x]);
   let n = 0;
-  for (const [espace, xs] of parEspace) {
+  await parallele([...parEspace], 3, async ([espace, xs]) => {
     const props = await rediger(await contexteMarque(db, espace), xs);
     for (const p of props) {
       await db.from("echanges").update({ categorie: p.categorie, reponse: p.reponse, conseil: p.conseil, reponse_agent: true, statut: "proposee", erreur: null }).eq("id", p.id).neq("statut", "envoyee");
       n++;
     }
-  }
+  });
   return n;
 }
 
@@ -305,7 +312,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
   try {
-    if (parCron(req)) return json(await passage(db));
+    // Tâche planifiée : réponse immédiate, le passage continue en arrière-plan (l'appel de pg_cron coupe à 150 s)
+    if (parCron(req)) {
+      const travail = passage(db).catch((e) => console.error("reponses", (e as Error).message));
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt?.waitUntil) { rt.waitUntil(travail); return json({ lance: true }, 202); }
+      return json(await travail);
+    }
     const a = await appelant(db, req);
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     const id = typeof b.id === "string" && /^[0-9a-f-]{36}$/.test(b.id) ? b.id : null;

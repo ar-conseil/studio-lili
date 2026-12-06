@@ -140,6 +140,8 @@ select essais.doit_echouer('select jeton_acces from public.comptes_mail', 'le na
 reset role;
 insert into public.banque_liaisons (id, cle_api, nom) values ('30000000-0000-4000-a000-000000000001', 'r_prod_secret', 'Compte pro');
 insert into public.banque_operations (id, liaison_id, date, montant, libelle) values ('op-essai-1', '30000000-0000-4000-a000-000000000001', now(), 1980, 'Virement client');
+-- Les vraies clientes au forfait (base en ligne) sont mises de côté le temps du test (transaction annulée)
+update public.espaces_prive set facture_auto = false where espace_id::text not like '10000000-%';
 update public.espaces_prive set facture_auto = true, forfait_mensuel_ht = 500 where espace_id::text like '10000000-%';
 set local role authenticated;
 select essais.verifier(exists (select 1 from public.banque_operations where id = 'op-essai-1') and exists (select 1 from public.banque_liaisons where id = '30000000-0000-4000-a000-000000000001' and nom = 'Compte pro'), 'Lili voit son compte pro et ses opérations');
