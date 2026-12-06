@@ -2323,3 +2323,4 @@ html.labo-plein .page { padding: 0; } html.labo-plein .page > .bandeau-vacances 
 .sem-pub > span:last-child > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 1100px) { .sem-jours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .sem-jours { grid-template-columns: minmax(0, 1fr); } .sem-carte { padding: 14px; } }
+.sem-consigne { width: 100%; min-height: 140px; resize: vertical; font: inherit; }
