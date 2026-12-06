@@ -361,11 +361,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   licence interdit de les redistribuer). Agent : consigne de monteur (`METIER`), réflexion adaptative, jusqu'à
   96 images vues et 12 à la relecture ; coût estimé 0,60 à 0,80 $ le montage (non mesuré).
   **Dépôt des sons** (05/12/2026, demande d'Antonin : « dans la médiathèque, plus simple pour Lili ») : un son
-  déposé par Lili dans la médiathèque (n'importe quelle vue), dans le bloc « Mes sons » de la page du Laboratoire ou
+  déposé par Lili dans la médiathèque (n'importe quelle vue) ou
   par « Ajouter mes sons » de la table de montage passe par `St.laboMusique.importer(fichiers, repli)` : espace
   `lili-rouzier`, dossier « Musiques » ou « Bruitages » selon la durée, interne.
   Médiathèque : onglet « Sons » (`?type=son`, médias dont `mime` commence par `audio/`, toujours affiché pour Lili ;
   sortis de l'onglet Documents), carte « Musique » ou « Bruitage », lecteur dans la fiche.
+  **Musique de ce montage** (06/12/2026, retour d'Antonin : pas de bouton de dépôt général en bas du Laboratoire,
+  la médiathèque est là pour ça ; il voulait le son de la publication en cours) : le bloc « Mes sons » est retiré.
+  Formulaire du réel : ligne « Musique de ce montage » (`.labo-musique` : au choix de l'agent, sans musique, sons de
+  Lili, morceaux du studio ; « Écouter » ; « Déposer un son depuis l'ordinateur » = `importer` puis choix de ce son),
+  gardé dans `labo_projets.options.musique` (`aucune`, identifiant ou `media:<id>`). Au premier montage, `demander`
+  n'envoie à l'agent que ce morceau (`musiqueVoulue`, tempo mesuré par `tempoVoulu`) et `imposerMusique` le pose
+  dans la recette quoi qu'il rende ; « Refaire avec l'agent » garde ensuite la musique de la table de montage.
+  Rien de changé dans la fonction `laboratoire`.
   **Semaines programmées par thème** (06/12/2026, demande d'Antonin : « tu donnes un thème à l'IA et elle crée une
   semaine de programmation complète », pour toutes les clientes ; Metricool abandonné pour la programmation) : onglet
   « Programmer des semaines » du Laboratoire, `assets/vues/labo-semaines.js` (`St.laboSemaines` : `compo`, `vue`).
