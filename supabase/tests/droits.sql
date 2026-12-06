@@ -544,8 +544,12 @@ update public.labo_projets set recette = '{"plans": []}', titre = 'Essai' where 
 select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'Lili corrige le montage proposé');
 select essais.doit_echouer($q$insert into public.labo_projets (espace_id, type) values ('10000000-0000-4000-a000-00000000000a', 'film')$q$, 'un type de projet inconnu est accepté');
 select essais.doit_echouer($q$insert into public.agents_passages (agent, resume) values ('laboratoire', 'faux passage')$q$, 'le navigateur invente un passage du Laboratoire');
+insert into public.labo_projets (id, espace_id, type, consigne, options, recette) values ('72000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', 'campagne', 'Faire connaître le camp', '{"stories": 2, "posts": 2}', '{"semaines": [{"debut": "2026-12-07", "theme": "Les coulisses"}]}');
+select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000002') = 1, 'Lili prépare une campagne de semaines au Laboratoire');
+select essais.doit_echouer($q$insert into public.agents_passages (agent, resume, details) values ('semaine', 'faux passage', '{"cout": 0}')$q$, 'le navigateur invente un passage des semaines programmées');
 reset role;
 insert into public.agents_passages (agent, resume, details) values ('laboratoire', 'Montage préparé', '{"cout": 0.12}');
+insert into public.agents_passages (agent, resume, details) values ('semaine', 'Semaine préparée', '{"cout": 0.3}');
 select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
 set local role authenticated;
 select essais.verifier((select count(*) from public.labo_projets) = 0, 'une cliente ne lit pas les projets du Laboratoire, même ceux de son espace');
@@ -556,7 +560,7 @@ reset role;
 select essais.verifier((select titre from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 'Essai', 'une cliente modifie ou efface un projet du Laboratoire');
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
-delete from public.labo_projets where id = '72000000-0000-4000-a000-000000000001';
+delete from public.labo_projets where id in ('72000000-0000-4000-a000-000000000001', '72000000-0000-4000-a000-000000000002');
 select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 0, 'Lili efface un projet du Laboratoire');
 reset role;
 

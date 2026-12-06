@@ -799,8 +799,8 @@
       });
     }));
   }
-  function supprimerProjet(p) {
-    if (!confirm("Supprimer cette création du Laboratoire ? Les fichiers déjà rangés dans la médiathèque y restent.")) return;
+  function supprimerProjet(p, question) {
+    if (!confirm(question || "Supprimer cette création du Laboratoire ? Les fichiers déjà rangés dans la médiathèque y restent.")) return;
     St.supprimer("labo_projets", { id: p.id }).then(function () { St.signaler("Création supprimée"); if (S.route.query.projet === p.id) St.aller("laboratoire"); else { L.cle = null; rafraichir(); } }, function () {});
   }
 
@@ -844,7 +844,7 @@
     if (!b.espace || !St.espace(b.espace)) b.espace = (actifs[0] || {}).id || "";
     b.medias = b.medias.filter(function (id) { var m = St.media(id); return m && m.espace_id === b.espace; });
     var page = el("div", { class: "vue-labo pile" });
-    page.appendChild(St.entete(null, "Laboratoire", "Écrivez ce que vous voulez : l'agent monte le réel ou retouche les photos à partir de la médiathèque de la cliente. Vous corrigez, puis vous exportez. Rien n'est publié sans vous."));
+    page.appendChild(St.entete(null, "Laboratoire", "Écrivez ce que vous voulez : l'agent monte le réel, retouche les photos ou prépare des semaines entières de stories et de publications, à partir de la médiathèque de la cliente. Vous corrigez, puis vous décidez. Rien n'est publié sans vous."));
     var redessiner = function () { L.cle = null; rafraichir(); };
     var consigne = el("textarea", { rows: 4, "aria-label": "Votre consigne", "data-auto": "1", placeholder: b.type === "reel" ? "Par exemple : un réel de 15 secondes sur l'arrivée des pivoines, dynamique, avec une accroche et un appel à venir en boutique samedi." : "Par exemple : lumière naturelle, un peu plus chaud, cadré pour le fil Instagram, même rendu sur toute la série.",
       oninput: function () { b.consigne = consigne.value; } });
@@ -863,7 +863,7 @@
       el("button", { type: "button", class: "labo-ajout", onclick: function () { choisirMedias(b.espace, b.type, b.medias).then(function (ids) { b.medias = ids; redessiner(); }); } }, [St.icone("mediatheque"), "Choisir dans la médiathèque"]),
       el("button", { type: "button", class: "labo-ajout", onclick: function () { importer.click(); } }, [St.icone("plus"), "Importer depuis l'ordinateur"]), importer]));
     var champ = function (nom, c) { return el("label", { class: "labo-champ" }, [el("span", { text: nom }), c]); };
-    var cliente = el("select", { onchange: function () { b.espace = cliente.value; b.medias = []; redessiner(); } }, actifs.map(function (e) { return el("option", { value: e.id, selected: e.id === b.espace, text: e.nom }); }));
+    var cliente = el("select", { "aria-label": "Cliente", onchange: function () { b.espace = cliente.value; b.medias = []; redessiner(); } }, actifs.map(function (e) { return el("option", { value: e.id, selected: e.id === b.espace, text: e.nom }); }));
     var format = el("select", { onchange: function () { b.format = format.value; } }, [el("option", { value: "", text: "Au choix de l'agent" })].concat(Object.keys(FORMATS).map(function (k) { return el("option", { value: k, selected: b.format === k, text: k + " · " + FORMATS[k][2] }); })));
     var duree = el("select", { onchange: function () { b.duree = duree.value; } }, [["", "Au choix de l'agent"], ["8", "Très court, 8 s"], ["15", "15 s"], ["30", "30 s"], ["60", "1 min"]].map(function (d) { return el("option", { value: d[0], selected: b.duree === d[0], text: d[1] }); }));
     var lancer = el("button", { type: "button", class: "btn-plein grand", onclick: function () {
@@ -875,27 +875,28 @@
         .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "" }; St.aller("laboratoire?projet=" + p.id); demander(p, null); }, function () { lancer.disabled = false; });
     } }, [St.icone("etincelle"), b.type === "reel" ? "Monter la vidéo" : "Retoucher les photos"]);
     page.appendChild(el("section", { class: "labo-compo" }, [
-      el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["photo", "Retoucher des photos", "publications"]].map(function (t) {
-        return el("button", { type: "button", role: "tab", "aria-selected": b.type === t[0] ? "true" : "false", class: "labo-type" + (b.type === t[0] ? " actif" : ""), onclick: function () { b.type = t[0]; b.medias = b.medias.filter(function (id) { return t[0] === "reel" || St.media(id).type === "image"; }); redessiner(); } }, [St.icone(t[2]), t[1]]);
+      el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
+        return el("button", { type: "button", role: "tab", "aria-selected": b.type === t[0] ? "true" : "false", class: "labo-type" + (b.type === t[0] ? " actif" : ""), onclick: function () { b.type = t[0]; b.medias = b.medias.filter(function (id) { return t[0] !== "photo" || St.media(id).type === "image"; }); redessiner(); } }, [St.icone(t[2]), t[1]]);
       })),
+      b.type === "campagne" ? el("div", { class: "labo-rangee" }, [champ("Cliente", cliente)]) : null].concat(b.type === "campagne" ? St.laboSemaines.compo(b, redessiner, micro) : [
       el("div", { class: "labo-rangee" }, [champ("Cliente", cliente), champ("Format", format), b.type === "reel" ? champ("Durée", duree) : null]),
       el("div", {}, [el("p", { class: "labo-etiquette", text: b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
       el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", micro(consigne, function (v) { b.consigne = v; })]), consigne,
         el("div", { class: "labo-idees" }, IDEES[b.type].map(function (t) { return el("button", { type: "button", class: "puce", text: t, onclick: function () { b.consigne = t; consigne.value = t; consigne.focus(); } }); }))]),
       el("div", { class: "labo-lancer" }, [lancer, budget()])
-    ]));
+    ])));
     var liste = projets().slice().sort(function (a, c) { return String(c.modifie_le || c.cree_le || "").localeCompare(String(a.modifie_le || a.cree_le || "")); });
     page.appendChild(St.bloc("Vos créations", liste.length || null, liste.length ? el("div", { class: "labo-grille" }, liste.map(function (p) {
-      var e = St.espace(p.espace_id) || {}, m = St.media((p.media_ids || [])[0]), r = p.recette;
+      var e = St.espace(p.espace_id) || {}, m = p.type === "campagne" ? St.laboSemaines.media(p) : St.media((p.media_ids || [])[0]), r = p.recette;
       return el("a", { class: "labo-carte", href: "#laboratoire?projet=" + p.id, style: { "--c": e.couleur || "#A9553A" } }, [
-        el("span", { class: "labo-carte-visuel" }, [m ? vignette(m) : null, el("span", { class: "labo-carte-type", text: p.type === "photo" ? "Photos" : r ? sec(dureeTotale(r)) : "Réel" })]),
-        el("b", { text: (r && r.titre) || p.titre || (L.travail[p.id] ? "En préparation…" : "Sans titre") }), el("small", { text: e.nom + " · " + St.ilya(p.modifie_le || p.cree_le) })]);
+        el("span", { class: "labo-carte-visuel" }, [m ? vignette(m) : null, el("span", { class: "labo-carte-type", text: p.type === "campagne" ? St.laboSemaines.resume(p) : p.type === "photo" ? "Photos" : r ? sec(dureeTotale(r)) : "Réel" })]),
+        el("b", { text: p.type === "campagne" ? p.titre || "Semaines programmées" : (r && r.titre) || p.titre || (L.travail[p.id] ? "En préparation…" : "Sans titre") }), el("small", { text: e.nom + " · " + St.ilya(p.modifie_le || p.cree_le) })]);
     })) : St.vide("Vos montages et retouches apparaîtront ici.")));
     page.appendChild(mesSons());
     page.appendChild(el("details", { class: "labo-savoir" }, [el("summary", { text: "Ce que le Laboratoire sait faire, et ce qu'il ne fait pas" }),
       el("div", { class: "labo-savoir-corps" }, [
         el("div", {}, [el("h3", { text: "Il sait" }), el("ul", {}, ["Choisir les meilleurs passages de vos vidéos et les monter au bon rythme.", "Recadrer en vertical, portrait ou carré autour du sujet.", "Écrire l'accroche des trois premières secondes et les textes à l'écran, dans les marges des réseaux.",
-          "Harmoniser la lumière et les couleurs, sans effet voyant.", "Faire vivre des photos dans une vidéo (mouvements lents).", "Poser une vraie musique libre de droits et caler chaque coupe sur le rythme.", "Varier les transitions, les effets, la vitesse et les styles de texte, et poser un bruitage sur les coupes qui comptent.", "Proposer l'image de couverture, la légende et les hashtags.", "Retoucher et recadrer des photos pour chaque réseau."].map(function (t) { return el("li", { text: t }); }))]),
+          "Harmoniser la lumière et les couleurs, sans effet voyant.", "Faire vivre des photos dans une vidéo (mouvements lents).", "Poser une vraie musique libre de droits et caler chaque coupe sur le rythme.", "Varier les transitions, les effets, la vitesse et les styles de texte, et poser un bruitage sur les coupes qui comptent.", "Proposer l'image de couverture, la légende et les hashtags.", "Retoucher et recadrer des photos pour chaque réseau.", "Préparer une semaine complète sur un thème (stories chaque jour, publications du fil), ou un plan de campagne d'un thème par semaine."].map(function (t) { return el("li", { text: t }); }))]),
         el("div", {}, [el("h3", { text: "Il ne fait pas" }), el("ul", {}, ["Fournir les musiques du commerce ni les sons en tendance : ils se posent dans Instagram ou TikTok au moment de publier, c'est là que les droits sont compris. Les musiques du studio, elles, sont libres de droits ; vous pouvez aussi importer les vôtres.",
           "Écouter les vidéos : pour sous-titrer quelqu'un qui parle, donnez-lui le texte dans la consigne.", "Effacer un objet, changer un fond ou lisser une peau.", "Publier : il prépare, vous décidez."].map(function (t) { return el("li", { text: t }); }))])])]));
     return page;
@@ -967,6 +968,7 @@
         el("button", { type: "button", class: "btn-texte", text: "Refaire l'export", onclick: function () { delete L.resultats[p.id]; majSortie(p); } })])]);
   }
   function vueProjet(p) {
+    if (p.type === "campagne") return St.laboSemaines.vue(p, supprimerProjet);
     var e = St.espace(p.espace_id) || {}, r = p.recette, page = el("div", { class: "vue-labo pile", style: { "--c": e.couleur || "#A9553A" } });
     page.appendChild(St.entete(e.nom + " · " + (p.type === "photo" ? "retouche" : "montage"), (r && r.titre) || p.titre || "Laboratoire", p.consigne ? "« " + p.consigne + " »" : null, [
       el("a", { class: "btn-texte", href: "#laboratoire" }, [St.icone("gauche"), "Laboratoire"]),
@@ -995,13 +997,13 @@
     var id = (r.query || {}).projet || "", p = id ? projet(id) : null;
     var agent = p && L.travail[p.id] && L.travail[p.id] !== "export" ? L.travail[p.id] : "";
     var cle = id + "|" + agent + "|" + (p && p.recette ? "r" : "");
-    if (L.racine && L.cle === cle && p && p.recette && !agent) return L.racine;
+    if (L.racine && L.cle === cle && p && p.recette && !agent && p.type !== "campagne") return L.racine;
     if (!id && L.moteur) { L.moteur.detruire(); L.moteur = null; }
-    if (p && p.recette) p.recette = normaliser(p.recette, (p.options || {}).durees);
+    if (p && p.recette && p.type !== "campagne") p.recette = normaliser(p.recette, (p.options || {}).durees);
     L.cle = cle;
     return id && !p ? el("div", { class: "vue-labo pile" }, [St.entete(null, "Laboratoire", "Cette création n'existe plus."), el("a", { class: "btn-texte", href: "#laboratoire", text: "Revenir au Laboratoire" })]) : p ? vueProjet(p) : accueil();
   }
-  function plein() { var id = /^#laboratoire\?projet=([^&]+)/.exec(location.hash), p = id && S.route && S.route.nom === "laboratoire" ? projet(decodeURIComponent(id[1])) : null; document.documentElement.classList.toggle("labo-plein", !!(p && p.recette && !(L.travail[p.id] && L.travail[p.id] !== "export"))); }
+  function plein() { var id = /^#laboratoire\?projet=([^&]+)/.exec(location.hash), p = id && S.route && S.route.nom === "laboratoire" ? projet(decodeURIComponent(id[1])) : null; document.documentElement.classList.toggle("labo-plein", !!(p && p.recette && p.type !== "campagne" && !(L.travail[p.id] && L.travail[p.id] !== "export"))); }
   V.laboratoire = function (r) { L.racine = construire(r); plein(); return L.racine; };
   window.addEventListener("hashchange", function () { if (!/^#laboratoire\?projet=/.test(location.hash)) document.documentElement.classList.remove("labo-plein"); if (L.moteur && !/^#laboratoire\?projet=/.test(location.hash)) { if (L.annulerExport) L.annulerExport(); L.moteur.detruire(); L.moteur = null; L.cle = null; } });
   document.addEventListener("visibilitychange", function () { if (document.hidden && L.moteur && L.moteur.etat.export) St.signaler("L'export s'arrête quand la page est cachée : revenez dessus.", true); });

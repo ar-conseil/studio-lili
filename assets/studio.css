@@ -2285,3 +2285,35 @@ html.labo-plein .page { padding: 0; } html.labo-plein .page > .bandeau-vacances 
 .med-dossiers { padding-left: 12px; border-left: 2px solid var(--filet, #E7E0D5); }
 .med-plus { display: block; margin: 22px auto 8px; }
 .med-plus[hidden] { display: none; }
+
+/* Laboratoire : semaines programmées par thème (labo-semaines.js, 06/12/2026) */
+.labo-champ input[type="date"], .labo-champ input[type="url"] { width: 100%; }
+.sem-durees { margin-top: -6px; }
+.sem-formats { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.sem-format { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; }
+.sem-resume { margin: 0; padding: 10px 14px; background: var(--creme); border-radius: 10px; }
+.sem-infos p { margin: 0; }
+.sem-liste { display: grid; gap: 14px; }
+.sem-carte { display: grid; gap: 10px; padding: 18px 20px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); }
+.sem-carte.faite { border-left: 3px solid var(--c, var(--terre)); }
+.sem-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sem-tete b { font: 500 19px var(--titres); text-transform: none; }
+.sem-etat { font-size: 12.5px; font-weight: 600; color: var(--encre-2); background: var(--creme); padding: 3px 10px; border-radius: 999px; }
+.sem-theme { font-weight: 600; font-size: 15px; width: 100%; }
+.sem-theme:disabled { border-color: transparent; background: none; padding-left: 0; color: var(--encre); font-weight: 600; opacity: 1; }
+.sem-idee { width: 100%; resize: vertical; }
+.sem-carte > .aide { margin: 0; }
+.sem-attente { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 600; }
+.sem-contenu { display: grid; gap: 12px; } .sem-contenu > .aide { margin: 0; }
+.sem-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.sem-jour { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.sem-jour > b { font-size: 12.5px; color: var(--encre-2); text-transform: capitalize; }
+.sem-jour ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sem-pub { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px; border: 1px solid var(--filet); border-radius: 10px; color: inherit; text-decoration: none; font-size: 12.5px; line-height: 1.3; }
+.sem-pub:hover { border-color: var(--c, var(--terre)); }
+.sem-pub img, .sem-pub .sem-sans { width: 38px; height: 48px; object-fit: cover; border-radius: 6px; background: var(--creme); }
+.sem-pub.story img, .sem-pub.story .sem-sans { height: 60px; }
+.sem-pub small { display: block; color: var(--encre-2); font-size: 11.5px; }
+.sem-pub > span:last-child > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 1100px) { .sem-jours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .sem-jours { grid-template-columns: minmax(0, 1fr); } .sem-carte { padding: 14px; } }

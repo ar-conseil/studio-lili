@@ -265,6 +265,18 @@ flèche, cœur, logo de la cliente), Filtres, Réglages (lumière, contraste, ch
 story), Dessiner, Agent, Télécharger. Tu attrapes ce que tu as posé pour le déplacer. Dans « Plus » : « Maintenir
 pour voir l'avant », ranger dans la médiathèque. L'original n'est jamais modifié.
 
+**Programmer des semaines** (troisième onglet) : tu choisis la cliente, les dates, le thème (« les coulisses de la
+préparation », ou pour plusieurs semaines l'idée de la campagne), le rythme (par défaut 2 stories par jour et 2
+publications par semaine, en reel et carrousel) et, si tu veux, l'adresse de son site pour que l'agent reprenne les
+vraies informations (dates, prix, lieu).
+- Pour une semaine, l'agent prépare tout de suite chaque story (texte à poser et sticker) et chaque publication
+  (légende, hashtags, texte des visuels ou déroulé du reel), avec les photos de sa médiathèque, à la bonne date et à
+  la bonne heure. Tout arrive dans le calendrier en idées : la cliente ne voit rien.
+- Pour plusieurs semaines, il propose d'abord un thème par semaine. Tu les corriges, puis « Créer la semaine » (ou
+  « Créer toutes les semaines restantes »).
+- Ensuite : « Tout garder » (les étiquettes passent en création), « Refaire » ou « Écarter ». Pour une cliente sans
+  validation, « Marquer prêtes », puis la page Programmation pour les programmer.
+
 Ce qu'il ne fait pas : fournir les musiques du commerce et les sons en tendance (ils se posent dans Instagram ou
 TikTok au moment de publier, c'est là que les droits sont réglés), écrire des sous-titres à partir de la voix (il ne
 voit que les images), effacer un objet ou changer un décor. Rien n'est envoyé à la cliente ni publié : c'est toi qui
