@@ -50,6 +50,7 @@
   // ---------- Le cadre d'un visuel pour un format ----------
   // d = { l, h } dimensions de la photo. Renvoie { x, y, l, h } en fractions de la photo.
   function borner(c) {
+    if (c.entier) return c;   // photo entière : le cadre déborde de la photo, centré
     c.l = Math.min(1, c.l); c.h = Math.min(1, c.h);
     c.x = Math.max(0, Math.min(1 - c.l, c.x)); c.y = Math.max(0, Math.min(1 - c.h, c.y));
     return c;
@@ -58,13 +59,41 @@
     var a = d.l / d.h, l = 1, h = 1;
     if (a > r) l = r / a; else h = a / r;
     var pt = point || { x: 0.5, y: 0.5 };
+    // sans visage, le « sujet » trouvé n'est qu'une estimation : on reste près du centre
+    if (!pt.visage) pt = { x: 0.5 + (pt.x - 0.5) * 0.5, y: 0.5 + (pt.y - 0.5) * 0.5 };
     // un visage se place au tiers haut du cadre (tête et épaules), le reste au centre
     return borner({ l: l, h: h, x: pt.x - l / 2, y: pt.y - h * (pt.visage ? 0.4 : 0.5) });
   }
+  // Photo entière, centrée, sur un fond flou (comme Instagram quand on partage une photo en story)
+  function cadreEntier(d, r) {
+    var a = d.l / d.h, h, l;
+    if (a > r) { h = a / r; return { l: 1, h: h, x: 0, y: -(h - 1) / 2, entier: true }; }
+    l = r / a; return { l: l, h: 1, x: -(l - 1) / 2, y: 0, entier: true };
+  }
+  St.cadreEntier = cadreEntier;
+  // Format vertical (story, reel, TikTok, Pinterest) et photo bien plus large : on la montre entière plutôt que de la couper
+  function entierParDefaut(d, r) { return r < 0.7 && d.l && d.h && (d.l / d.h) / r > 1.3; }
   St.cadre = function (pubId, m, r, d) {
     var c = St.cadrageDe(pubId, m.id), main = c.formats && c.formats[cle(r)];
-    if (main) return borner(Object.assign({}, main));
+    if (main) return main.entier ? cadreEntier(d, r) : borner(Object.assign({}, main));
+    if (entierParDefaut(d, r)) return cadreEntier(d, r);
     return cadreAuto(d, r, c.point || memoire[m.id]);
+  };
+  // Peindre une source cadrée dans un canvas W x H (fond flou si la photo est entière)
+  St.peindreCadre = function (ctx, W, H, source, d, cad, filtre) {
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
+    if (cad.entier) {
+      var a = d.l / d.h, fw = W, fh = W / a; if (fh < H) { fh = H; fw = H * a; }
+      ctx.filter = "blur(" + Math.round(W / 22) + "px) brightness(0.8)" + (filtre && filtre !== "none" ? " " + filtre : "");
+      ctx.drawImage(source, (W - fw * 1.15) / 2, (H - fh * 1.15) / 2, fw * 1.15, fh * 1.15);
+      ctx.filter = filtre || "none";
+      var iw = W / cad.l, ih = H / cad.h;
+      ctx.drawImage(source, 0, 0, d.l, d.h, (W - iw) / 2, (H - ih) / 2, iw, ih);
+    } else {
+      ctx.filter = filtre || "none";
+      ctx.drawImage(source, cad.x * d.l, cad.y * d.h, cad.l * d.l, cad.h * d.h, 0, 0, W, H);
+    }
+    ctx.filter = "none";
   };
   function dimsImg(img) { return { l: img.naturalWidth || img.width, h: img.naturalHeight || img.height }; }
 
@@ -74,6 +103,8 @@
     var o = img._cadrage, d = dimsImg(img); if (!o || !d.l) return;
     var c = St.cadre(o.pub, o.m, o.r, d);
     img.classList.add("cadree");
+    var z = img.parentNode;
+    if (z && z.style) { z.classList.toggle("fond-flou", !!c.entier); if (c.entier) z.style.setProperty("--fond", "url(\"" + img.currentSrc.replace(/"/g, "%22") + "\")"); }
     img.style.width = (100 / c.l) + "%"; img.style.height = (100 / c.h) + "%";
     img.style.left = (-c.x / c.l * 100) + "%"; img.style.top = (-c.y / c.h * 100) + "%";
   }
@@ -207,8 +238,7 @@
     var d = dimsImg(img), c = St.cadre(pubId, m, r, d);
     var sx = c.x * d.l, sy = c.y * d.h, sw = c.l * d.l, sh = c.h * d.h, k = Math.min(1, (largeurMax || 1440) / sw);
     var t = document.createElement("canvas"); t.width = Math.round(sw * k); t.height = Math.round(sh * k);
-    var x = t.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, t.width, t.height); x.imageSmoothingQuality = "high";
-    x.drawImage(img, sx, sy, sw, sh, 0, 0, t.width, t.height);
+    St.peindreCadre(t.getContext("2d"), t.width, t.height, img, d, c);
     return t;
   };
   // Le sujet d'un visuel, cherché au besoin (avant la préparation des images à publier)
@@ -255,6 +285,13 @@
       var r = entier.querySelector(".cad-entier-cadre");
       if (r) { r.style.left = c.x * 100 + "%"; r.style.top = c.y * 100 + "%"; r.style.width = c.l * 100 + "%"; r.style.height = c.h * 100 + "%"; }
     }
+    function photoEntiere() { c = cadreEntier(d(), choix.r); peindre(); garder(); majEntier(); }
+    var btnEntier = el("button", { type: "button", class: "btn-ligne", onclick: function () { if (c && c.entier) { c = base(); peindre(); garder(); majEntier(); } else photoEntiere(); } });
+    function majEntier() {
+      btnEntier.textContent = c && c.entier ? "Remplir le cadre" : "Photo entière (fond flou)";
+      cadreVue.classList.toggle("fond-flou", !!(c && c.entier));
+      if (c && c.entier) note.textContent = "Photo entière, centrée sur un fond flou.";
+    }
     function ouvrirFormat() {
       c = St.cadre(p.id, m, choix.r, d());
       cadreVue.style.aspectRatio = String(choix.r);
@@ -263,18 +300,20 @@
       var pt = St.cadrageDe(p.id, m.id).point || memoire[m.id];
       note.textContent = (St.cadrageDe(p.id, m.id).formats || {})[cle(choix.r)] ? "Cadré à la main pour " + choix.reseaux.join(" et ") + "." :
         pt && pt.visage ? "Cadré tout seul sur le visage ; glissez pour ajuster." : "Cadré tout seul sur le sujet de la photo ; glissez pour ajuster.";
+      majEntier();
     }
     var minut = null;
     function garder() {
       clearTimeout(minut);
       minut = setTimeout(function () {
         var cad = Object.assign({}, St.cadrageDe(p.id, m.id)); cad.formats = Object.assign({}, cad.formats || {});
-        cad.formats[cle(choix.r)] = { x: arrondi(c.x), y: arrondi(c.y), l: arrondi(c.l), h: arrondi(c.h) };
+        cad.formats[cle(choix.r)] = c.entier ? { entier: true } : { x: arrondi(c.x), y: arrondi(c.y), l: arrondi(c.l), h: arrondi(c.h) };
         ecrire(p.id, m.id, cad).then(function () { reposer(m.id); dessinerOnglets(); note.textContent = "Cadré à la main pour " + choix.reseaux.join(" et ") + "."; });
       }, 250);
     }
-    function deplacer(dx, dy) { c = borner({ l: c.l, h: c.h, x: c.x + dx, y: c.y + dy }); peindre(); garder(); }
+    function deplacer(dx, dy) { if (c.entier) c = base(); c = borner({ l: c.l, h: c.h, x: c.x + dx, y: c.y + dy }); peindre(); garder(); }
     function zoomer(z) {
+      if (c.entier) c = base();
       var b = base(), l = b.l / z, h = b.h / z, cx = c.x + c.l / 2, cy = c.y + c.h / 2;
       c = borner({ l: l, h: h, x: cx - l / 2, y: cy - h / 2 }); peindre(); garder();
     }
@@ -300,12 +339,13 @@
     var src = S.urls[m.chemin] || m.url || urlAnalyse(m);
     St.fenetre({ titre: "Cadrage du visuel", classe: "fenetre-cadrage", sous: "Chaque réseau a son format : le visuel est cadré tout seul sur son sujet. Glissez la photo, zoomez avec le curseur ou la molette.",
       corps: [onglets, el("div", { class: "cad-zone" }, [cadreVue, el("div", { class: "cad-cote" }, [entier,
-        el("label", { class: "cad-zoom" }, [el("span", { text: "Zoom" }), zoom]), note,
+        el("label", { class: "cad-zoom" }, [el("span", { text: "Zoom" }), zoom]), note, btnEntier,
         el("button", { type: "button", class: "btn-ligne", onclick: recentrer }, ["Recadrer automatiquement"])])])],
       actions: [{ texte: "Terminé", principal: true, action: function (fermer) { fermer(); if (rapres) rapres(); } }] });
     chargerImage(src).catch(function () { return chargerImage(urlAnalyse(m)); }).then(function (i) {
       img = i;
       cadreVue.appendChild(el("img", { src: i.src, alt: "", class: "cadree", draggable: "false" }));
+      cadreVue.style.setProperty("--fond", "url(\"" + i.src.replace(/"/g, "%22") + "\")");
       entier.appendChild(el("img", { src: i.src, alt: "" })); entier.appendChild(el("span", { class: "cad-entier-cadre" }));
       entier.style.aspectRatio = d().l + " / " + d().h;
       var pret = St.cadrageDe(p.id, m.id).point || memoire[m.id] ? Promise.resolve() : St.sujet(i).then(function (pt) { memoire[m.id] = pt; });

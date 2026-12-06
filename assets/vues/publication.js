@@ -53,7 +53,13 @@
         choisirBulle: function (c) { etat.bulle = c.id; dessinerApercu(); var t = document.getElementById("com-" + c.id); if (t) t.scrollIntoView({ behavior: "smooth", block: "center" }); },
         surClic: etat.commenter ? function (x, y, mediaId, zone) { epingler(x, y, mediaId, zone); } : null
       });
-      colApercu.appendChild(el("div", { class: "pub-apercu-cadre" + (etat.commenter ? " en-commentaire" : "") }, [ap]));
+      // Lili : la barre d'outils de l'éditeur à côté de l'aperçu, et un clic sur le visuel ouvre l'éditeur
+      var editable = lili && St.outilsEditeur && St.mediasDe(p.id).length, apres = function () { dessinerFiche(); dessinerApercu(); };
+      if (editable && !etat.commenter) {
+        var zv = ap.querySelector(".ap-visuel");
+        if (zv) { zv.classList.add("editable"); zv.title = "Éditer le visuel"; zv.addEventListener("click", function (ev) { if (ev.target.closest("button")) return; St.editeurVisuel(p, etat.index || 0, { apres: apres }); }); }
+      }
+      colApercu.appendChild(el("div", { class: "pub-apercu-cadre" + (etat.commenter ? " en-commentaire" : "") + (editable ? " avec-outils" : "") }, [ap, editable ? St.outilsEditeur(p, etat.index || 0, apres) : null]));
       var vs = S.versions.filter(function (v) { return v.publication_id === p.id; });
       if (vs.length > 1) colApercu.appendChild(el("button", { type: "button", class: "btn-texte", onclick: function () { comparer(vs); } }, ["Comparer les versions (v" + (vs.length - 1) + " / v" + vs.length + ")"]));
     }

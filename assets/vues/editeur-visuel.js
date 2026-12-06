@@ -173,9 +173,7 @@
   };
   // La photo ou l'image de la vidéo, cadrée, avec ses réglages
   function peindreBase(ctx, W, H, source, d, cad, reglages) {
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
-    ctx.filter = Lb.filtre(reglages, (reglages || {}).noir_blanc);
-    ctx.drawImage(source, cad.x * d.l, cad.y * d.h, cad.l * d.l, cad.h * d.h, 0, 0, W, H); ctx.filter = "none";
+    St.peindreCadre(ctx, W, H, source, d, cad, Lb.filtre(reglages, (reglages || {}).noir_blanc));
     Lb.finitions(ctx, W, H, reglages || {});
   }
   function dimsDe(s) { return { l: s.videoWidth || s.naturalWidth || s.width, h: s.videoHeight || s.naturalHeight || s.height }; }
@@ -504,6 +502,15 @@
     if (apres) apres(); else St.dessiner(false);
   }
 
+  // La barre d'outils de l'éditeur, posée à côté de l'aperçu d'une publication : un outil = l'éditeur ouvert sur cet outil
+  St.outilsEditeur = function (p, index, apres) {
+    return el("nav", { class: "ev-barre", "aria-label": "Éditer le visuel" }, OUTILS.filter(function (x) { return x[0] !== "prevu" || p.script; }).map(function (x) {
+      return el("button", { type: "button", class: "lp-outil", title: x[1], onclick: function () {
+        if (x[0] === "cadrer") { var m = St.mediasDe(p.id)[index || 0]; if (m && m.type === "image") return St.ouvrirCadrage(p, m, apres); }
+        St.editeurVisuel(p, index || 0, ["texte", "telecharger"].indexOf(x[0]) >= 0 ? { lancer: x[0], apres: apres } : { outil: x[0] === "plus" ? "plus" : x[0], apres: apres });
+      } }, [el("span", { text: x[1] }), el("i", { class: "lp-rond" }, [x[2] === "aa" ? el("b", { text: "Aa" }) : St.icone(x[2])])]);
+    }));
+  };
   St.editeurVisuel = function (p, index, o) {
     o = o || {};
     if (E) fermer();
@@ -533,6 +540,8 @@
     if (logos && ul && !logos[e.id]) Lb.chargerImage(ul).then(function (im) { logos[e.id] = im; if (E) { peindre(); if (E.outil === "stickers") tiroir(); } }, function () {});
     bande(); charger();
     St.polices().then(function () { if (E) peindre(); });
+    // Lancé depuis la barre d'outils posée à côté de l'aperçu (publication.js) : l'outil choisi s'ouvre tout de suite
+    if (o.lancer) { var lancer = o.lancer, essais = 0; (function go() { if (!E) return; if (!E.source && lancer !== "texte" && essais++ < 60) return setTimeout(go, 100); outil(lancer); })(); }
 
     // Toucher, glisser, dessiner
     photo.addEventListener("pointerdown", function (ev) {

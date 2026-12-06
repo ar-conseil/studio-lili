@@ -404,6 +404,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   les fichiers + lien ou texte du sticker copié), stickers à poser avec image guide, « C'est publié ». Pour ces
   publications, Instagram n'est plus programmable par l'API (bloc « Publication en ligne », Programmation :
   « depuis le téléphone »). Pas d'automatisation non officielle de l'appli (règles d'Instagram, comptes des clientes).
+  **Édition directe** (06/12/2026, demande d'Antonin) : la barre d'outils de l'éditeur est posée à côté de l'aperçu de la
+  fiche (`St.outilsEditeur(p, index, apres)`, classe `.ev-barre` ; Lili seule) et un clic sur le visuel de l'aperçu ouvre
+  l'éditeur (hors mode « Commenter le visuel ») ; `St.editeurVisuel(p, i, {lancer})` ouvre directement un outil.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
@@ -412,7 +415,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   testée : le client lit, ne change pas). Aperçus cadrés (`St.cadrerImage` dans `zoneVisuel`), réglage à la main
   par format (`St.ouvrirCadrage`, bouton sur chaque vignette des Visuels : glisser, zoom, « Recadrer
   automatiquement »), et image publiée identique (`St.imageCadree` : diffusion.js prépare un jeu d'images par réseau
-  et appelle `meta` une fois par réseau). Signature : même détecteur (`St.trouverVisage`).
+  et appelle `meta` une fois par réseau).
+  **Photo entière** (06/12/2026, photos mal centrées en story) : format vertical (r < 0,7) et photo bien plus large
+  (rapport > 1,3) = photo entière centrée sur un fond flou, comme Instagram (`cadreEntier`, cadre qui déborde de la
+  photo, `entier: true` ; `St.peindreCadre` pour l'image publiée et l'éditeur ; classe `.fond-flou` dans les aperçus) ;
+  bouton « Photo entière (fond flou) » / « Remplir le cadre » du cadrage (`formats[k] = {entier: true}`). Sans
+  visage, le sujet estimé ne décale le cadre que de moitié. Signature : même détecteur (`St.trouverVisage`).
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
