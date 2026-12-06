@@ -290,6 +290,25 @@
     return Mu.liste.map(function (d) { return { id: d.id, nom: d.nom, ambiance: d.ambiance, bpm: d.bpm, genre: d.vrai ? "morceau" : "boucle" }; })
       .concat(Mu.biblio(espace_id).slice(0, 12).map(function (m) { return { id: "media:" + m.id, nom: Mu.nom("media:" + m.id), ambiance: "Musique déposée par Lili dans sa bibliothèque", bpm: Mu.bpm("media:" + m.id), genre: "lili" }; }));
   }
+  // Le son choisi par Lili pour CE montage (formulaire du Laboratoire) : « aucune », un morceau du studio ou « media:<id> »
+  function musiqueVoulue(p) {
+    var v = String((p.options || {}).musique || ""), Mu = St.laboMusique;
+    if (!v || !Mu) return ""; if (v === "aucune") return v;
+    return (/^media:/.test(v) ? St.media(v.slice(6)) : Mu.fiche(v)) ? v : "";
+  }
+  // Tempo d'un son déposé, mesuré une fois (les coupes se calent dessus)
+  function tempoVoulu(id) {
+    var Mu = St.laboMusique; if (!id || id === "aucune" || !/^media:/.test(id) || Mu.bpm(id)) return Promise.resolve();
+    return Mu.tampon(id).then(function (t) { var b = Mu.bpmDe(t); if (b) Mu.noterBpm(id, b); }, function () { /* tempo inconnu : pas de calage */ });
+  }
+  function imposerMusique(r, v) {
+    var Mu = St.laboMusique; if (!v || !r || r.type === "photo") return r;
+    r.musique = r.musique || {};
+    if (v === "aucune") { delete r.musique.piste; delete r.musique.bibliotheque; return r; }
+    delete r.musique.bibliotheque;
+    r.musique.piste = { id: v, debut: Mu.decalage(v), volume: (r.musique.piste || {}).volume || 70, fondu: true, bpm: Mu.bpm(v) };
+    return r;
+  }
   function bruitagesPourAgent(espace_id) {
     var Mu = St.laboMusique; if (!Mu) return [];
     return Mu.bruits.map(function (b) { return { id: b.id, nom: b.nom }; }).concat(Mu.bruitsBiblio(espace_id).slice(0, 30).map(function (m) { return { id: "media:" + m.id, nom: Mu.nom("media:" + m.id), genre: "lili" }; }));
@@ -671,18 +690,22 @@
     if (!medias.length) return Promise.reject(new Error("Choisissez au moins une photo ou une vidéo."));
     var etape = function (t) { L.travail[p.id] = t; rafraichir(); };
     etape("Je regarde vos médias…");
-    return regarder(medias, function (i, n) { etape("Je regarde vos médias… " + i + " sur " + n); }).then(function (vus) { return (St.laboMusique ? St.laboMusique.pret : Promise.resolve()).then(function () { return vus; }); }).then(function (vus) {
+    return regarder(medias, function (i, n) { etape("Je regarde vos médias… " + i + " sur " + n); }).then(function (vus) { return (St.laboMusique ? St.laboMusique.pret : Promise.resolve()).then(function () { return tempoVoulu(!demande && p.type === "reel" ? musiqueVoulue(p) : ""); }).then(function () { return vus; }); }).then(function (vus) {
       var musiques = musiquesPourAgent(p.espace_id), bruitages = bruitagesPourAgent(p.espace_id);
+      // Lili a choisi le son de ce montage : l'agent ne reçoit que celui-là (ou aucun), et le studio le pose quoi qu'il rende
+      var voulue = !demande && p.type === "reel" ? musiqueVoulue(p) : "";
+      if (voulue === "aucune") musiques = [];
+      else if (voulue) { var Mv = St.laboMusique; musiques = musiques.filter(function (x) { return x.id === voulue; }); if (!musiques.length) musiques = [{ id: voulue, nom: Mv.nom(voulue), ambiance: "Musique choisie par Lili pour ce montage", bpm: Mv.bpm(voulue), genre: "lili" }]; }
       var durees = {}; vus.forEach(function (x) { if (x.duree) durees[x.id] = x.duree; });
       p.options = Object.assign({}, p.options, { durees: durees });
       etape(p.type === "photo" ? "Je prépare la retouche…" : "Je monte la vidéo…");
       var echanges = (p.echanges || []).concat(demande ? [{ de: "lili", texte: demande, le: new Date().toISOString() }] : []);
-      var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 1100); }).then(function () { return { recette: recetteDemo(p, vus, demande), cout: 0 }; })
+      var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 1100); }).then(function () { return { recette: imposerMusique(recetteDemo(p, vus, demande), voulue), cout: 0 }; })
         : St.appel("laboratoire", { action: "monter", type: p.type, espace_id: p.espace_id, consigne: p.consigne, options: p.options, medias: vus, musiques: musiques, bruitages: bruitages, recette: demande ? p.recette : null, echanges: demande ? echanges : [] });
       return appel.then(function (rep) {
         // Deuxième passe (vidéo, vrai agent) : il regarde des images de son montage et le corrige avant de le montrer
         if (St.X.demo || p.type !== "reel" || reglageLabo().relecture === false) return rep;
-        var brouillon = calerSurMusique(normaliser(Object.assign(JSON.parse(JSON.stringify(rep.recette)), { type: "reel" }), durees), durees);
+        var brouillon = calerSurMusique(normaliser(imposerMusique(Object.assign(JSON.parse(JSON.stringify(rep.recette)), { type: "reel" }), voulue), durees), durees);
         if (!brouillon.plans.length) return rep;
         etape("Je relis mon montage…");
         return apercusMontage(brouillon, St.foncee((St.espace(p.espace_id) || {}).couleur || "#A9553A")).then(function (ap) {
@@ -691,7 +714,7 @@
             .then(function (rep2) { return rep2 && rep2.recette ? rep2 : rep; }, function () { return rep; });
         }, function () { return rep; });
       }).then(function (rep) {
-        var r = normaliser(Object.assign(rep.recette, { type: p.type }), durees);
+        var r = normaliser(imposerMusique(Object.assign(rep.recette, { type: p.type }), voulue), durees);
         if (p.type === "reel" && !demande) calerSurMusique(r, durees);
         if (!(r.plans || r.photos || []).length) throw new Error("L'agent n'a rien pu monter avec ces médias.");
         if (rep.mois) L.budget = rep.mois;
@@ -866,13 +889,37 @@
     var cliente = el("select", { "aria-label": "Cliente", onchange: function () { b.espace = cliente.value; b.medias = []; redessiner(); } }, actifs.map(function (e) { return el("option", { value: e.id, selected: e.id === b.espace, text: e.nom }); }));
     var format = el("select", { onchange: function () { b.format = format.value; } }, [el("option", { value: "", text: "Au choix de l'agent" })].concat(Object.keys(FORMATS).map(function (k) { return el("option", { value: k, selected: b.format === k, text: k + " · " + FORMATS[k][2] }); })));
     var duree = el("select", { onchange: function () { b.duree = duree.value; } }, [["", "Au choix de l'agent"], ["8", "Très court, 8 s"], ["15", "15 s"], ["30", "30 s"], ["60", "1 min"]].map(function (d) { return el("option", { value: d[0], selected: b.duree === d[0], text: d[1] }); }));
+    // Le son de CE montage : au choix de l'agent, un son de Lili (médiathèque), un morceau du studio, ou un fichier déposé ici
+    var Mu = St.laboMusique, sonsLili = Mu.biblio(b.espace), choisi = b.musique || "";
+    if (/^media:/.test(choisi) && !St.media(choisi.slice(6))) choisi = b.musique = "";
+    var option = function (id, texte) { return el("option", { value: id, selected: choisi === id, text: texte }); };
+    var horsListe = /^media:/.test(choisi) && !sonsLili.some(function (m) { return "media:" + m.id === choisi; });
+    var ecoute = el("button", { type: "button", class: "puce", onclick: function () {
+      if (!b.musique || b.musique === "aucune") return;
+      var p = Mu.ecouter(b.musique, peindreEcoute); peindreEcoute(); if (p && p.then) p.then(peindreEcoute, peindreEcoute);
+    } });
+    var peindreEcoute = function () { var joue = Mu.enEcoute() && Mu.enEcoute() === b.musique; ecoute.textContent = ""; ecoute.appendChild(St.icone(joue ? "pause" : "lecture")); ecoute.appendChild(document.createTextNode(joue ? "Arrêter" : "Écouter")); ecoute.hidden = !b.musique || b.musique === "aucune"; };
+    var musique = el("select", { "aria-label": "Musique de ce montage", onchange: function () { Mu.taire(); b.musique = musique.value; peindreEcoute(); } }, [option("", "Au choix de l'agent"), option("aucune", "Sans musique")]
+      .concat(sonsLili.length || horsListe ? [el("optgroup", { label: "Vos sons (médiathèque)" }, (horsListe ? [option(choisi, Mu.nom(choisi))] : []).concat(sonsLili.map(function (m) { return option("media:" + m.id, Mu.nom("media:" + m.id)); })))] : [])
+      .concat([el("optgroup", { label: "Musiques du studio, libres de droits" }, Mu.liste.map(function (d) { return option(d.id, d.nom + (d.ambiance ? " · " + d.ambiance : "")); }))]));
+    var sonFichier = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true, onchange: function () {
+      var f = (sonFichier.files || [])[0]; if (!f) return;
+      if (St.X.demo) return St.signaler("Démonstration : rien n'est enregistré.");
+      St.signaler("Import du son…");
+      Mu.importer([f], b.espace).then(function (x) { if (x.dernier) b.musique = "media:" + x.dernier.id; St.signaler("Son ajouté : il sera posé sur ce montage."); }, function (e) { St.signaler("Import impossible : " + e.message, true); }).then(redessiner);
+    } });
+    var deposerSon = el("button", { type: "button", class: "puce", onclick: function () { sonFichier.click(); } }, [St.icone("deposer"), "Déposer un son depuis l'ordinateur"]);
+    peindreEcoute();
+    // Les vrais morceaux arrivent avec le catalogue : la liste est complétée dès qu'il est lu
+    if (!L.catalogueLu) Mu.pret.then(function () { if (!L.catalogueLu) { L.catalogueLu = true; if (b.type === "reel" && L.racine && L.racine.querySelector(".labo-musique")) redessiner(); } }, function () {});
     var lancer = el("button", { type: "button", class: "btn-plein grand", onclick: function () {
       if (!b.espace) return St.signaler("Choisissez une cliente.", true);
       if (!b.medias.length) return St.signaler("Choisissez au moins une photo ou une vidéo.", true);
       lancer.disabled = true;
-      var o = {}; if (b.format) o.format = b.format; if (b.duree && b.type === "reel") o.duree = +b.duree;
+      var o = {}; if (b.format) o.format = b.format; if (b.duree && b.type === "reel") o.duree = +b.duree; if (b.musique && b.type === "reel") o.musique = b.musique;
+      if (St.laboMusique) St.laboMusique.taire();
       St.creer("labo_projets", { espace_id: b.espace, type: b.type, titre: "", consigne: b.consigne.trim(), media_ids: b.medias.slice(), options: o, echanges: b.consigne.trim() ? [{ de: "lili", texte: b.consigne.trim(), le: new Date().toISOString() }] : [], modifie_le: new Date().toISOString() })
-        .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "" }; St.aller("laboratoire?projet=" + p.id); demander(p, null); }, function () { lancer.disabled = false; });
+        .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "", musique: "" }; St.aller("laboratoire?projet=" + p.id); demander(p, null); }, function () { lancer.disabled = false; });
     } }, [St.icone("etincelle"), b.type === "reel" ? "Monter la vidéo" : "Retoucher les photos"]);
     page.appendChild(el("section", { class: "labo-compo" }, [
       el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
@@ -883,6 +930,9 @@
       el("div", {}, [el("p", { class: "labo-etiquette", text: b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
       el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", micro(consigne, function (v) { b.consigne = v; })]), consigne,
         el("div", { class: "labo-idees" }, IDEES[b.type].map(function (t) { return el("button", { type: "button", class: "puce", text: t, onclick: function () { b.consigne = t; consigne.value = t; consigne.focus(); } }); }))]),
+      b.type === "reel" ? el("div", {}, [el("p", { class: "labo-etiquette", text: "Musique de ce montage" }),
+        el("div", { class: "labo-musique" }, [musique, ecoute, deposerSon, sonFichier]),
+        el("p", { class: "aide", text: "Le son choisi ici est posé sur ce montage, et les coupes se calent sur son rythme. Vous pourrez encore le changer dans la table de montage. Vos autres sons se rangent dans la médiathèque, onglet Sons." })]) : null,
       el("div", { class: "labo-lancer" }, [lancer, budget()])
     ])));
     var liste = projets().slice().sort(function (a, c) { return String(c.modifie_le || c.cree_le || "").localeCompare(String(a.modifie_le || a.cree_le || "")); });
@@ -892,7 +942,6 @@
         el("span", { class: "labo-carte-visuel" }, [m ? vignette(m) : null, el("span", { class: "labo-carte-type", text: p.type === "campagne" ? St.laboSemaines.resume(p) : p.type === "photo" ? "Photos" : r ? sec(dureeTotale(r)) : "Réel" })]),
         el("b", { text: p.type === "campagne" ? p.titre || "Semaines programmées" : (r && r.titre) || p.titre || (L.travail[p.id] ? "En préparation…" : "Sans titre") }), el("small", { text: e.nom + " · " + St.ilya(p.modifie_le || p.cree_le) })]);
     })) : St.vide("Vos montages et retouches apparaîtront ici.")));
-    page.appendChild(mesSons());
     page.appendChild(el("details", { class: "labo-savoir" }, [el("summary", { text: "Ce que le Laboratoire sait faire, et ce qu'il ne fait pas" }),
       el("div", { class: "labo-savoir-corps" }, [
         el("div", {}, [el("h3", { text: "Il sait" }), el("ul", {}, ["Choisir les meilleurs passages de vos vidéos et les monter au bon rythme.", "Recadrer en vertical, portrait ou carré autour du sujet.", "Écrire l'accroche des trois premières secondes et les textes à l'écran, dans les marges des réseaux.",
@@ -900,23 +949,6 @@
         el("div", {}, [el("h3", { text: "Il ne fait pas" }), el("ul", {}, ["Fournir les musiques du commerce ni les sons en tendance : ils se posent dans Instagram ou TikTok au moment de publier, c'est là que les droits sont compris. Les musiques du studio, elles, sont libres de droits ; vous pouvez aussi importer les vôtres.",
           "Écouter les vidéos : pour sous-titrer quelqu'un qui parle, donnez-lui le texte dans la consigne.", "Effacer un objet, changer un fond ou lisser une peau.", "Publier : il prépare, vous décidez."].map(function (t) { return el("li", { text: t }); }))])])]));
     return page;
-  }
-  // Ma bibliothèque de sons, accessible sans ouvrir un montage
-  function mesSons() {
-    var Mu = St.laboMusique, eb = Mu.espaceBiblio(), id = (eb || {}).id, mus = Mu.biblio(id), br = Mu.bruitsBiblio(id);
-    var compte = function (n, un, pl) { return n + " " + (n > 1 ? pl : un); };
-    var audio = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true, multiple: true });
-    audio.multiple = true;
-    audio.onchange = function () {
-      var fs = [].slice.call(audio.files); if (!fs.length) return;
-      if (St.X.demo) return St.signaler("Démonstration : rien n'est enregistré.");
-      if (!id) return St.signaler("Créez d'abord une cliente.", true);
-      St.signaler("Import de " + compte(fs.length, "son", "sons") + " en cours…");
-      Mu.importer(fs, id).then(function (x) { St.signaler(x.texte); L.cle = null; rafraichir(); }, function (x) { St.signaler("Import impossible : " + x.message, true); });
-    };
-    return el("section", { class: "labo-sons" }, [el("h2", { text: "Mes sons" }),
-      el("p", { class: "aide", text: (mus.length || br.length ? "Votre bibliothèque : " + compte(mus.length, "musique", "musiques") + " et " + compte(br.length, "bruitage", "bruitages") + ". " : "") + "Déposez ici, ou dans la médiathèque, les musiques et les bruitages que vous téléchargez (Pixabay, par exemple), plusieurs à la fois. Ils restent privés, servent pour toutes vos clientes, et l'agent peut les choisir. Un son de moins de 16 secondes est rangé en bruitage." }),
-      el("button", { type: "button", class: "btn-plein", onclick: function () { audio.click(); } }, [St.icone("deposer"), "Ajouter mes sons"]), audio]);
   }
   function budget() {
     if (St.X.demo) return el("p", { class: "aide", text: "Démonstration : le montage est fabriqué sur place, sans agent, et rien n'est enregistré." });

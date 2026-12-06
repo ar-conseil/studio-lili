@@ -2059,7 +2059,7 @@ a.tuto-compte:hover { color: var(--terre); }
 .labo-carte-type { position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / .6); color: #fff; font: 500 11.5px var(--mono); }
 .labo-choix .labo-vig { aspect-ratio: 1; height: auto; } .labo-choix small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--encre-2); }
 .son-vignette { background: var(--cote, #F4EFE7); } .son-vignette small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90%; }
-.labo-sons { border-top: 1px solid var(--filet); padding-top: 14px; display: grid; gap: 8px; justify-items: start; } .labo-sons h2 { font: 500 20px var(--titres); margin: 0; } .labo-sons .aide { margin: 0; max-width: 760px; }
+.labo-musique { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .labo-musique select { flex: 1; min-width: 220px; max-width: 420px; } .labo-musique .puce { display: inline-flex; align-items: center; gap: 6px; } .labo-musique .puce svg { width: 15px; height: 15px; } .labo-musique + .aide { margin: 8px 0 0; max-width: 760px; }
 .labo-savoir { border-top: 1px solid var(--filet); padding-top: 14px; } .labo-savoir summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--encre-2); }
 .labo-savoir-corps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px 32px; margin-top: 12px; max-width: 1100px; }
 .labo-savoir h3 { font: 500 18px var(--titres); margin: 0 0 6px; } .labo-savoir ul, .labo-info ul, .labo-manque ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; color: var(--encre-2); }
