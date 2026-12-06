@@ -671,7 +671,7 @@ window.Studio = (function () {
         el("button", { type: "button", class: "btn-icone petit replier-menu", "aria-label": coteReplie() ? "Déplier le menu" : "Replier le menu", "aria-expanded": coteReplie() ? "false" : "true",
           title: (coteReplie() ? "Déplier le menu" : "Replier le menu") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘\\)" : " (Ctrl+\\)"), onclick: basculerCote }, [icone("panneau")]),
         el("button", { type: "button", class: "btn-icone fermer-menu", "aria-label": "Fermer le menu", onclick: function () { menu(false); } }, [icone("fermer")])]),
-      lili ? el("button", { type: "button", class: "cote-nouveau", title: "Nouvelle publication (touche N)", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
+      lili ? el("button", { type: "button", class: "cote-nouveau", "aria-keyshortcuts": "N", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
       nav
     ].concat(clients).concat([bas]));
     var fil = el("nav", { class: "fil", "aria-label": "Fil d'Ariane" }, filAriane());
