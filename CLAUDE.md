@@ -45,8 +45,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 ## Coûts d'IA (audit du 07/12/2026) : à lire avant de toucher un agent
 - Tous les appels à Claude passent par `supabase/functions/_partage/ia.ts` (`claude(db, agent, params, {flux})`) :
   modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes, et depuis le 07/12/2026 au soir
-  calendrier, mot du rapport du mois et veille ; Sonnet 5.5 pour assistant, Laboratoire et semaines, demandés par Lili ;
-  secret `MODELE_<AGENT>` pour changer sans code),
+  calendrier, mot du rapport du mois et veille ; Sonnet 5.5 pour assistant et semaines ; Opus 5.5 pour le Laboratoire
+  depuis le 07/12/2026 ; secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
   studio `reglages.agents.ia.plafond` (**14 $ par défaut** : objectif « moins de 15 $ par mois » d'Antonin le 07/12/2026,
   1 $ de marge ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
@@ -55,6 +55,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Opus 5.5, jusqu'à 8 $ par jour les 4 et 5 décembre.
 - Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
+- **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
+  veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
+  `differer(db, agent, [{params, contexte}])` envoie, table `ia_differes` (service seul, migration
+  `20261212100000_ia_differes.sql`, testée) garde le contexte et la réponse, `releverDifferes` note la dépense
+  (`ia_depenses.differe`), puis l'action `suite` de `legendes` et de `veille` finit le travail (tâches
+  « ia-differe-legendes » et « ia-differe-veille », toutes les 15 min). Une veille interrompue (pause_turn) repart en
+  différé, 3 fois au plus. Les demandes faites par Lili (boutons) restent immédiates. Rapport du mois : immédiat
+  (quelques centimes par mois).
 - Jamais de nouvel appel à Claude hors de `ia.ts`. Avant de monter un modèle ou un effort, mesurer dans `ia_depenses`.
 
 ## Où sont les choses
@@ -391,6 +399,23 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   n'envoie à l'agent que ce morceau (`musiqueVoulue`, tempo mesuré par `tempoVoulu`) et `imposerMusique` le pose
   dans la recette quoi qu'il rende ; « Refaire avec l'agent » garde ensuite la musique de la table de montage.
   Rien de changé dans la fonction `laboratoire`.
+  **Séries de stories et exemples d'inspiration** (07/12/2026, retour d'Antonin : Lili avait obtenu mieux en demandant
+  directement à Claude, et ses captures d'inspiration avaient été prises pour des médias à monter) : onglet « Série de
+  stories » du Laboratoire, `assets/vues/labo-serie.js` (`St.laboSerie` : `lancer`, `vue`, `versReel`, `groupes`).
+  Lili dépose ses vidéos ou photos, un **exemple d'inspiration** (zone à part du formulaire, aussi pour le réel et la
+  retouche : 3 captures au plus, déposées, glissées ou collées, réduites à 768 px, gardées dans
+  `labo_projets.options.inspirations` en base64, **jamais** dans la médiathèque ni dans `media_ids`) et le **lien de
+  l'actualité** (`options.lien`, page lue côté serveur par `_partage/site.ts` `texteSite`, partagé avec `semaine`).
+  Fonction `laboratoire`, type `serie` : l'agent voit les médias, les exemples (envoyés à part : `inspirations`) et le
+  texte de la page ; il rend `{ titre, charte {accent, fond, couleur_titre, taille}, stories [{media, debut, fin, titre,
+  texte, place, x, y, zoom}] }`. Le navigateur crée un projet `reel` par story (aucune migration), reliés par
+  `options.serie = {id, rang, total, nom, charte, notes}` : table de montage, export et médiathèque marchent tels
+  quels. Page `#laboratoire?serie=<id>` : toutes les stories côte à côte, titre et texte modifiés sur place, barre
+  « Style de toute la série » (couleur, place, taille), « Exporter les n stories » à la suite, « Tout télécharger »,
+  « Tout ranger ». Style de texte `liste` (« Étiquettes de story » : titre sur pastille de couleur, lignes sur bandes
+  blanches, Poppins 700 / 800 hébergée dans `assets/polices/`, `tracerListe`). Démonstration : `serieDemo`.
+  Le Laboratoire est revenu sur le grand modèle dans `ia.ts` (la PR 63 l'avait descendu ; la qualité du montage en
+  dépendait) ; coût estimé non mesuré : 0,25 $ la série, 0,70 $ le montage.
   **Semaines programmées par thème** (06/12/2026, demande d'Antonin : « tu donnes un thème à l'IA et elle crée une
   semaine de programmation complète », pour toutes les clientes ; Metricool abandonné pour la programmation) : onglet
   « Programmer des semaines » du Laboratoire, `assets/vues/labo-semaines.js` (`St.laboSemaines` : `compo`, `vue`).

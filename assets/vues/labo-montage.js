@@ -514,7 +514,8 @@
     var gauche = el("aside", { class: "lm-gauche" }), droite = el("aside", { class: "lm-droite" });
     var racine = el("div", { class: "lm", style: { "--c": e.couleur || "#A9553A" } }, [
       el("header", { class: "lm-barre" }, [
-        el("a", { class: "lm-btn", href: "#laboratoire", title: "Revenir au Laboratoire" }, [St.icone("gauche"), el("span", { text: "Laboratoire" })]),
+        (p.options || {}).serie ? el("a", { class: "lm-btn", href: "#laboratoire?serie=" + p.options.serie.id, title: "Revenir à la série de stories" }, [St.icone("gauche"), el("span", { text: "La série" })])
+          : el("a", { class: "lm-btn", href: "#laboratoire", title: "Revenir au Laboratoire" }, [St.icone("gauche"), el("span", { text: "Laboratoire" })]),
         el("span", { class: "lm-client", text: e.nom || "" }), titre, el("span", { class: "lm-espace" }), btnAnnuler, btnRefaire,
         bouton("corbeille", "", function () { Lb.supprimerProjet(p); }, { titre: "Supprimer cette création", classe: "rond" }), btnExport]),
       el("div", { class: "lm-milieu" }, [gauche, el("div", { class: "lm-scene" }, [ecran]), droite]),

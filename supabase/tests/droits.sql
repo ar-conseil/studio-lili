@@ -96,6 +96,7 @@ select essais.verifier((select count(*) from public.stats_jours) = 0 and (select
 select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'Lili sans code ne voit ni les légendes proposées ni les passages des agents');
 select essais.verifier((select count(*) from public.rapports_mois) = 0, 'Lili sans code ne voit aucun rapport du mois');
 select essais.verifier((select count(*) from public.ia_depenses) = 0, 'Lili sans code ne voit pas les dépenses d''IA');
+select essais.doit_echouer('select count(*) from public.ia_differes', 'Lili sans code lit les appels d''IA en différé');
 select essais.doit_echouer($$insert into public.rapports_mois (espace_id, mois) values ('10000000-0000-4000-a000-00000000000a', '2026-08-01')$$, 'Lili sans code prépare un rapport');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'Lili sans code programme une publication');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'Lili sans code prépare les factures du mois');
@@ -219,6 +220,8 @@ select essais.doit_echouer($$insert into public.agents_passages (agent, resume) 
 select essais.verifier(exists (select 1 from public.ia_depenses where agent = 'legendes' and modele = 'claude-haiku-5-5'), 'Lili lit les dépenses d''IA');
 select essais.doit_echouer($$insert into public.ia_depenses (agent, modele, cout) values ('legendes', 'x', 0)$$, 'le navigateur invente une dépense d''IA');
 select essais.doit_echouer($$update public.ia_depenses set cout = 0 where agent = 'legendes'$$, 'le navigateur efface une dépense d''IA');
+select essais.doit_echouer('select count(*) from public.ia_differes', 'le navigateur lit les appels d''IA en différé');
+select essais.doit_echouer($$insert into public.ia_differes (agent, lot) values ('legendes', 'faux')$$, 'le navigateur invente un appel d''IA en différé');
 select essais.doit_echouer('select public.rappels_compta_passage()', 'le navigateur lance les rappels à la place de la tâche planifiée');
 -- Agent de veille : liens proposés par la fonction (service), toujours internes ; Lili les garde ou les écarte
 reset role;
@@ -323,6 +326,7 @@ select essais.verifier((select count(*) from public.stats_jours) = 0 and (select
 select essais.doit_echouer($$insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'intrus')$$, 'A ajoute un concurrent');
 select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'A ne voit ni les légendes proposées par l''agent ni les passages des agents');
 select essais.verifier((select count(*) from public.ia_depenses) = 0, 'A ne voit pas les dépenses d''IA');
+select essais.doit_echouer('select count(*) from public.ia_differes', 'A lit les appels d''IA en différé');
 update public.propositions_legende set statut = 'ecartee' where id = '70000000-0000-4000-a000-000000000001';
 select essais.verifier((select count(*) from public.meta_application) = 0, 'A ne voit pas l''application Meta de Lili');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'A programme une publication');

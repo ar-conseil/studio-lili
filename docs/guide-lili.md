@@ -279,6 +279,18 @@ Le résultat s'ouvre dans la **table de montage**, sur fond sombre, comme dans C
   ouvert). Ensuite : la télécharger, la ranger dans la médiathèque (dossier Laboratoire, visible de toi seule) ou
   « En faire une publication » (une idée interne, avec la légende).
 
+**Série de stories** (onglet à côté de « Monter un réel ») : pour une série du genre « 5 raisons de venir ». Tu
+déposes tes vidéos (une story sera faite pour chacune, dans l'ordre), tu colles le lien de la page qui annonce
+l'actualité (l'agent y lit les vraies dates et heures) et tu écris ta consigne. Tu reçois toutes les stories côte à
+côte : tu corriges le titre et le texte sous chaque story, tu changes la couleur, la place ou la taille de toute la
+série d'un geste, puis « Exporter les stories » fabrique une vidéo par story. « Table de montage » ouvre une story
+pour la découper ou lui ajouter une musique.
+
+**Exemples d'inspiration** (réel, série, photos) : une capture d'une story ou d'un réel dont tu aimes le style se
+dépose dans cette zone à part (ou se colle avec Cmd+V), trois au plus. L'agent la regarde pour reprendre les
+couleurs, la place du texte et le ton. Elle n'entre jamais dans le montage, ni dans la médiathèque, ni dans une
+publication. Ne la mets pas avec les vidéos à monter.
+
 **Photos** : l'atelier ressemble à l'écran des stories d'Instagram. La photo en grand, et à droite les outils :
 Texte (quatre styles, couleurs, taille, rotation), Stickers (lieu, mention, hashtag, date, « Nouveau », offre,
 flèche, cœur, logo de la cliente), Filtres, Réglages (lumière, contraste, chaleur…), Cadrer (portrait, carré,
