@@ -177,6 +177,42 @@
   // ======================================================================
   // Page
   // ======================================================================
+  // Dépenses d'IA du mois (table ia_depenses, écrite par les fonctions à chaque appel à Claude) et plafond du mois :
+  // au-delà, les agents s'arrêtent jusqu'au 1er (audit du 07/12/2026). Lu à l'ouverture de la page, sans temps réel.
+  var NOMS_IA = { "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
+    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire" };
+  var budgetIa = null, budgetLu = 0;
+  function lireBudget() {
+    if (St.X.demo) { budgetIa = { total: 3.42, parAgent: { legendes: 0.61, veille: 1.12, reponses: 0.18, laboratoire: 1.31, "tri-mails": 0.03, "brief-du-jour": 0.02, assistant: 0.15 } }; return; }
+    if (Date.now() - budgetLu < 60000) return;
+    budgetLu = Date.now();
+    var d = new Date(), debut = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    St.X.db.from("ia_depenses").select("agent, cout").gte("cree_le", debut).limit(20000).then(function (r) {
+      if (r.error) { budgetIa = false; return; }   // table pas encore créée : bloc masqué
+      var t = 0, pa = {};
+      (r.data || []).forEach(function (x) { var c = +x.cout || 0; t += c; pa[x.agent] = (pa[x.agent] || 0) + c; });
+      budgetIa = { total: t, parAgent: pa };
+      if (location.hash.indexOf("#agents") === 0) St.dessiner(false);
+    });
+  }
+  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 15; }
+  function blocBudget() {
+    lireBudget();
+    if (!budgetIa) return el("span");
+    var p = plafondIa(), t = budgetIa.total, part = p > 0 ? Math.min(1, t / p) : 1;
+    var lignes = Object.keys(budgetIa.parAgent).sort(function (a, b) { return budgetIa.parAgent[b] - budgetIa.parAgent[a]; }).filter(function (k) { return budgetIa.parAgent[k] >= 0.005; });
+    var champ = el("input", { type: "number", min: "0", max: "200", step: "1", value: String(p), "aria-label": "Plafond du mois en dollars", class: "budget-champ" });
+    return St.bloc("Budget IA du mois", null, el("div", { class: "budget-ia" }, [
+      el("p", {}, [el("b", { text: t.toFixed(2).replace(".", ",") + " $" }), " dépensés sur " + p + " $ ce mois-ci" + (t >= p ? " : plafond atteint, les agents reprennent le 1er du mois." : ".")]),
+      el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p), "aria-valuenow": t.toFixed(2) }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      lignes.length ? el("ul", { class: "budget-detail" }, lignes.map(function (k) { return el("li", {}, [el("span", { text: NOMS_IA[k] || k }), el("b", { text: budgetIa.parAgent[k].toFixed(2).replace(".", ",") + " $" })]); })) : null,
+      el("p", { class: "aside" }, ["Montants estimés d'après les tarifs d'Anthropic. Plafond du mois : ", champ, " $ ",
+        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () {
+          var v = Math.max(0, Math.min(200, Math.round(+champ.value || 0))), r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
+          St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond du mois : " + v + " $"); St.dessiner(false); });
+        } })])]), { classe: "bloc-budget" });
+  }
+
   V.agents = function () {
     var page = el("div", { class: "vue-agents pile" });
     page.appendChild(St.entete(null, "Vos agents", "Ils préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous."));
@@ -200,6 +236,8 @@
             el("span", {}, [el("b", { text: e.nom + " : " + l.length + " lien" + (l.length > 1 ? "s" : "") }), el("small", { text: l.slice(0, 2).map(function (v) { return v.titre || v.compte; }).join(" · ") })]), St.icone("fleche", "prio-fleche")]);
         }))]), { classe: "bloc-props" }));
     }
+
+    page.appendChild(blocBudget());
 
     page.appendChild(el("section", { class: "agents-cartes" }, AGENTS.map(function (a) {
       var d = passagesDe(a.id)[0], on = actif(a);

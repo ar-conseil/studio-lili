@@ -16,7 +16,7 @@
 //    anciennes publications), jusqu'à ce que tout soit récupéré ; colonnes meta_comptes.rattrapage_*.
 //  Concurrents : business_discovery (abonnés, publications, j'aime et commentaires des 12 dernières publications).
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
@@ -381,10 +381,10 @@ publications du mois. Écris en français, au vouvoiement, à la première perso
 piste concrète pour le mois prochain. N'invente aucun chiffre ni fait qui ne soit dans les données. Pas d'émoticônes, pas de
 listes, pas de titre, pas de formule de politesse finale ni de signature. Réponds avec le mot seul.`;
 
-async function motDuMois(espace: any, mois: string, chiffres: any) {
+async function motDuMois(db: any, espace: any, mois: string, chiffres: any) {
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return null;
-  const r = await new Anthropic().beta.messages.create({
-    model: "claude-opus-5-5", max_tokens: 1200, system: MOT_CONSIGNES, output_config: { effort: "low" },
+  const r = await claude(db, "statistiques", {
+    max_tokens: 1200, system: MOT_CONSIGNES, output_config: { effort: "low" },
     messages: [{ role: "user", content: JSON.stringify({ cliente: espace.nom, metier: espace.metier ?? null, mois: nomMois(mois), ...chiffres }) }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
   } as any);
@@ -418,7 +418,7 @@ async function rapportsPdf(db: any, mois: string, espace_id?: string) {
     const chiffres = { ce_mois: (lignes ?? []).filter((l: any) => l.espace_id === id && l.mois === debut).map(parReseau),
       mois_precedent: (lignes ?? []).filter((l: any) => l.espace_id === id && l.mois === avantIso).map(parReseau), publications_du_mois: (top ?? []).length, meilleures_publications: meill };
     let mot: string | null = null;
-    try { mot = await motDuMois(e, debut, chiffres); } catch (x) { erreurs.push(e.nom + " : " + (x as Error).message.slice(0, 120)); }
+    try { mot = await motDuMois(db, e, debut, chiffres); } catch (x) { erreurs.push(e.nom + " : " + (x as Error).message.slice(0, 120)); }
     const ligne = { espace_id: id, mois: debut, mot, mot_agent: !!mot, prepare_le: new Date().toISOString() };
     const { error } = existant ? await db.from("rapports_mois").update(ligne).eq("id", existant.id) : await db.from("rapports_mois").insert({ ...ligne, visibilite: "interne" });
     if (error) erreurs.push(e.nom + " : " + error.message); else n++;

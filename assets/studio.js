@@ -576,8 +576,8 @@ window.Studio = (function () {
     var ancienne = c.querySelector(".cote"); if (ancienne && ancienne.scrollTop) X.defilCote = ancienne.scrollTop;
     c.textContent = "";
     var tete = lili
-      ? el("a", { class: "cote-tete", href: "#" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
-      : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
+      ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
+      : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     var lienProg = function () { return lienCote("#programmation", "Programmation", "horloge", r.nom === "programmation"); };
@@ -671,14 +671,14 @@ window.Studio = (function () {
         el("button", { type: "button", class: "btn-icone petit replier-menu", "aria-label": coteReplie() ? "Déplier le menu" : "Replier le menu", "aria-expanded": coteReplie() ? "false" : "true",
           title: (coteReplie() ? "Déplier le menu" : "Replier le menu") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘\\)" : " (Ctrl+\\)"), onclick: basculerCote }, [icone("panneau")]),
         el("button", { type: "button", class: "btn-icone fermer-menu", "aria-label": "Fermer le menu", onclick: function () { menu(false); } }, [icone("fermer")])]),
-      lili ? el("button", { type: "button", class: "cote-nouveau", "aria-keyshortcuts": "N", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
+      lili ? el("button", { type: "button", class: "cote-nouveau", "aria-label": "Nouvelle publication", "aria-keyshortcuts": "N", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
       nav
     ].concat(clients).concat([bas]));
     var fil = el("nav", { class: "fil", "aria-label": "Fil d'Ariane" }, filAriane());
     var barre = el("header", { class: "barre" }, [
       el("button", { type: "button", class: "btn-icone ouvrir-menu", "aria-label": "Ouvrir le menu", onclick: function () { menu(true); } }, [icone("menu")]),
       fil,
-      el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio (⌘K)", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
+      el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio", "aria-keyshortcuts": "Meta+K Control+K", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
         [icone("recherche"), el("span", { class: "barre-recherche-texte", text: "Rechercher" }), el("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K" })]),
       el("span", { class: "barre-heure", id: "barre-heure", text: fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }) + " · " + hm(new Date()) })
     ]);

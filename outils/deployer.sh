@@ -111,6 +111,7 @@ select cron.schedule('menage', '23 3 * * *', \$\$ delete from cron.job_run_detai
   delete from public.notifications where cree_le < now() - interval '60 days';
   delete from public.assistant_journal where cree_le < now() - interval '90 days';
   delete from public.briefs_jour where jour < current_date - 60;
+  delete from public.ia_depenses where cree_le < now() - interval '400 days';
   delete from public.mails_programmes where statut in ('envoye', 'annule') and cree_le < now() - interval '30 days'; \$\$);
 -- Envois programmés de Lili : chaque minute, la fonction messagerie envoie ceux qui sont arrivés à l'heure
 select cron.unschedule('mails-programmes') where exists (select 1 from cron.job where jobname = 'mails-programmes');

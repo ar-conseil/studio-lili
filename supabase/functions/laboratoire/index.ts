@@ -16,11 +16,11 @@
 //  de reglages.agents.laboratoire.plafond (6 $ par mois par défaut), la fonction refuse jusqu'au mois suivant.
 // deno-lint-ignore-file no-explicit-any
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude, modele } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage } from "../_partage/commun.ts";
 
-const MODELE = "claude-opus-5-5", PLAFOND = 6, MAX_IMAGES = 96, MAX_OCTETS_IMAGE = 400_000;
+const PLAFOND = 6, MAX_IMAGES = 48, MAX_OCTETS_IMAGE = 400_000;
 // Prix de Claude Opus 5.5 (dollars par million de jetons) : sert à estimer le coût de chaque demande
-const PRIX = { entree: 4, sortie: 20 };
 
 const METIER = `Tu es le monteur et retoucheur de Lili, community manager freelance à Lille : un monteur professionnel de réels
 (niveau agence, habitué de CapCut et Premiere) et un retoucheur photo pour les réseaux sociaux. Tu prépares un montage que
@@ -257,9 +257,11 @@ function lireMusiques(brut: any): any[] {
   return (Array.isArray(brut) ? brut : []).filter((m: any) => m && typeof m.id === "string" && /^(media:|bruit:)?[\w-]{2,64}$/.test(m.id)).slice(0, 48)
     .map((m: any) => ({ id: m.id, nom: String(m.nom ?? "").slice(0, 80), ambiance: String(m.ambiance ?? "").slice(0, 200), bpm: Math.round((+m.bpm || 0) * 10) / 10, genre: ["morceau", "boucle", "lili"].includes(m.genre) ? m.genre : "morceau" }));
 }
-async function demander(client: Anthropic, type: string, donnees: any, medias: any[], avecFormat: boolean, apercus: any[] = [], reflechir = true) {
-  return await client.beta.messages.stream({   // en flux : le SDK refuse une longue réponse autrement
-    model: MODELE, max_tokens: 32000, system: METIER + (type === "photo" ? RETOUCHE : ""),
+async function demander(db: any, type: string, donnees: any, medias: any[], avecFormat: boolean, apercus: any[] = [], reflechir = true) {
+  return await claude(db, "laboratoire", {   // en flux : le SDK refuse une longue réponse autrement
+    max_tokens: 32000,
+    // consigne de monteur mise en cache : la relecture, quelques minutes après, la relit à 5 % du prix
+    system: [{ type: "text", text: METIER + (type === "photo" ? RETOUCHE : ""), cache_control: { type: "ephemeral" } }],
     ...(reflechir && type !== "photo" ? { thinking: { type: "adaptive" } } : {}),
     output_config: { effort: apercus.length ? "medium" : "high", ...(avecFormat ? { format: { type: "json_schema", schema: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL } } : {}) },
     messages: [{ role: "user", content: [
@@ -270,7 +272,7 @@ async function demander(client: Anthropic, type: string, donnees: any, medias: a
       { type: "text", text: (apercus.length ? "Rends le montage relu et corrigé." : type === "photo" ? "Prépare la retouche." : "Prépare le montage.") + (avecFormat ? "" : " Réponds seulement par l'objet JSON, sans texte autour.") },
     ] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-  } as any).finalMessage();
+  }, { flux: true });
 }
 
 async function monter(db: any, b: any) {
@@ -293,19 +295,17 @@ async function monter(db: any, b: any) {
     musiques_disponibles: type === "photo" ? undefined : lireMusiques(b.musiques),
     bruitages_disponibles: type === "photo" ? undefined : lireMusiques(b.bruitages).map((x) => ({ id: x.id, nom: x.nom, genre: x.genre === "lili" ? "lili" : "studio" })),
     echanges_precedents: (Array.isArray(b.echanges) ? b.echanges : []).slice(-8).map((x: any) => ({ de: x?.de === "agent" ? "agent" : "lili", texte: String(x?.texte ?? "").slice(0, 1200) })) };
-  const client = new Anthropic();
   let r: any;
   const apercus = b.relecture === true && type === "reel" && donnees.montage_actuel ? lireApercus(b.apercus) : [];
-  try { r = await demander(client, type, donnees, medias, true, apercus); }
+  try { r = await demander(db, type, donnees, medias, true, apercus); }
   catch (e) {
     // Demande refusée par l'API (schéma de réponse, réflexion) : on redemande au plus simple (la consigne décrit la forme attendue)
     if (!(e instanceof Anthropic.BadRequestError) || !/output_config|format|schema|thinking/i.test((e as Error).message)) throw e;
     console.error("laboratoire, repli", (e as Error).message.slice(0, 200));
-    r = await demander(client, type, { ...donnees, forme_attendue: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL }, medias, false, apercus, false);
+    r = await demander(db, type, { ...donnees, forme_attendue: type === "photo" ? SCHEMA_PHOTO : SCHEMA_REEL }, medias, false, apercus, false);
   }
-  const u = r.usage ?? {};
-  const cout = Math.round((((+u.input_tokens || 0) + (+u.cache_creation_input_tokens || 0) * 1.25 + (+u.cache_read_input_tokens || 0) * 0.1) * PRIX.entree + (+u.output_tokens || 0) * PRIX.sortie) / 1e6 * 10000) / 10000;
-  const noter = (resume: string, erreur: string | null = null) => noterPassage(db, "laboratoire", debut, resume, { cout, type, espace_id, medias: medias.length, modele: r.model ?? MODELE }, erreur);
+  const cout = Math.round((r._cout ?? 0) * 10000) / 10000;
+  const noter = (resume: string, erreur: string | null = null) => noterPassage(db, "laboratoire", debut, resume, { cout, type, espace_id, medias: medias.length, modele: r.model ?? modele("laboratoire") }, erreur);
   if (r.stop_reason === "refusal") { await noter("Demande refusée par le modèle", "refus"); return json({ erreur: "L'agent n'a pas pu traiter cette demande. Reformulez la consigne." }, 422); }
   if (r.stop_reason === "max_tokens") { await noter("Réponse coupée", "trop long"); return json({ erreur: "Le montage demandé est trop long à décrire. Demandez une vidéo plus courte ou moins de médias." }, 502); }
   const t = r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("");

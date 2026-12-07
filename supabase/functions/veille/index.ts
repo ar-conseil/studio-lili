@@ -13,10 +13,10 @@
 //    { action: "cliente", espace_id }    -> cherche tout de suite pour cette cliente (bouton de la rubrique Veille)
 //  Réglages : reglages.agents.veille = { actif (vrai par défaut), jours (7), liens (5 par cliente), fait {espace: date} }.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
-const MODELE = "claude-opus-5-5", RECHERCHES = 8, LECTURES = 5;
+const RECHERCHES = 5, LECTURES = 3;   // modèle : _partage/ia.ts (audit du 07/12/2026 : 8 et 5 auparavant)
 const CATEGORIES = ["secteur", "local", "tendance", "concurrent", "inspiration", "evenement"];
 const RESEAUX: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", tiktok: "TikTok", pinterest: "Pinterest", google: "Google (fiche d'établissement)" };
 
@@ -83,20 +83,19 @@ async function contexte(db: any, e: any) {
 // Une cliente : recherche, tri des liens (seulement ceux vraiment trouvés), enregistrement en « proposée »
 async function veilleEspace(db: any, e: any, liens: number) {
   const { donnees, connus } = await contexte(db, e);
-  const client = new Anthropic();
   const messages: any[] = [{ role: "user", content: JSON.stringify(donnees) }];
   const trouves = new Map<string, any>();
   let r: any = null;
   // La recherche peut s'interrompre (pause_turn) : on relance la même conversation, trois fois au plus
   for (let tour = 0; tour < 4; tour++) {
     // En streaming : la bibliothèque refuse un appel simple qui peut dépasser 10 minutes (32 000 jetons de réponse)
-    r = await client.beta.messages.stream({
-      model: MODELE, max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "high" },
+    r = await claude(db, "veille", {
+      max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "medium" },
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: RECHERCHES,
         user_location: { type: "approximate", city: "Lille", region: "Hauts-de-France", country: "FR", timezone: "Europe/Paris" } },
-        { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 8000 }],
+        { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 5000 }],
       messages, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    } as any).finalMessage();
+    }, { flux: true });
     for (const b of r.content as any[]) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content))
         for (const x of b.content) if (x?.url) trouves.set(net(x.url), { titre: x.title ?? null, age: x.page_age ?? null });

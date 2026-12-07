@@ -40,6 +40,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - `grant` explicites et `alter publication supabase_realtime add table` pour ce qui doit bouger en direct.
 - Journal d'activité par espace : base des notifications et de l'historique.
 
+## Coûts d'IA (audit du 07/12/2026) : à lire avant de toucher un agent
+- Tous les appels à Claude passent par `supabase/functions/_partage/ia.ts` (`claude(db, agent, params, {flux})`) :
+  modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes ; Sonnet 5.5 pour calendrier,
+  rapport du mois, veille, semaines, assistant, Laboratoire ; secret `MODELE_<AGENT>` pour changer sans code),
+  dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
+  studio `reglages.agents.ia.plafond` (15 $ par défaut ; erreur `BudgetAtteint` au-delà). Bloc « Budget IA du mois »
+  de la page Agents. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
+- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
+  au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
+- Jamais de nouvel appel à Claude hors de `ia.ts`. Avant de monter un modèle ou un effort, mesurer dans `ia_depenses`.
+
 ## Où sont les choses
 - Le studio (étape 4) : `assets/studio.js` = noyau (état `Studio.S`, lecture et écriture Supabase ou démonstration,
   adresses signées des fichiers, coquille, routeur, raccourcis, temps réel). Pages dans `assets/vues/` :
@@ -660,7 +671,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin (ce qui est fait, ce qu'il doit faire).
 
 ## Décisions
-- 22/11/2026 : **Antonin a un compte propriétaire** (arouzier@gmail.com, entrée avec Google, code à 6 chiffres à la
+- 22/11/2026 : **Antonin a un compte propriétaire** (son adresse Google personnelle, entrée avec Google, code à 6 chiffres à la
   première connexion), à sa demande, accès complet comme Lili. Les fonctions qui désignent « Lili » prennent le
   propriétaire le plus ancien (Lili) : envois depuis sa boîte, vigie, notifier. Antonin (propriétaire
   secondaire) ne reçoit jamais d'e-mail de notification (cloche et appareil seulement) ; **Lili, oui depuis le 23/11/2026** ; la page Mails montre la boîte reliée
@@ -693,7 +704,7 @@ Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin
   par la sécurité de l'agent) ; sinon seuls les utilisateurs test peuvent entrer avec Google. Microsoft : reporté
   (le bouton reste masqué tant que le fournisseur n'est pas actif, lu dans les réglages publics de Supabase).
 - 21/11/2026 : **projet Supabase `studio-lili`** (ref `jilxunfapbtqtrgkxdha`, Paris eu-west-3, instance Micro) dans
-  l'organisation « Lili Rouzier » du compte Supabase du club (antonin.rouzier@harnes-volleyball.fr), passée au **plan Pro**
+  l'organisation « Lili Rouzier » du compte Supabase du club (adresse du club, voir les notes privées), passée au **plan Pro**
   (25 $/mois, plafond de dépenses actif) : le compte avait déjà ses 2 projets gratuits. Clé d'accès « studio-lili
   deploiement » limitée à ce seul projet (vérifié : elle ne voit que lui), sans expiration, dans `~/.lili/supabase.env`.
   Schéma déployé et tests des droits passés en ligne le 21/11/2026. Même jour, à la demande d'Antonin, les projets

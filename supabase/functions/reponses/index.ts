@@ -16,7 +16,7 @@
 //  de la personne, jusqu'à 7 jours avec la fonction « Human Agent » (règles de Meta). Tant que Meta n'a pas validé
 //  l'application (accès avancé, dossier docs/validation-meta.md), Instagram peut refuser l'envoi : Lili copie alors.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
@@ -24,7 +24,7 @@ const GRAPH = `https://graph.facebook.com/${V}`;
 // Fonction « Human Agent » (réponse de 24 h à 7 jours) : pas encore accordée par Meta (erreur #100 du 05/12/2026).
 // Passer à true quand elle le sera, en même temps que HUMAN_AGENT dans assets/vues/reponses.js.
 const HUMAN_AGENT = false;
-const MODELE = "claude-opus-5-5", PAR_PASSAGE = 40, JOURS = 7, H24 = 24 * 3600_000;
+const PAR_PASSAGE = 40, JOURS = 7, H24 = 24 * 3600_000;
 const CATEGORIES = ["merci", "question", "horaires", "prix", "reservation", "plainte", "spam", "autre"];
 
 async function graph(chemin: string, o: { method?: string; params?: Record<string, string>; jeton: string }) {
@@ -215,12 +215,11 @@ async function contexteMarque(db: any, espace_id: string) {
     reponses_deja_envoyees: (envoyees ?? []).map((x: any) => ({ type: x.type, recu: court(x.texte, 300), reponse: court(x.reponse, 400) })) };
 }
 
-async function rediger(contexte: any, lot: any[]) {
-  const client = new Anthropic();
+async function rediger(db: any, contexte: any, lot: any[]) {
   const donnees = { ...contexte, a_repondre: lot.map((x) => ({ id: x.id, reseau: x.reseau, type: x.type === "message" ? "message privé" : "commentaire",
     auteur: x.auteur_nom, texte: x.texte, publication: x.type === "commentaire" ? x.contexte?.legende ?? null : null, messages_d_avant: x.type === "message" ? x.contexte?.avant ?? [] : undefined })) };
-  const r = await client.beta.messages.create({
-    model: MODELE, max_tokens: 6000, system: CONSIGNES, output_config: { effort: "low" },
+  const r = await claude(db, "reponses", {
+    max_tokens: 6000, system: CONSIGNES, output_config: { effort: "low" },
     messages: [{ role: "user", content: JSON.stringify(donnees) }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
   } as any);
@@ -242,7 +241,7 @@ async function preparer(db: any, ids?: string[]) {
   for (const x of lot ?? []) parEspace.set(x.espace_id, [...(parEspace.get(x.espace_id) ?? []), x]);
   let n = 0;
   await parallele([...parEspace], 3, async ([espace, xs]) => {
-    const props = await rediger(await contexteMarque(db, espace), xs);
+    const props = await rediger(db, await contexteMarque(db, espace), xs);
     for (const p of props) {
       await db.from("echanges").update({ categorie: p.categorie, reponse: p.reponse, conseil: p.conseil, reponse_agent: true, statut: "proposee", erreur: null }).eq("id", p.id).neq("statut", "envoyee");
       n++;

@@ -7,9 +7,10 @@
 // Clé ANTHROPIC_API_KEY : secret Supabase uniquement.
 // deno-lint-ignore-file no-explicit-any
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json } from "../_partage/commun.ts";
 
-const MODELE = "claude-opus-5-5", TOURS = 8;
+const TOURS = 8;   // modèle : _partage/ia.ts
 const auj = () => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 const CONSIGNES = (nomAssistant: string) => `Tu es ${nomAssistant}, l'assistant de Lili Rouzier,, community manager indépendante.
 Tu travailles dans son studio : ses clients (des marques), leurs briefs et lignes éditoriales, leurs calendriers de publications, leurs rapports.
@@ -148,7 +149,6 @@ Deno.serve(async (req) => {
     return "outil inconnu";
   }
 
-  const client = new Anthropic();
   const messages: Anthropic.Beta.BetaMessageParam[] = [];
   for (const h of (Array.isArray(b.historique) ? b.historique : []).slice(-8)) messages.push({ role: h.qui === "moi" ? "user" : "assistant", content: String(h.texte).slice(0, 4000) });
   if (messages.length && messages[0].role !== "user") messages.shift();
@@ -156,11 +156,12 @@ Deno.serve(async (req) => {
   let reponse = "";
   try {
     for (let tour = 0; tour < TOURS; tour++) {
-      const r = await client.beta.messages.create({
-        model: MODELE, max_tokens: 16000, system: CONSIGNES(String(b.nom_assistant || "l'assistant")), messages, tools: OUTILS,
+      // cache_control : consignes, outils et début de conversation relus à 5 % du prix d'un tour à l'autre
+      const r = await claude(db, "assistant", {
+        cache_control: { type: "ephemeral" }, max_tokens: 16000, system: CONSIGNES(String(b.nom_assistant || "l'assistant")), messages, tools: OUTILS,
         output_config: { effort: "medium" },
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",   // si le modèle décline, l'API relance sur un autre modèle
-      } as any);
+      });
       if (r.stop_reason === "refusal") { reponse = "Je ne peux pas t'aider sur ce point."; break; }
       messages.push({ role: "assistant", content: r.content });
       const appels = r.content.filter((c: any) => c.type === "tool_use") as Anthropic.Beta.BetaToolUseBlock[];
