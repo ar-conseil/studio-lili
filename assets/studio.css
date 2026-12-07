@@ -2435,3 +2435,27 @@ html.editeur-ouvert { overflow: hidden; }
 .menu-ia-autre { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--encre-2); }
 .menu-ia-autre .budget-champ { width: 70px; }
 @media (max-width: 760px) { .barre-ia { height: 38px; padding: 0 9px; } .barre-ia-texte { font-size: 12px; } }
+
+/* Laboratoire : exemples d'inspiration et séries de stories (07/12/2026) */
+.labo-inspis { padding: 10px; border: 1.5px dashed transparent; border-radius: 14px; margin: -10px; } .labo-inspis.survol { border-color: var(--terre); background: var(--survol); }
+.labo-inspi > b { left: 6px; top: auto; bottom: 6px; padding: 0 7px; width: auto; font-size: 10.5px; font-weight: 600; }
+.labo-inspi .labo-vig img { object-fit: cover; }
+.labo-champ-lien { max-width: 460px; flex: 2; }
+.ls-notes { padding: 16px 20px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); display: grid; gap: 6px; } .ls-notes p { margin: 0; }
+.ls-style { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 12px 18px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); position: sticky; top: 60px; z-index: 3; }
+.ls-style > b { font: 500 17px var(--titres); margin-right: 6px; } .ls-style label, .ls-taille { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--encre-2); }
+.ls-style input[type=color] { width: 38px; height: 30px; padding: 2px; border: 1px solid var(--filet-fort); border-radius: 8px; background: none; cursor: pointer; }
+.ls-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; align-items: start; }
+.ls-carte { display: grid; gap: 8px; padding: 10px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); }
+.ls-ecran { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #14110f; }
+.ls-toile { width: 100%; height: 100%; display: block; }
+.ls-lire { position: absolute; inset: 0; display: grid; place-items: center; border: 0; background: none; color: #fff; cursor: pointer; }
+.ls-lire .ic { width: 46px; height: 46px; padding: 13px; border-radius: 50%; background: rgb(0 0 0 / .5); opacity: 0; transition: opacity .15s; box-sizing: border-box; }
+.ls-ecran:hover .ls-lire:not(.joue) .ic, .ls-lire:focus-visible .ic { opacity: 1; }
+.ls-rang, .ls-duree { position: absolute; top: 8px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / .6); color: #fff; font: 500 11.5px var(--mono); pointer-events: none; } .ls-rang { left: 8px; } .ls-duree { right: 8px; }
+.ls-titre, .ls-texte { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier, #FBF8F3); color: var(--encre); }
+.ls-titre { font-weight: 700; } .ls-texte { resize: vertical; min-height: 64px; line-height: 1.35; }
+.ls-titre:focus, .ls-texte:focus { outline: 2px solid var(--terre); outline-offset: 1px; border-color: transparent; }
+.ls-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+@media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
+@media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
