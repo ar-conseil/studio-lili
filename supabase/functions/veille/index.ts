@@ -1,5 +1,6 @@
 // L'agent de veille de Lili (04/12/2026, demande d'Antonin : « une veille en rapport avec les sujets de chaque cliente »).
-//  Chaque nuit (tâche planifiée « veille », x-cle-synchro), les clientes actives dont la veille a plus de 14 jours :
+//  Chaque nuit (tâche planifiée « veille », x-cle-synchro), les clientes actives dont la veille a plus de 14 jours
+//  (traitement différé d'Anthropic depuis le 07/12/2026, moitié prix : les liens arrivent par l'action « suite ») :
 //  Claude cherche sur le web (outil de recherche d'Anthropic) des liens RÉCENTS en rapport avec la cliente : son
 //  métier et son secteur, sa ville, les tendances des réseaux utiles pour elle, ses concurrents (brief et concurrents
 //  suivis dans Statistiques), des comptes ou campagnes inspirants, les événements à venir. Pour chaque lien : un titre,
@@ -13,7 +14,7 @@
 //    { action: "cliente", espace_id }    -> cherche tout de suite pour cette cliente (bouton de la rubrique Veille)
 //  Réglages : reglages.agents.veille = { actif (vrai par défaut), jours (14, depuis l'audit du 07/12/2026), liens (5 par cliente), fait {espace: date} }.
 // deno-lint-ignore-file no-explicit-any
-import { claude } from "../_partage/ia.ts";
+import { claude, differer, differeTraite, releverDifferes } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const RECHERCHES = 5, LECTURES = 3;   // modèle : _partage/ia.ts (audit du 07/12/2026 : 8 et 5 auparavant)
@@ -80,30 +81,26 @@ async function contexte(db: any, e: any) {
   };
 }
 
-// Une cliente : recherche, tri des liens (seulement ceux vraiment trouvés), enregistrement en « proposée »
-async function veilleEspace(db: any, e: any, liens: number) {
-  const { donnees, connus } = await contexte(db, e);
-  const messages: any[] = [{ role: "user", content: JSON.stringify(donnees) }];
-  const trouves = new Map<string, any>();
-  let r: any = null;
-  // La recherche peut s'interrompre (pause_turn) : on relance la même conversation, trois fois au plus
-  for (let tour = 0; tour < 4; tour++) {
-    // En streaming : la bibliothèque refuse un appel simple qui peut dépasser 10 minutes (32 000 jetons de réponse)
-    r = await claude(db, "veille", {
-      max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "medium" },
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: RECHERCHES,
-        user_location: { type: "approximate", city: "Lille", region: "Hauts-de-France", country: "FR", timezone: "Europe/Paris" } },
-        { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 5000 }],
-      messages, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    }, { flux: true });
-    for (const b of r.content as any[]) {
-      if (b.type === "web_search_tool_result" && Array.isArray(b.content))
-        for (const x of b.content) if (x?.url) trouves.set(net(x.url), { titre: x.title ?? null, age: x.page_age ?? null });
-      if (b.type === "web_fetch_tool_result" && b.content?.url) trouves.set(net(b.content.url), { titre: b.content.content?.title ?? null, age: null, lu: true });
-    }
-    if (r.stop_reason !== "pause_turn") break;
-    messages.push({ role: "assistant", content: r.content });
+// Les paramètres d'une demande de veille (la conversation `messages` peut contenir une recherche interrompue)
+const paramsVeille = (messages: any[], liens: number) => ({
+  max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "medium" },
+  tools: [{ type: "web_search_20260209", name: "web_search", max_uses: RECHERCHES,
+    user_location: { type: "approximate", city: "Lille", region: "Hauts-de-France", country: "FR", timezone: "Europe/Paris" } },
+    { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 5000 }],
+  messages, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+});
+
+// Les adresses réellement renvoyées par la recherche et la lecture (seules autorisées ensuite)
+function noterTrouves(r: any, trouves: Map<string, any>) {
+  for (const b of r.content as any[]) {
+    if (b.type === "web_search_tool_result" && Array.isArray(b.content))
+      for (const x of b.content) if (x?.url) trouves.set(net(x.url), { titre: x.title ?? null, age: x.page_age ?? null });
+    if (b.type === "web_fetch_tool_result" && b.content?.url) trouves.set(net(b.content.url), { titre: b.content.content?.title ?? null, age: null, lu: true });
   }
+}
+
+// Range les liens proposés par la réponse finale (jamais une adresse inventée ni déjà vue)
+async function rangerLiens(db: any, e: any, r: any, trouves: Map<string, any>, connus: Set<string>, liens: number) {
   if (!r || r.stop_reason === "refusal") return { cree: 0, raison: "refus" };
   const t = (r.content as any[]).filter((c) => c.type === "text").map((c) => c.text).join("");
   let tab: any[] = [];
@@ -124,7 +121,70 @@ async function veilleEspace(db: any, e: any, liens: number) {
   return { cree, cliente: e.nom };
 }
 
-async function passage(db: any, espace_id?: string) {
+// Une cliente, tout de suite (bouton de Lili) : recherche, tri des liens, enregistrement en « proposée »
+async function veilleEspace(db: any, e: any, liens: number) {
+  const { donnees, connus } = await contexte(db, e);
+  const messages: any[] = [{ role: "user", content: JSON.stringify(donnees) }];
+  const trouves = new Map<string, any>();
+  let r: any = null;
+  // La recherche peut s'interrompre (pause_turn) : on relance la même conversation, trois fois au plus
+  for (let tour = 0; tour < 4; tour++) {
+    // En streaming : la bibliothèque refuse un appel simple qui peut dépasser 10 minutes (32 000 jetons de réponse)
+    r = await claude(db, "veille", paramsVeille(messages, liens), { flux: true });
+    noterTrouves(r, trouves);
+    if (r.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: r.content });
+  }
+  return await rangerLiens(db, e, r, trouves, connus, liens);
+}
+
+// Tâche planifiée : la même demande en traitement différé (moitié prix) ; la suite arrive par « suite »
+async function demandeVeille(db: any, e: any, liens: number) {
+  const { donnees, connus } = await contexte(db, e);
+  const messages = [{ role: "user", content: JSON.stringify(donnees) }];
+  return { params: paramsVeille(messages, liens), contexte: { espace: { id: e.id, nom: e.nom }, liens, connus: [...connus], messages, trouves: [], tour: 0 } };
+}
+
+async function suite(db: any) {
+  if (!Deno.env.get("ANTHROPIC_API_KEY")) return { traitees: 0 };
+  const finis = await releverDifferes(db, ["veille"]);
+  if (!finis.length) return { traitees: 0 };
+  const debut = new Date();
+  let n = 0, fini = 0; const erreurs: string[] = [], clientes: string[] = [];
+  for (const f of finis) {
+    const k = f.contexte ?? {}, r = f.resultat;
+    try {
+      const trouves = new Map<string, any>(k.trouves ?? []);
+      noterTrouves(r, trouves);
+      if (r.stop_reason === "pause_turn" && (k.tour ?? 0) < 3) {
+        // Recherche interrompue : on relance la même conversation, toujours en différé
+        const messages = [...(k.messages ?? []), { role: "assistant", content: r.content }];
+        await differer(db, "veille", [{ params: paramsVeille(messages, k.liens), contexte: { ...k, messages, trouves: [...trouves.entries()], tour: (k.tour ?? 0) + 1 } }]);
+      } else {
+        const x = await rangerLiens(db, k.espace, r, trouves, new Set<string>(k.connus ?? []), k.liens ?? 5);
+        fini++;
+        if (x.cree) { n += x.cree; clientes.push(k.espace?.nom); }
+      }
+      await differeTraite(db, f.id);
+    } catch (e) { erreurs.push((k.espace?.nom ?? "") + " : " + (e as Error).message.slice(0, 120)); await differeTraite(db, f.id, (e as Error).message.slice(0, 300)); }
+  }
+  if (fini || erreurs.length) {
+    const resume = n ? `${n} lien${n > 1 ? "s" : ""} de veille proposé${n > 1 ? "s" : ""} (${clientes.join(", ")})` : erreurs.length ? "Veille interrompue" : "Rien de neuf à proposer";
+    await noterPassage(db, "veille", debut, resume, { liens: n, clientes: clientes.length, differe: true }, erreurs.length ? erreurs.join(" · ") : null);
+    if (n) await prevenirLili(db, resume + " : à relire", { liens: n, jour: isoParis(debut) });
+  }
+  return { traitees: finis.length, liens: n };
+}
+
+async function prevenirLili(db: any, texte: string, details: Record<string, unknown>) {
+  // Même notification que les autres agents (cloche, push, e-mail groupé) : elle mène à la page Agents
+  const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
+  const { data: j } = await db.from("journal").insert({ espace_id: null, acteur_id: null, action: "agent.legendes", objet_type: null, visibilite: "interne",
+    details: { texte, ...details } }).select("id").single();
+  if (lili && j) await db.from("notifications").insert({ personne_id: lili.id, journal_id: j.id });
+}
+
+async function passage(db: any, espace_id?: string, differe = false) {
   const debut = new Date();
   const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
   const reg = rg?.valeur?.veille ?? {};
@@ -140,6 +200,19 @@ async function passage(db: any, espace_id?: string) {
   const file = (es ?? []).filter((e: any) => espace_id || !fait[e.id] || Date.now() - Date.parse(fait[e.id]) > (jours - 0.5) * 86400000);
   if (!file.length) return { crees: 0, rien: true };
   let n = 0; const erreurs: string[] = [], clientes: string[] = [];
+  if (differe) {
+    // Toutes les clientes en retard d'un coup, en un lot (moitié prix) ; les liens arrivent par « suite »
+    const demandes: any[] = [];
+    for (const e of file) { try { demandes.push(await demandeVeille(db, e, liens)); } catch (x) { erreurs.push(e.nom + " : " + (x as Error).message.slice(0, 120)); } }
+    try { await differer(db, "veille", demandes); demandes.forEach((d) => { fait[d.contexte.espace.id] = new Date().toISOString(); }); }
+    catch (x) { erreurs.push((x as Error).message.slice(0, 160)); demandes.length = 0; }
+    const { data: rg2 } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
+    const v2 = rg2?.valeur ?? {};
+    await db.from("reglages").upsert({ cle: "agents", valeur: { ...v2, veille: { ...(v2.veille ?? {}), fait } }, modifie_le: new Date().toISOString() });
+    await noterPassage(db, "veille", debut, demandes.length ? `Veille de ${demandes.length} cliente${demandes.length > 1 ? "s" : ""} envoyée (traitement différé, moitié prix)` : "Rien envoyé",
+      { clientes: demandes.length, differe: true }, erreurs.length ? erreurs.join(" · ") : null);
+    return { envoyees: demandes.length };
+  }
   const ouvrier = async () => {
     while (file.length && Date.now() - debut.getTime() < 150000) {
       const e = file.shift();
@@ -154,13 +227,7 @@ async function passage(db: any, espace_id?: string) {
 
   const resume = n ? `${n} lien${n > 1 ? "s" : ""} de veille proposé${n > 1 ? "s" : ""} (${clientes.join(", ")})` : erreurs.length ? "Veille interrompue" : "Rien de neuf à proposer";
   await noterPassage(db, "veille", debut, resume, { liens: n, clientes: clientes.length }, erreurs.length ? erreurs.join(" · ") : null);
-  if (n && !espace_id) {
-    // Même notification que les autres agents (cloche, push, e-mail groupé) : elle mène à la page Agents
-    const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
-    const { data: j } = await db.from("journal").insert({ espace_id: null, acteur_id: null, action: "agent.legendes", objet_type: null, visibilite: "interne",
-      details: { texte: resume + " : à relire", liens: n, jour: isoParis(debut) } }).select("id").single();
-    if (lili && j) await db.from("notifications").insert({ personne_id: lili.id, journal_id: j.id });
-  }
+  if (n && !espace_id) await prevenirLili(db, resume + " : à relire", { liens: n, jour: isoParis(debut) });
   return { crees: n, erreurs: erreurs.length ? erreurs : undefined };
 }
 
@@ -168,7 +235,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
   try {
-    if (parCron(req)) return json(await passage(db));
+    // Tâches planifiées : traitement différé (moitié prix), réponses relevées par « suite »
+    if (parCron(req)) return json(b.action === "suite" ? await suite(db) : await passage(db, undefined, true));
     const a = await appelant(db, req);
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     if (b.action === "passage") return json(await passage(db));
