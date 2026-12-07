@@ -208,6 +208,32 @@ async function themes(db: any, b: any) {
   return json({ semaines: sortie, cout, site_lu: !!site });
 }
 
+// ---------- Consigne reformulée (bouton « Reformuler avec l'IA », Claude Haiku) ----------
+// Lili écrit ou dicte une idée de campagne en vrac ; l'agent la réécrit plus claire et plus détaillée, sans rien
+// inventer (offre, prix, dates : seulement ce qu'elle a dit, sinon [à préciser : …]). Rien n'est enregistré : le
+// navigateur remplace le texte du champ, qu'elle relit, corrige ou annule.
+const CONSIGNES_REFORMULER = `Tu aides une community manager à préparer la consigne d'une campagne sur les réseaux sociaux pour une de ses clientes. Elle a écrit ou dicté son idée en vrac. Réécris-la en français simple, claire et détaillée, pour qu'un agent puisse préparer les semaines de publications (stories, reels, carrousels, vidéos).
+
+Règles :
+- Garde tout ce qu'elle a dit (objectif, offre, réduction, dates, produits, formats, ton). N'invente aucun fait : ni prix, ni date, ni offre, ni chiffre. Si une information utile manque, écris [à préciser : ...].
+- Organise en courtes rubriques, une par ligne, sans titres en gras ni symboles : Objectif, Ce qu'on met en avant, Offre et dates, Public visé, Ton, Messages clés, Formats souhaités, À éviter. Ne garde que les rubriques utiles.
+- Tu peux t'aider du métier et du brief de la cliente pour préciser le public et le ton, sans les contredire.
+- Écris au « tu » ou à l'infinitif, sans émoticônes, sans tiret long, 120 à 220 mots.
+- Réponds uniquement avec le texte réécrit, sans phrase d'introduction.`;
+// deno-lint-ignore no-explicit-any
+async function reformuler(db: any, b: any) {
+  const texte = String(b.texte ?? "").trim().slice(0, 3000);
+  if (texte.length < 3) return json({ erreur: "écrivez d'abord quelques mots" }, 400);
+  const ctx = b.espace_id ? await contexte(db, String(b.espace_id)) : null;
+  const donnees = { cliente: ctx?.donnees.cliente ?? null, metier: ctx?.donnees.metier ?? null, brief: ctx?.donnees.brief ?? null,
+    periode: estJour(b.du) && estJour(b.au) ? { du: jourLisible(b.du), au: jourLisible(b.au) } : null, idee: texte };
+  const r = await claude(db, "reformuler", { max_tokens: 1200, system: CONSIGNES_REFORMULER,
+    messages: [{ role: "user", content: JSON.stringify(donnees) }] });
+  const sortie = (r.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("").trim().replace(/\u2014/g, ",").slice(0, 3000);
+  if (!sortie) return json({ erreur: "L'agent n'a rien proposé, réessayez." }, 502);
+  return json({ texte: sortie, cout: r._cout });
+}
+
 // ---------- Une semaine complète ----------
 async function semaine(db: any, b: any) {
   const debut = new Date();
@@ -289,6 +315,7 @@ Deno.serve(async (req) => {
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     if (b.action === "budget") return json(await budget(db));
     if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ erreur: "clé Anthropic absente" }, 503);
+    if (b.action === "reformuler") return await reformuler(db, b);
     if (b.action === "themes") return await themes(db, b);
     if (b.action === "semaine") return await semaine(db, b);
     return json({ erreur: "action inconnue" }, 400);

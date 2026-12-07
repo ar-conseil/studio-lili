@@ -180,7 +180,7 @@
   // ======================================================================
   // Dépenses d'IA du mois (table ia_depenses, écrite par les fonctions à chaque appel à Claude) et plafond du mois :
   // au-delà, les agents s'arrêtent jusqu'au 1er (audit du 07/12/2026). Lu à l'ouverture de la page, sans temps réel.
-  var NOMS_IA = { "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
+  var NOMS_IA = { reformuler: "Consignes reformulées", "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
     statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire" };
   var budgetIa = null, budgetLu = 0;
   function lireBudget() {
