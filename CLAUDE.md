@@ -46,9 +46,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   rapport du mois, veille, semaines, assistant, Laboratoire ; secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
   studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
-  de la page Agents. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
+  de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
 - Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
+- **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
+  veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
+  `differer(db, agent, [{params, contexte}])` envoie, table `ia_differes` (service seul, migration
+  `20261212100000_ia_differes.sql`, testée) garde le contexte et la réponse, `releverDifferes` note la dépense
+  (`ia_depenses.differe`), puis l'action `suite` de `legendes` et de `veille` finit le travail (tâches
+  « ia-differe-legendes » et « ia-differe-veille », toutes les 15 min). Une veille interrompue (pause_turn) repart en
+  différé, 3 fois au plus. Les demandes faites par Lili (boutons) restent immédiates. Rapport du mois : immédiat
+  (quelques centimes par mois).
 - Jamais de nouvel appel à Claude hors de `ia.ts`. Avant de monter un modèle ou un effort, mesurer dans `ia_depenses`.
 
 ## Où sont les choses
@@ -262,7 +270,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   jamais écrite dans la publication sans son clic). Réglages `reglages.agents.legendes {actif, jours}`.
   `agents_passages` : trace de chaque passage (légendes, tri des mails, statistiques, brief du jour, rappels compta ;
   `noterPassage` dans `_partage/commun.ts`, `rappels_compta_passage()`). Interface : `assets/vues/agents.js`,
-  page `#agents` (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
+  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
   « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
   d'Aujourd'hui (`St.blocAgents`).
   **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,

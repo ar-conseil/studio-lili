@@ -591,7 +591,6 @@ window.Studio = (function () {
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lReponses(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
       lienSite("Mon site"),
@@ -615,7 +614,6 @@ window.Studio = (function () {
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
       lienSite("Mon site")
@@ -680,6 +678,7 @@ window.Studio = (function () {
       fil,
       el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio", "aria-keyshortcuts": "Meta+K Control+K", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
         [icone("recherche"), el("span", { class: "barre-recherche-texte", text: "Rechercher" }), el("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K" })]),
+      lili && window.Studio.boutonIa ? window.Studio.boutonIa() : null,
       el("span", { class: "barre-heure", id: "barre-heure", text: fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }) + " · " + hm(new Date()) })
     ]);
     var basTel = el("nav", { class: "nav-bas", "aria-label": "Navigation principale" }, (lili ? [
@@ -800,6 +799,8 @@ window.Studio = (function () {
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
     var m = h.split("/");
     if (m[0] === "p") return { nom: "p", param: m[1] || "", rubrique: "", query: q };
+    // Ancienne adresse #agents (notifications, favoris) : la page est rangée dans Réglages depuis le 07/12/2026.
+    if (m[0] === "agents") { history.replaceState(null, "", "#reglages?onglet=agents"); return { nom: "reglages", param: "", rubrique: "", query: { onglet: "agents" } }; }
     if (RESERVES.indexOf(m[0]) >= 0) return { nom: m[0], param: "", rubrique: "", query: q };
     return { nom: "client", param: m[0], rubrique: m[1] || "", query: q };
   }

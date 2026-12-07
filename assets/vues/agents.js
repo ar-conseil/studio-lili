@@ -1,5 +1,5 @@
 /* Les agents de Lili (04/12/2026, plan des besoins de Lili, étapes 3 et 4).
-   Page #agents : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
+   Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents ; ancienne adresse #agents redirigée) : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
    son dernier passage, le couper ou le lancer tout de suite) et le journal de leurs passages.
    Bloc « Vos agents » d'Aujourd'hui (St.blocAgents) et encadré de la fiche d'une étiquette (St.blocProposition).
    Règle : un agent prépare, Lili décide. Rien n'est envoyé, validé ni publié par un agent. Lili seule. */
@@ -164,15 +164,15 @@
     var vl = St.veilleProposee ? St.veilleProposee() : [];
     if (!props.length && !lignes.length && !cal.length && !vl.length) return null;
     return St.bloc("Vos agents", null, el("div", {}, [
-      vl.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
+      vl.length ? el("a", { class: "agents-relire", href: "#reglages?onglet=agents" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
         el("small", { text: Array.from(new Set(vl.map(function (v) { return (St.espace(v.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
-      cal.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
+      cal.length ? el("a", { class: "agents-relire", href: "#reglages?onglet=agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
         el("small", { text: Array.from(new Set(cal.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
-      props.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
+      props.length ? el("a", { class: "agents-relire", href: "#reglages?onglet=agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
         el("small", { text: Array.from(new Set(props.map(function (x) { return (St.espace(x.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       lignes.length ? el("ul", { class: "agents-lignes" }, lignes.map(function (l) {
         return el("li", { class: l.d.erreur ? "erreur" : "" }, [St.icone(l.a.icone), el("span", {}, [el("b", { text: l.a.nom }), el("small", { text: (l.d.resume || "") + " · " + St.ilya(l.d.fin || l.d.debut) })])]);
-      })) : null]), { classe: "bloc-agents", lien: ["#agents", "Tout voir"] });
+      })) : null]), { classe: "bloc-agents", lien: ["#reglages?onglet=agents", "Tout voir"] });
   };
 
   // ======================================================================
@@ -193,10 +193,63 @@
       var t = 0, pa = {};
       (r.data || []).forEach(function (x) { var c = +x.cout || 0; t += c; pa[x.agent] = (pa[x.agent] || 0) + c; });
       budgetIa = { total: t, parAgent: pa };
-      if (location.hash.indexOf("#agents") === 0) St.dessiner(false);
+      if (location.hash.indexOf("#reglages?onglet=agents") === 0) St.dessiner(false);
+      majBoutonIa();
     });
   }
   function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
+  function reglerPlafond(v) {
+    v = Math.max(0, Math.min(200, Math.round(+v || 0)));
+    var r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
+    return St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond IA du mois : " + v + " $"); St.dessiner(false); });
+  }
+
+  // Bouton « IA » de la barre du haut (07/12/2026, demande d'Antonin : changer le plafond en un clic, de partout).
+  // Affiche la dépense du mois sur le plafond ; un clic ouvre un petit menu de montants, un clic dessus enregistre.
+  var MONTANTS_IA = [10, 15, 20, 25, 30, 40, 50];
+  function texteBoutonIa() {
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : null;
+    return t == null ? "IA · " + p + " $" : "IA · " + t.toFixed(2).replace(".", ",") + " / " + p + " $";
+  }
+  function etatBoutonIa(b) {
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : 0;
+    b.classList.toggle("haut", p > 0 && t >= p * 0.8 && t < p); b.classList.toggle("plein", !!budgetIa && t >= p);
+  }
+  function majBoutonIa() {
+    var b = document.getElementById("barre-ia"); if (!b) return;
+    b.querySelector(".barre-ia-texte").textContent = texteBoutonIa(); etatBoutonIa(b);
+  }
+  function fermerMenuIa() { var m = document.getElementById("menu-ia"); if (m) m.remove(); document.removeEventListener("pointerdown", dehorsIa, true); document.removeEventListener("keydown", echapIa, true); }
+  function dehorsIa(ev) { if (!ev.target.closest("#menu-ia, #barre-ia")) fermerMenuIa(); }
+  function echapIa(ev) { if (ev.key === "Escape") { ev.stopPropagation(); fermerMenuIa(); var b = document.getElementById("barre-ia"); if (b) b.focus(); } }
+  function ouvrirMenuIa(b) {
+    if (document.getElementById("menu-ia")) { fermerMenuIa(); return; }
+    lireBudget();
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : null, part = t == null ? 0 : p > 0 ? Math.min(1, t / p) : 1;
+    var champ = el("input", { type: "number", min: "0", max: "200", step: "1", value: String(p), "aria-label": "Autre montant en dollars", class: "budget-champ" });
+    var m = el("div", { class: "menu-ia", id: "menu-ia", role: "dialog", "aria-label": "Plafond IA du mois" }, [
+      el("b", { class: "menu-ia-titre", text: "Plafond IA du mois" }),
+      el("p", { class: "menu-ia-phrase", text: t == null ? "Dépense du mois en cours de lecture…" : t.toFixed(2).replace(".", ",") + " $ dépensés sur " + p + " $" }),
+      el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), "aria-hidden": "true" }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      el("div", { class: "menu-ia-montants" }, MONTANTS_IA.map(function (v) {
+        return el("button", { type: "button", class: "menu-ia-montant" + (v === p ? " actif" : ""), "aria-pressed": v === p ? "true" : "false", text: v + " $", onclick: function () { fermerMenuIa(); reglerPlafond(v); } });
+      })),
+      el("form", { class: "menu-ia-autre", onsubmit: function (ev) { ev.preventDefault(); fermerMenuIa(); reglerPlafond(champ.value); } }, [el("span", { text: "Autre :" }), champ, el("span", { text: "$" }), el("button", { type: "submit", class: "btn-texte petit", text: "OK" })]),
+      el("a", { class: "btn-texte petit", href: "#reglages?onglet=agents", onclick: fermerMenuIa, text: "Détail par agent" })]);
+    document.body.appendChild(m);
+    var r = b.getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 8) + "px"; m.style.right = Math.max(8, Math.round(innerWidth - r.right)) + "px";
+    document.addEventListener("pointerdown", dehorsIa, true); document.addEventListener("keydown", echapIa, true);
+    var actif = m.querySelector(".menu-ia-montant.actif") || m.querySelector(".menu-ia-montant"); if (actif) actif.focus();
+  }
+  St.boutonIa = function () {
+    fermerMenuIa(); lireBudget();
+    var b = el("button", { type: "button", class: "barre-ia", id: "barre-ia", "aria-haspopup": "dialog", title: "Plafond IA du mois : un clic pour le changer",
+      onclick: function (ev) { ouvrirMenuIa(ev.currentTarget); } }, [St.icone("etincelle"), el("span", { class: "barre-ia-texte", text: texteBoutonIa() })]);
+    etatBoutonIa(b);
+    return b;
+  };
+
   function blocBudget() {
     lireBudget();
     if (!budgetIa) return el("span");
@@ -208,15 +261,14 @@
       el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p), "aria-valuenow": t.toFixed(2) }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
       lignes.length ? el("ul", { class: "budget-detail" }, lignes.map(function (k) { return el("li", {}, [el("span", { text: NOMS_IA[k] || k }), el("b", { text: budgetIa.parAgent[k].toFixed(2).replace(".", ",") + " $" })]); })) : null,
       el("p", { class: "aside" }, ["Montants estimés d'après les tarifs d'Anthropic. Les agents de la nuit (légendes, calendrier, veille) dépensent au rythme du mois, et tous les agents sauf le tri des mails, le résumé, les réponses et l'assistant s'arrêtent à 80 % : le quotidien a toujours de quoi tourner. Plafond du mois : ", champ, " $ ",
-        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () {
-          var v = Math.max(0, Math.min(200, Math.round(+champ.value || 0))), r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
-          St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond du mois : " + v + " $"); St.dessiner(false); });
-        } })])]), { classe: "bloc-budget" });
+        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () { reglerPlafond(champ.value); } })])]), { classe: "bloc-budget" });
   }
 
+  // Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents, appelé par reglages.js) ; plus de lien dans
+  // le menu depuis le 07/12/2026 : c'est une page de réglage, pas du quotidien.
   V.agents = function () {
     var page = el("div", { class: "vue-agents pile" });
-    page.appendChild(St.entete(null, "Vos agents", "Ils préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous."));
+    page.appendChild(el("p", { class: "phrase", text: "Vos agents préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous." }));
     var props = aRelire();
     page.appendChild(St.bloc("Propositions à relire", props.length, props.length ? el("div", { class: "prop-liste" }, props.map(function (x) { return carte(x); }))
       : St.vide("Rien à relire. Chaque nuit, l'agent prépare légendes et visuels pour les étiquettes des 10 prochains jours qui n'en ont pas."), { classe: "bloc-props" }));

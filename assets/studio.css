@@ -2415,3 +2415,23 @@ html.editeur-ouvert { overflow: hidden; }
   .ev-barre .lp-outil > span { display: none; }
 }
 .sem-reformuler { display: inline-flex; gap: 6px; } .labo-etiquette .sem-reformuler { margin-left: 6px; vertical-align: middle; } .sem-reformuler .labo-micro[disabled] { opacity: .6; cursor: progress; }
+
+/* Bouton « IA » de la barre du haut : dépense du mois sur le plafond, un clic pour le changer (agents.js, 07/12/2026) */
+.barre-ia { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border: 1px solid var(--filet); border-radius: 10px; background: var(--blanc);
+  color: var(--encre-2); font: 12.5px var(--mono); white-space: nowrap; cursor: pointer; }
+.barre-ia:hover { border-color: var(--encre-3); color: var(--encre); }
+.barre-ia svg { width: 14px; height: 14px; flex: none; color: var(--terre); }
+.barre-ia.haut { border-color: color-mix(in srgb, var(--terre) 55%, var(--filet)); color: var(--terre); }
+.barre-ia.plein { border-color: var(--terre); background: color-mix(in srgb, var(--terre) 10%, var(--blanc)); color: var(--terre); }
+.barre-recherche + .barre-ia + .barre-heure { margin-left: 4px; }
+.menu-ia { position: fixed; z-index: 60; width: 280px; display: grid; gap: 10px; padding: 16px; border: 1px solid var(--filet); border-radius: 16px; background: var(--blanc);
+  box-shadow: 0 12px 32px rgba(30, 26, 23, .12); }
+.menu-ia-titre { font: 500 19px var(--titres); }
+.menu-ia-phrase { margin: 0; font-size: 13px; color: var(--encre-2); }
+.menu-ia-montants { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.menu-ia-montant { height: 34px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier); font: 13px var(--mono); color: var(--encre); cursor: pointer; }
+.menu-ia-montant:hover { border-color: var(--encre-3); }
+.menu-ia-montant.actif { background: var(--terre); border-color: var(--terre); color: #fff; }
+.menu-ia-autre { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--encre-2); }
+.menu-ia-autre .budget-champ { width: 70px; }
+@media (max-width: 760px) { .barre-ia { height: 38px; padding: 0 9px; } .barre-ia-texte { font-size: 12px; } }
