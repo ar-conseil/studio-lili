@@ -1,5 +1,5 @@
 /* Les agents de Lili (04/12/2026, plan des besoins de Lili, étapes 3 et 4).
-   Page #agents : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
+   Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents ; ancienne adresse #agents redirigée) : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
    son dernier passage, le couper ou le lancer tout de suite) et le journal de leurs passages.
    Bloc « Vos agents » d'Aujourd'hui (St.blocAgents) et encadré de la fiche d'une étiquette (St.blocProposition).
    Règle : un agent prépare, Lili décide. Rien n'est envoyé, validé ni publié par un agent. Lili seule. */
@@ -164,15 +164,15 @@
     var vl = St.veilleProposee ? St.veilleProposee() : [];
     if (!props.length && !lignes.length && !cal.length && !vl.length) return null;
     return St.bloc("Vos agents", null, el("div", {}, [
-      vl.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
+      vl.length ? el("a", { class: "agents-relire", href: "#reglages?onglet=agents" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
         el("small", { text: Array.from(new Set(vl.map(function (v) { return (St.espace(v.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
-      cal.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
+      cal.length ? el("a", { class: "agents-relire", href: "#reglages?onglet=agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
         el("small", { text: Array.from(new Set(cal.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
-      props.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
+      props.length ? el("a", { class: "agents-relire", href: "#reglages?onglet=agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
         el("small", { text: Array.from(new Set(props.map(function (x) { return (St.espace(x.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       lignes.length ? el("ul", { class: "agents-lignes" }, lignes.map(function (l) {
         return el("li", { class: l.d.erreur ? "erreur" : "" }, [St.icone(l.a.icone), el("span", {}, [el("b", { text: l.a.nom }), el("small", { text: (l.d.resume || "") + " · " + St.ilya(l.d.fin || l.d.debut) })])]);
-      })) : null]), { classe: "bloc-agents", lien: ["#agents", "Tout voir"] });
+      })) : null]), { classe: "bloc-agents", lien: ["#reglages?onglet=agents", "Tout voir"] });
   };
 
   // ======================================================================
@@ -193,7 +193,7 @@
       var t = 0, pa = {};
       (r.data || []).forEach(function (x) { var c = +x.cout || 0; t += c; pa[x.agent] = (pa[x.agent] || 0) + c; });
       budgetIa = { total: t, parAgent: pa };
-      if (location.hash.indexOf("#agents") === 0) St.dessiner(false);
+      if (location.hash.indexOf("#reglages?onglet=agents") === 0) St.dessiner(false);
     });
   }
   function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
@@ -214,9 +214,11 @@
         } })])]), { classe: "bloc-budget" });
   }
 
+  // Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents, appelé par reglages.js) ; plus de lien dans
+  // le menu depuis le 07/12/2026 : c'est une page de réglage, pas du quotidien.
   V.agents = function () {
     var page = el("div", { class: "vue-agents pile" });
-    page.appendChild(St.entete(null, "Vos agents", "Ils préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous."));
+    page.appendChild(el("p", { class: "phrase", text: "Vos agents préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous." }));
     var props = aRelire();
     page.appendChild(St.bloc("Propositions à relire", props.length, props.length ? el("div", { class: "prop-liste" }, props.map(function (x) { return carte(x); }))
       : St.vide("Rien à relire. Chaque nuit, l'agent prépare légendes et visuels pour les étiquettes des 10 prochains jours qui n'en ont pas."), { classe: "bloc-props" }));

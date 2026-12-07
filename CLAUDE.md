@@ -262,7 +262,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   jamais écrite dans la publication sans son clic). Réglages `reglages.agents.legendes {actif, jours}`.
   `agents_passages` : trace de chaque passage (légendes, tri des mails, statistiques, brief du jour, rappels compta ;
   `noterPassage` dans `_partage/commun.ts`, `rappels_compta_passage()`). Interface : `assets/vues/agents.js`,
-  page `#agents` (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
+  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
   « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
   d'Aujourd'hui (`St.blocAgents`).
   **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,
