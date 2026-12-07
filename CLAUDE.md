@@ -49,6 +49,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
 - Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
+- **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
+  veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
+  `differer(db, agent, [{params, contexte}])` envoie, table `ia_differes` (service seul, migration
+  `20261212100000_ia_differes.sql`, testée) garde le contexte et la réponse, `releverDifferes` note la dépense
+  (`ia_depenses.differe`), puis l'action `suite` de `legendes` et de `veille` finit le travail (tâches
+  « ia-differe-legendes » et « ia-differe-veille », toutes les 15 min). Une veille interrompue (pause_turn) repart en
+  différé, 3 fois au plus. Les demandes faites par Lili (boutons) restent immédiates. Rapport du mois : immédiat
+  (quelques centimes par mois).
 - Jamais de nouvel appel à Claude hors de `ia.ts`. Avant de monter un modèle ou un effort, mesurer dans `ia_depenses`.
 
 ## Où sont les choses

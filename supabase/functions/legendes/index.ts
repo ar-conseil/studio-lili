@@ -12,8 +12,11 @@
 //    { action: "passage" }                         -> lance l'agent tout de suite
 //    { action: "proposer", publication_id }        -> une nouvelle proposition pour cette étiquette (remplace l'ancienne)
 //  Réglages : reglages.agents.legendes = { actif (vrai par défaut), jours (10 par défaut) }.
+//  Traitement différé (07/12/2026) : lancés par leur tâche planifiée, les légendes et le calendrier partent en lot chez
+//  Anthropic (moitié prix) ; { action: "suite" } (tâche « ia-differe-legendes », toutes les 15 min) relève les réponses
+//  et crée les propositions. Les demandes de Lili (« proposer », « passage », « planifier ») restent immédiates.
 // deno-lint-ignore-file no-explicit-any
-import { claude } from "../_partage/ia.ts";
+import { claude, differer, differeTraite, releverDifferes } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
 const PAR_NUIT = 40;
@@ -93,24 +96,31 @@ async function imagesEspace(db: any, espace_id: string) {
   return sortie;
 }
 
-async function rediger(db: any, contexte: any, pubs: any[], images: any[] = []) {
+function paramsLegendes(contexte: any, pubs: any[], images: any[] = []) {
   const donnees = { ...contexte, etiquettes: pubs.map((p) => ({ id: p.id, titre: p.titre, format: FORMATS[p.format] ?? p.format,
     besoin_legende: !String(p.legende ?? "").trim(), besoin_visuel: !!p.sans_visuel, besoin_contenu: besoinContenu(p),
     legende_actuelle: String(p.legende ?? "").trim() ? String(p.legende).slice(0, 800) : null,
     reseaux: (p.reseaux ?? []).map((r: string) => RESEAUX[r] ?? r), quand: p.date_prevue ? dateParis(p.date_prevue) : null,
     fin: p.fin ? dateParis(p.fin) : null, lien: p.lien || null, script: p.script ? String(p.script).slice(0, 1500) : null, hashtags_deja: p.hashtags ?? [] })) };
-  const r = await claude(db, "legendes", {
+  return {
     max_tokens: 12000, system: CONSIGNES, output_config: { effort: "low" },
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(donnees) },
       ...(images.length && pubs.some((p) => p.sans_visuel) ? [{ type: "text", text: "Images de la médiathèque de la cliente (identifiant, dossier, nom, format, déjà utilisée ou non) :" },
         ...images.flatMap((im) => [{ type: "text", text: JSON.stringify({ id: im.id, dossier: im.dossier, nom: im.nom, format: im.format, deja_utilisee: im.utilisee }) },
           { type: "image", source: { type: "base64", media_type: im.type, data: im.data } }])] : [])] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-  } as any);
+  } as any;
+}
+
+// Ce que la réponse doit savoir des étiquettes (sans le texte : seulement s'il y en a un), pour le traitement différé
+const resumePub = (p: any) => ({ id: p.id, espace_id: p.espace_id, format: p.format, sans_visuel: !!p.sans_visuel,
+  legende: String(p.legende ?? "").trim() ? "1" : "", script: String(p.script ?? "").trim() ? "1" : "" });
+
+function lireLegendes(r: any, pubs: any[], connuesIds: string[]) {
   if (r.stop_reason === "refusal") return [];
   const t = r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   const tab = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
-  const parId = new Map(pubs.map((p) => [p.id, p])), connues = new Set(images.map((im) => im.id));
+  const parId = new Map(pubs.map((p) => [p.id, p])), connues = new Set(connuesIds);
   return (Array.isArray(tab) ? tab : []).filter((x: any) => x && parId.has(x.id)).map((x: any) => {
     const p = parId.get(x.id), legende = typeof x.legende === "string" && x.legende.trim() && !String(p.legende ?? "").trim() ? x.legende.trim().slice(0, 5000) : null;
     const visuels = p.sans_visuel && Array.isArray(x.visuels) ? [...new Set(x.visuels.map(String).filter((id: string) => connues.has(id)))].slice(0, 10) as string[] : [];
@@ -121,6 +131,11 @@ async function rediger(db: any, contexte: any, pubs: any[], images: any[] = []) 
   }).filter((x: any) => x.legende || x.visuels.length || x.contenu);
 }
 
+async function rediger(db: any, contexte: any, pubs: any[], images: any[] = []) {
+  const r = await claude(db, "legendes", paramsLegendes(contexte, pubs, images));
+  return lireLegendes(r, pubs, images.map((im) => im.id));
+}
+
 async function enregistrer(db: any, pub: any, p: any) {
   await db.from("propositions_legende").update({ statut: "ecartee", traitee_le: new Date().toISOString() }).eq("publication_id", pub.id).eq("statut", "proposee");
   const { error } = await db.from("propositions_legende").insert({ publication_id: pub.id, espace_id: pub.espace_id, texte: p.legende, script: p.contenu, hashtags: p.hashtags, idee: p.idee,
@@ -128,7 +143,14 @@ async function enregistrer(db: any, pub: any, p: any) {
   if (error) throw new Error(error.message);
 }
 
-async function passage(db: any) {
+async function prevenirLili(db: any, texte: string, details: Record<string, unknown>) {
+  const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
+  const { data: j } = await db.from("journal").insert({ espace_id: null, acteur_id: null, action: "agent.legendes", objet_type: null, visibilite: "interne",
+    details: { texte, ...details } }).select("id").single();
+  if (lili && j) await db.from("notifications").insert({ personne_id: lili.id, journal_id: j.id });
+}
+
+async function passage(db: any, differe = false) {
   const debut = new Date();
   const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
   const reg = rg?.valeur?.legendes ?? {};
@@ -148,6 +170,21 @@ async function passage(db: any) {
   const parEspace = new Map<string, any[]>();
   aFaire.forEach((p: any) => { if (!parEspace.has(p.espace_id)) parEspace.set(p.espace_id, []); parEspace.get(p.espace_id)!.push(p); });
   let n = 0, v = 0; const erreurs: string[] = [], clientes: string[] = [];
+  if (differe) {
+    // Traitement différé (moitié prix) : un lot pour toutes les clientes ; les propositions arrivent par « suite »
+    const demandes: any[] = [];
+    for (const [espace_id, liste] of parEspace) {
+      try {
+        const ctx = await contexteEspace(db, espace_id);
+        const images = liste.some((p: any) => p.sans_visuel) ? await imagesEspace(db, espace_id) : [];
+        demandes.push({ params: paramsLegendes(ctx, liste, images), contexte: { cliente: ctx.cliente, pubs: liste.map(resumePub), connues: images.map((im) => im.id) } });
+      } catch (e) { erreurs.push((e as Error).message.slice(0, 120)); }
+    }
+    try { await differer(db, "legendes", demandes); } catch (e) { erreurs.push((e as Error).message.slice(0, 160)); demandes.length = 0; }
+    await noterPassage(db, "legendes", debut, demandes.length ? `${aFaire.length} étiquette${aFaire.length > 1 ? "s" : ""} envoyée${aFaire.length > 1 ? "s" : ""} à préparer (traitement différé, moitié prix)` : aFaire.length ? "Rien envoyé" : "Aucune étiquette à préparer dans les " + jours + " prochains jours",
+      { etiquettes: aFaire.length, differe: true, jours }, erreurs.length ? erreurs.join(" · ") : null);
+    return { envoyees: aFaire.length };
+  }
   for (const [espace_id, liste] of parEspace) {
     try {
       const ctx = await contexteEspace(db, espace_id);
@@ -160,12 +197,7 @@ async function passage(db: any) {
   const resume = n ? `${n} proposition${n > 1 ? "s" : ""}${v ? ` dont ${v} avec visuels` : ""} (${clientes.join(", ")})` : aFaire.length ? "Aucune proposition" : "Aucune étiquette à préparer dans les " + jours + " prochains jours";
   await noterPassage(db, "legendes", debut, resume, { propositions: n, visuels: v, etiquettes: aFaire.length, jours }, erreurs.length ? erreurs.join(" · ") : null);
   // Une notification à Lili le matin, seulement s'il y a quelque chose à relire
-  if (n) {
-    const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
-    const { data: j } = await db.from("journal").insert({ espace_id: null, acteur_id: null, action: "agent.legendes", objet_type: null, visibilite: "interne",
-      details: { texte: resume.replace(/^(\d+) propositions?/, (m) => m + " pour la semaine") + " : à relire", propositions: n, jour: isoParis(debut) } }).select("id").single();
-    if (lili && j) await db.from("notifications").insert({ personne_id: lili.id, journal_id: j.id });
-  }
+  if (n) await prevenirLili(db, resume.replace(/^(\d+) propositions?/, (m) => m + " pour la semaine") + " : à relire", { propositions: n, jour: isoParis(debut) });
   return { propositions: n, etiquettes: aFaire.length };
 }
 
@@ -204,7 +236,8 @@ function parisVersIso(date: string, heure: string): string | null {
 }
 const PAR_CLIENTE = 12;
 
-async function planifierEspace(db: any, e: any, semaines: number) {
+// Prépare la demande du calendrier d'une cliente (null si pas assez d'historique)
+async function demandeCalendrier(db: any, e: any, semaines: number) {
   const maint = new Date(), demain = new Date(maint.getTime() + 86400000), fin = new Date(maint.getTime() + semaines * 7 * 86400000);
   const [{ data: hist }, { data: prevues }, { data: tf }, { data: ops }] = await Promise.all([
     db.from("publications").select("date_prevue, format, reseaux, titre").eq("espace_id", e.id).is("corbeille_le", null)
@@ -215,7 +248,7 @@ async function planifierEspace(db: any, e: any, semaines: number) {
       .gte("debut", isoParis(maint)).lte("debut", isoParis(fin)).limit(40),
     db.from("operations").select("libelle, debut, fin").eq("espace_id", e.id).lte("debut", isoParis(fin)).or(`fin.is.null,fin.gte.${isoParis(maint)}`).limit(20),
   ]);
-  if ((hist ?? []).length < 4) return { cree: 0, raison: "pas assez d'historique" };
+  if ((hist ?? []).length < 4) return null;
   const quand = (s: string) => dateParis(s);
   const ctx = await contexteEspace(db, e.id);
   const images = await imagesEspace(db, e.id);
@@ -225,18 +258,31 @@ async function planifierEspace(db: any, e: any, semaines: number) {
     prevues: (prevues ?? []).map((p: any) => ({ quand: quand(p.date_prevue), format: p.format, reseaux: p.reseaux, titre: String(p.titre ?? "").slice(0, 80),
       proposition_en_attente: (p.etiquettes ?? []).includes("agent-calendrier") && p.statut === "idee" })),
     temps_forts: tf ?? [], operations: ops ?? [] };
-  const r = await claude(db, "calendrier", {
+  const params = {
     max_tokens: 16000, system: CONSIGNES_CAL, output_config: { effort: "medium" },
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(donnees) },
       ...(images.length ? [{ type: "text", text: "Images de la médiathèque de la cliente (identifiant, dossier, nom, format, déjà utilisée ou non) :" },
         ...images.flatMap((im) => [{ type: "text", text: JSON.stringify({ id: im.id, dossier: im.dossier, nom: im.nom, format: im.format, deja_utilisee: im.utilisee }) },
           { type: "image", source: { type: "base64", media_type: im.type, data: im.data } }])] : [])] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-  } as any);
+  } as any;
+  return { params, contexte: { espace: { id: e.id, nom: e.nom, reseaux: e.reseaux ?? [] }, cliente: ctx.cliente, connues: images.map((im) => im.id), demain: demain.toISOString(), fin: fin.toISOString() } };
+}
+
+async function planifierEspace(db: any, e: any, semaines: number) {
+  const d = await demandeCalendrier(db, e, semaines);
+  if (!d) return { cree: 0, raison: "pas assez d'historique" };
+  const r = await claude(db, "calendrier", d.params);
+  return await creerCalendrier(db, r, d.contexte);
+}
+
+// Crée les idées proposées par l'agent (appel direct ou réponse différée)
+async function creerCalendrier(db: any, r: any, k: any) {
+  const e = k.espace, demain = new Date(k.demain), fin = new Date(k.fin);
   if (r.stop_reason === "refusal") return { cree: 0, raison: "refus" };
   const t = r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   const tab = t.includes("[") ? JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1)) : [];
-  const connues = new Set(images.map((im) => im.id)), reseauxOk = new Set(e.reseaux?.length ? e.reseaux : ["instagram", "facebook"]);
+  const connues = new Set<string>(k.connues ?? []), reseauxOk = new Set(e.reseaux?.length ? e.reseaux : ["instagram", "facebook"]);
   let cree = 0;
   for (const x of (Array.isArray(tab) ? tab : []).slice(0, PAR_CLIENTE)) {
     const iso = parisVersIso(String(x?.date ?? ""), String(x?.heure ?? ""));
@@ -255,10 +301,10 @@ async function planifierEspace(db: any, e: any, semaines: number) {
       await db.from("notes_internes").insert({ espace_id: e.id, publication_id: p.id, contenu: "Proposé par l'agent du calendrier : " + x.pourquoi.trim().slice(0, 400) });
     cree++;
   }
-  return { cree, cliente: ctx.cliente };
+  return { cree, cliente: k.cliente };
 }
 
-async function planifier(db: any, espace_id?: string) {
+async function planifier(db: any, espace_id?: string, differe = false) {
   const debut = new Date();
   const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
   const reg = rg?.valeur?.calendrier ?? {};
@@ -273,35 +319,82 @@ async function planifier(db: any, espace_id?: string) {
   const fait: Record<string, string> = { ...(reg.fait ?? {}) };
   const file = (es ?? []).filter((e: any) => espace_id || !fait[e.id] || Date.now() - Date.parse(fait[e.id]) > 5 * 86400000);
   if (!file.length) return { crees: 0, rien: true };            // toutes à jour cette semaine : pas de trace inutile
-  let n = 0; const erreurs: string[] = [], clientes: string[] = [];
+  let n = 0; const erreurs: string[] = [], clientes: string[] = [], demandes: any[] = [];
   const ouvrier = async () => {
     while (file.length && Date.now() - debut.getTime() < 90000) {
       const e = file.shift();
-      try { const r = await planifierEspace(db, e, semaines); fait[e.id] = new Date().toISOString(); if (r.cree) { n += r.cree; clientes.push(e.nom); } }
+      try {
+        if (differe) { const d = await demandeCalendrier(db, e, semaines); if (d) demandes.push(d); fait[e.id] = new Date().toISOString(); continue; }
+        const r = await planifierEspace(db, e, semaines); fait[e.id] = new Date().toISOString(); if (r.cree) { n += r.cree; clientes.push(e.nom); }
+      }
       catch (x) { erreurs.push(e.nom + " : " + (x as Error).message.slice(0, 100)); }
     }
   };
   await Promise.all([ouvrier(), ouvrier(), ouvrier()]);
+  if (differe && demandes.length) {
+    try { await differer(db, "calendrier", demandes); }
+    catch (x) { erreurs.push((x as Error).message.slice(0, 160)); demandes.forEach((d) => delete fait[d.contexte.espace.id]); demandes.length = 0; }
+  }
   const { data: rg2 } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
   const v2 = rg2?.valeur ?? {};
   await db.from("reglages").upsert({ cle: "agents", valeur: { ...v2, calendrier: { ...(v2.calendrier ?? {}), fait } }, modifie_le: new Date().toISOString() });
+  if (differe) {
+    if (demandes.length || erreurs.length) await noterPassage(db, "calendrier", debut, demandes.length ? `Calendrier de ${demandes.length} cliente${demandes.length > 1 ? "s" : ""} envoyé à préparer (traitement différé, moitié prix)` : "Rien envoyé",
+      { clientes: demandes.length, differe: true, semaines }, erreurs.length ? erreurs.join(" · ") : null);
+    return { envoyees: demandes.length };
+  }
 
   const resume = n ? `${n} publication${n > 1 ? "s" : ""} proposée${n > 1 ? "s" : ""} au calendrier (${clientes.join(", ")})` : "Calendriers déjà remplis : rien à proposer";
   await noterPassage(db, "calendrier", debut, resume, { crees: n, semaines }, erreurs.length ? erreurs.join(" · ") : null);
-  if (n && !espace_id) {
-    const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
-    const { data: j } = await db.from("journal").insert({ espace_id: null, acteur_id: null, action: "agent.legendes", objet_type: null, visibilite: "interne",
-      details: { texte: resume + " : à relire", crees: n, jour: isoParis(debut) } }).select("id").single();
-    if (lili && j) await db.from("notifications").insert({ personne_id: lili.id, journal_id: j.id });
-  }
+  if (n && !espace_id) await prevenirLili(db, resume + " : à relire", { crees: n, jour: isoParis(debut) });
   return { crees: n };
+}
+
+// ---------- Réponses du traitement différé (tâche planifiée « ia-differe-legendes », toutes les 15 minutes) ----------
+async function suite(db: any) {
+  if (!Deno.env.get("ANTHROPIC_API_KEY")) return { traitees: 0 };
+  const finis = await releverDifferes(db, ["legendes", "calendrier"]);
+  if (!finis.length) return { traitees: 0 };
+  const debut = new Date();
+  let n = 0, v = 0, crees = 0; const erreurs: string[] = [], clientesL: string[] = [], clientesC: string[] = [];
+  for (const f of finis) {
+    try {
+      const k = f.contexte ?? {};
+      if (f.agent === "legendes") {
+        // Étiquettes encore là (ni supprimées ni à la corbeille depuis l'envoi)
+        const { data: vivantes } = await db.from("publications").select("id").in("id", (k.pubs ?? []).map((p: any) => p.id)).is("corbeille_le", null);
+        const ok = new Set((vivantes ?? []).map((x: any) => x.id));
+        const pubs = (k.pubs ?? []).filter((p: any) => ok.has(p.id));
+        const props = lireLegendes(f.resultat, pubs, k.connues ?? []);
+        for (const p of props) { await enregistrer(db, pubs.find((x: any) => x.id === p.id), p); n++; }
+        if (props.length) clientesL.push(k.cliente);
+        v += props.filter((p: any) => p.visuels.length).length;
+      } else {
+        const r = await creerCalendrier(db, f.resultat, k);
+        if (r.cree) { crees += r.cree; clientesC.push(k.cliente); }
+      }
+      await differeTraite(db, f.id);
+    } catch (e) { erreurs.push((e as Error).message.slice(0, 120)); await differeTraite(db, f.id, (e as Error).message.slice(0, 300)); }
+  }
+  if (n || finis.some((f: any) => f.agent === "legendes")) {
+    const resume = n ? `${n} proposition${n > 1 ? "s" : ""}${v ? ` dont ${v} avec visuels` : ""} (${clientesL.join(", ")})` : "Aucune proposition";
+    await noterPassage(db, "legendes", debut, resume, { propositions: n, visuels: v, differe: true }, erreurs.length ? erreurs.join(" · ") : null);
+    if (n) await prevenirLili(db, resume.replace(/^(\d+) propositions?/, (m) => m + " pour la semaine") + " : à relire", { propositions: n, jour: isoParis(debut) });
+  }
+  if (finis.some((f: any) => f.agent === "calendrier")) {
+    const resume = crees ? `${crees} publication${crees > 1 ? "s" : ""} proposée${crees > 1 ? "s" : ""} au calendrier (${clientesC.join(", ")})` : "Calendriers déjà remplis : rien à proposer";
+    await noterPassage(db, "calendrier", debut, resume, { crees, differe: true }, erreurs.length ? erreurs.join(" · ") : null);
+    if (crees) await prevenirLili(db, resume + " : à relire", { crees, jour: isoParis(debut) });
+  }
+  return { traitees: finis.length, propositions: n, crees };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
   try {
-    if (parCron(req)) return json(b.action === "planifier" ? await planifier(db) : await passage(db));
+    // Tâches planifiées : traitement différé (moitié prix), réponses relevées par « suite »
+    if (parCron(req)) return json(b.action === "suite" ? await suite(db) : b.action === "planifier" ? await planifier(db, undefined, true) : await passage(db, true));
     const a = await appelant(db, req);
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     if (b.action === "passage") return json(await passage(db));
