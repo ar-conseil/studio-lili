@@ -1,5 +1,5 @@
 // L'agent de veille de Lili (04/12/2026, demande d'Antonin : « une veille en rapport avec les sujets de chaque cliente »).
-//  Chaque nuit (tâche planifiée « veille », x-cle-synchro), les clientes actives dont la veille a plus de 7 jours :
+//  Chaque nuit (tâche planifiée « veille », x-cle-synchro), les clientes actives dont la veille a plus de 14 jours :
 //  Claude cherche sur le web (outil de recherche d'Anthropic) des liens RÉCENTS en rapport avec la cliente : son
 //  métier et son secteur, sa ville, les tendances des réseaux utiles pour elle, ses concurrents (brief et concurrents
 //  suivis dans Statistiques), des comptes ou campagnes inspirants, les événements à venir. Pour chaque lien : un titre,
@@ -11,7 +11,7 @@
 //  Session de Lili (avec code) :
 //    { action: "passage" }               -> lance l'agent tout de suite (clientes pas à jour)
 //    { action: "cliente", espace_id }    -> cherche tout de suite pour cette cliente (bouton de la rubrique Veille)
-//  Réglages : reglages.agents.veille = { actif (vrai par défaut), jours (7), liens (5 par cliente), fait {espace: date} }.
+//  Réglages : reglages.agents.veille = { actif (vrai par défaut), jours (14, depuis l'audit du 07/12/2026), liens (5 par cliente), fait {espace: date} }.
 // deno-lint-ignore-file no-explicit-any
 import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
@@ -130,7 +130,7 @@ async function passage(db: any, espace_id?: string) {
   const reg = rg?.valeur?.veille ?? {};
   if (!espace_id && reg.actif === false) return { crees: 0, coupe: true };
   if (!Deno.env.get("ANTHROPIC_API_KEY")) { await noterPassage(db, "veille", debut, "Pas de clé Anthropic : aucune veille", {}, "clé manquante"); return { crees: 0 }; }
-  const jours = Math.min(30, Math.max(1, +reg.jours || 7)), liens = Math.min(8, Math.max(2, +reg.liens || 5));
+  const jours = Math.min(30, Math.max(1, +reg.jours || 14)), liens = Math.min(8, Math.max(2, +reg.liens || 5));
   let q = db.from("espaces").select("id, nom, metier, reseaux").order("ordre");
   q = espace_id ? q.eq("id", espace_id) : q.eq("statut", "actif");
   const { data: es } = await q;

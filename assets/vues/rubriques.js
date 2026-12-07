@@ -355,7 +355,7 @@
   // ======================================================================
   // Veille : comptes et publications repérés, transformables en idée de publication
   // ======================================================================
-  // L'agent de veille (fonction « veille ») propose chaque semaine des liens récents en rapport avec la cliente :
+  // L'agent de veille (fonction « veille ») propose toutes les deux semaines des liens récents en rapport avec la cliente :
   // statut « proposee », toujours internes. Lili les garde, en fait une publication ou les écarte (gardés pour que
   // l'agent ne les repropose pas). Avant la migration 20261205110000, les lignes n'ont ni statut ni source : gardées.
   var CATEGORIES_VEILLE = { secteur: "Son métier", local: "Près de chez elle", tendance: "Tendance", concurrent: "Concurrents", inspiration: "Inspiration", evenement: "À venir" };

@@ -45,7 +45,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes ; Sonnet 5.5 pour calendrier,
   rapport du mois, veille, semaines, assistant, Laboratoire ; secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
-  studio `reglages.agents.ia.plafond` (15 $ par défaut ; erreur `BudgetAtteint` au-delà). Bloc « Budget IA du mois »
+  studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
 - Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
@@ -285,7 +285,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
 - **Agent de veille** (04/12/2026, demande d'Antonin ; migration `20261205110000_veille_agent.sql`, testée) : fonction
   `veille` (pg_cron « veille » à 20 de chaque heure de 1 h à 5 h UTC ; clientes dont la veille a plus de `reglages.agents.veille.jours`
-  = 7 jours ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209` (8 recherches) et `web_fetch_20260209` (5 pages lues pour vérifier), effort high, note de 1 à 5 (sous 3 : écarté), date de parution dans le résumé,
+  = 14 jours (7 avant l'audit du 07/12/2026) ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209` (8 recherches) et `web_fetch_20260209` (5 pages lues pour vérifier), effort high, note de 1 à 5 (sous 3 : écarté), date de parution dans le résumé,
   position Lille). Pour chaque cliente : métier, brief, concurrents suivis, ce que Lili a gardé ou écarté ; liens
   récents (secteur, local, tendance, concurrent, inspiration, evenement) rangés dans `veille` avec `source = 'agent'`,
   `statut = 'proposee'`, `resume` (ce qui est intéressant), `idee` (l'idée à reprendre). Seules les adresses vraiment

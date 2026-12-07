@@ -2,8 +2,13 @@
 //  · le modèle de chaque agent : le moins cher qui suffit (Haiku pour trier et résumer, Sonnet pour écrire et
 //    chercher). Un secret Supabase MODELE_<AGENT> (ex. MODELE_LEGENDES=claude-opus-5-5) le change sans toucher au code ;
 //  · chaque appel est noté dans la table ia_depenses (jetons, recherches web, coût estimé en dollars) ;
-//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 15 $ par défaut) : au-delà, les agents
-//    s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit dans la page Agents.
+//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 20 $ par défaut, voulu par Antonin le
+//    07/12/2026) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
+//    dans la page Agents ;
+//  · une réserve pour le quotidien : les agents « confort » (légendes, calendrier, veille, rapport, Laboratoire,
+//    semaines) s'arrêtent à 80 % du plafond, et ceux de la nuit ne peuvent pas dépenser plus vite que le mois
+//    n'avance (part du mois écoulée + 1 $). Le tri des mails, le résumé du matin, les réponses et l'assistant gardent
+//    ainsi de quoi tourner jusqu'au dernier jour.
 import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
 
 export const OPUS = "claude-opus-5-5", SONNET = "claude-sonnet-5-5", HAIKU = "claude-haiku-5-5";
@@ -24,10 +29,15 @@ const PRIX: Record<string, { e: number; s: number; l: number }> = {
   [OPUS]: { e: 4, s: 20, l: 0.2 }, [SONNET]: { e: 2, s: 10, l: 0.1 }, [HAIKU]: { e: 0.1, s: 0.5, l: 0.01 },
   "claude-opus-5": { e: 5, s: 25, l: 0.5 }, "claude-sonnet-5": { e: 2, s: 10, l: 0.2 }, "claude-opus-4-8": { e: 5, s: 25, l: 0.5 },
 };
-export const PLAFOND_MOIS = 15;
+export const PLAFOND_MOIS = 20;
+// Agents du quotidien : jusqu'au plafond. Les autres : jusqu'à RESERVE du plafond.
+const PRIORITAIRES = new Set(["tri-mails", "brief-du-jour", "reponses", "assistant"]);
+// Agents de la nuit : en plus, au rythme du mois
+const NUIT = new Set(["legendes", "calendrier", "veille", "statistiques"]);
+const RESERVE = 0.8;
 
 export class BudgetAtteint extends Error {
-  constructor(public depense: number, public plafond: number) { super(`Le budget IA du mois est atteint (${depense.toFixed(2)} $ sur ${plafond} $) : les agents reprennent le 1er du mois, ou relevez le plafond dans la page Agents.`); }
+  constructor(public depense: number, public plafond: number, raison = "") { super(raison || `Le budget IA du mois est atteint (${depense.toFixed(2)} $ sur ${plafond} $) : les agents reprennent le 1er du mois, ou relevez le plafond dans la page Agents.`); }
 }
 
 export function modele(agent: string) {
@@ -52,6 +62,15 @@ export async function budgetIa(db: any) {
   return { depense: Math.round(depense * 100) / 100, plafond: Number.isFinite(p) && p >= 0 ? Math.min(p, 200) : PLAFOND_MOIS, appels: (ds ?? []).length };
 }
 
+// Ce qu'un agent peut dépenser au plus ce mois-ci (tout compris, dépenses des autres agents incluses)
+export function limiteAgent(agent: string, plafond: number, maintenant = new Date()) {
+  if (PRIORITAIRES.has(agent)) return plafond;
+  const reserve = plafond * RESERVE;
+  if (!NUIT.has(agent)) return reserve;
+  const jours = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() + 1, 0)).getUTCDate();
+  return Math.min(reserve, reserve * (maintenant.getUTCDate() / jours) + 1);
+}
+
 // Un appel à Claude pour un agent : vérifie le plafond, choisit le modèle, note la dépense. `flux` = en streaming
 // (obligatoire pour une longue réponse). Les paramètres sont ceux de messages.create, sans `model`.
 // deno-lint-ignore no-explicit-any
@@ -59,6 +78,9 @@ export async function claude(db: any, agent: string, params: any, o: { flux?: bo
   if (!o.sansPlafond) {
     const b = await budgetIa(db);
     if (b.depense >= b.plafond) throw new BudgetAtteint(b.depense, b.plafond);
+    const lim = limiteAgent(agent, b.plafond);
+    if (b.depense >= lim) throw new BudgetAtteint(b.depense, b.plafond,
+      `Budget IA : ${b.depense.toFixed(2)} $ dépensés sur ${b.plafond} $ ce mois-ci. Pour garder de quoi trier les mails, préparer le résumé du matin et les réponses jusqu'à la fin du mois, cet agent attend ${NUIT.has(agent) ? "les jours suivants" : "le 1er du mois"} (ou relevez le plafond dans la page Agents).`);
   }
   const m = modele(agent);
   const p: any = { ...params, model: m };

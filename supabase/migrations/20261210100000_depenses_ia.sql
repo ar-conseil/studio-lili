@@ -1,6 +1,6 @@
 -- Dépenses d'IA (audit du 07/12/2026) : chaque appel à Claude d'une fonction serveur est noté ici (agent, modèle,
 -- jetons, recherches web, coût estimé en dollars). Sert au plafond du mois de tout le studio
--- (reglages.agents.ia.plafond, 15 $ par défaut, vérifié par _partage/ia.ts avant chaque appel) et au bloc
+-- (reglages.agents.ia.plafond, 20 $ par défaut, vérifié par _partage/ia.ts avant chaque appel) et au bloc
 -- « Budget IA du mois » de la page Agents. Lili lit ; seules les fonctions serveur écrivent. Gardé 400 jours.
 
 create table public.ia_depenses (
