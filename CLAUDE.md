@@ -400,6 +400,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   « Écarter ». « Modifier la consigne » (06/12/2026, `modifierConsigne`) : nouveau texte, idées pas encore gardées à la
   corbeille (case cochée par défaut), nouveaux thèmes pour les semaines sans étiquette (ou semaine refaite s'il n'y en a
   qu'une) ; ce qui est gardé reste.
+  « Reformuler avec l'IA » (07/12/2026, demande d'Antonin) : à côté de « Dicter », sur la consigne d'une nouvelle campagne
+  et dans « Modifier la consigne » (`boutonReformuler`) : {action: reformuler, texte, espace_id, du, au} de la fonction
+  `semaine`, Claude Haiku (agent `reformuler` dans `ia_depenses`), texte réécrit en rubriques sans rien inventer
+  (`[à préciser : …]`), rien d'enregistré ; « Annuler » remet le texte d'avant.
   « Écarter ». Budget : agent `semaine` dans `agents_passages` (`details.cout`), plafond
   `reglages.agents.semaine.plafond` (8 $ par défaut ; environ 0,30 $ la semaine, 0,03 $ le plan, estimations non mesurées).
 - **Éditeur des visuels façon Instagram** (06/12/2026, demande d'Antonin : « tout faire pour la publication, comme

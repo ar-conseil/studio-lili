@@ -2414,3 +2414,4 @@ html.editeur-ouvert { overflow: hidden; }
   .ev-barre { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; }
   .ev-barre .lp-outil > span { display: none; }
 }
+.sem-reformuler { display: inline-flex; gap: 6px; } .labo-etiquette .sem-reformuler { margin-left: 6px; vertical-align: middle; } .sem-reformuler .labo-micro[disabled] { opacity: .6; cursor: progress; }
