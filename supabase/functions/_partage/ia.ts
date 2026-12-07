@@ -22,6 +22,7 @@ const MODELES: Record<string, string> = {
   "statistiques": HAIKU,     // mot du rapport du mois, relu par Lili avant l'envoi
   "veille": HAIKU,           // recherche web et tri des liens, relus par Lili
   "semaine": SONNET,         // semaine programmée par thème
+  "reformuler": HAIKU,       // consigne d'une campagne reformulée avant les semaines programmées (bouton de Lili)
   "assistant": SONNET,       // assistant de la recherche (touche /)
   "laboratoire": SONNET,     // montage des réels et retouche des photos
 };

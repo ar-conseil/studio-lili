@@ -296,6 +296,8 @@ vraies informations (dates, prix, lieu).
   « Créer toutes les semaines restantes »).
 - Ensuite : « Tout garder » (les étiquettes passent en création), « Refaire » ou « Écarter ». Pour une cliente sans
   validation, « Marquer prêtes », puis la page Programmation pour les programmer.
+- « Reformuler avec l'IA », à côté de « Dicter » : l'IA réécrit ton idée plus claire et plus détaillée, sans rien inventer
+  (ce qui manque est marqué « à préciser »). Relis et corrige ; « Annuler » remet ton texte.
 - Pour changer d'idée : « Modifier la consigne » en haut de la campagne. Tu réécris ton texte (ou tu le dictes) ; les
   idées pas encore gardées partent à la corbeille et l'agent recommence. Ce que tu as déjà gardé reste dans le calendrier.
 
