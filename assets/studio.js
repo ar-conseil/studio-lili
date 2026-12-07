@@ -678,6 +678,7 @@ window.Studio = (function () {
       fil,
       el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio", "aria-keyshortcuts": "Meta+K Control+K", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
         [icone("recherche"), el("span", { class: "barre-recherche-texte", text: "Rechercher" }), el("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K" })]),
+      lili && window.Studio.boutonIa ? window.Studio.boutonIa() : null,
       el("span", { class: "barre-heure", id: "barre-heure", text: fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }) + " · " + hm(new Date()) })
     ]);
     var basTel = el("nav", { class: "nav-bas", "aria-label": "Navigation principale" }, (lili ? [

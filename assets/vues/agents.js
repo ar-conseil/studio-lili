@@ -194,9 +194,62 @@
       (r.data || []).forEach(function (x) { var c = +x.cout || 0; t += c; pa[x.agent] = (pa[x.agent] || 0) + c; });
       budgetIa = { total: t, parAgent: pa };
       if (location.hash.indexOf("#reglages?onglet=agents") === 0) St.dessiner(false);
+      majBoutonIa();
     });
   }
   function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
+  function reglerPlafond(v) {
+    v = Math.max(0, Math.min(200, Math.round(+v || 0)));
+    var r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
+    return St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond IA du mois : " + v + " $"); St.dessiner(false); });
+  }
+
+  // Bouton « IA » de la barre du haut (07/12/2026, demande d'Antonin : changer le plafond en un clic, de partout).
+  // Affiche la dépense du mois sur le plafond ; un clic ouvre un petit menu de montants, un clic dessus enregistre.
+  var MONTANTS_IA = [10, 15, 20, 25, 30, 40, 50];
+  function texteBoutonIa() {
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : null;
+    return t == null ? "IA · " + p + " $" : "IA · " + t.toFixed(2).replace(".", ",") + " / " + p + " $";
+  }
+  function etatBoutonIa(b) {
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : 0;
+    b.classList.toggle("haut", p > 0 && t >= p * 0.8 && t < p); b.classList.toggle("plein", !!budgetIa && t >= p);
+  }
+  function majBoutonIa() {
+    var b = document.getElementById("barre-ia"); if (!b) return;
+    b.querySelector(".barre-ia-texte").textContent = texteBoutonIa(); etatBoutonIa(b);
+  }
+  function fermerMenuIa() { var m = document.getElementById("menu-ia"); if (m) m.remove(); document.removeEventListener("pointerdown", dehorsIa, true); document.removeEventListener("keydown", echapIa, true); }
+  function dehorsIa(ev) { if (!ev.target.closest("#menu-ia, #barre-ia")) fermerMenuIa(); }
+  function echapIa(ev) { if (ev.key === "Escape") { ev.stopPropagation(); fermerMenuIa(); var b = document.getElementById("barre-ia"); if (b) b.focus(); } }
+  function ouvrirMenuIa(b) {
+    if (document.getElementById("menu-ia")) { fermerMenuIa(); return; }
+    lireBudget();
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : null, part = t == null ? 0 : p > 0 ? Math.min(1, t / p) : 1;
+    var champ = el("input", { type: "number", min: "0", max: "200", step: "1", value: String(p), "aria-label": "Autre montant en dollars", class: "budget-champ" });
+    var m = el("div", { class: "menu-ia", id: "menu-ia", role: "dialog", "aria-label": "Plafond IA du mois" }, [
+      el("b", { class: "menu-ia-titre", text: "Plafond IA du mois" }),
+      el("p", { class: "menu-ia-phrase", text: t == null ? "Dépense du mois en cours de lecture…" : t.toFixed(2).replace(".", ",") + " $ dépensés sur " + p + " $" }),
+      el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), "aria-hidden": "true" }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      el("div", { class: "menu-ia-montants" }, MONTANTS_IA.map(function (v) {
+        return el("button", { type: "button", class: "menu-ia-montant" + (v === p ? " actif" : ""), "aria-pressed": v === p ? "true" : "false", text: v + " $", onclick: function () { fermerMenuIa(); reglerPlafond(v); } });
+      })),
+      el("form", { class: "menu-ia-autre", onsubmit: function (ev) { ev.preventDefault(); fermerMenuIa(); reglerPlafond(champ.value); } }, [el("span", { text: "Autre :" }), champ, el("span", { text: "$" }), el("button", { type: "submit", class: "btn-texte petit", text: "OK" })]),
+      el("a", { class: "btn-texte petit", href: "#reglages?onglet=agents", onclick: fermerMenuIa, text: "Détail par agent" })]);
+    document.body.appendChild(m);
+    var r = b.getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 8) + "px"; m.style.right = Math.max(8, Math.round(innerWidth - r.right)) + "px";
+    document.addEventListener("pointerdown", dehorsIa, true); document.addEventListener("keydown", echapIa, true);
+    var actif = m.querySelector(".menu-ia-montant.actif") || m.querySelector(".menu-ia-montant"); if (actif) actif.focus();
+  }
+  St.boutonIa = function () {
+    fermerMenuIa(); lireBudget();
+    var b = el("button", { type: "button", class: "barre-ia", id: "barre-ia", "aria-haspopup": "dialog", title: "Plafond IA du mois : un clic pour le changer",
+      onclick: function (ev) { ouvrirMenuIa(ev.currentTarget); } }, [St.icone("etincelle"), el("span", { class: "barre-ia-texte", text: texteBoutonIa() })]);
+    etatBoutonIa(b);
+    return b;
+  };
+
   function blocBudget() {
     lireBudget();
     if (!budgetIa) return el("span");
@@ -208,10 +261,7 @@
       el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p), "aria-valuenow": t.toFixed(2) }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
       lignes.length ? el("ul", { class: "budget-detail" }, lignes.map(function (k) { return el("li", {}, [el("span", { text: NOMS_IA[k] || k }), el("b", { text: budgetIa.parAgent[k].toFixed(2).replace(".", ",") + " $" })]); })) : null,
       el("p", { class: "aside" }, ["Montants estimés d'après les tarifs d'Anthropic. Les agents de la nuit (légendes, calendrier, veille) dépensent au rythme du mois, et tous les agents sauf le tri des mails, le résumé, les réponses et l'assistant s'arrêtent à 80 % : le quotidien a toujours de quoi tourner. Plafond du mois : ", champ, " $ ",
-        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () {
-          var v = Math.max(0, Math.min(200, Math.round(+champ.value || 0))), r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
-          St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond du mois : " + v + " $"); St.dessiner(false); });
-        } })])]), { classe: "bloc-budget" });
+        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () { reglerPlafond(champ.value); } })])]), { classe: "bloc-budget" });
   }
 
   // Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents, appelé par reglages.js) ; plus de lien dans
