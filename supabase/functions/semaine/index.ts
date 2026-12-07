@@ -207,10 +207,15 @@ async function reformuler(db: any, b: any) {
   const ctx = b.espace_id ? await contexte(db, String(b.espace_id)) : null;
   const donnees = { cliente: ctx?.donnees.cliente ?? null, metier: ctx?.donnees.metier ?? null, brief: ctx?.donnees.brief ?? null,
     periode: estJour(b.du) && estJour(b.au) ? { du: jourLisible(b.du), au: jourLisible(b.au) } : null, idee: texte };
-  const r = await claude(db, "reformuler", { max_tokens: 1200, system: CONSIGNES_REFORMULER,
+  // Haiku 5.5 réfléchit par défaut : avec 1 200 jetons, la réflexion mangeait tout et il ne restait aucun texte
+  // (constaté le 07/12/2026). Réflexion coupée (permise jusqu'à l'effort « high »), effort bas, marge de jetons.
+  const r = await claude(db, "reformuler", { max_tokens: 4000, thinking: { type: "disabled" }, output_config: { effort: "low" }, system: CONSIGNES_REFORMULER,
     messages: [{ role: "user", content: JSON.stringify(donnees) }] });
   const sortie = (r.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("").trim().replace(/\u2014/g, ",").slice(0, 3000);
-  if (!sortie) return json({ erreur: "L'agent n'a rien proposé, réessayez." }, 502);
+  if (!sortie) {
+    console.error("reformuler : réponse vide", r.stop_reason, JSON.stringify(r.usage ?? {}));
+    return json({ erreur: r.stop_reason === "refusal" ? "l'IA a refusé ce texte, reformulez-le à la main." : "L'agent n'a rien proposé, réessayez." }, 502);
+  }
   return json({ texte: sortie, cout: r._cout });
 }
 
