@@ -348,7 +348,7 @@
   // ======================================================================
   // En vacances : réponse automatique Gmail, bandeau chez les clients, pause des notifications
   // ======================================================================
-  V.vacancesActives = St.vacancesActives;
+  V.vacancesActives = function () { return St.vacancesActives ? St.vacancesActives() : null; };   // mails.js est chargé après coup (Lili seule)
   function appelMessagerie(corps) { return St.appel("messagerie", corps); }
   St.vacances = function () {
     var v = reglage("vacances"), actif = St.vacancesActives(), auj = St.iso(new Date());

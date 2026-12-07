@@ -1,5 +1,5 @@
 // L'agent de veille de Lili (04/12/2026, demande d'Antonin : « une veille en rapport avec les sujets de chaque cliente »).
-//  Chaque nuit (tâche planifiée « veille », x-cle-synchro), les clientes actives dont la veille a plus de 7 jours :
+//  Chaque nuit (tâche planifiée « veille », x-cle-synchro), les clientes actives dont la veille a plus de 14 jours :
 //  Claude cherche sur le web (outil de recherche d'Anthropic) des liens RÉCENTS en rapport avec la cliente : son
 //  métier et son secteur, sa ville, les tendances des réseaux utiles pour elle, ses concurrents (brief et concurrents
 //  suivis dans Statistiques), des comptes ou campagnes inspirants, les événements à venir. Pour chaque lien : un titre,
@@ -11,12 +11,12 @@
 //  Session de Lili (avec code) :
 //    { action: "passage" }               -> lance l'agent tout de suite (clientes pas à jour)
 //    { action: "cliente", espace_id }    -> cherche tout de suite pour cette cliente (bouton de la rubrique Veille)
-//  Réglages : reglages.agents.veille = { actif (vrai par défaut), jours (7), liens (5 par cliente), fait {espace: date} }.
+//  Réglages : reglages.agents.veille = { actif (vrai par défaut), jours (14, depuis l'audit du 07/12/2026), liens (5 par cliente), fait {espace: date} }.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
-const MODELE = "claude-opus-5-5", RECHERCHES = 8, LECTURES = 5;
+const RECHERCHES = 5, LECTURES = 3;   // modèle : _partage/ia.ts (audit du 07/12/2026 : 8 et 5 auparavant)
 const CATEGORIES = ["secteur", "local", "tendance", "concurrent", "inspiration", "evenement"];
 const RESEAUX: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", tiktok: "TikTok", pinterest: "Pinterest", google: "Google (fiche d'établissement)" };
 
@@ -83,20 +83,19 @@ async function contexte(db: any, e: any) {
 // Une cliente : recherche, tri des liens (seulement ceux vraiment trouvés), enregistrement en « proposée »
 async function veilleEspace(db: any, e: any, liens: number) {
   const { donnees, connus } = await contexte(db, e);
-  const client = new Anthropic();
   const messages: any[] = [{ role: "user", content: JSON.stringify(donnees) }];
   const trouves = new Map<string, any>();
   let r: any = null;
   // La recherche peut s'interrompre (pause_turn) : on relance la même conversation, trois fois au plus
   for (let tour = 0; tour < 4; tour++) {
     // En streaming : la bibliothèque refuse un appel simple qui peut dépasser 10 minutes (32 000 jetons de réponse)
-    r = await client.beta.messages.stream({
-      model: MODELE, max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "high" },
+    r = await claude(db, "veille", {
+      max_tokens: 32000, system: CONSIGNES.replace("{N}", String(liens)), output_config: { effort: "medium" },
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: RECHERCHES,
         user_location: { type: "approximate", city: "Lille", region: "Hauts-de-France", country: "FR", timezone: "Europe/Paris" } },
-        { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 8000 }],
+        { type: "web_fetch_20260209", name: "web_fetch", max_uses: LECTURES, max_content_tokens: 5000 }],
       messages, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    } as any).finalMessage();
+    }, { flux: true });
     for (const b of r.content as any[]) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content))
         for (const x of b.content) if (x?.url) trouves.set(net(x.url), { titre: x.title ?? null, age: x.page_age ?? null });
@@ -131,7 +130,7 @@ async function passage(db: any, espace_id?: string) {
   const reg = rg?.valeur?.veille ?? {};
   if (!espace_id && reg.actif === false) return { crees: 0, coupe: true };
   if (!Deno.env.get("ANTHROPIC_API_KEY")) { await noterPassage(db, "veille", debut, "Pas de clé Anthropic : aucune veille", {}, "clé manquante"); return { crees: 0 }; }
-  const jours = Math.min(30, Math.max(1, +reg.jours || 7)), liens = Math.min(8, Math.max(2, +reg.liens || 5));
+  const jours = Math.min(30, Math.max(1, +reg.jours || 14)), liens = Math.min(8, Math.max(2, +reg.liens || 5));
   let q = db.from("espaces").select("id, nom, metier, reseaux").order("ordre");
   q = espace_id ? q.eq("id", espace_id) : q.eq("statut", "actif");
   const { data: es } = await q;

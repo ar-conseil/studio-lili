@@ -576,8 +576,8 @@ window.Studio = (function () {
     var ancienne = c.querySelector(".cote"); if (ancienne && ancienne.scrollTop) X.defilCote = ancienne.scrollTop;
     c.textContent = "";
     var tete = lili
-      ? el("a", { class: "cote-tete", href: "#" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
-      : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
+      ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
+      : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     var lienProg = function () { return lienCote("#programmation", "Programmation", "horloge", r.nom === "programmation"); };
@@ -671,14 +671,14 @@ window.Studio = (function () {
         el("button", { type: "button", class: "btn-icone petit replier-menu", "aria-label": coteReplie() ? "Déplier le menu" : "Replier le menu", "aria-expanded": coteReplie() ? "false" : "true",
           title: (coteReplie() ? "Déplier le menu" : "Replier le menu") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘\\)" : " (Ctrl+\\)"), onclick: basculerCote }, [icone("panneau")]),
         el("button", { type: "button", class: "btn-icone fermer-menu", "aria-label": "Fermer le menu", onclick: function () { menu(false); } }, [icone("fermer")])]),
-      lili ? el("button", { type: "button", class: "cote-nouveau", "aria-keyshortcuts": "N", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
+      lili ? el("button", { type: "button", class: "cote-nouveau", "aria-label": "Nouvelle publication", "aria-keyshortcuts": "N", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
       nav
     ].concat(clients).concat([bas]));
     var fil = el("nav", { class: "fil", "aria-label": "Fil d'Ariane" }, filAriane());
     var barre = el("header", { class: "barre" }, [
       el("button", { type: "button", class: "btn-icone ouvrir-menu", "aria-label": "Ouvrir le menu", onclick: function () { menu(true); } }, [icone("menu")]),
       fil,
-      el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio (⌘K)", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
+      el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio", "aria-keyshortcuts": "Meta+K Control+K", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
         [icone("recherche"), el("span", { class: "barre-recherche-texte", text: "Rechercher" }), el("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K" })]),
       el("span", { class: "barre-heure", id: "barre-heure", text: fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }) + " · " + hm(new Date()) })
     ]);
@@ -769,7 +769,7 @@ window.Studio = (function () {
 
   // En démonstration : voir le studio comme Lili, ou comme la cliente d'une des marques
   function voirComme() {
-    var sel = el("select", { class: "voir-comme", "aria-label": "Voir comme", onchange: function (ev) { S.voirCommeEspace = ev.target.value || null; appliquerRoleDemo(); location.hash = ""; dessiner(true); } },
+    var sel = el("select", { class: "voir-comme", "aria-label": "Voir comme", onchange: function (ev) { S.voirCommeEspace = ev.target.value || null; appliquerRoleDemo(); location.hash = ""; Promise.resolve(chargerLili()).then(function () { dessiner(true); }); } },
       [el("option", { value: "", text: "Voir comme : Lili" })].concat(S.espaces.map(function (e) { return el("option", { value: e.id, selected: S.voirCommeEspace === e.id, text: "Voir comme : " + e.nom }); })));
     return el("label", { class: "voir-comme-zone" }, [el("span", { text: "Démonstration" }), sel]);
   }
@@ -956,8 +956,20 @@ window.Studio = (function () {
         S.moi = p.data || { id: u.id, nom: u.email, role: S.role }; S.role = S.moi.role || S.role;
       });
     }).then(charger);
-    return pret.then(function () { X.demarre = true; S.route = lireRoute(); dessiner(false); abonner(); })
+    return pret.then(chargerLili).then(function () { X.demarre = true; S.route = lireRoute(); dessiner(false); abonner(); })
       .catch(function (e) { X.coquille.textContent = ""; X.coquille.appendChild(el("p", { class: "erreur-page", text: "Le studio n'a pas pu se charger : " + e.message })); });
+  }
+  // Pages de Lili seule (Mails, semaines programmées) : téléchargées une fois sa session ouverte, jamais par une cliente.
+  // Liste dans index.html (<meta name="studio-lili-seule">, avec les numéros de version). Un fichier qui ne vient pas
+  // n'empêche pas le studio de s'ouvrir : la page concernée dira « introuvable ».
+  var liliCharge = null;
+  function chargerLili() {
+    if (!estLili()) return null;
+    var m = document.querySelector('meta[name="studio-lili-seule"]'), liste = m ? m.content.split(/\s+/).filter(Boolean) : [];
+    if (!liliCharge) liliCharge = Promise.all(liste.map(function (src) {
+      return new Promise(function (ok) { var s = document.createElement("script"); s.src = src; s.async = false; s.onload = ok; s.onerror = ok; document.body.appendChild(s); });
+    }));
+    return liliCharge;
   }
   function fermer() { X.demarre = false; if (X.canal && X.db) { X.db.removeChannel(X.canal); X.canal = null; } if (V.quitterPresence) V.quitterPresence(); }
 

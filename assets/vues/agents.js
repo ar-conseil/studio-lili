@@ -9,14 +9,15 @@
   var AGENTS = [
     { id: "legendes", nom: "Les légendes", quand: "Chaque nuit, vers 3 h", fait: "Prépare la légende de chaque étiquette (publication, story, événement Facebook, photo de couverture) des 10 prochains jours qui n'en a pas encore, dans le ton de chaque cliente, et choisit dans sa médiathèque la photo qui convient quand il n'y a pas encore de visuel.", icone: "plume", lancer: function () { return St.appel("legendes", { action: "passage" }); }, reglage: ["agents", "legendes"] },
     { id: "calendrier", nom: "Le calendrier", quand: "Chaque lundi, tôt le matin", fait: "Regarde le rythme habituel de chaque cliente et ce qui est déjà prévu sur les 3 semaines suivantes, puis propose les publications qui manquent : date, heure, format, légende et photo de sa médiathèque. Elles arrivent en idées, invisibles pour la cliente.", icone: "calendrier", lancer: function () { return St.appel("legendes", { action: "planifier" }); }, reglage: ["agents", "calendrier"] },
-    { id: "veille", nom: "La veille", quand: "Chaque semaine, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
+    { id: "veille", nom: "La veille", quand: "Toutes les deux semaines, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
     { id: "reponses", nom: "Les réponses", quand: "Toutes les 15 minutes", fait: "Relève les commentaires et messages privés reçus sur Instagram et Facebook par chaque cliente, et prépare une réponse dans le ton de sa marque. Vous relisez et envoyez d'un clic ; rien ne part sans vous.", icone: "commentaire", lancer: function () { return St.appel("reponses", { action: "passage" }); }, reglage: ["agents", "reponses"], lien: "#reponses" },
     { id: "laboratoire", nom: "Le Laboratoire", quand: "À votre demande", fait: "Monte vos réels et retouche vos photos à partir de votre consigne et de la médiathèque de la cliente : choix des plans, rythme, accroche, textes à l'écran, lumière, cadrage par réseau, légende. Vous corrigez puis vous exportez ; rien n'est publié sans vous.", icone: "fiole", lien: "#laboratoire" },
     { id: "semaine", nom: "Les semaines programmées", quand: "À votre demande", fait: "Dans le Laboratoire, vous donnez un thème : il prépare une semaine complète pour une cliente (stories chaque jour, publications du fil) avec légendes, contenu et photos de sa médiathèque, ou un plan de campagne d'un thème par semaine. Tout arrive en idées, invisibles pour la cliente, jusqu'à ce que vous gardiez la semaine.", icone: "calendrier", lien: "#laboratoire" },
     { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
     { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
     { id: "brief-du-jour", nom: "Le brief du jour", quand: "Chaque matin, vers 6 h", fait: "Résume votre journée : publications, validations attendues, commentaires, tâches.", icone: "soleil", lancer: function () { return St.appel("brief-du-jour", {}); } },
-    { id: "rappels-compta", nom: "Les rappels URSSAF et TVA", quand: "Chaque matin, vers 7 h", fait: "Vous prévient 7 jours puis 1 jour avant chaque déclaration, avec le montant estimé.", icone: "euro", lien: "#compta" }
+    { id: "rappels-compta", nom: "Les rappels URSSAF et TVA", quand: "Chaque matin, vers 7 h", fait: "Vous prévient 7 jours puis 1 jour avant chaque déclaration, avec le montant estimé.", icone: "euro", lien: "#compta" },
+    { id: "corbeille", nom: "La corbeille", quand: "Chaque nuit, vers 4 h", fait: "Efface pour de bon les publications et les fichiers mis à la corbeille il y a plus de 30 jours, comme le promet la page de confidentialité. Un fichier encore utilisé par une publication est gardé.", icone: "corbeille" }
   ];
   function reglage(cle) { return ((S.reglages.filter(function (r) { return r.cle === cle; })[0] || {}).valeur) || {}; }
   function actif(a) {
@@ -177,6 +178,42 @@
   // ======================================================================
   // Page
   // ======================================================================
+  // Dépenses d'IA du mois (table ia_depenses, écrite par les fonctions à chaque appel à Claude) et plafond du mois :
+  // au-delà, les agents s'arrêtent jusqu'au 1er (audit du 07/12/2026). Lu à l'ouverture de la page, sans temps réel.
+  var NOMS_IA = { "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
+    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire" };
+  var budgetIa = null, budgetLu = 0;
+  function lireBudget() {
+    if (St.X.demo) { budgetIa = { total: 3.42, parAgent: { legendes: 0.61, veille: 1.12, reponses: 0.18, laboratoire: 1.31, "tri-mails": 0.03, "brief-du-jour": 0.02, assistant: 0.15 } }; return; }
+    if (Date.now() - budgetLu < 60000) return;
+    budgetLu = Date.now();
+    var d = new Date(), debut = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    St.X.db.from("ia_depenses").select("agent, cout").gte("cree_le", debut).limit(20000).then(function (r) {
+      if (r.error) { budgetIa = false; return; }   // table pas encore créée : bloc masqué
+      var t = 0, pa = {};
+      (r.data || []).forEach(function (x) { var c = +x.cout || 0; t += c; pa[x.agent] = (pa[x.agent] || 0) + c; });
+      budgetIa = { total: t, parAgent: pa };
+      if (location.hash.indexOf("#agents") === 0) St.dessiner(false);
+    });
+  }
+  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
+  function blocBudget() {
+    lireBudget();
+    if (!budgetIa) return el("span");
+    var p = plafondIa(), t = budgetIa.total, part = p > 0 ? Math.min(1, t / p) : 1;
+    var lignes = Object.keys(budgetIa.parAgent).sort(function (a, b) { return budgetIa.parAgent[b] - budgetIa.parAgent[a]; }).filter(function (k) { return budgetIa.parAgent[k] >= 0.005; });
+    var champ = el("input", { type: "number", min: "0", max: "200", step: "1", value: String(p), "aria-label": "Plafond du mois en dollars", class: "budget-champ" });
+    return St.bloc("Budget IA du mois", null, el("div", { class: "budget-ia" }, [
+      el("p", {}, [el("b", { text: t.toFixed(2).replace(".", ",") + " $" }), " dépensés sur " + p + " $ ce mois-ci" + (t >= p ? " : plafond atteint, les agents reprennent le 1er du mois." : t >= p * 0.8 ? " : seuls le tri des mails, le résumé du matin, les réponses et l'assistant continuent, pour tenir jusqu'à la fin du mois." : ".")]),
+      el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p), "aria-valuenow": t.toFixed(2) }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      lignes.length ? el("ul", { class: "budget-detail" }, lignes.map(function (k) { return el("li", {}, [el("span", { text: NOMS_IA[k] || k }), el("b", { text: budgetIa.parAgent[k].toFixed(2).replace(".", ",") + " $" })]); })) : null,
+      el("p", { class: "aside" }, ["Montants estimés d'après les tarifs d'Anthropic. Les agents de la nuit (légendes, calendrier, veille) dépensent au rythme du mois, et tous les agents sauf le tri des mails, le résumé, les réponses et l'assistant s'arrêtent à 80 % : le quotidien a toujours de quoi tourner. Plafond du mois : ", champ, " $ ",
+        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () {
+          var v = Math.max(0, Math.min(200, Math.round(+champ.value || 0))), r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
+          St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond du mois : " + v + " $"); St.dessiner(false); });
+        } })])]), { classe: "bloc-budget" });
+  }
+
   V.agents = function () {
     var page = el("div", { class: "vue-agents pile" });
     page.appendChild(St.entete(null, "Vos agents", "Ils préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous."));
@@ -200,6 +237,8 @@
             el("span", {}, [el("b", { text: e.nom + " : " + l.length + " lien" + (l.length > 1 ? "s" : "") }), el("small", { text: l.slice(0, 2).map(function (v) { return v.titre || v.compte; }).join(" · ") })]), St.icone("fleche", "prio-fleche")]);
         }))]), { classe: "bloc-props" }));
     }
+
+    page.appendChild(blocBudget());
 
     page.appendChild(el("section", { class: "agents-cartes" }, AGENTS.map(function (a) {
       var d = passagesDe(a.id)[0], on = actif(a);

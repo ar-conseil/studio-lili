@@ -13,10 +13,10 @@
 //    { action: "proposer", publication_id }        -> une nouvelle proposition pour cette étiquette (remplace l'ancienne)
 //  Réglages : reglages.agents.legendes = { actif (vrai par défaut), jours (10 par défaut) }.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 
-const MODELE = "claude-opus-5-5", PAR_NUIT = 40;
+const PAR_NUIT = 40;
 const FORMATS: Record<string, string> = { post: "publication (photo)", carrousel: "carrousel", reel: "reel (vidéo courte)", story: "story", article: "article", couverture: "changement de photo de couverture", video: "vidéo", evenement: "événement Facebook" };
 const RESEAUX: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", tiktok: "TikTok", pinterest: "Pinterest", google: "Google (fiche d'établissement)" };
 
@@ -93,15 +93,14 @@ async function imagesEspace(db: any, espace_id: string) {
   return sortie;
 }
 
-async function rediger(contexte: any, pubs: any[], images: any[] = []) {
-  const client = new Anthropic();
+async function rediger(db: any, contexte: any, pubs: any[], images: any[] = []) {
   const donnees = { ...contexte, etiquettes: pubs.map((p) => ({ id: p.id, titre: p.titre, format: FORMATS[p.format] ?? p.format,
     besoin_legende: !String(p.legende ?? "").trim(), besoin_visuel: !!p.sans_visuel, besoin_contenu: besoinContenu(p),
     legende_actuelle: String(p.legende ?? "").trim() ? String(p.legende).slice(0, 800) : null,
     reseaux: (p.reseaux ?? []).map((r: string) => RESEAUX[r] ?? r), quand: p.date_prevue ? dateParis(p.date_prevue) : null,
     fin: p.fin ? dateParis(p.fin) : null, lien: p.lien || null, script: p.script ? String(p.script).slice(0, 1500) : null, hashtags_deja: p.hashtags ?? [] })) };
-  const r = await client.beta.messages.create({
-    model: MODELE, max_tokens: 12000, system: CONSIGNES, output_config: { effort: "medium" },
+  const r = await claude(db, "legendes", {
+    max_tokens: 12000, system: CONSIGNES, output_config: { effort: "low" },
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(donnees) },
       ...(images.length && pubs.some((p) => p.sans_visuel) ? [{ type: "text", text: "Images de la médiathèque de la cliente (identifiant, dossier, nom, format, déjà utilisée ou non) :" },
         ...images.flatMap((im) => [{ type: "text", text: JSON.stringify({ id: im.id, dossier: im.dossier, nom: im.nom, format: im.format, deja_utilisee: im.utilisee }) },
@@ -118,7 +117,7 @@ async function rediger(contexte: any, pubs: any[], images: any[] = []) {
     const contenu = besoinContenu(p) && typeof x.contenu === "string" && x.contenu.trim() ? x.contenu.trim().slice(0, 4000) : null;
     return { id: x.id, legende, contenu, hashtags: legende ? (Array.isArray(x.hashtags) ? x.hashtags : []).map((h: any) => String(h).replace(/^#/, "").trim()).filter(Boolean).slice(0, 15) : [],
       idee: typeof x.idee === "string" && x.idee.trim() ? x.idee.trim().slice(0, 300) : null, visuels,
-      pourquoi: p.sans_visuel && typeof x.pourquoi === "string" && x.pourquoi.trim() ? x.pourquoi.trim().slice(0, 300) : null, modele: (r as any).model ?? MODELE };
+      pourquoi: p.sans_visuel && typeof x.pourquoi === "string" && x.pourquoi.trim() ? x.pourquoi.trim().slice(0, 300) : null, modele: (r as any).model ?? null };
   }).filter((x: any) => x.legende || x.visuels.length || x.contenu);
 }
 
@@ -152,7 +151,7 @@ async function passage(db: any) {
   for (const [espace_id, liste] of parEspace) {
     try {
       const ctx = await contexteEspace(db, espace_id);
-      const props = await rediger(ctx, liste, liste.some((p: any) => p.sans_visuel) ? await imagesEspace(db, espace_id) : []);
+      const props = await rediger(db, ctx, liste, liste.some((p: any) => p.sans_visuel) ? await imagesEspace(db, espace_id) : []);
       for (const p of props) { await enregistrer(db, liste.find((x) => x.id === p.id), p); n++; }
       if (props.length) clientes.push(ctx.cliente);
       v += props.filter((p: any) => p.visuels.length).length;
@@ -226,9 +225,8 @@ async function planifierEspace(db: any, e: any, semaines: number) {
     prevues: (prevues ?? []).map((p: any) => ({ quand: quand(p.date_prevue), format: p.format, reseaux: p.reseaux, titre: String(p.titre ?? "").slice(0, 80),
       proposition_en_attente: (p.etiquettes ?? []).includes("agent-calendrier") && p.statut === "idee" })),
     temps_forts: tf ?? [], operations: ops ?? [] };
-  const client = new Anthropic();
-  const r = await client.beta.messages.create({
-    model: MODELE, max_tokens: 16000, system: CONSIGNES_CAL, output_config: { effort: "medium" },
+  const r = await claude(db, "calendrier", {
+    max_tokens: 16000, system: CONSIGNES_CAL, output_config: { effort: "medium" },
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(donnees) },
       ...(images.length ? [{ type: "text", text: "Images de la médiathèque de la cliente (identifiant, dossier, nom, format, déjà utilisée ou non) :" },
         ...images.flatMap((im) => [{ type: "text", text: JSON.stringify({ id: im.id, dossier: im.dossier, nom: im.nom, format: im.format, deja_utilisee: im.utilisee }) },
@@ -315,7 +313,7 @@ Deno.serve(async (req) => {
       const debut = new Date();
       const { data: vis } = await db.from("publication_medias").select("media_id").eq("publication_id", pub.id).limit(1);
       (pub as any).sans_visuel = !vis?.length;
-      const props = await rediger(await contexteEspace(db, pub.espace_id), [pub], (pub as any).sans_visuel ? await imagesEspace(db, pub.espace_id) : []);
+      const props = await rediger(db, await contexteEspace(db, pub.espace_id), [pub], (pub as any).sans_visuel ? await imagesEspace(db, pub.espace_id) : []);
       if (!props.length) return json({ erreur: "aucune proposition, réessayez" }, 502);
       await enregistrer(db, pub, props[0]);
       const quoi = [props[0].legende ? "légende" : null, props[0].contenu ? "contenu" : null, props[0].visuels.length ? "visuels" : null].filter(Boolean).join(", ");

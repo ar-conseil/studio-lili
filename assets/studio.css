@@ -141,7 +141,7 @@ h2 { font: 500 22px/1.2 var(--titres); letter-spacing: -.01em; margin: 0; }
 .compte { font: 12px var(--mono); color: var(--encre-3); }
 .bloc-lien { margin-left: auto; font-size: 13px; color: var(--encre-2); }
 .pile { display: grid; gap: 22px; align-content: start; }
-.statut { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: var(--st); background: color-mix(in srgb, var(--st) 12%, var(--blanc)); }
+.statut { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: color-mix(in srgb, var(--st) 82%, #000); background: color-mix(in srgb, var(--st) 12%, var(--blanc)); }   /* texte un peu plus foncé : contraste AA (audit du 07/12/2026) */
 .s-idee { --st: #7A7066; } .s-en-creation { --st: #8A6A1F; } .s-a-valider { --st: #A9553A; } .s-modifs-demandees { --st: #B3261E; }
 .s-valide { --st: #2F6B4F; } .s-programme { --st: #2F4A6B; } .s-publie { --st: #3F5A3A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .statut { background: color-mix(in srgb, var(--st) 26%, var(--blanc)); color: color-mix(in srgb, var(--st) 45%, #fff); } }
@@ -1540,6 +1540,17 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 .agents-lignes li b { display: block; font-weight: 500; color: var(--encre); font-size: 14px; } .agents-lignes li small { font-size: 12.5px; }
 .agents-lignes li.erreur small { color: var(--rouge); }
 .agents-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+/* Budget IA du mois (page Agents, audit du 07/12/2026) */
+.budget-ia { display: grid; gap: 10px; }
+.budget-ia p { margin: 0; }
+.budget-jauge { height: 8px; border-radius: 4px; background: var(--filet); overflow: hidden; }
+.budget-jauge span { display: block; height: 100%; background: #2F6B4F; }
+.budget-jauge.haut span { background: #8A6A1F; } .budget-jauge.plein span { background: #B3261E; }
+.budget-detail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 18px; }
+.budget-detail li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--filet); padding: 3px 0; }
+.budget-detail b { font-family: var(--mono, inherit); font-weight: 500; }
+.budget-ia .aside { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.budget-ia input.budget-champ { width: 76px; flex: none; padding: 4px 8px; }
 .agent-carte { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--filet); border-radius: var(--rayon); background: var(--blanc); }
 .agent-carte.coupe { opacity: .65; }
 .agent-carte header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }

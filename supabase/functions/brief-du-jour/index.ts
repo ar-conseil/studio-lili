@@ -9,7 +9,7 @@
 // la fonction LIT Gmail et l'agenda, et écrit seulement la ligne du jour dans briefs_jour.
 //  POST (x-cle-synchro ou session de Lili avec son code) { jour?: "AAAA-MM-JJ" } -> { contenu, par_ia }
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 import { jetonAcces } from "../_partage/google.ts";
 
@@ -165,8 +165,8 @@ Deno.serve(async (req) => {
 
   if (Deno.env.get("ANTHROPIC_API_KEY")) {
     try {
-      const r = await new Anthropic().beta.messages.create({
-        model: "claude-opus-5-5", max_tokens: 4000, output_config: { effort: "low" },
+      const r = await claude(db, "brief-du-jour", {
+        max_tokens: 4000, output_config: { effort: "low" },
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
         system: "Tu écris le résumé du matin de Lili Rouzier, community manager freelance, affiché en haut de son studio. " +
           "En français, tutoiement, ton simple et chaleureux, sans émoticônes, sans titres, sans listes à puces, sans gras. " +

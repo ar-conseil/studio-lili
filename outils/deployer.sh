@@ -111,7 +111,14 @@ select cron.schedule('menage', '23 3 * * *', \$\$ delete from cron.job_run_detai
   delete from public.notifications where cree_le < now() - interval '60 days';
   delete from public.assistant_journal where cree_le < now() - interval '90 days';
   delete from public.briefs_jour where jour < current_date - 60;
+  delete from public.ia_depenses where cree_le < now() - interval '400 days';
   delete from public.mails_programmes where statut in ('envoye', 'annule') and cree_le < now() - interval '30 days'; \$\$);
+-- Corbeille : chaque nuit, ce qui y est depuis plus de 30 jours est effacé pour de bon (publications, médias, fichiers)
+select cron.unschedule('corbeille') where exists (select 1 from cron.job where jobname = 'corbeille');
+select cron.schedule('corbeille', '41 3 * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/corbeille',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 -- Envois programmés de Lili : chaque minute, la fonction messagerie envoie ceux qui sont arrivés à l'heure
 select cron.unschedule('mails-programmes') where exists (select 1 from cron.job where jobname = 'mails-programmes');
 select cron.schedule('mails-programmes', '* * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/messagerie',
@@ -195,7 +202,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « rappels-publications » (5 min), « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), « tri-mails » (15 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « meta » (5 min) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « rappels-publications » (5 min), « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), « tri-mails » (15 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « meta » (5 min), « corbeille » (chaque nuit) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"

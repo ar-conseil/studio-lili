@@ -15,11 +15,10 @@
 //  Budget : chaque demande est notée dans agents_passages (agent « semaine », details.cout) ; au-delà de
 //  reglages.agents.semaine.plafond (8 $ par mois par défaut), la fonction refuse jusqu'au mois suivant.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage } from "../_partage/commun.ts";
 
-const MODELE = "claude-opus-5-5", PLAFOND = 8, MAX_IMAGES = 24;
-const PRIX = { entree: 4, sortie: 20 };   // dollars par million de jetons (Claude Opus 5.5), pour estimer le coût
+const PLAFOND = 8, MAX_IMAGES = 24;   // modèle et prix : _partage/ia.ts
 const FORMATS_POST = ["reel", "carrousel", "video", "post"];
 const RESEAUX_OK = ["instagram", "facebook", "tiktok", "linkedin", "pinterest", "google"];
 
@@ -92,7 +91,6 @@ async function budget(db: any) {
   const depense = (ps ?? []).reduce((s: number, x: any) => s + (+x.details?.cout || 0), 0);
   return { depense: Math.round(depense * 100) / 100, plafond: Number.isFinite(p) && p >= 0 ? Math.min(p, 50) : PLAFOND, demandes: (ps ?? []).length };
 }
-const coutDe = (u: any) => (((+u?.input_tokens || 0) + (+u?.cache_creation_input_tokens || 0) * 1.25 + (+u?.cache_read_input_tokens || 0) * 0.1) * PRIX.entree + (+u?.output_tokens || 0) * PRIX.sortie) / 1e6;
 
 // ---------- Ce que l'agent sait de la cliente ----------
 async function contexte(db: any, espace_id: string) {
@@ -168,16 +166,15 @@ async function imagesPour(db: any, espace_id: string, mots: string[], exclure: S
   return sortie;
 }
 
-async function demander(systeme: string, donnees: any, images: any[], effort: string, max: number) {
-  const client = new Anthropic();
-  const r = await client.beta.messages.create({
-    model: MODELE, max_tokens: max, system: systeme, output_config: { effort },
+async function demander(db: any, systeme: string, donnees: any, images: any[], effort: string, max: number) {
+  const r = await claude(db, "semaine", {
+    max_tokens: max, system: systeme, output_config: { effort },
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(donnees) },
       ...(images.length ? [{ type: "text", text: "Images de la médiathèque de la cliente (fiche puis image) :" },
         ...images.flatMap((im) => [{ type: "text", text: JSON.stringify(im.fiche) }, { type: "image", source: { type: "base64", media_type: im.type, data: im.data } }])] : [])] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
   } as any);
-  const cout = coutDe((r as any).usage);
+  const cout = (r as any)._cout ?? 0;
   if (r.stop_reason === "refusal") return { tab: [], cout };
   const t = r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   let tab: any[] = [];
@@ -204,7 +201,7 @@ async function themes(db: any, b: any) {
   ]);
   const donnees = { ...ctx.donnees, aujourd_hui: jourLisible(isoJour(debut)), consigne: String(b.consigne ?? "").slice(0, 3000),
     semaines: semaines.map((d) => ({ debut: d, du: jourLisible(d), au: jourLisible(finDe(d)) })), temps_forts: tf ?? [], operations: ops ?? [], site };
-  const { tab, cout } = await demander(CONSIGNES_THEMES, donnees, [], "low", Math.min(16000, 1200 + semaines.length * 220));
+  const { tab, cout } = await demander(db, CONSIGNES_THEMES, donnees, [], "low", Math.min(16000, 1200 + semaines.length * 220));
   const parDebut = new Map(tab.filter((x: any) => x && estJour(x.debut) && typeof x.theme === "string").map((x: any) => [x.debut, x]));
   const sortie = semaines.map((d) => { const x: any = parDebut.get(d); return { debut: d, theme: x ? String(x.theme).trim().slice(0, 120) : "", idee: x && typeof x.idee === "string" ? x.idee.trim().slice(0, 500) : "" }; });
   await noterPassage(db, "semaine", debut, `Plan de campagne : ${semaines.length} semaine${semaines.length > 1 ? "s" : ""} (${ctx.e.nom})`, { cout, espace_id: ctx.e.id, semaines: semaines.length, site: !!site });
@@ -253,9 +250,9 @@ async function semaine(db: any, b: any) {
   const appels: Promise<{ tab: any[]; cout: number; genre: string }>[] = [];
   if (parJour) {
     const paquets = jours.length * parJour > 8 ? [jours.slice(0, Math.ceil(jours.length / 2)), jours.slice(Math.ceil(jours.length / 2))] : [jours];
-    paquets.forEach((js) => appels.push(demander(CONSIGNES_STORIES, { ...commun, jours: js.map((d) => ({ date: d, jour: jourLisible(d) })), par_jour: parJour }, images, "low", 1500 + js.length * parJour * 450).then((x) => ({ ...x, genre: "story" }))));
+    paquets.forEach((js) => appels.push(demander(db, CONSIGNES_STORIES, { ...commun, jours: js.map((d) => ({ date: d, jour: jourLisible(d) })), par_jour: parJour }, images, "low", 1500 + js.length * parJour * 450).then((x) => ({ ...x, genre: "story" }))));
   }
-  if (nbPosts) appels.push(demander(CONSIGNES_POSTS, { ...commun, nombre: Math.min(nbPosts, jours.length), formats: formats.length ? formats : ["reel", "carrousel"], du: jours[0], au: jours[jours.length - 1] }, images, "medium", 2500 + nbPosts * 1600).then((x) => ({ ...x, genre: "post" })));
+  if (nbPosts) appels.push(demander(db, CONSIGNES_POSTS, { ...commun, nombre: Math.min(nbPosts, jours.length), formats: formats.length ? formats : ["reel", "carrousel"], du: jours[0], au: jours[jours.length - 1] }, images, "medium", 2500 + nbPosts * 1600).then((x) => ({ ...x, genre: "post" })));
   const res = await Promise.allSettled(appels);
   const connues = new Set(images.map((im) => im.id)), dansSemaine = new Set(jours), limite = Date.now() + 20 * 60000;
   let cout = 0; const erreurs: string[] = [], sortie: any[] = [];
