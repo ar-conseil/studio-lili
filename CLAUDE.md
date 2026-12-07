@@ -21,6 +21,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   commentaires des clients en Bodoni italique. Référence : `maquettes/maquette.html?piste=papier`. Les pistes Galerie
   et Atelier sont écartées.
 - Cache GitHub Pages (10 min) : à chaque modification de `app.js` ou `style.css`, changer `?v=AAAAMMJJx` dans `index.html`.
+  `sw.js` (07/12/2026) sert les fichiers `?v=` (js, css), les polices et supabase-js depuis l'appareil, puis les relit
+  en arrière-plan : changer le `?v=` reste obligatoire pour qu'une modification soit vue dès l'ouverture suivante.
 
 ## Différence majeure avec le cockpit d'Antonin : plusieurs personnes
 | Rôle | Qui | Voit |
@@ -42,11 +44,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 
 ## Coûts d'IA (audit du 07/12/2026) : à lire avant de toucher un agent
 - Tous les appels à Claude passent par `supabase/functions/_partage/ia.ts` (`claude(db, agent, params, {flux})`) :
-  modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes ; Sonnet 5.5 pour calendrier,
-  rapport du mois, veille, semaines, assistant, Laboratoire ; secret `MODELE_<AGENT>` pour changer sans code),
+  modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes, et depuis le 07/12/2026 au soir
+  calendrier, mot du rapport du mois et veille ; Sonnet 5.5 pour assistant, Laboratoire et semaines, demandés par Lili ;
+  secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
-  studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
+  studio `reglages.agents.ia.plafond` (**14 $ par défaut** : objectif « moins de 15 $ par mois » d'Antonin le 07/12/2026,
+  1 $ de marge ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
+  Mesure avant l'audit (console Anthropic, espace « Studio Lili ») : 22 $ du 1er au 7 décembre 2026, presque tout en
+  Opus 5.5, jusqu'à 8 $ par jour les 4 et 5 décembre.
 - Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
 - Jamais de nouvel appel à Claude hors de `ia.ts`. Avant de monter un modèle ou un effort, mesurer dans `ia_depenses`.
@@ -457,7 +463,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (cochées si visuel ou légende), passées « à valider » d'un clic ; notifier regroupe en un e-mail par cliente.
   `St.relancer(espace)` : message prérempli et modifiable dans la conversation de la cliente (rubrique Messages,
   donc e-mail), pour ce qui attend depuis 3 jours ; plus proposée si Lili a écrit à la cliente depuis 3 jours.
-  Cliente sans validation (05/12/2026, Camp Rouzier - Maréchal) : case de la fiche, `reglages.validation.sans` = liste
+  Cliente sans validation (05/12/2026, demande pour une cliente) : case de la fiche, `reglages.validation.sans` = liste
   d'espaces (`St.sansValidation`, `St.reglerValidation`) : ni envoi à valider ni relance, bouton « Marquer prête (sans
   validation) » dans la fiche d'une publication.
   Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
@@ -676,12 +682,12 @@ Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin
   propriétaire le plus ancien (Lili) : envois depuis sa boîte, vigie, notifier. Antonin (propriétaire
   secondaire) ne reçoit jamais d'e-mail de notification (cloche et appareil seulement) ; **Lili, oui depuis le 23/11/2026** ; la page Mails montre la boîte reliée
   par la personne connectée. Même jour : adresse de connexion de Lili alignée sur son compte Google
-  (lili.vergote@gmail.com, au lieu de lilivergote@gmail.com : Gmail ignore le point, Supabase non).
+  (adresse avec le point, comme dans son compte Google : Gmail ignore le point, Supabase non).
 - 21/11/2026 : **ce qui reste hors du compte de Lili, validé par Antonin** : la base Supabase (organisation « Lili Rouzier »
   du compte Supabase du club) et l'assistant (espace « Studio Lili » du compte Anthropic « Palomano Lille »). Seul le
   projet Google Cloud est à son nom.
 - 21/11/2026 : **assistant dans son propre espace de travail Anthropic** « Studio Lili » (organisation « Palomano Lille »),
-  limite de dépenses 15 $/mois : la clé de l'assistant est seule dans cet espace, la limite ne touche donc ni le
+  limite de dépenses 15 $/mois (constatée à 40 $/mois le 07/12/2026) : la clé de l'assistant est seule dans cet espace, la limite ne touche donc ni le
   cockpit d'Antonin ni les autres outils de l'espace « Default ». Clé « studio-lili assistant » (expire le 01/12/2027)
   dans `~/.lili/anthropic.env` et en secret Supabase ; l'ancienne clé (espace Default) est désactivée. Invitation de
   Lili envoyée le 21/11/2026 depuis la boîte d'Antonin ; ses infos légales (SIRET, adresse, e-mail) sont demandées.
@@ -690,14 +696,14 @@ Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin
   Webhooks, secret `~/.lili/crochet-email`), qui envoie « mot de passe oublié », « lien de connexion » et changement
   d'adresse depuis la boîte Gmail reliée de Lili, à ses couleurs. Tant que la boîte n'est pas reliée, ces envois
   échouent proprement (« demandez un lien à Lili ») ; « Renvoyer un lien » (Équipe) reste la solution de secours.
-  **Boîte reliée le 21/11/2026** (lili.vergote@gmail.com, à la demande d'Antonin, par la même autorisation Google
+  **Boîte reliée le 21/11/2026** (boîte Gmail de Lili, à la demande d'Antonin, par la même autorisation Google
   que le bouton de la page Mails) ; l'API Gmail a été activée dans le projet Google Cloud `studio-lili-515417` (désormais au compte de Lili)
   (elle ne l'était pas : erreur SERVICE_DISABLED). L'application Google n'est pas validée par Google : écran
   « application non validée » à chaque nouvelle autorisation, à passer par « Paramètres avancés ».
   Mentions légales et Réglages remplis le 21/11/2026 (SIRET, adresse de Hem, e-mail ; TVA FR16519399273 calculée
   depuis le SIREN, à vérifier par Lili).
 - 21/11/2026 : **connexion Google** : projet Google Cloud « Studio Lili » (`studio-lili-515417`) ; **transféré le
-  21/11/2026 au compte Google de Lili** (lili.vergote@gmail.com, seule propriétaire, contact d'assistance et développeur ;
+  21/11/2026 au compte Google de Lili** (seule propriétaire, contact d'assistance et développeur ;
   Antonin retiré). Créé à l'origine avec le compte d'Antonin,
   client OAuth web (retours : `…supabase.co/auth/v1/callback` et `…/functions/v1/connexion-google` pour Gmail), clés
   dans `~/.lili/oauth.env`, activée dans Supabase. Passage « en production » à confirmer par Antonin (bouton refusé

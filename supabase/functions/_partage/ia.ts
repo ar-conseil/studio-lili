@@ -2,8 +2,8 @@
 //  · le modèle de chaque agent : le moins cher qui suffit (Haiku pour trier et résumer, Sonnet pour écrire et
 //    chercher). Un secret Supabase MODELE_<AGENT> (ex. MODELE_LEGENDES=claude-opus-5-5) le change sans toucher au code ;
 //  · chaque appel est noté dans la table ia_depenses (jetons, recherches web, coût estimé en dollars) ;
-//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 20 $ par défaut, voulu par Antonin le
-//    07/12/2026) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
+//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 14 $ par défaut : objectif « moins de 15 $ par
+//    mois » d'Antonin, 07/12/2026, avec 1 $ de marge sous la limite de l'espace Anthropic) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
 //    dans la page Agents ;
 //  · une réserve pour le quotidien : les agents « confort » (légendes, calendrier, veille, rapport, Laboratoire,
 //    semaines) s'arrêtent à 80 % du plafond, et ceux de la nuit ne peuvent pas dépenser plus vite que le mois
@@ -17,9 +17,10 @@ const MODELES: Record<string, string> = {
   "brief-du-jour": HAIKU,    // résumé du matin en 3 à 5 phrases
   "reponses": HAIKU,         // brouillon de réponse, toujours relu par Lili
   "legendes": HAIKU,         // légendes et contenus proposés la nuit, relus par Lili
-  "calendrier": SONNET,      // plan de 3 semaines de publications
-  "statistiques": SONNET,    // mot du rapport du mois envoyé aux clientes (une fois par mois)
-  "veille": SONNET,          // recherche web et tri des liens
+  // Passés de Sonnet à Haiku le 07/12/2026 (20 fois moins cher ; MODELE_<AGENT>=claude-sonnet-5-5 pour revenir) :
+  "calendrier": HAIKU,       // plan de 3 semaines de publications, relu par Lili (Garder / Écarter)
+  "statistiques": HAIKU,     // mot du rapport du mois, relu par Lili avant l'envoi
+  "veille": HAIKU,           // recherche web et tri des liens, relus par Lili
   "semaine": SONNET,         // semaine programmée par thème
   "assistant": SONNET,       // assistant de la recherche (touche /)
   "laboratoire": SONNET,     // montage des réels et retouche des photos
@@ -29,7 +30,7 @@ const PRIX: Record<string, { e: number; s: number; l: number }> = {
   [OPUS]: { e: 4, s: 20, l: 0.2 }, [SONNET]: { e: 2, s: 10, l: 0.1 }, [HAIKU]: { e: 0.1, s: 0.5, l: 0.01 },
   "claude-opus-5": { e: 5, s: 25, l: 0.5 }, "claude-sonnet-5": { e: 2, s: 10, l: 0.2 }, "claude-opus-4-8": { e: 5, s: 25, l: 0.5 },
 };
-export const PLAFOND_MOIS = 20;
+export const PLAFOND_MOIS = 14;
 // Agents du quotidien : jusqu'au plafond. Les autres : jusqu'à RESERVE du plafond.
 const PRIORITAIRES = new Set(["tri-mails", "brief-du-jour", "reponses", "assistant"]);
 // Agents de la nuit : en plus, au rythme du mois

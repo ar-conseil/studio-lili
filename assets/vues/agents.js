@@ -196,7 +196,7 @@
       if (location.hash.indexOf("#agents") === 0) St.dessiner(false);
     });
   }
-  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
+  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 14; }
   function blocBudget() {
     lireBudget();
     if (!budgetIa) return el("span");
