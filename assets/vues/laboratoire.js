@@ -17,7 +17,7 @@
   var el = St.el, S = St.S, V = St.V;
   var FORMATS = { "9:16": [1080, 1920, "Vertical : réel, story, TikTok"], "4:5": [1080, 1350, "Portrait : fil Instagram, Facebook, LinkedIn"], "1:1": [1080, 1080, "Carré"], "16:9": [1920, 1080, "Horizontal : YouTube, site"] };
   var STYLES = { accroche: "Accroche", impact: "Impact (capitales)", "sous-titre": "Sous-titre", bulle: "Bulle blanche", surligne: "Surligné", titre: "Titre élégant", neon: "Néon",
-    contour: "Contour", retro: "Rétro (ombre décalée)", minimal: "Minimal espacé", etiquette: "Étiquette", appel: "Appel à l'action", carton: "Carton plein écran" };
+    contour: "Contour", retro: "Rétro (ombre décalée)", minimal: "Minimal espacé", etiquette: "Étiquette", liste: "Étiquettes de story (titre + lignes)", appel: "Appel à l'action", carton: "Carton plein écran" };
   var POSITIONS = { haut: "En haut", centre: "Au centre", bas: "En bas" };
   var MOUVEMENTS = { fixe: "Fixe", "zoom-avant": "Zoom avant", "zoom-arriere": "Zoom arrière", "vers-la-gauche": "Vers la gauche", "vers-la-droite": "Vers la droite", "vers-le-haut": "Vers le haut", "vers-le-bas": "Vers le bas" };
   var ANIMATIONS = { apparait: "Apparaît", monte: "Monte", pop: "Pop (rebond)", zoom: "Zoom d'impact", "mot-a-mot": "Mot à mot", karaoke: "Karaoké (mot en cours en couleur)", lettres: "Lettre par lettre",
@@ -33,10 +33,12 @@
     reel: ["Un réel dynamique de 15 secondes, avec une accroche forte dès la première image.", "Les coulisses, rythme posé, 20 secondes, sous-titres pour regarder sans le son.",
       "Un avant / après de 10 secondes qui tourne en boucle.", "Une story verticale de 3 écrans pour annoncer la nouveauté de la semaine."],
     photo: ["Lumière naturelle, un peu plus chaud, cadré pour le fil Instagram.", "Une série cohérente pour un carrousel, même rendu sur toutes les photos.",
-      "Une couverture de réel avec un titre court.", "Version story verticale, sujet bien centré."]
+      "Une couverture de réel avec un titre court.", "Version story verticale, sujet bien centré."],
+    serie: ["Une série « 5 raisons de venir », une raison par vidéo, dans le style de mon exemple.", "Le programme du week-end, une story par temps fort, avec les vraies heures de la page en lien.",
+      "Les nouveautés de la semaine, une story par produit, titre court et prix.", "Les coulisses de l'événement, une story par moment, ton chaleureux."]
   };
   // État de la page (gardé entre deux dessins du studio pour ne pas couper une lecture ou un export)
-  var L = { brouillon: { type: "reel", espace: "", medias: [], consigne: "", format: "", duree: "" }, racine: null, cle: null, moteur: null,
+  var L = { brouillon: { type: "reel", espace: "", medias: [], consigne: "", format: "", duree: "", inspis: [], lien: "" }, racine: null, cle: null, moteur: null,
     extraits: {}, resultats: {}, travail: {}, budget: null, attentes: {} };
 
   function borne(v, a, b, d) { v = +v; return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; }
@@ -106,11 +108,12 @@
     });
     return lignes.slice(0, 4);
   }
+  if (document.fonts && document.fonts.load) { document.fonts.load("700 20px Poppins").catch(function () {}); document.fonts.load("800 20px Poppins").catch(function () {}); }
   function arrondi(ctx, x, y, l, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, l, h, r); else ctx.rect(x, y, l, h); }
   // Les styles de texte : part de la largeur, graisse (ou « bodoni »), interligne, tout en capitales
   var ST = { accroche: [.088, "700", 1.16], impact: [.104, "900", 1.1, 1], "sous-titre": [.05, "600", 1.55], bulle: [.052, "600", 1.55], surligne: [.064, "800", 1.5],
     titre: [.1, "bodoni", 1.16], neon: [.084, "700", 1.2], contour: [.108, "900", 1.12, 1], retro: [.09, "900", 1.16, 1], minimal: [.036, "500", 1.8, 1],
-    etiquette: [.037, "600", 1.55], appel: [.05, "600", 1.55], carton: [.092, "bodoni", 1.22] };
+    etiquette: [.037, "600", 1.55], liste: [.056, "700", 1.3], appel: [.05, "600", 1.55], carton: [.092, "bodoni", 1.22] };
   var FONDS = { "sous-titre": 1, bulle: 1, surligne: 1, etiquette: 1, appel: 1 };
   function rebond(k) { k = Math.max(0, Math.min(1, k)) - 1; return 1 + 2.70158 * k * k * k + 1.70158 * k * k; }
   function chute(k) { k = Math.max(0, Math.min(1, k)); var n = 7.5625, d = 2.75; return k < 1 / d ? n * k * k : k < 2 / d ? n * (k -= 1.5 / d) * k + .75 : k < 2.5 / d ? n * (k -= 2.25 / d) * k + .9375 : n * (k -= 2.625 / d) * k + .984375; }
@@ -132,8 +135,62 @@
     ferme();
     return lignes.slice(0, 4);
   }
+  // Étiquettes de story (07/12/2026) : la première ligne est le titre (« #1 », « 5 RAISONS », « BONUS »), en blanc sur une
+  // pastille de couleur ; les lignes suivantes sont écrites dans cette couleur sur des bandes claires, une par ligne,
+  // alignées à gauche. « accent » = la couleur, « fond » = la couleur des bandes, « couleur » = le texte du titre.
+  // Sans position choisie, le bloc part de la marge gauche, un peu sous le milieu (là où Instagram ne couvre rien).
+  function tracerListe(ctx, W, H, tx, p, duree, couleur) {
+    var hex = /^#[0-9a-f]{6}$/i, k = borne(tx.taille, .4, 3, 1), taille = W * ST.liste[0] * k, grand = taille * 1.62;
+    var accent = hex.test(tx.accent || "") ? tx.accent : (couleur || "#A9553A"), bande = hex.test(tx.fond || "") ? tx.fond : "#ffffff", encreTitre = hex.test(tx.couleur || "") ? tx.couleur : "#ffffff";
+    var brut = String(tx.texte || "").replace(/\*/g, "").split("\n"), titre = (brut.shift() || "").trim(), corps = brut.join("\n").trim();
+    if (!corps && titre.length > 22) { corps = titre; titre = ""; }
+    ctx.save(); ctx.textBaseline = "middle"; ctx.textAlign = "left"; if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    var police = function (px, gras) { return gras + " " + px + "px Poppins, Geist, system-ui, sans-serif"; };
+    ctx.font = police(taille, "700");
+    var lignes = corps ? couper(ctx, corps, W * .74 * Math.max(1, k)).map(function (l) { return { t: l, l: ctx.measureText(l).width }; }) : [];
+    ctx.font = police(grand, "800");
+    var lt = titre ? ctx.measureText(titre).width : 0, padT = grand * .36, hT = titre ? grand * 1.2 : 0, pad = taille * .34, hL = taille * 1.42, pas = taille * 1.3;
+    var large = Math.max(lt + padT * 2, lignes.reduce(function (m, l) { return Math.max(m, l.l + pad * 2); }, 0)), haut = hT + (lignes.length ? (lignes.length - 1) * pas + hL : 0) - (titre && lignes.length ? taille * .1 : 0);
+    if (!large || !haut) { ctx.restore(); return null; }
+    var x0 = tx.px != null ? borne(tx.px, 0, 1, .5) * W - large / 2   : W * .06, y0 = tx.py != null ? borne(tx.py, 0, 1, .5) * H - haut / 2 : tx.position === "haut" ? H * .16 : tx.position === "bas" ? H * .74 - haut : H * .56 - haut / 2;
+    x0 = Math.max(W * .02, Math.min(W * .98 - large, x0));
+    var t = p * duree, sortie = Math.max(0, Math.min(1, (duree - t) / .2)), anim = ANIMATIONS[tx.animation] ? tx.animation : "monte";
+    // Chaque étage (titre, puis chaque ligne) arrive un peu après le précédent
+    var etage = function (i, dessin) {
+      var d = anim === "apparait" ? 0 : i * .09, e = Math.max(0, Math.min(1, (t - d) / .28)), doux = 1 - Math.pow(1 - e, 3), a = sortie * Math.min(1, e * 1.6), dx = 0, dy = 0, sc = 1;
+      if (duree < .6) { a = 1; doux = 1; e = 1; }
+      if (anim === "pop" || anim === "zoom" || anim === "tombe") sc = rebond(e);
+      else if (anim === "glisse-gauche" || anim === "balayage" || anim === "machine" || anim === "mot-a-mot") dx = -(1 - doux) * W * .25;
+      else if (anim === "glisse-droite") dx = (1 - doux) * W * .25;
+      else if (anim !== "apparait") dy = (1 - doux) * taille * .8;
+      if (a <= 0) return;
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(dx, dy); dessin(sc); ctx.restore();
+    };
+    var pose = function (x, y, l, h, sc, dessin) { ctx.save(); ctx.translate(x + l / 2, y + h / 2); ctx.scale(sc, sc); ctx.translate(-l / 2, -h / 2); dessin(); ctx.restore(); };
+    // Les bandes d'abord, le titre par-dessus : sa pastille mord sur la première ligne, comme dans une story
+    lignes.forEach(function (l, i) {
+      etage(i + (titre ? 1 : 0), function (sc) {
+        var y = y0 + hT - (titre ? taille * .1 : 0) + i * pas;
+        pose(x0, y, l.l + pad * 2, hL, sc, function () {
+          ctx.shadowColor = "rgba(0,0,0,.16)"; ctx.shadowBlur = taille * .25; ctx.shadowOffsetY = taille * .05;
+          ctx.fillStyle = bande; arrondi(ctx, 0, 0, l.l + pad * 2, hL, taille * .36); ctx.fill();
+          ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.font = police(taille, "700"); ctx.fillStyle = accent; ctx.fillText(l.t, pad, hL * .53);
+        });
+      });
+    });
+    if (titre) etage(0, function (sc) {
+      pose(x0, y0, lt + padT * 2, hT, sc, function () {
+        ctx.fillStyle = accent; arrondi(ctx, 0, 0, lt + padT * 2, hT, hT * .42); ctx.fill();
+        ctx.font = police(grand, "800"); ctx.fillStyle = encreTitre; ctx.fillText(titre, padT, hT * .54);
+      });
+    });
+    ctx.restore();
+    return [x0 / W, y0 / H, large / W, haut / H];
+  }
   // Un texte à l'écran. « p » : avancement de 0 à 1 dans sa durée ; « duree » en secondes ; marges de sécurité des réseaux.
   function tracerTexte(ctx, W, H, tx, p, duree, couleur) {
+    if (tx.style === "liste") return tracerListe(ctx, W, H, tx, p, duree, couleur);
     var style = STYLES[tx.style] ? tx.style : "sous-titre", S0 = ST[style], vertical = H > W * 1.5, hex = /^#[0-9a-f]{6}$/i;
     var taille = W * S0[0] * borne(tx.taille, .4, 3, 1), axe = (tx.px == null ? .5 : borne(tx.px, 0, 1, .5)) * W;
     var marque = couleur || "#A9553A", accent = hex.test(tx.accent || "") ? tx.accent : (style === "bulle" || style === "etiquette" ? marque : "#FFD84A"), encre = hex.test(tx.couleur || "") ? tx.couleur : "#fff";
@@ -685,6 +742,9 @@
     } }, [St.icone("micro"), el("span", { text: "Dicter" })]);
     return b;
   }
+  // Les exemples d'inspiration (captures de Lili) partent à part : l'agent les regarde, ils ne sont jamais des médias du montage
+  function inspirationsDe(p) { return (((p.options || {}).inspirations) || []).map(function (d) { return { data: d }; }); }
+  function optionsAgent(p) { var o = Object.assign({}, p.options); delete o.inspirations; delete o.serie; return o; }
   function demander(p, demande) {
     var medias = (p.media_ids || []).map(St.media).filter(Boolean);
     if (!medias.length) return Promise.reject(new Error("Choisissez au moins une photo ou une vidéo."));
@@ -701,7 +761,7 @@
       etape(p.type === "photo" ? "Je prépare la retouche…" : "Je monte la vidéo…");
       var echanges = (p.echanges || []).concat(demande ? [{ de: "lili", texte: demande, le: new Date().toISOString() }] : []);
       var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 1100); }).then(function () { return { recette: imposerMusique(recetteDemo(p, vus, demande), voulue), cout: 0 }; })
-        : St.appel("laboratoire", { action: "monter", type: p.type, espace_id: p.espace_id, consigne: p.consigne, options: p.options, medias: vus, musiques: musiques, bruitages: bruitages, recette: demande ? p.recette : null, echanges: demande ? echanges : [] });
+        : St.appel("laboratoire", { action: "monter", type: p.type, espace_id: p.espace_id, consigne: p.consigne, options: optionsAgent(p), inspirations: inspirationsDe(p), medias: vus, musiques: musiques, bruitages: bruitages, recette: demande ? p.recette : null, echanges: demande ? echanges : [] });
       return appel.then(function (rep) {
         // Deuxième passe (vidéo, vrai agent) : il regarde des images de son montage et le corrige avant de le montrer
         if (St.X.demo || p.type !== "reel" || reglageLabo().relecture === false) return rep;
@@ -710,7 +770,7 @@
         etape("Je relis mon montage…");
         return apercusMontage(brouillon, St.foncee((St.espace(p.espace_id) || {}).couleur || "#A9553A")).then(function (ap) {
           if (!ap.length) return rep;
-          return St.appel("laboratoire", { action: "monter", type: "reel", espace_id: p.espace_id, consigne: p.consigne, options: p.options, medias: vus, musiques: musiques, bruitages: bruitages, recette: brouillon, echanges: echanges, relecture: true, apercus: ap })
+          return St.appel("laboratoire", { action: "monter", type: "reel", espace_id: p.espace_id, consigne: p.consigne, options: optionsAgent(p), inspirations: inspirationsDe(p), medias: vus, musiques: musiques, bruitages: bruitages, recette: brouillon, echanges: echanges, relecture: true, apercus: ap })
             .then(function (rep2) { return rep2 && rep2.recette ? rep2 : rep; }, function () { return rep; });
         }, function () { return rep; });
       }).then(function (rep) {
@@ -838,10 +898,10 @@
     return new Promise(function (ok) {
       var sel = {}, genre = "", zone = el("div", { class: "doc-choix labo-choix" }), puces = el("div", { class: "puces-filtre" }), compte = el("p", { class: "aide" });
       (deja || []).forEach(function (id) { sel[id] = true; });
-      var tous = function () { return S.medias.filter(function (m) { return m.espace_id === espaceId && !m.corbeille_le && (m.type === "image" || (m.type === "video" && type === "reel")); }).sort(function (a, b) { return String(b.cree_le || "").localeCompare(String(a.cree_le || "")); }); };
+      var tous = function () { return S.medias.filter(function (m) { return m.espace_id === espaceId && !m.corbeille_le && (m.type === "image" || (m.type === "video" && type !== "photo")); }).sort(function (a, b) { return String(b.cree_le || "").localeCompare(String(a.cree_le || "")); }); };
       var peindre = function () {
         var l = tous(); puces.textContent = ""; zone.textContent = "";
-        if (type === "reel") [["", "Tout"], ["video", "Vidéos"], ["image", "Photos"]].forEach(function (g) {
+        if (type !== "photo") [["", "Tout"], ["video", "Vidéos"], ["image", "Photos"]].forEach(function (g) {
           var n = l.filter(function (m) { return !g[0] || m.type === g[0]; }).length;
           puces.appendChild(el("button", { type: "button", class: "puce" + (genre === g[0] ? " active" : ""), onclick: function () { genre = g[0]; peindre(); } }, [g[1], el("span", { text: String(n) })]));
         });
@@ -869,10 +929,17 @@
     var page = el("div", { class: "vue-labo pile" });
     page.appendChild(St.entete(null, "Laboratoire", "Écrivez ce que vous voulez : l'agent monte le réel, retouche les photos ou prépare des semaines entières de stories et de publications, à partir de la médiathèque de la cliente. Vous corrigez, puis vous décidez. Rien n'est publié sans vous."));
     var redessiner = function () { L.cle = null; rafraichir(); };
-    var consigne = el("textarea", { rows: 4, "aria-label": "Votre consigne", "data-auto": "1", placeholder: b.type === "reel" ? "Par exemple : un réel de 15 secondes sur l'arrivée des pivoines, dynamique, avec une accroche et un appel à venir en boutique samedi." : "Par exemple : lumière naturelle, un peu plus chaud, cadré pour le fil Instagram, même rendu sur toute la série.",
+    var serie = b.type === "serie", video = b.type === "reel" || serie;
+    if (!b.inspis) b.inspis = [];
+    if (L.travail.serie) {
+      page.appendChild(el("section", { class: "labo-attente", role: "status" }, [el("span", { class: "labo-pouls" }), el("b", { text: L.travail.serie }), el("p", { class: "aide", text: "Comptez 30 secondes à une minute. Vous pouvez rester ici : la série s'ouvre toute seule." }),
+        el("div", { class: "labo-bande" }, b.medias.map(St.media).filter(Boolean).map(vignette))]));
+      return page;
+    }
+    var consigne = el("textarea", { rows: 4, "aria-label": "Votre consigne", "data-auto": "1", placeholder: serie ? "Par exemple : une série « 5 raisons de venir au marché de Noël », une raison par vidéo, dans le style de mon exemple, avec les heures de la page en lien." : b.type === "reel" ? "Par exemple : un réel de 15 secondes sur l'arrivée des pivoines, dynamique, avec une accroche et un appel à venir en boutique samedi." : "Par exemple : lumière naturelle, un peu plus chaud, cadré pour le fil Instagram, même rendu sur toute la série.",
       oninput: function () { b.consigne = consigne.value; } });
     consigne.value = b.consigne;
-    var importer = el("input", { type: "file", multiple: true, hidden: true, accept: b.type === "reel" ? "video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp",
+    var importer = el("input", { type: "file", multiple: true, hidden: true, accept: video ? "video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp",
       onchange: function () {
         var fs = Array.prototype.slice.call(importer.files || []); if (!fs.length) return;
         St.signaler("Import de " + fs.length + (fs.length > 1 ? " fichiers…" : " fichier…"));
@@ -885,6 +952,25 @@
     }).concat([
       el("button", { type: "button", class: "labo-ajout", onclick: function () { choisirMedias(b.espace, b.type, b.medias).then(function (ids) { b.medias = ids; redessiner(); }); } }, [St.icone("mediatheque"), "Choisir dans la médiathèque"]),
       el("button", { type: "button", class: "labo-ajout", onclick: function () { importer.click(); } }, [St.icone("plus"), "Importer depuis l'ordinateur"]), importer]));
+    // Exemples d'inspiration : des captures que l'agent regarde pour le style. Gardées à part, jamais dans la médiathèque ni dans le montage.
+    var ajouterInspis = function (fichiers) {
+      var fs = Array.prototype.slice.call(fichiers || []).filter(function (f) { return /^image\//.test(f.type); }), place = 3 - b.inspis.length;
+      if (!fs.length) return;
+      if (place <= 0) return St.signaler("Trois exemples au plus : retirez-en un pour en ajouter un autre.", true);
+      Promise.all(fs.slice(0, place).map(function (f) {
+        var u = URL.createObjectURL(f);
+        return chargerImage(u).then(function (i) { var t = reduire(i, i.naturalWidth, i.naturalHeight, 768); URL.revokeObjectURL(u); return { data: versBase64(t, .72), nom: f.name || "capture" }; });
+      })).then(function (l) { b.inspis = b.inspis.concat(l); if (fs.length > place) St.signaler("Trois exemples au plus : les autres n'ont pas été ajoutés."); redessiner(); }, function () { St.signaler("Cette image n'a pas pu être lue.", true); });
+    };
+    var inspiFichier = el("input", { type: "file", multiple: true, hidden: true, accept: "image/jpeg,image/png,image/webp", onchange: function () { ajouterInspis(inspiFichier.files); } });
+    var inspis = el("div", { class: "labo-bande labo-inspis", ondragover: function (ev) { ev.preventDefault(); inspis.classList.add("survol"); }, ondragleave: function () { inspis.classList.remove("survol"); },
+      ondrop: function (ev) { ev.preventDefault(); inspis.classList.remove("survol"); ajouterInspis(ev.dataTransfer && ev.dataTransfer.files); } }, b.inspis.map(function (x, i) {
+      return el("span", { class: "labo-pris labo-inspi" }, [el("span", { class: "labo-vig" }, [el("img", { src: "data:image/jpeg;base64," + x.data, alt: "Exemple " + (i + 1) })]), el("b", { text: "Modèle" }),
+        el("button", { type: "button", "aria-label": "Retirer cet exemple", title: "Retirer", onclick: function () { b.inspis.splice(i, 1); redessiner(); } }, [St.icone("fermer")])]);
+    }).concat(b.inspis.length < 3 ? [el("button", { type: "button", class: "labo-ajout", onclick: function () { inspiFichier.click(); } }, [St.icone("deposer"), b.inspis.length ? "Ajouter un exemple" : "Déposer une capture d'exemple"])] : []).concat([inspiFichier]));
+    page.addEventListener("paste", function (ev) { var fs = ev.clipboardData && ev.clipboardData.files; if (b.type !== "campagne" && fs && fs.length && /^image\//.test(fs[0].type)) { ev.preventDefault(); ajouterInspis(fs); } });
+    var lien = el("input", { type: "url", inputmode: "url", "aria-label": "Lien de l'actualité", "data-auto": "1", placeholder: "https://… la page du site qui annonce l'actualité", oninput: function () { b.lien = lien.value; } });
+    lien.value = b.lien || "";
     var champ = function (nom, c) { return el("label", { class: "labo-champ" }, [el("span", { text: nom }), c]); };
     var cliente = el("select", { "aria-label": "Cliente", onchange: function () { b.espace = cliente.value; b.medias = []; redessiner(); } }, actifs.map(function (e) { return el("option", { value: e.id, selected: e.id === b.espace, text: e.nom }); }));
     var format = el("select", { onchange: function () { b.format = format.value; } }, [el("option", { value: "", text: "Au choix de l'agent" })].concat(Object.keys(FORMATS).map(function (k) { return el("option", { value: k, selected: b.format === k, text: k + " · " + FORMATS[k][2] }); })));
@@ -915,19 +1001,25 @@
     var lancer = el("button", { type: "button", class: "btn-plein grand", onclick: function () {
       if (!b.espace) return St.signaler("Choisissez une cliente.", true);
       if (!b.medias.length) return St.signaler("Choisissez au moins une photo ou une vidéo.", true);
+      var adresse = String(b.lien || "").trim();
+      if (adresse && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(adresse)) return St.signaler("Le lien doit commencer par https://", true);
+      if (St.laboMusique) St.laboMusique.taire();
+      if (serie) return St.laboSerie.lancer(b, redessiner);
       lancer.disabled = true;
-      var o = {}; if (b.format) o.format = b.format; if (b.duree && b.type === "reel") o.duree = +b.duree; if (b.musique && b.type === "reel") o.musique = b.musique;
+      var o = {}; if (adresse && video) o.lien = adresse; if (b.inspis.length) o.inspirations = b.inspis.map(function (x) { return x.data; }); if (b.format) o.format = b.format; if (b.duree && b.type === "reel") o.duree = +b.duree; if (b.musique && b.type === "reel") o.musique = b.musique;
       if (St.laboMusique) St.laboMusique.taire();
       St.creer("labo_projets", { espace_id: b.espace, type: b.type, titre: "", consigne: b.consigne.trim(), media_ids: b.medias.slice(), options: o, echanges: b.consigne.trim() ? [{ de: "lili", texte: b.consigne.trim(), le: new Date().toISOString() }] : [], modifie_le: new Date().toISOString() })
-        .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "", musique: "" }; St.aller("laboratoire?projet=" + p.id); demander(p, null); }, function () { lancer.disabled = false; });
-    } }, [St.icone("etincelle"), b.type === "reel" ? "Monter la vidéo" : "Retoucher les photos"]);
+        .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "", musique: "", inspis: [], lien: "" }; St.aller("laboratoire?projet=" + p.id); demander(p, null); }, function () { lancer.disabled = false; });
+    } }, [St.icone("etincelle"), serie ? "Préparer la série" : b.type === "reel" ? "Monter la vidéo" : "Retoucher les photos"]);
     page.appendChild(el("section", { class: "labo-compo" }, [
-      el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
+      el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["serie", "Série de stories", "copier"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
         return el("button", { type: "button", role: "tab", "aria-selected": b.type === t[0] ? "true" : "false", class: "labo-type" + (b.type === t[0] ? " actif" : ""), onclick: function () { b.type = t[0]; b.medias = b.medias.filter(function (id) { return t[0] !== "photo" || St.media(id).type === "image"; }); redessiner(); } }, [St.icone(t[2]), t[1]]);
       })),
       b.type === "campagne" ? el("div", { class: "labo-rangee" }, [champ("Cliente", cliente)]) : null].concat(b.type === "campagne" ? St.laboSemaines.compo(b, redessiner, micro) : [
-      el("div", { class: "labo-rangee" }, [champ("Cliente", cliente), champ("Format", format), b.type === "reel" ? champ("Durée", duree) : null]),
-      el("div", {}, [el("p", { class: "labo-etiquette", text: b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
+      el("div", { class: "labo-rangee" }, [champ("Cliente", cliente), serie ? null : champ("Format", format), b.type === "reel" ? champ("Durée", duree) : null, video ? el("label", { class: "labo-champ labo-champ-lien" }, [el("span", { text: "Lien de l'actualité (facultatif)" }), lien]) : null]),
+      el("div", {}, [el("p", { class: "labo-etiquette", text: serie ? "Vidéos et photos : une story pour chacune, dans cet ordre" : b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
+      el("div", {}, [el("p", { class: "labo-etiquette", text: "Exemples d'inspiration (facultatif)" }), inspis,
+        el("p", { class: "aide", text: "Une capture d'une story ou d'un réel dont vous aimez le style : déposez-la ici, ou collez-la (Cmd+V). L'agent la regarde pour reprendre les couleurs, la place du texte et le ton. Elle n'est jamais mise dans le montage, ni dans la médiathèque, ni dans une publication." })]),
       el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", micro(consigne, function (v) { b.consigne = v; })]), consigne,
         el("div", { class: "labo-idees" }, IDEES[b.type].map(function (t) { return el("button", { type: "button", class: "puce", text: t, onclick: function () { b.consigne = t; consigne.value = t; consigne.focus(); } }); }))]),
       b.type === "reel" ? el("div", {}, [el("p", { class: "labo-etiquette", text: "Musique de ce montage" }),
@@ -935,16 +1027,19 @@
         el("p", { class: "aide", text: "Le son choisi ici est posé sur ce montage, et les coupes se calent sur son rythme. Vous pourrez encore le changer dans la table de montage. Vos autres sons se rangent dans la médiathèque, onglet Sons." })]) : null,
       el("div", { class: "labo-lancer" }, [lancer, budget()])
     ])));
-    var liste = projets().slice().sort(function (a, c) { return String(c.modifie_le || c.cree_le || "").localeCompare(String(a.modifie_le || a.cree_le || "")); });
+    var liste = St.laboSerie.groupes(projets().slice().sort(function (a, c) { return String(c.modifie_le || c.cree_le || "").localeCompare(String(a.modifie_le || a.cree_le || "")); }));
     page.appendChild(St.bloc("Vos créations", liste.length || null, liste.length ? el("div", { class: "labo-grille" }, liste.map(function (p) {
-      var e = St.espace(p.espace_id) || {}, m = p.type === "campagne" ? St.laboSemaines.media(p) : St.media((p.media_ids || [])[0]), r = p.recette;
+      var e = St.espace(p.espace_id) || {}, m = p.type === "campagne" ? St.laboSemaines.media(p) : St.media((p.media_ids || [])[0]), r = p.recette, sr = (p.options || {}).serie;
+      if (sr) return el("a", { class: "labo-carte", href: "#laboratoire?serie=" + sr.id, style: { "--c": e.couleur || "#A9553A" } }, [
+        el("span", { class: "labo-carte-visuel" }, [m ? vignette(m) : null, el("span", { class: "labo-carte-type", text: St.laboSerie.membres(sr.id).length + " stories" })]),
+        el("b", { text: sr.nom || "Série de stories" }), el("small", { text: e.nom + " · " + St.ilya(p.modifie_le || p.cree_le) })]);
       return el("a", { class: "labo-carte", href: "#laboratoire?projet=" + p.id, style: { "--c": e.couleur || "#A9553A" } }, [
         el("span", { class: "labo-carte-visuel" }, [m ? vignette(m) : null, el("span", { class: "labo-carte-type", text: p.type === "campagne" ? St.laboSemaines.resume(p) : p.type === "photo" ? "Photos" : r ? sec(dureeTotale(r)) : "Réel" })]),
         el("b", { text: p.type === "campagne" ? p.titre || "Semaines programmées" : (r && r.titre) || p.titre || (L.travail[p.id] ? "En préparation…" : "Sans titre") }), el("small", { text: e.nom + " · " + St.ilya(p.modifie_le || p.cree_le) })]);
     })) : St.vide("Vos montages et retouches apparaîtront ici.")));
     page.appendChild(el("details", { class: "labo-savoir" }, [el("summary", { text: "Ce que le Laboratoire sait faire, et ce qu'il ne fait pas" }),
       el("div", { class: "labo-savoir-corps" }, [
-        el("div", {}, [el("h3", { text: "Il sait" }), el("ul", {}, ["Choisir les meilleurs passages de vos vidéos et les monter au bon rythme.", "Recadrer en vertical, portrait ou carré autour du sujet.", "Écrire l'accroche des trois premières secondes et les textes à l'écran, dans les marges des réseaux.",
+        el("div", {}, [el("h3", { text: "Il sait" }), el("ul", {}, ["Préparer une série de stories : une story par vidéo, dans le style de votre capture d'exemple, avec les informations de la page donnée en lien.", "Choisir les meilleurs passages de vos vidéos et les monter au bon rythme.", "Recadrer en vertical, portrait ou carré autour du sujet.", "Écrire l'accroche des trois premières secondes et les textes à l'écran, dans les marges des réseaux.",
           "Harmoniser la lumière et les couleurs, sans effet voyant.", "Faire vivre des photos dans une vidéo (mouvements lents).", "Poser une vraie musique libre de droits et caler chaque coupe sur le rythme.", "Varier les transitions, les effets, la vitesse et les styles de texte, et poser un bruitage sur les coupes qui comptent.", "Proposer l'image de couverture, la légende et les hashtags.", "Retoucher et recadrer des photos pour chaque réseau.", "Préparer une semaine complète sur un thème (stories chaque jour, publications du fil), ou un plan de campagne d'un thème par semaine."].map(function (t) { return el("li", { text: t }); }))]),
         el("div", {}, [el("h3", { text: "Il ne fait pas" }), el("ul", {}, ["Fournir les musiques du commerce ni les sons en tendance : ils se posent dans Instagram ou TikTok au moment de publier, c'est là que les droits sont compris. Les musiques du studio, elles, sont libres de droits ; vous pouvez aussi importer les vôtres.",
           "Écouter les vidéos : pour sous-titrer quelqu'un qui parle, donnez-lui le texte dans la consigne.", "Effacer un objet, changer un fond ou lisser une peau.", "Publier : il prépare, vous décidez."].map(function (t) { return el("li", { text: t }); }))])])]));
@@ -955,7 +1050,7 @@
     var plafond = borne(reglageLabo().plafond, 0, 50, 6), bu = L.budget;
     if (!bu && !L.attentes.budget) { L.attentes.budget = true; St.appel("laboratoire", { action: "budget" }).then(function (x) { L.budget = x; var p = L.racine && L.racine.querySelector(".labo-budget"); if (p) p.replaceWith(budget()); }, function () { /* fonction pas encore en ligne */ }); }
     var changer = el("button", { type: "button", class: "btn-texte petit", text: "Modifier", onclick: function () {
-      var v = prompt("Budget du Laboratoire par mois, en dollars (un montage coûte environ 0,70 $, une retouche 0,05 $) :", String(plafond)); if (v == null) return;
+      var v = prompt("Budget du Laboratoire par mois, en dollars (un montage coûte environ 0,70 $, une série de stories 0,25 $, une retouche 0,05 $) :", String(plafond)); if (v == null) return;
       v = Math.round(borne(String(v).replace(",", "."), 0, 50, plafond) * 100) / 100;
       var reg = Object.assign({}, ((S.reglages.filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur) || {}); reg.laboratoire = Object.assign({}, reg.laboratoire || {}, { plafond: v });
       St.enregistrer("reglages", { cle: "agents", valeur: reg, modifie_le: new Date().toISOString() }).then(function () { if (L.budget) L.budget.plafond = v; St.signaler("Budget du Laboratoire : " + v + " $ par mois"); L.cle = null; rafraichir(); }, function () {});
@@ -1026,6 +1121,13 @@
   // La page garde son lecteur tant que rien n'a changé : le studio peut se redessiner sans couper la lecture ni l'export
   function rafraichir() { if (S.route && S.route.nom === "laboratoire" && St.X.demarre) { if (L.racine && L.racine.isConnected) { var n = construire(S.route); if (n !== L.racine) { L.racine.replaceWith(n); L.racine = n; } plein(); } else St.dessiner(false); } }
   function construire(r) {
+    var sid = (r.query || {}).serie || "";
+    if (sid) {   // une série de stories : labo-serie.js garde ses lecteurs tant que la série n'a pas changé
+      projets(); var cs = "serie|" + sid + "|" + St.laboSerie.cle(sid);
+      if (L.racine && L.cle === cs) return L.racine;
+      if (L.moteur) { L.moteur.detruire(); L.moteur = null; }
+      L.cle = cs; return St.laboSerie.vue(sid);
+    }
     var id = (r.query || {}).projet || "", p = id ? projet(id) : null;
     var agent = p && L.travail[p.id] && L.travail[p.id] !== "export" ? L.travail[p.id] : "";
     var cle = id + "|" + agent + "|" + (p && p.recette ? "r" : "");

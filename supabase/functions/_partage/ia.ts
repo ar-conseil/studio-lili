@@ -28,7 +28,7 @@ const MODELES: Record<string, string> = {
   "semaine": SONNET,         // semaine programmée par thème
   "reformuler": HAIKU,       // consigne d'une campagne reformulée avant les semaines programmées (bouton de Lili)
   "assistant": SONNET,       // assistant de la recherche (touche /)
-  "laboratoire": SONNET,     // montage des réels et retouche des photos
+  "laboratoire": OPUS,       // montage, séries de stories, retouche : ce que Lili compare à Claude (07/12/2026 : Sonnet ne suffisait pas)
 };
 // Dollars par million de jetons (tarifs publics d'Anthropic, novembre 2026) ; recherche web : 10 $ les 1 000
 const PRIX: Record<string, { e: number; s: number; l: number }> = {
