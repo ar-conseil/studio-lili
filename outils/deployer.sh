@@ -107,6 +107,7 @@ cat > "$PRIVE/cron.sql" <<SQL
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select vault.create_secret('$(cat ~/.lili/cle-synchro)', 'cle_synchro') where not exists (select 1 from vault.secrets where name = 'cle_synchro');
+select vault.create_secret('https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/notion', 'url_notion') where not exists (select 1 from vault.secrets where name = 'url_notion');
 select cron.unschedule('notifier') where exists (select 1 from cron.job where jobname = 'notifier');
 select cron.schedule('notifier', '*/5 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/notifier',
     headers := jsonb_build_object('Content-Type', 'application/json',
