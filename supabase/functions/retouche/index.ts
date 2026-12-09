@@ -88,12 +88,22 @@ async function retoucher(db: any, b: any) {
     size: taille(+b.largeur, +b.hauteur), quality: qualite, output_format: "jpeg", output_compression: 92, n: 1,
     safety_identifier: "studio-lili",
   };
-  if (!/^gpt-image-2$/.test(MODELE)) corps.input_fidelity = "high"; // visages et produits gardés au plus près
-  const r = await fetch("https://api.openai.com/v1/images/edits", {
-    method: "POST", headers: { Authorization: "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps),
-    signal: AbortSignal.timeout(140_000),
-  });
-  const rep: any = await r.json().catch(() => ({}));
+  // input_fidelity n'existe que sur gpt-image-1 : les modèles 2.x gardent seuls les détails (refusé sinon, 09/12/2026).
+  if (/^gpt-image-1/.test(MODELE)) corps.input_fidelity = "high";
+  // Un réglage facultatif refusé par le modèle (« does not support the 'x' parameter ») est retiré, puis on réessaie.
+  const FACULTATIFS = ["input_fidelity", "output_compression", "safety_identifier", "output_format", "quality"];
+  let r: Response, rep: any;
+  for (let essai = 0; ; essai++) {
+    r = await fetch("https://api.openai.com/v1/images/edits", {
+      method: "POST", headers: { Authorization: "Bearer " + cle, "Content-Type": "application/json" }, body: JSON.stringify(corps),
+      signal: AbortSignal.timeout(140_000),
+    });
+    rep = await r.json().catch(() => ({}));
+    const p = String(rep?.error?.message ?? "").match(/support(?:ed)?[^']*'([a-z_]+)'|unknown parameter[^']*'([a-z_]+)'/i);
+    const nom = p && (p[1] || p[2]);
+    if (r.ok || r.status !== 400 || essai >= 3 || !nom || !FACULTATIFS.includes(nom) || !(nom in corps)) break;
+    delete corps[nom];
+  }
   if (!r.ok) {
     const m = String(rep?.error?.message ?? r.statusText).slice(0, 300);
     await noterPassage(db, AGENT, debut, "Retouche refusée par OpenAI", { modele: MODELE }, m);
