@@ -37,6 +37,8 @@ function parisVersIso(date: string, heure: string): string {
 const egal = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // Dates renvoyées par la base (« +00:00 ») et par Notion : comparées en ISO
 const isoOuNul = (v: unknown) => v ? new Date(String(v)).toISOString() : null;
+// La base renvoie « 2026-04-15T15:44:00+00:00 », Notion « 2026-04-15T15:44:00.000Z » : même instant
+const memeDate = (a: unknown, b: unknown) => !!a && !!b && Date.parse(String(a)) === Date.parse(String(b));
 const vide = (v: unknown) => v == null || v === "" || (Array.isArray(v) && !v.length);
 async function sha256(octets: ArrayBuffer) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", octets))].map((x) => x.toString(16).padStart(2, "0")).join(""); }
 
@@ -297,7 +299,7 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
     const lien = liens.get(page.id);
     const n = lirePublication(c, base, page);
     const enAttente = (lien?.valeurs?.fichiers_restants ?? 0) > 0;
-    if (lien && lien.edite_le === page.last_edited_time && !enAttente) continue;
+    if (lien && memeDate(lien.edite_le, page.last_edited_time) && !enAttente) continue;
     if (!n.titre && !n.legende && !n.fichiers.length) continue;
     // Retrouver la publication : déjà reliée, sinon même titre le même jour, sinon même titre seul (date changée dans Notion)
     let pub = lien?.cible_id ? liste.find((p) => p.id === lien.cible_id) : null;
@@ -403,7 +405,7 @@ async function synchroTaches(c: Ctx, base: any, pages: any[], liens: Map<string,
   const { data: taches } = await c.db.from("taches").select("id, titre, echeance, statut, priorite, categorie, espace_id, notes, notion_id");
   for (const page of pages) {
     if (temps(c)) { c.arret = true; return; }
-    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const lien = liens.get(page.id); if (lien && memeDate(lien.edite_le, page.last_edited_time)) continue;
     const P = page.properties ?? {};
     const titre = String(prop(P, "Tâche") || titreDe(P) || "").trim(); if (!titre) continue;
     const st = norme(prop(P, "Statut")), fait = /TERMIN/.test(st) || prop(P, "Case à cocher") === true;
@@ -442,7 +444,7 @@ async function synchroListe(c: Ctx, liens: Map<string, any>) {
     const titre = texteRiche(b.to_do.rich_text).trim(); if (!titre) continue;
     const n = { titre, statut: b.to_do.checked ? "fait" : "a-faire", categorie };
     const lien = liens.get(b.id);
-    if (lien && lien.edite_le === b.last_edited_time) continue;
+    if (lien && memeDate(lien.edite_le, b.last_edited_time)) continue;
     let t = lien?.cible_id ? (taches ?? []).find((x: any) => x.id === lien.cible_id) : (taches ?? []).find((x: any) => norme(x.titre) === norme(titre));
     if (!t) {
       note(c, "Nouvelle tâche (liste)", espaceDe(c, titre)?.nom ?? null, titre, categorie); plus(c, "tâches créées");
@@ -461,7 +463,7 @@ async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<strin
   const montant = (v: any) => v == null || v === "" ? null : Math.round(+v * 100) / 100;
   for (const page of pages) {
     if (temps(c)) { c.arret = true; return; }
-    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const lien = liens.get(page.id); if (lien && memeDate(lien.edite_le, page.last_edited_time)) continue;
     const P = page.properties ?? {};
     const numero = parseInt(String(prop(P, "N. Facture") ?? ""), 10); if (!numero) continue;
     const client = String(titreDe(P) || prop(P, "Client") || "");
@@ -492,7 +494,7 @@ async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<strin
 async function synchroClients(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
   const { data: prives } = await c.db.from("espaces_prive").select("*");
   for (const page of pages) {
-    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const lien = liens.get(page.id); if (lien && memeDate(lien.edite_le, page.last_edited_time)) continue;
     const P = page.properties ?? {};
     const nom = String(titreDe(P) || prop(P, "Nom") || ""); if (!nom) continue;
     const p = (prives ?? []).find((x: any) => lien?.cible_id ? x.espace_id === lien.cible_id : norme(x.raison_sociale) === norme(nom)) ?? (() => { const e = espaceDe(c, nom); return e ? (prives ?? []).find((x: any) => x.espace_id === e.id) : null; })();
@@ -510,7 +512,7 @@ async function synchroClients(c: Ctx, base: any, pages: any[], liens: Map<string
 async function synchroAbsences(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
   const { data: tf } = await c.db.from("temps_forts").select("id, libelle, debut, fin, espace_id").eq("type", "absence");
   for (const page of pages) {
-    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const lien = liens.get(page.id); if (lien && memeDate(lien.edite_le, page.last_edited_time)) continue;
     const P = page.properties ?? {};
     const d = prop(P, "Date") as any; if (!d?.debut) continue;
     const n = { libelle: `${prop(P, "Type") || "Absence"} · ${titreDe(P)}`, debut: String(d.debut).slice(0, 10), fin: String(d.fin ?? d.debut).slice(0, 10) };
