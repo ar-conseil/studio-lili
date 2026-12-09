@@ -626,14 +626,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Actualités).
 - **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
   « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
-  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise` ; MÊME présentation que la frise des actualités de l'espace des clientes,
-  classes `fr-*` d'actualites.js ; ne jamais redéfinir ces classes ailleurs, seulement sous `.auj-frise`) : AU MOIS depuis le
-  09/12/2026 (demande d'Antonin : savoir où Lili en est de la programmation de chaque cliente), « ‹ mois / mois › », graduations
-  `St.graduationsMois` (actualites.js). Une bande claire par cliente de sa première à sa dernière publication du mois, avec un point par publication à sa date
-  (`.fr-point` : plein = programmée ou en ligne, vide = à programmer, rouge = heure passée sans être en ligne ; retour
-  d'Antonin du 09/12 : Lili n'aimait pas « 2 sur 5 », aucune fraction) ; au-dessus, nom et phrase « encore n à programmer,
-  la prochaine le X » ou « tout est programmé », « n en retard » en rouge (`.fr-points`, `a-gauche` si la bande commence
-  après la moitié du mois), légende `.fr-legende`, trait « Aujourd'hui » ; clic = calendrier du mois de la cliente; puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis « Avancement des publications » (`frise`, lili.js ; 09/12/2026, retour d'Antonin : « la même chose » que la
+  chronologie de son Notion « Mon espace CM », « en plus beau » ; remplace la frise par bandes et les points) : un mois,
+  une colonne par jour (initiale + numéro, week-ends grisés `.av-we`, jour J dans un rond rouge et trait rouge `.av-auj`),
+  « ‹ mois / mois › ». Une ligne par cliente (publications des 60 derniers jours au moins), triée de la plus en retard à la
+  plus en avance : une étiquette (`.av-carte`, nom en capitales, phrase « programmé jusqu'au X » / « à programmer depuis
+  le X ») posée au jour jusqu'où tout est programmé ou en ligne sans trou (`jusquOu` : veille de la première publication à
+  venir ni programmée ni publiée). Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en
+  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance ». Clic = calendrier du mois de
+  la cliente. Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
   semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.

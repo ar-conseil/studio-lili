@@ -51,53 +51,76 @@
   function jourCourt(d) { return St.fmt(d, { day: "numeric", month: "short" }); }
   var calee = function (p) { return p.statut === "programme" || p.statut === "publie"; };
 
+  // « Avancement des publications » (09/12/2026, retour d'Antonin : « la même chose » que la chronologie de son Notion,
+  // « en plus beau ») : un jour par colonne, le jour J entouré de rouge et un trait rouge, week-ends grisés ; une
+  // étiquette par cliente posée au jour jusqu'où sa programmation va. À gauche du trait = en retard, à droite = d'avance.
+  function jusquOu(ps, maintenant) {
+    // ps : publications de la cliente, dans l'ordre. Jour jusqu'où tout est programmé (ou en ligne), sans trou.
+    var auj = St.debutJour(maintenant), futures = ps.filter(function (p) { return new Date(p.date_prevue) >= auj; });
+    var trou = futures.filter(function (p) { return !calee(p); })[0];
+    if (trou) return { jour: St.ajouterJours(St.debutJour(new Date(trou.date_prevue)), -1), trou: trou, reste: futures.filter(function (p) { return !calee(p); }).length };
+    var der = futures.length ? futures[futures.length - 1] : ps[ps.length - 1];
+    return { jour: St.debutJour(new Date(der.date_prevue)), trou: null, reste: 0, fin: !futures.length };
+  }
+
   function frise(pubs, maintenant) {
     var debut = new Date(maintenant.getFullYear(), maintenant.getMonth() + decalageMois, 1), fin = new Date(debut.getFullYear(), debut.getMonth() + 1, 1);
-    var duree = fin - debut, pos = function (d) { return Math.max(0, Math.min(1, (new Date(d) - debut) / duree)); };
-    var dedans = pubs.filter(function (p) { var d = p.date_prevue && new Date(p.date_prevue); return d && d >= debut && d < fin && !(St.ideeAgent && St.ideeAgent(p)); })
-      .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
-    var bandes = St.espacesActifs().map(function (e) {
-      var ps = dedans.filter(function (p) { return p.espace_id === e.id; }); if (!ps.length) return null;
-      // Première publication à venir pas encore programmée : la programmation s'arrête là
-      var trou = ps.filter(function (p) { return !calee(p) && new Date(p.date_prevue) >= maintenant; })[0] || null;
-      return { e: e, ps: ps, trou: trou, cal: ps.filter(calee).length, manque: ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length };
-    }).filter(Boolean).sort(function (a, b) { return a.ps[0].date_prevue.localeCompare(b.ps[0].date_prevue) || b.ps[b.ps.length - 1].date_prevue.localeCompare(a.ps[a.ps.length - 1].date_prevue); });
-    var rangs = el("div", { class: "fr-rangs" }, bandes.map(function (b) {
-      var p0 = b.ps[0].date_prevue, p1 = b.ps[b.ps.length - 1].date_prevue;
-      var g = pos(St.debutJour(new Date(p0))), dr = pos(St.ajouterJours(St.debutJour(new Date(p1)), 1)), l = Math.max(dr - g, .02);
-      // Un point par publication, à sa date : plein = programmé ou en ligne, vide = à programmer, rouge = en retard
-      var parJour = {};
-      var points = b.ps.map(function (p) {
-        var et = etatFrise(p, maintenant), j = St.iso(p.date_prevue).slice(0, 10), n = parJour[j] = (parJour[j] || 0) + 1;
-        var x = (pos(St.ajouterJours(St.debutJour(new Date(p.date_prevue)), 0)) + .5 / (duree / 864e5) - g) / l;
-        return el("i", { class: "fr-point " + (et === "manque" ? "retard" : calee(p) ? "plein" : "vide"),
-          style: "left:calc(" + (x * 100) + "% + " + ((n - 1) * 7) + "px)", title: (p.titre || "Sans titre") + " · " + jourCourt(p.date_prevue) + " · " + etiquetteEtat(p, et) });
-      });
-      var reste = b.ps.filter(function (p) { return !calee(p) && etatFrise(p, maintenant) !== "manque"; }).length;
-      var phrase = reste ? "encore " + reste + " à programmer, " + (b.trou ? "la prochaine le " + jourCourt(b.trou.date_prevue) : "") : "tout est programmé";
-      var gauche = g > .5;   // nom et phrase au-dessus de la bande, calés à droite quand la bande commence tard
-      var contenu = [el("b", { text: b.e.nom }), el("small", { class: !reste && !b.manque ? "fini" : "", text: phrase.replace(/, $/, "") }),
-        b.manque ? el("small", { class: "fr-retard", text: b.manque + " en retard" }) : null].filter(Boolean);
-      return el("a", { href: "#calendrier?vue=mois&client=" + b.e.slug + "&jour=" + St.iso(debut).slice(0, 10), class: "fr-bande fr-points" + (gauche ? " a-gauche" : ""),
-        style: "--c:" + St.foncee(b.e.couleur || "#8C8276") + ";--g:" + (g * 100) + "%;--l:" + (l * 100) + "%",
-        title: b.e.nom + " : " + b.cal + " publication(s) programmée(s) ou en ligne sur " + b.ps.length + " ce mois-ci" },
-        [el("span", { class: "fr-barre" }, points), el("span", { class: "fr-hors" }, contenu)]);
-    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune publication prévue ce mois-ci." })]));
-    var aujPos = pos(maintenant);
-    var total = dedans.length, cal = dedans.filter(calee).length, retard = dedans.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
+    var nbJours = Math.round((fin - debut) / 864e5), auj = St.debutJour(maintenant);
+    var colonne = function (d) { return Math.round((St.debutJour(d) - debut) / 864e5); };   // 0 = 1er du mois
+    var gauche = function (i) { return ((i + .5) / nbJours * 100) + "%"; };
+    var depuis = St.ajouterJours(auj, -60);
+    var lignes = St.espacesActifs().map(function (e) {
+      var ps = pubs.filter(function (p) { return p.espace_id === e.id && p.date_prevue && new Date(p.date_prevue) >= depuis && !(St.ideeAgent && St.ideeAgent(p)); })
+        .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+      if (!ps.length) return null;
+      var j = jusquOu(ps, maintenant), ecart = Math.round((j.jour - auj) / 864e5);
+      var retard = ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
+      return { e: e, j: j, ecart: ecart, retard: retard, ton: ecart < 0 ? "rouge" : ecart < 7 ? "orange" : "vert" };
+    }).filter(Boolean).sort(function (a, b) { return a.j.jour - b.j.jour; });
+
+    // Les jours : numéros, initiale du jour, week-ends grisés, jour J entouré
+    var jours = [], fonds = [];
+    for (var i = 0; i < nbJours; i++) {
+      var d = St.ajouterJours(debut, i), we = d.getDay() === 0 || d.getDay() === 6, cJ = St.memeJour(d, auj);
+      jours.push(el("span", { class: "av-jour" + (we ? " we" : "") + (cJ ? " auj" : ""), style: "left:" + gauche(i) },
+        [el("small", { text: "dlmmjvs"[d.getDay()].toUpperCase() }), el("b", { text: String(d.getDate()) })]));
+      if (we) fonds.push(el("i", { class: "av-we", style: "left:" + (i / nbJours * 100) + "%;width:" + (100 / nbJours) + "%" }));
+    }
+    var cAuj = colonne(auj), aujDedans = cAuj >= 0 && cAuj < nbJours;
+
+    var rangs = lignes.map(function (x) {
+      var c = colonne(x.j.jour), dehors = c < 0 ? "avant" : c >= nbJours ? "apres" : "";
+      var cc = Math.max(0, Math.min(nbJours - 1, c)), aDroite = cc / nbJours > .66;
+      var quand = x.ecart < 0 ? (x.j.trou ? "à programmer depuis le " + jourCourt(x.j.trou.date_prevue) : "rien de prévu depuis le " + jourCourt(x.j.jour))
+        : x.ecart === 0 ? "programmé jusqu'à aujourd'hui" : (x.j.trou ? "programmé jusqu'au " : "tout est programmé, jusqu'au ") + jourCourt(x.j.jour);
+      var sous = x.ecart < 0 ? "en retard" : x.ecart === 0 ? "à faire aujourd'hui" : x.ecart + " jour" + (x.ecart > 1 ? "s" : "") + " d'avance";
+      var carte = el("span", { class: "av-carte" }, [
+        el("span", { class: "av-nom" }, [el("i", { class: "av-pastille" }), el("b", { text: x.e.nom }),
+          x.retard ? el("span", { class: "av-retard", title: x.retard + " publication(s) dont l'heure est passée sans être en ligne", text: String(x.retard) }) : null].filter(Boolean)),
+        el("small", { text: (dehors === "avant" ? "‹ " : "") + quand + (dehors === "apres" ? " ›" : "") })]);
+      return el("a", { href: "#calendrier?vue=mois&client=" + x.e.slug + "&jour=" + St.iso(x.j.jour).slice(0, 10),
+        class: "av-ligne ton-" + x.ton + (aDroite ? " a-droite" : "") + (dehors ? " dehors" : ""),
+        style: "--c:" + St.foncee(x.e.couleur || "#8C8276") + ";--x:" + gauche(cc),
+        title: x.e.nom + " : " + quand + " (" + sous + ")" + (x.j.reste ? ", encore " + x.j.reste + " à programmer" : "") + (x.retard ? ", " + x.retard + " en retard" : "") },
+        [el("i", { class: "av-fil" }), el("i", { class: "av-point" }), carte, el("em", { class: "av-ecart", text: sous })]);
+    });
+
+    var enRetard = lignes.filter(function (x) { return x.ecart < 0; }).length, bientot = lignes.filter(function (x) { return x.ecart >= 0 && x.ecart < 7; }).length;
     var aller = function (n) { decalageMois = n; St.dessiner(false); };
     var nomMois = function (n) { return St.fmt(new Date(debut.getFullYear(), debut.getMonth() + n, 1), { month: "long" }); };
-    return el("div", { class: "fr-frise-auj" }, [
-      el("header", {}, [el("h2", { text: "Où en sont mes clientes" }),
-        el("small", { text: total ? (total - cal - retard ? (total - cal - retard) + " encore à programmer ce mois-ci" : "tout le mois est programmé") + (retard ? " · " + retard + " en retard" : "") : "" }),
+    return el("div", { class: "fr-frise-auj av" }, [
+      el("header", {}, [el("h2", { text: "Avancement des publications" }),
+        el("small", { text: lignes.length ? (enRetard ? enRetard + " en retard" : "aucune en retard") + (bientot ? " · " + bientot + " à compléter cette semaine" : "") : "" }),
         el("div", { class: "fr-nav" }, [
           el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois - 1); } }, ["‹ " + nomMois(-1)]),
           el("b", { class: "fr-mois-nom", text: St.fmt(debut, { month: "long", year: "numeric" }) }),
-          decalageMois ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(0); } }, ["Ce mois-ci"]) : null,
+          decalageMois ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(0); } }, ["Aujourd'hui"]) : null,
           el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois + 1); } }, [nomMois(1) + " ›"])].filter(Boolean))]),
-      el("div", { class: "fr-frise" }, [St.graduationsMois(debut, fin), el("div", { class: "fr-corps" }, [
-        aujPos > 0 && aujPos < 1 ? el("i", { class: "fr-auj", style: "left:" + (aujPos * 100) + "%" }, [el("span", { text: "Aujourd'hui" })]) : null, rangs].filter(Boolean))]),
-      el("p", { class: "fr-legende" }, [el("i", { class: "fr-point plein" }), "programmée ou en ligne", el("i", { class: "fr-point vide" }), "à programmer", el("i", { class: "fr-point retard" }), "heure passée sans être en ligne"])
+      el("div", { class: "av-cadre" }, [el("div", { class: "av-piste" }, [
+        el("div", { class: "av-jours" }, jours),
+        el("div", { class: "av-corps" }, fonds.concat(aujDedans ? [el("i", { class: "av-auj", style: "left:" + gauche(cAuj) })] : [])
+          .concat(rangs.length ? rangs : [el("p", { class: "act-rien", text: "Aucune publication prévue." })]))])]),
+      el("p", { class: "fr-legende" }, [el("i", { class: "av-l vert" }), "7 jours d'avance ou plus", el("i", { class: "av-l orange" }), "moins de 7 jours", el("i", { class: "av-l rouge" }), "en retard : à programmer"])
     ]);
   }
 

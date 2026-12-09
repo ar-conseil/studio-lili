@@ -2758,22 +2758,40 @@ html.editeur-ouvert { overflow: hidden; }
 .fr-frise-auj > header small { font: 12.5px var(--mono); color: var(--encre-3); }
 .fr-frise-auj .fr-nav { margin-left: auto; }
 .fr-mois-nom { font: 500 16px var(--titres); text-transform: capitalize; padding: 0 4px; }
-/* Frise d'Aujourd'hui au mois : un point par publication sur la bande de la cliente */
-.auj-frise .fr-points .fr-barre { background: color-mix(in srgb, var(--c) 16%, var(--blanc)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--blanc)); overflow: visible; padding: 0; }
-.fr-point { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; box-sizing: border-box; }
-.fr-point.plein { background: var(--c, var(--encre-2)); }
-.fr-point.vide { background: var(--blanc); border: 2px solid var(--c, var(--encre-2)); }
-.fr-point.retard { background: var(--rouge); box-shadow: 0 0 0 2px var(--blanc); }
-.auj-frise .fr-points .fr-hors b { font-weight: 600; }
-.auj-frise .fr-points .fr-hors small { font: 12.5px var(--texte, inherit); color: var(--encre-2); }
-.auj-frise .fr-points .fr-hors small.fini { color: #2F7A55; }
-.auj-frise .fr-points .fr-hors .fr-retard { color: var(--rouge); font-weight: 500; }
-.auj-frise .fr-points { height: 46px; }
-.auj-frise .fr-points .fr-barre { top: 24px; }
-.auj-frise .fr-points .fr-hors { left: var(--g); top: 0; bottom: auto; height: 20px; z-index: 2; background: var(--blanc); padding-right: 6px; }
-.auj-frise .fr-points.a-gauche .fr-hors { left: auto; right: calc(100% - var(--g) - var(--l)); }
+/* « Avancement des publications » (Aujourd'hui) : une colonne par jour, une étiquette par cliente au jour atteint */
+.av-cadre { background: var(--blanc); border: 1px solid var(--filet); border-radius: 16px; overflow-x: auto; }
+.av-piste { min-width: 980px; padding: 0 0 14px; }
+.av-jours { position: relative; height: 52px; border-bottom: 1px solid var(--filet); }
+.av-jour { position: absolute; top: 8px; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: 26px; }
+.av-jour small { font: 9.5px var(--mono); color: var(--encre-3); letter-spacing: .04em; }
+.av-jour b { font: 500 12.5px/24px var(--mono); width: 24px; height: 24px; border-radius: 50%; text-align: center; color: var(--encre-2); }
+.av-jour.we b, .av-jour.we small { color: var(--encre-3); opacity: .75; }
+.av-jour.auj b { background: #C0392B; color: #fff; }
+.av-jour.auj small { color: #C0392B; }
+.av-corps { position: relative; display: grid; gap: 6px; padding: 14px 0 6px; min-height: 80px; }
+.av-we { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--creme) 70%, transparent); pointer-events: none; }
+.av-auj { position: absolute; top: -5px; bottom: 0; width: 2px; margin-left: -1px; background: #C0392B; z-index: 1; pointer-events: none; }
+.av-auj::before { content: ""; position: absolute; top: 0; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: #C0392B; }
+.av-ligne { --ton: #2F7A55; position: relative; display: block; height: 58px; text-decoration: none; color: var(--encre); z-index: 2; }
+.av-ligne.ton-orange { --ton: #C77A1A; } .av-ligne.ton-rouge { --ton: #C0392B; }
+.av-fil { position: absolute; left: 0; width: var(--x); top: 50%; height: 2px; margin-top: -1px; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--c) 35%, transparent)); border-radius: 2px; }
+.av-point { position: absolute; left: var(--x); top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ton); box-shadow: 0 0 0 3px var(--blanc); }
+.av-carte { position: absolute; left: calc(var(--x) + 12px); top: 50%; transform: translateY(-50%); display: grid; gap: 1px; padding: 6px 12px 6px 10px; background: var(--blanc); border: 1px solid var(--filet); border-left: 3px solid var(--c); border-radius: 10px; box-shadow: 0 6px 18px -12px rgb(30 26 23 / .45); white-space: nowrap; transition: transform .15s var(--doux), box-shadow .15s; }
+.av-ligne.a-droite .av-carte { left: auto; right: calc(100% - var(--x) + 12px); }
+.av-ligne:hover .av-carte { transform: translateY(calc(-50% - 1px)); box-shadow: 0 12px 24px -14px rgb(30 26 23 / .55); }
+.av-nom { display: flex; align-items: center; gap: 7px; }
+.av-nom b { font: 600 12.5px var(--texte, inherit); letter-spacing: .02em; text-transform: uppercase; }
+.av-pastille { width: 8px; height: 8px; border-radius: 50%; background: var(--ton); flex: none; }
+.av-carte small { font: 11.5px var(--mono); color: var(--encre-3); padding-left: 15px; }
+.av-ligne.ton-rouge .av-carte small { color: #C0392B; }
+.av-retard { min-width: 17px; height: 17px; border-radius: 9px; background: #C0392B; color: #fff; font: 10.5px/17px var(--mono); text-align: center; padding: 0 4px; }
+.av-ecart { position: absolute; left: calc(var(--x) - 8px); transform: translateX(-100%); top: 50%; margin-top: -9px; font: italic 400 12.5px/18px var(--titres); color: var(--ton); white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.av-ligne.a-droite .av-ecart { left: calc(var(--x) + 10px); transform: none; }
+.av-ligne:hover .av-ecart { opacity: 1; }
+.av-ligne.dehors .av-point { background: transparent; border: 2px dashed var(--ton); box-shadow: none; }
+.av-l { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: -8px; }
+.av-l.vert { background: #2F7A55; } .av-l.orange { background: #C77A1A; } .av-l.rouge { background: #C0392B; }
 .fr-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 12px; color: var(--encre-3); }
-.fr-legende .fr-point { position: static; display: inline-block; margin: 0 -6px 0 0; vertical-align: -1px; }
 .auj-frise small.fini::before { content: "✓ "; }
 .auj-frise .fr-col { min-height: 0; }
 .auj-frise .fr-vis { height: 52px; }
