@@ -633,6 +633,7 @@ window.Studio = (function () {
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque"),
       lienCote("#brief", "Brief", "brief", r.nom === "brief"),
       lienCote("#rapports", "Rapports", "rapports", r.nom === "rapports"),
+      (espacesClient()[0] || {}).stats_cliente ? lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques") : null,
       lienCote("#messages", "Messages", "commentaire", r.nom === "messages"),
       devisDuClient().length ? lienCote("#devis", "Devis", "euro", r.nom === "devis", devisDuClient().filter(function (d) { return d.statut === "envoye"; }).length || null) : null,
       window.Studio.facturesClient && window.Studio.facturesClient().length ? lienCote("#factures", "Factures", "brief", r.nom === "factures", window.Studio.facturesClient().filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < iso(new Date()); }).length || null) : null,
@@ -827,6 +828,9 @@ window.Studio = (function () {
     if (r.nom === "mediatheque") return V.mediatheque(r);
     if (r.nom === "mails") return estLili() ? V.mails(r) : introuvable();
     if (r.nom === "laboratoire" && estLili() && !laboActif()) return laboEteint();
+    // Statistiques de la cliente (09/12/2026) : seulement si Lili les a ouvertes pour elle (Réglages › Espace des
+    // clientes) ; la base ne lui donne de toute façon que les chiffres de ses propres comptes.
+    if (r.nom === "statistiques" && !estLili()) { var es = espacesClient()[0]; return es && es.stats_cliente && V.rub_statistiques ? V.rub_statistiques(r, es) : introuvable(); }
     if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
