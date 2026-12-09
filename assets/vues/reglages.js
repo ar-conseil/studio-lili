@@ -181,11 +181,11 @@
       St.X.db.from("briefs_jour").select("jour", { count: "exact", head: true }).eq("par_ia", true).gte("jour", debut)
     ]).then(function (r) {
       zone.textContent = "";
-      [["Ce mois", r[0].count || 0, "demandes à l'assistant"], ["Ce mois", r[1].count || 0, "briefs du jour rédigés par l'IA"], ["Plafond du studio", ((reglage("agents").ia || {}).plafond != null ? reglage("agents").ia.plafond : 14) + " $", "par mois, réglé dans « Agents et dépenses IA »"]].forEach(function (c) {
+      [["Ce mois", r[0].count || 0, "demandes à l'assistant"], ["Ce mois", r[1].count || 0, "briefs du jour rédigés par l'IA"], ["Plafond du studio", ((reglage("agents").ia || {}).plafond != null ? reglage("agents").ia.plafond : 20) + " $", "par mois, réglé dans « Agents et dépenses IA »"]].forEach(function (c) {
         zone.appendChild(el("div", { class: "chiffre" }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]));
       });
     });
-    else { zone.textContent = ""; [["Ce mois", 12, "demandes à l'assistant"], ["Ce mois", 21, "briefs du jour par l'IA"], ["Plafond du studio", ((reglage("agents").ia || {}).plafond != null ? reglage("agents").ia.plafond : 14) + " $", "par mois, réglé dans « Agents et dépenses IA »"]].forEach(function (c) { zone.appendChild(el("div", { class: "chiffre" }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })])); }); }
+    else { zone.textContent = ""; [["Ce mois", 12, "demandes à l'assistant"], ["Ce mois", 21, "briefs du jour par l'IA"], ["Plafond du studio", ((reglage("agents").ia || {}).plafond != null ? reglage("agents").ia.plafond : 20) + " $", "par mois, réglé dans « Agents et dépenses IA »"]].forEach(function (c) { zone.appendChild(el("div", { class: "chiffre" }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })])); }); }
     return el("div", { class: "pile" }, [carte("etincelle", "Assistant IA", (MARQUE.assistant || "L'assistant") + " (Claude, d'Anthropic) lit vos briefs, publications et rapports, et crée des brouillons invisibles des clients. Il ne valide, ne programme et n'envoie jamais rien.", [zone,
       el("p", { class: "aide", text: "Le brief du jour est préparé chaque matin à 6 h. Le plafond du mois de tout le studio et la dépense de chaque agent sont dans l'onglet « Agents et dépenses IA »." })])]);
   }
