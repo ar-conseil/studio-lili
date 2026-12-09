@@ -1,0 +1,629 @@
+// Synchronisation du Notion de Lili vers le studio (09/12/2026, demande d'Antonin : « Lili utilise encore Notion, lie son
+// Notion », « avec une option dans les réglages pour l'arrêter », « je ne veux pas de doublon de photo »).
+// Sens unique, Notion -> studio : rien n'est jamais écrit dans Notion (la clé d'intégration est en lecture seule).
+//
+//  POST { action: "relier", cle }    (Lili avec son code) -> vérifie la clé auprès de Notion, la garde, relève les bases
+//  POST { action: "apercu" }         (Lili) -> ce que la synchronisation changerait, sans rien écrire ni télécharger
+//  POST { action: "synchro" }        (Lili, ou pg_cron avec la clé de synchro si la synchronisation est allumée)
+//  POST { action: "delier" }         (Lili) -> oublie la clé, coupe la synchronisation (ce qui a été repris reste)
+//
+// Ce qui est repris : les calendriers éditoriaux (publications, légendes, dates, formats, statuts, visuels, notes,
+// opérations), la base « Deadlines » et les cases de « NOTES & TO DO » (tâches), les factures (et leur PDF), la base
+// des clients (facturation), les absences. Règles :
+//  - chaque page Notion est reliée à sa ligne du studio (table notion_pages) avec les valeurs Notion déjà reprises :
+//    au passage suivant, seul ce qui a CHANGÉ dans Notion remplace le studio ; une retouche faite dans le studio reste ;
+//  - au premier rapprochement d'une publication, Notion fait foi (le studio avait pris du retard) ; pour la facturation
+//    d'une cliente, le studio n'est complété que là où il est vide ;
+//  - un statut n'est jamais ramené en arrière d'une publication déjà publiée ;
+//  - réseaux, étiquettes et visuels ne font que s'ajouter (rien n'est retiré du studio) ;
+//  - photos et vidéos SANS DOUBLON : empreinte SHA-256 du contenu comparée à tous les fichiers de la cliente (et
+//    identifiant du fichier Notion) ; un fichier déjà présent est seulement rattaché ;
+//  - une page mise à la corbeille dans Notion met la publication à la corbeille du studio (30 jours pour la récupérer).
+import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
+
+const API = "https://api.notion.com/v1", VERSION = "2025-09-03";
+const LIMITE_MS = 110_000;                  // pg_cron attend 150 s : on s'arrête avant, la suite au passage suivant
+const TROP_GROS = 60 * 1024 * 1024;         // au-delà, comparaison par taille et nom (le fichier n'est pas chargé en mémoire)
+
+// ---------- Outils ----------
+const norme = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim().toUpperCase();
+const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const jourParis = (d: Date | string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(d));
+function parisVersIso(date: string, heure: string): string {
+  const approx = new Date(`${date}T${heure}:00Z`);
+  const vu = approx.toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).replace(" ", "T") + "Z";
+  return new Date(approx.getTime() - (Date.parse(vu) - approx.getTime())).toISOString();
+}
+const egal = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// Dates renvoyées par la base (« +00:00 ») et par Notion : comparées en ISO
+const isoOuNul = (v: unknown) => v ? new Date(String(v)).toISOString() : null;
+const vide = (v: unknown) => v == null || v === "" || (Array.isArray(v) && !v.length);
+async function sha256(octets: ArrayBuffer) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", octets))].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+
+// Appel à Notion : 3 demandes par seconde au plus, nouvel essai sur 429 et 5xx
+let dernierAppel = 0;
+async function notion(cle: string, chemin: string, corps?: unknown, methode?: string): Promise<any> {
+  for (let essai = 0; essai < 4; essai++) {
+    const att = 350 - (Date.now() - dernierAppel); if (att > 0) await attendre(att);
+    dernierAppel = Date.now();
+    const r = await fetch(API + chemin, { method: methode ?? (corps ? "POST" : "GET"),
+      headers: { Authorization: `Bearer ${cle}`, "Notion-Version": VERSION, "Content-Type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined });
+    if (r.status === 429 || r.status >= 500) { await attendre((+(r.headers.get("retry-after") ?? 0) || 2 ** essai) * 1000); continue; }
+    if (r.status === 401) throw new Error("Notion refuse la clé (intégration supprimée ou clé changée)");
+    if (!r.ok) { const t = await r.text(); const e = new Error(`Notion ${chemin.split("?")[0]} : ${r.status} ${t.slice(0, 200)}`); (e as any).statut = r.status; throw e; }
+    return r.json();
+  }
+  throw new Error("Notion ne répond pas (trop de demandes)");
+}
+async function tout(cle: string, chemin: string, corps: Record<string, unknown> = {}) {
+  const res: any[] = []; let curseur: string | undefined;
+  for (let i = 0; i < 50; i++) {
+    const r = await notion(cle, chemin, { ...corps, page_size: 100, ...(curseur ? { start_cursor: curseur } : {}) });
+    res.push(...(r.results ?? [])); if (!r.has_more) break; curseur = r.next_cursor;
+  }
+  return res;
+}
+async function enfants(cle: string, bloc: string) {
+  const res: any[] = []; let curseur: string | undefined;
+  for (let i = 0; i < 20; i++) {
+    const r = await notion(cle, `/blocks/${bloc}/children?page_size=100${curseur ? "&start_cursor=" + curseur : ""}`);
+    res.push(...(r.results ?? [])); if (!r.has_more) break; curseur = r.next_cursor;
+  }
+  return res;
+}
+const texteRiche = (l: any[] | undefined) => (l ?? []).map((x) => x.plain_text ?? "").join("");
+// Valeur lisible d'une propriété Notion
+function valeur(p: any): any {
+  if (!p) return null;
+  switch (p.type) {
+    case "title": case "rich_text": return texteRiche(p[p.type]).trim();
+    case "select": case "status": return p[p.type]?.name ?? null;
+    case "multi_select": return (p.multi_select ?? []).map((x: any) => x.name);
+    case "date": return p.date ? { debut: p.date.start, fin: p.date.end } : null;
+    case "checkbox": return !!p.checkbox;
+    case "number": return p.number;
+    case "url": return p.url; case "email": return p.email; case "phone_number": return p.phone_number;
+    case "files": return (p.files ?? []).map((f: any) => ({ nom: f.name, url: f.file?.url ?? f.external?.url ?? null, externe: f.type === "external" }));
+    case "created_by": case "last_edited_by": return p[p.type]?.name ?? null;
+    case "people": return (p.people ?? []).map((x: any) => x.name).join(", ");
+    case "formula": return p.formula?.[p.formula?.type] ?? null;
+    default: return null;
+  }
+}
+// Propriété d'une page par nom (sans accents, émojis ni espaces de fin)
+function prop(props: Record<string, any>, ...noms: string[]) {
+  for (const n of noms) for (const [k, v] of Object.entries(props)) if (norme(k) === norme(n)) return valeur(v);
+  return null;
+}
+const titreDe = (props: Record<string, any>) => { for (const v of Object.values(props)) if (v?.type === "title") return valeur(v); return ""; };
+const enTexte = (v: any) => Array.isArray(v) ? v.join(" ") : (v ?? "");
+// Identifiant stable d'un fichier hébergé par Notion (adresse sans la signature qui expire)
+const idFichier = (url: string) => { try { const u = new URL(url); return u.hostname + u.pathname; } catch { return url; } };
+
+// ---------- Contexte d'un passage ----------
+type Ctx = { db: any; cle: string; ecrire: boolean; debut: number; lili: string | null; espaces: any[]; comptes: any[];
+  changements: any[]; compte: Record<string, number>; empreintesPretes: Set<string>; arret: boolean };
+const plus = (c: Ctx, k: string, n = 1) => { c.compte[k] = (c.compte[k] ?? 0) + n; };
+const note = (c: Ctx, quoi: string, client: string | null, titre: string, detail = "") => { if (c.changements.length < 600) c.changements.push({ quoi, client, titre, detail }); };
+const temps = (c: Ctx) => Date.now() - c.debut > LIMITE_MS;
+const nomEsp = (c: Ctx, id: string | null) => c.espaces.find((e) => e.id === id)?.nom ?? null;
+// Cliente d'après un texte (nom de page, colonne Client) : un mot d'au moins 4 lettres en commun, ou le nom entier
+function espaceDe(c: Ctx, texte: string) {
+  const n = norme(texte).replace(/ /g, ""); if (!n) return null;
+  const exact = c.espaces.find((e) => { const x = norme(e.nom).replace(/ /g, ""); return x && (n === x || n.startsWith(x) || x.startsWith(n)); });
+  if (exact) return exact;
+  const mots = norme(texte).split(" ").filter((m) => m.length >= 4);
+  return c.espaces.find((e) => norme(e.nom).split(" ").some((m) => m.length >= 4 && mots.includes(m))) ?? null;
+}
+
+// ---------- 1. Les bases de Notion ----------
+const titres = new Map<string, { titre: string; parent: any }>();
+async function remonter(c: Ctx, parent: any): Promise<string[]> {
+  const chemin: string[] = [];
+  for (let i = 0; i < 6 && parent; i++) {
+    let id = parent.page_id ?? parent.block_id ?? parent.database_id ?? null; if (!id) break;
+    if (!titres.has(id)) {
+      try {
+        if (parent.type === "page_id") { const p = await notion(c.cle, `/pages/${id}`); titres.set(id, { titre: titreDe(p.properties ?? {}), parent: p.parent }); }
+        else if (parent.type === "block_id") { const b = await notion(c.cle, `/blocks/${id}`); titres.set(id, { titre: "", parent: b.parent }); }
+        else if (parent.type === "database_id") { const d = await notion(c.cle, `/databases/${id}`); titres.set(id, { titre: texteRiche(d.title), parent: d.parent }); }
+        else break;
+      } catch { break; }   // page au-dessus non partagée avec l'intégration
+    }
+    const t = titres.get(id)!; if (t.titre) chemin.unshift(t.titre); parent = t.parent; id = null;
+  }
+  return chemin;
+}
+function genreDe(props: Record<string, any>) {
+  const n = Object.keys(props).map(norme);
+  if (n.includes("N FACTURE")) return "factures";
+  if (n.includes("TARIF MENSUEL HT") || n.includes("SIRET")) return "clients";
+  if (n.includes("ABSENCES VACANCES")) return "absences";
+  if (n.includes("TACHE") && n.some((x) => x.startsWith("DATE D ECHEANCE"))) return "taches";
+  if (n.some((x) => x.startsWith("PUBLICATIONS")) || (n.some((x) => x.startsWith("DATES")) && n.some((x) => /^(LEGENDE|FORMAT)/.test(x)))) return "calendrier";
+  return "autre";
+}
+async function relever(c: Ctx) {
+  const sources = await tout(c.cle, "/search", { filter: { property: "object", value: "data_source" } });
+  const { data: deja } = await c.db.from("notion_bases").select("*");
+  const bases: any[] = [];
+  for (const s of sources) {
+    if (s.in_trash || s.archived) continue;
+    const titre = texteRiche(s.title).trim();
+    const chemin = await remonter(c, s.database_parent ?? s.parent);
+    const genre = genreDe(s.properties ?? {});
+    const avant = (deja ?? []).find((b: any) => b.id === s.id);
+    let espace_id = avant?.espace_id ?? null, reseau = avant?.reseau ?? null;
+    if (!avant && (genre === "calendrier" || genre === "absences")) {
+      for (const seg of [...chemin].reverse()) { const e = espaceDe(c, seg); if (e) { espace_id = e.id; break; } }
+      const tout_ = norme(chemin.join(" ") + " " + titre);
+      reseau = /FACEBOOK/.test(tout_) ? "facebook" : /INSTAGRAM/.test(tout_) ? "instagram" : /LINKEDIN/.test(tout_) ? "linkedin" : null;
+    }
+    const b = { id: s.id, titre, chemin: chemin.join(" / "), genre, espace_id, reseau, suivie: avant ? avant.suivie : genre !== "autre", vue_le: new Date().toISOString(), regles: avant?.regles ?? null };
+    bases.push(b);
+    if (!avant) note(c, "Nouvelle base", nomEsp(c, espace_id), `${b.chemin ? b.chemin + " / " : ""}${titre}`, genre);
+  }
+  if (c.ecrire && bases.length) {
+    const { error } = await c.db.from("notion_bases").upsert(bases.map(({ regles: _r, ...x }) => x), { onConflict: "id" });
+    if (error) throw new Error("bases : " + error.message);
+  }
+  return bases;
+}
+
+// ---------- 2. Photos et vidéos sans doublon ----------
+// Empreinte des fichiers déjà dans le studio pour une cliente (une fois pour toutes, puis seulement les nouveaux)
+async function empreintesCliente(c: Ctx, espaceId: string) {
+  if (c.empreintesPretes.has(espaceId)) return true;
+  const { data: sans } = await c.db.from("medias").select("id, chemin, taille").eq("espace_id", espaceId).is("empreinte", null).limit(200);
+  for (const m of sans ?? []) {
+    if (temps(c)) return false;
+    let emp: string;
+    if ((m.taille ?? 0) > TROP_GROS) emp = "taille:" + m.taille;
+    else {
+      const { data: blob, error } = await c.db.storage.from("medias").download(m.chemin);
+      if (error || !blob) { emp = "absent"; } else emp = await sha256(await blob.arrayBuffer());
+    }
+    await c.db.from("medias").update({ empreinte: emp }).eq("id", m.id);
+  }
+  if ((sans ?? []).length === 200) return false;
+  c.empreintesPretes.add(espaceId); return true;
+}
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic", "video/mp4": "mp4", "video/quicktime": "mov", "application/pdf": "pdf" };
+// Rattache un fichier Notion à une publication : média existant (même fichier Notion, ou même contenu) ou nouveau média
+async function fichierVersMedia(c: Ctx, f: any, pub: any, rang: number): Promise<"lie" | "nouveau" | "ignore" | "attente"> {
+  if (!f.url || f.externe) return "ignore";
+  const idf = idFichier(f.url);
+  let { data: m } = await c.db.from("medias").select("id").eq("espace_id", pub.espace_id).eq("notion_fichier", idf).is("corbeille_le", null).limit(1).maybeSingle();
+  if (!m) {
+    if (!(await empreintesCliente(c, pub.espace_id))) return "attente";
+    const r = await fetch(f.url);
+    if (!r.ok) return "ignore";
+    const taille = +(r.headers.get("content-length") ?? 0), mime = (r.headers.get("content-type") ?? "").split(";")[0];
+    let emp: string, octets: ArrayBuffer | null = null;
+    if (taille > TROP_GROS) { await r.body?.cancel(); emp = "taille:" + taille; plus(c, "fichiers trop lourds (à déposer à la main)"); note(c, "Vidéo trop lourde", nomEsp(c, pub.espace_id), pub.titre, f.nom); return "ignore"; }
+    octets = await r.arrayBuffer(); emp = await sha256(octets);
+    ({ data: m } = await c.db.from("medias").select("id").eq("espace_id", pub.espace_id).eq("empreinte", emp).is("corbeille_le", null).limit(1).maybeSingle());
+    if (m) { await c.db.from("medias").update({ notion_fichier: idf }).eq("id", m.id); plus(c, "photos déjà présentes (non dupliquées)"); }
+    else {
+      const id = crypto.randomUUID(), ext = EXT[mime] ?? (f.nom?.split(".").pop() ?? "bin").toLowerCase().slice(0, 5);
+      const type = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "document";
+      const chemin = `${pub.espace_id}/${id}.${ext}`;
+      const up = await c.db.storage.from("medias").upload(chemin, octets, { contentType: mime || "application/octet-stream", upsert: false });
+      if (up.error) throw new Error("dépôt d'un visuel : " + up.error.message);
+      const visibilite = ["idee", "en-creation"].includes(pub.statut) ? "interne" : "partage";
+      const ins = await c.db.from("medias").insert({ id, espace_id: pub.espace_id, chemin, type, mime, nom_fichier: f.nom, taille: octets.byteLength,
+        dossier: "Notion", visibilite, depose_par: c.lili, empreinte: emp, notion_fichier: idf }).select("id").single();
+      if (ins.error) throw new Error("média : " + ins.error.message);
+      m = ins.data; plus(c, "photos et vidéos ajoutées");
+    }
+  }
+  const { data: lien } = await c.db.from("publication_medias").select("media_id").eq("publication_id", pub.id).eq("media_id", m!.id).maybeSingle();
+  if (!lien) await c.db.from("publication_medias").insert({ publication_id: pub.id, media_id: m!.id, rang });
+  return "lie";
+}
+
+// ---------- 3. Calendriers -> publications ----------
+const FORMATS: [RegExp, string][] = [[/REEL/, "reel"], [/CARR?OUSS?EL/, "carrousel"], [/STORY/, "story"], [/COUVERTURE/, "couverture"], [/ARTICLE/, "article"], [/POST|TIRAGE|JEU CONCOURS/, "post"]];
+const RANG: Record<string, number> = { "idee": 0, "en-creation": 1, "modifs-demandees": 1, "a-valider": 2, "valide": 3, "programme": 4, "publie": 5 };
+function statutDe(textes: string, fait: boolean, jour: string | null, aDuContenu: boolean) {
+  const t = norme(textes), auj = jourParis(new Date());
+  const etapes: string[] = [];
+  if (/A REDIGER/.test(t)) etapes.push("rediger"); if (/A TOURNER/.test(t)) etapes.push("tourner"); if (/A MONTER/.test(t)) etapes.push("monter"); if (/VISUELS? A CREER/.test(t)) etapes.push("visuel");
+  if (/POSTE\b|EN LIGNE/.test(t) || (fait && jour && jour < auj)) return { statut: "publie", etapes: [] };
+  if (/(^| )PROGRAMME( |$)/.test(t) || (fait && (!jour || jour >= auj))) return { statut: "programme", etapes: [] };
+  if (/A PROGRAMMER|A POSTER/.test(t)) return { statut: "valide", etapes: [] };
+  if (etapes.length) return { statut: "en-creation", etapes };
+  if (jour && aDuContenu) return { statut: "en-creation", etapes: [] };
+  return { statut: "idee", etapes: [] };
+}
+async function corpsPage(c: Ctx, pageId: string) {
+  try {
+    const bl = await enfants(c.cle, pageId);
+    return bl.map((b) => { const v = b[b.type]; if (!v?.rich_text) return ""; const t = texteRiche(v.rich_text).trim(); return b.type === "to_do" ? `[${v.checked ? "x" : " "}] ${t}` : b.type.startsWith("bulleted") || b.type.startsWith("numbered") ? "- " + t : t; })
+      .filter(Boolean).join("\n").trim();
+  } catch { return ""; }
+}
+function lirePublication(c: Ctx, base: any, page: any) {
+  const P = page.properties ?? {};
+  const titre = titreDe(P) || "";
+  const d = prop(P, "DATES 📆", "DATES", "Date") as any;
+  const jour = d?.debut ? String(d.debut).slice(0, 10) : null;
+  let legende = String(prop(P, "LÉGENDE", "LEGENDE", "Texte") ?? ""), lien_en_ligne: string | null = null;
+  if (/^https?:\/\/\S+$/.test(legende.trim())) { lien_en_ligne = legende.trim(); legende = ""; }
+  const fichiers = ([...(prop(P, "VISUEL 📸", "VISUEL") ?? []), ...(prop(P, "Fichiers et médias") ?? [])] as any[]).filter((f) => f.url);
+  const fmt = norme(enTexte(prop(P, "FORMAT", "FORMAT ")));
+  const format = (FORMATS.find((x) => x[0].test(fmt)) ?? [null, "post"])[1];
+  const etiquettes: string[] = [];
+  if (/TIRAGE|JEU CONCOURS/.test(fmt) || /JEU CONCOURS/.test(norme(prop(P, "CATÉGORIE")))) etiquettes.push("jeu concours");
+  const esp = c.espaces.find((e) => e.id === base.espace_id);
+  const resCol = prop(P, "RÉSEAU", "RESEAU");
+  let reseaux: string[] = resCol ? [/LINKEDIN/i.test(resCol) ? "linkedin" : /FACEBOOK/i.test(resCol) ? "facebook" : "instagram"] : base.reseau ? [base.reseau] : (esp?.reseaux ?? []).slice(0, 1);
+  let compte: string | null = null;
+  if (Array.isArray(base.regles)) {
+    const cl = norme(prop(P, "CLIENT")), r = base.regles.find((x: any) => !x.motif || cl.includes(x.motif));
+    if (r) { compte = r.compte ?? null; if (r.reseau && (r.forcer || !resCol)) reseaux = [r.reseau]; (r.etiquettes ?? []).forEach(([m, t]: [string, string]) => { if (cl.includes(m)) etiquettes.push(t); }); }
+  }
+  const auteur = prop(P, "Created by"); if (auteur && !/lili/i.test(auteur)) etiquettes.push("proposé par " + String(auteur).split(" ")[0]);
+  const fait = !!(prop(P, "Done !", "Done!", "Done"));
+  const textes = [enTexte(prop(P, "STATUT")), enTexte(prop(P, "CATÉGORIE")), fmt].join(" ");
+  const { statut, etapes } = statutDe(textes, fait, jour, !!(legende || fichiers.length));
+  // Heure : celle de Notion si elle est donnée, sinon l'heure habituelle (story 9 h, LinkedIn 8 h 30, sinon 12 h 30)
+  const heure = (j: string | null, brut: string | null) => !j ? null : brut && brut.length > 10 ? new Date(brut).toISOString()
+    : parisVersIso(j, format === "story" ? "09:00" : reseaux[0] === "linkedin" ? "08:30" : "12:30");
+  return {
+    titre: titre || "Sans titre", date_prevue: heure(jour, d?.debut ?? null), fin: d?.fin ? heure(String(d.fin).slice(0, 10), d.fin) : null,
+    legende, lien_en_ligne, format, reseaux, statut, etapes, etiquettes, compte,
+    operation: prop(P, "ACTUALITÉ 📢", "ACTUALITE") || null, script: prop(P, "VOIX OFF") || null, lien: prop(P, "cont@ct") || null,
+    notes: [prop(P, "NOTES"), prop(P, "BROUILLONS")].filter(Boolean).join("\n\n"),
+    fichiers: fichiers.map((f) => ({ ...f, id: idFichier(f.url) })),
+  };
+}
+async function operationDe(c: Ctx, espaceId: string, libelle: string, jour: string | null) {
+  const { data: ops } = await c.db.from("operations").select("id, libelle").eq("espace_id", espaceId);
+  const o = (ops ?? []).find((x: any) => norme(x.libelle) === norme(libelle));
+  if (o) return o.id;
+  if (!c.ecrire) return null;
+  const { data } = await c.db.from("operations").insert({ espace_id: espaceId, libelle: libelle.replace(/[^\p{L}\p{N}\s'&+:.-]/gu, "").trim(), debut: jour, fin: jour, visibilite: "partage" }).select("id").single();
+  return data?.id ?? null;
+}
+const CHAMPS_PUB = ["titre", "date_prevue", "fin", "legende", "lien_en_ligne", "format", "script", "lien"] as const;
+async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
+  if (!base.espace_id) { note(c, "Base sans cliente", null, base.chemin + " / " + base.titre, "à rattacher dans Réglages › Notion"); return; }
+  const espace = c.espaces.find((e) => e.id === base.espace_id);
+  const { data: pubs } = await c.db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, lien, statut, etapes, etiquettes, reseaux, compte_id, operation_id, notion_id, corbeille_le, espace_id").eq("espace_id", base.espace_id);
+  const liste: any[] = pubs ?? [];
+  for (const page of pages) {
+    if (temps(c)) { c.arret = true; return; }
+    const lien = liens.get(page.id);
+    const n = lirePublication(c, base, page);
+    const enAttente = (lien?.valeurs?.fichiers_restants ?? 0) > 0;
+    if (lien && lien.edite_le === page.last_edited_time && !enAttente) continue;
+    if (!n.titre && !n.legende && !n.fichiers.length) continue;
+    // Retrouver la publication : déjà reliée, sinon même titre le même jour, sinon même titre seul (date changée dans Notion)
+    let pub = lien?.cible_id ? liste.find((p) => p.id === lien.cible_id) : null;
+    const premier = !pub;
+    if (!pub) {
+      const jour = n.date_prevue ? jourParis(n.date_prevue) : null;
+      const memes = liste.filter((p) => !p.corbeille_le && norme(p.titre) === norme(n.titre));
+      pub = memes.find((p) => (p.date_prevue ? jourParis(p.date_prevue) : null) === jour) ?? null;
+      if (!pub && memes.length === 1 && norme(n.titre).length >= 6 && ![...liens.values()].some((l) => l.cible_id === memes[0].id)) pub = memes[0];
+    }
+    const avant = lien?.valeurs ?? null, maj: Record<string, unknown> = {}, quoi: string[] = [];
+    // Même publication dans deux calendriers (Instagram et Facebook) : la seconde page ne fait que compléter
+    const seconde = !!pub && !avant && [...liens.values()].some((l) => l.cible_id === pub.id && l.page_id !== page.id);
+    if (!pub) {
+      // Nouvelle publication
+      const operation_id = n.operation ? await operationDe(c, base.espace_id, n.operation, n.date_prevue ? jourParis(n.date_prevue) : null) : null;
+      const compte_id = n.compte ? (c.comptes.find((x) => x.espace_id === base.espace_id && x.identifiant === n.compte)?.id ?? null) : null;
+      note(c, "Nouvelle publication", espace?.nom, n.titre, [n.date_prevue ? jourParis(n.date_prevue) : "sans date", n.format, n.statut].join(" · "));
+      plus(c, "publications créées");
+      if (!c.ecrire) continue;
+      const { data, error } = await c.db.from("publications").insert({ espace_id: base.espace_id, titre: n.titre, reseaux: n.reseaux, format: n.format, date_prevue: n.date_prevue, fin: n.fin,
+        legende: n.legende, lien_en_ligne: n.lien_en_ligne, script: n.script, lien: n.lien, statut: n.statut, etapes: n.etapes, etiquettes: n.etiquettes, operation_id, compte_id, auteur_id: c.lili }).select("*").single();
+      if (error) throw new Error("publication : " + error.message);
+      pub = data; liste.push(pub);
+    } else {
+      for (const k of CHAMPS_PUB) {
+        const nv = (n as any)[k], sv = k === "date_prevue" || k === "fin" ? isoOuNul((pub as any)[k]) : (pub as any)[k];
+        const change = avant ? !egal(nv, avant[k]) : !vide(nv) && (!seconde || vide(sv));
+        if (!change || egal(nv, sv)) continue;
+        if (k === "date_prevue" && !avant && nv && sv && jourParis(nv) === jourParis(sv)) continue;   // même jour : l'heure du studio reste
+        if (k === "titre" && !nv) continue;
+        maj[k] = nv; quoi.push(k);
+      }
+      const rangN = RANG[n.statut] ?? 0, rangS = RANG[pub.statut] ?? 0;
+      const statutChange = avant ? n.statut !== avant.statut : rangN > rangS && !seconde;
+      if (statutChange && n.statut !== pub.statut && !(pub.statut === "publie" && rangN < rangS)) { maj.statut = n.statut; maj.etapes = n.etapes; quoi.push("statut"); }
+      const reseaux = [...new Set([...(pub.reseaux ?? []), ...n.reseaux])]; if (reseaux.length !== (pub.reseaux ?? []).length) { maj.reseaux = reseaux; quoi.push("réseaux"); }
+      const etiq = [...new Set([...(pub.etiquettes ?? []), ...n.etiquettes])]; if (etiq.length !== (pub.etiquettes ?? []).length) { maj.etiquettes = etiq; }
+      if (n.operation && !pub.operation_id) { const op = await operationDe(c, base.espace_id, n.operation, n.date_prevue ? jourParis(n.date_prevue) : null); if (op) maj.operation_id = op; }
+      if (quoi.length) {
+        const LIB: Record<string, string> = { titre: "titre", date_prevue: "date", fin: "fin", legende: "légende", lien_en_ligne: "lien en ligne", format: "format", script: "voix off", lien: "lien", statut: "statut" };
+        note(c, premier ? "Corrigée d'après Notion" : "Mise à jour", espace?.nom, n.titre, quoi.map((x) => LIB[x] ?? x).join(", ") + (maj.date_prevue ? ` (${jourParis(maj.date_prevue as string)})` : "") + (maj.statut ? ` (${maj.statut})` : ""));
+        plus(c, "publications mises à jour");
+      }
+      if (c.ecrire && Object.keys(maj).length) {
+        const { error } = await c.db.from("publications").update(maj).eq("id", pub.id);
+        if (error) throw new Error("publication : " + error.message);
+        Object.assign(pub, maj);
+      }
+    }
+    // Notes de la fiche Notion (colonnes NOTES, BROUILLONS et texte de la page) -> note interne « Depuis Notion »
+    let notes = n.notes;
+    if (c.ecrire) {
+      const corps = await corpsPage(c, page.id);
+      notes = [n.notes, corps].filter(Boolean).join("\n\n").trim();
+      if (notes && notes !== (avant?.notes_texte ?? null)) {
+        const { data: ex } = await c.db.from("notes_internes").select("id, contenu").eq("publication_id", pub.id).like("contenu", "Depuis Notion :%").limit(1).maybeSingle();
+        const contenu = "Depuis Notion :\n" + notes;
+        if (ex && ex.contenu !== contenu) await c.db.from("notes_internes").update({ contenu }).eq("id", ex.id);
+        else if (!ex) await c.db.from("notes_internes").insert({ espace_id: pub.espace_id, publication_id: pub.id, contenu });
+      }
+    }
+    // Visuels : ajoutés sans doublon
+    const faits: string[] = avant?.fichiers_faits ?? [];
+    const aFaire = n.fichiers.filter((f) => !faits.includes(f.id));
+    if (aFaire.length) plus(c, "fichiers Notion à vérifier", aFaire.length);
+    let restants = 0;
+    if (c.ecrire) {
+      let rang = 0;
+      { const { count } = await c.db.from("publication_medias").select("media_id", { count: "exact", head: true }).eq("publication_id", pub.id); rang = count ?? 0; }
+      for (const f of aFaire) {
+        if (temps(c)) { restants++; continue; }
+        const r = await fichierVersMedia(c, f, pub, rang);
+        if (r === "attente") { restants++; continue; }
+        faits.push(f.id); if (r === "lie") rang++;
+      }
+      const valeurs = { ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, notes_texte: notes || null, fichiers_faits: faits, fichiers_restants: restants };
+      await c.db.from("notion_pages").upsert({ page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs }, { onConflict: "page_id" });
+      liens.set(page.id, { page_id: page.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs });
+    }
+  }
+}
+
+// ---------- 4. Tâches, factures, clients, absences ----------
+async function relierPage(c: Ctx, page: any, base: any, cible: string, cibleId: string, valeurs: any, liens: Map<string, any>) {
+  if (!c.ecrire) return;
+  await c.db.from("notion_pages").upsert({ page_id: page.id, base_id: base?.id ?? null, cible, cible_id: cibleId, edite_le: page.last_edited_time ?? null, valeurs }, { onConflict: "page_id" });
+  liens.set(page.id, { page_id: page.id, cible, cible_id: cibleId, edite_le: page.last_edited_time, valeurs });
+}
+// Applique les champs changés dans Notion (ou, au premier rapprochement, selon « premier »)
+function differences(n: Record<string, any>, studio: Record<string, any>, avant: Record<string, any> | null, premier: "notion" | "vides") {
+  const maj: Record<string, any> = {};
+  for (const [k, nv] of Object.entries(n)) {
+    if (k.startsWith("_")) continue;
+    const sv = studio[k];
+    if (egal(nv, sv)) continue;
+    if (avant) { if (!egal(nv, avant[k])) maj[k] = nv; }
+    else if (!vide(nv) && (premier === "notion" || vide(sv))) maj[k] = nv;
+  }
+  return maj;
+}
+async function synchroTaches(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
+  const { data: taches } = await c.db.from("taches").select("id, titre, echeance, statut, priorite, categorie, espace_id, notes, notion_id");
+  for (const page of pages) {
+    if (temps(c)) { c.arret = true; return; }
+    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const P = page.properties ?? {};
+    const titre = String(prop(P, "Tâche") || titreDe(P) || "").trim(); if (!titre) continue;
+    const st = norme(prop(P, "Statut")), fait = /TERMIN/.test(st) || prop(P, "Case à cocher") === true;
+    const client = prop(P, "Client");
+    const pr = norme(prop(P, "Priorité"));
+    const n = { titre, echeance: (prop(P, "Date d'échéance") as any)?.debut?.slice(0, 10) ?? null, statut: fait ? "fait" : /EN COURS/.test(st) ? "en-cours" : "a-faire",
+      priorite: pr === "HAUTE" ? "haute" : pr === "BASSE" ? "basse" : "moyenne", categorie: prop(P, "Catégorie") || null, notes: prop(P, "Notes") || null,
+      espace_id: client ? espaceDe(c, client)?.id ?? null : null };
+    let t = lien?.cible_id ? (taches ?? []).find((x: any) => x.id === lien.cible_id) : null;
+    if (!t) t = (taches ?? []).find((x: any) => norme(x.titre) === norme(titre) && (x.echeance ?? null) === n.echeance && ![...liens.values()].some((l) => l.cible_id === x.id)) ?? null;
+    if (!t) {
+      note(c, "Nouvelle tâche", nomEsp(c, n.espace_id), titre, n.echeance ?? ""); plus(c, "tâches créées");
+      if (!c.ecrire) continue;
+      const { data, error } = await c.db.from("taches").insert({ ...n, fait_le: fait ? new Date().toISOString() : null }).select("id").single();
+      if (error) throw new Error("tâche : " + error.message);
+      await relierPage(c, page, base, "tache", data.id, n, liens); continue;
+    }
+    const maj = differences(n, t, lien?.valeurs ?? null, "notion");
+    if (maj.espace_id === null) delete maj.espace_id;
+    if (Object.keys(maj).length) { note(c, "Tâche mise à jour", nomEsp(c, t.espace_id), titre, Object.keys(maj).join(", ")); plus(c, "tâches mises à jour"); if (maj.statut === "fait") maj.fait_le = new Date().toISOString(); }
+    if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("taches").update(maj).eq("id", t.id); await relierPage(c, page, base, "tache", t.id, n, liens); }
+  }
+}
+// Cases à cocher de la page « NOTES & TO DO »
+async function synchroListe(c: Ctx, liens: Map<string, any>) {
+  const pages = await tout(c.cle, "/search", { query: "NOTES & TO DO", filter: { property: "object", value: "page" } });
+  const page = pages.find((p) => norme(titreDe(p.properties ?? {})) === "NOTES TO DO"); if (!page) return;
+  const blocs: any[] = [];
+  const parcourir = async (id: string, prof: number) => { for (const b of await enfants(c.cle, id)) { blocs.push(b); if (b.has_children && prof < 2 && !["child_page", "child_database"].includes(b.type)) await parcourir(b.id, prof + 1); } };
+  await parcourir(page.id, 0);
+  const { data: taches } = await c.db.from("taches").select("id, titre, statut, categorie");
+  let categorie = "Autre";
+  for (const b of blocs) {
+    if (/^heading_/.test(b.type)) { const h = texteRiche(b[b.type].rich_text); categorie = /CREATION/.test(norme(h)) ? "Créations" : /PROGRAMMATION/.test(norme(h)) ? "Programmation" : "Autre"; continue; }
+    if (b.type !== "to_do") continue;
+    const titre = texteRiche(b.to_do.rich_text).trim(); if (!titre) continue;
+    const n = { titre, statut: b.to_do.checked ? "fait" : "a-faire", categorie };
+    const lien = liens.get(b.id);
+    if (lien && lien.edite_le === b.last_edited_time) continue;
+    let t = lien?.cible_id ? (taches ?? []).find((x: any) => x.id === lien.cible_id) : (taches ?? []).find((x: any) => norme(x.titre) === norme(titre));
+    if (!t) {
+      note(c, "Nouvelle tâche (liste)", espaceDe(c, titre)?.nom ?? null, titre, categorie); plus(c, "tâches créées");
+      if (!c.ecrire) continue;
+      const { data } = await c.db.from("taches").insert({ ...n, espace_id: null, priorite: "moyenne" }).select("id").single();
+      if (data) await relierPage(c, b, null, "tache", data.id, n, liens); continue;
+    }
+    const maj = differences({ statut: n.statut }, t, lien?.valeurs ?? null, "notion");
+    if (Object.keys(maj).length) { note(c, "Tâche cochée ou décochée", null, titre, maj.statut === "fait" ? "faite" : "à faire"); plus(c, "tâches mises à jour"); if (maj.statut === "fait") maj.fait_le = new Date().toISOString(); }
+    if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("taches").update(maj).eq("id", t.id); await relierPage(c, b, null, "tache", t.id, n, liens); }
+  }
+}
+async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
+  const { data: factures } = await c.db.from("factures").select("id, numero, statut, payee_le, viree, total_ht, total_ttc, total_tva, notion_id, espace_id, pdf_path");
+  const { data: prives } = await c.db.from("espaces_prive").select("espace_id, raison_sociale");
+  const montant = (v: any) => v == null || v === "" ? null : Math.round(+v * 100) / 100;
+  for (const page of pages) {
+    if (temps(c)) { c.arret = true; return; }
+    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const P = page.properties ?? {};
+    const numero = parseInt(String(prop(P, "N. Facture") ?? ""), 10); if (!numero) continue;
+    const client = String(titreDe(P) || prop(P, "Client") || "");
+    const ht = montant(prop(P, "Montant HT")), ttc = montant(prop(P, "Montant TTC"));
+    const n = { total_ht: ht, total_ttc: ttc, total_tva: ht != null && ttc != null ? Math.round((ttc - ht) * 100) / 100 : montant(prop(P, "TVA Collectée (20%)")),
+      statut: /ACQUITT/.test(norme(prop(P, "Statut"))) ? "payee" : "emise", payee_le: (prop(P, "Payée le") as any)?.debut?.slice(0, 10) ?? null, viree: prop(P, "Viré") === true };
+    const f = (factures ?? []).find((x: any) => x.numero === numero);
+    if (f && !lien && !String(f.notion_id ?? "").startsWith("facture:")) { note(c, "Facture en double", nomEsp(c, f.espace_id), `n° ${numero}`, "ce numéro existe déjà dans le studio (facture faite dans le studio) : rien n'est changé"); plus(c, "factures en conflit"); continue; }
+    if (!f) {
+      const e = (prives ?? []).find((p: any) => norme(p.raison_sociale) === norme(client)) ?? null;
+      const espace_id = e?.espace_id ?? espaceDe(c, client)?.id ?? null;
+      const d = (prop(P, "Date Facture") as any)?.debut?.slice(0, 10) ?? null, periode = prop(P, "Période") ? `${prop(P, "Période")} ${d ? d.slice(0, 4) : ""}`.trim() : null;
+      note(c, "Nouvelle facture", nomEsp(c, espace_id) ?? client, `n° ${numero}`, `${ttc ?? "?"} € TTC · ${n.statut === "payee" ? "payée" : "à encaisser"}`); plus(c, "factures créées");
+      if (!c.ecrire) continue;
+      const pdf = ((prop(P, "Facture PDF") ?? []) as any[]).find((x) => x.url && !x.externe);
+      let pdf_path: string | null = null;
+      if (pdf) { const r = await fetch(pdf.url); if (r.ok) { pdf_path = `${espace_id ?? "sans-espace"}/factures/${numero}.pdf`; await c.db.storage.from("livrables").upload(pdf_path, await r.arrayBuffer(), { contentType: "application/pdf", upsert: true }); } }
+      const { data, error } = await c.db.from("factures").insert({ ...n, numero, espace_id, objet: "Community management" + (espace_id ? "" : " · " + client), periode, date_facture: d,
+        lignes: [{ libelle: "Community management" + (periode ? " · " + periode : ""), quantite: 1, prix_ht: ht, tva: 20 }], pdf_path, notion_id: "facture:" + numero }).select("id").single();
+      if (error) throw new Error("facture : " + error.message);
+      await relierPage(c, page, base, "facture", data.id, n, liens); continue;
+    }
+    const maj = differences(n, f, lien?.valeurs ?? null, "notion");
+    if (Object.keys(maj).length) { note(c, "Facture mise à jour", nomEsp(c, f.espace_id), `n° ${numero}`, Object.keys(maj).join(", ")); plus(c, "factures mises à jour"); }
+    if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("factures").update(maj).eq("id", f.id); await relierPage(c, page, base, "facture", f.id, n, liens); }
+  }
+}
+async function synchroClients(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
+  const { data: prives } = await c.db.from("espaces_prive").select("*");
+  for (const page of pages) {
+    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const P = page.properties ?? {};
+    const nom = String(titreDe(P) || prop(P, "Nom") || ""); if (!nom) continue;
+    const p = (prives ?? []).find((x: any) => lien?.cible_id ? x.espace_id === lien.cible_id : norme(x.raison_sociale) === norme(nom)) ?? (() => { const e = espaceDe(c, nom); return e ? (prives ?? []).find((x: any) => x.espace_id === e.id) : null; })();
+    if (!p) { note(c, "Client facturé sans espace", null, nom, "à créer dans le studio si c'est une nouvelle cliente"); continue; }
+    const siret = prop(P, "SIRET");
+    const n = { raison_sociale: nom, adresse: prop(P, "Adresse") || null, email_facturation: prop(P, "Email") || null, siret: siret != null && siret !== "" ? String(siret) : null,
+      forfait_mensuel_ht: prop(P, "Tarif mensuel HT"), type_contrat: prop(P, "Type de contrat") || null };
+    const maj = differences(n, p, lien?.valeurs ?? null, "vides");
+    const ecarts = Object.entries(n).filter(([k, v]) => !vide(v) && !vide(p[k]) && !egal(v, p[k]) && !(k in maj)).map(([k]) => k);
+    if (Object.keys(maj).length) { note(c, "Facturation complétée", nomEsp(c, p.espace_id), nom, Object.keys(maj).join(", ")); plus(c, "fiches clientes complétées"); }
+    if (ecarts.length && !lien) note(c, "Différence gardée (studio)", nomEsp(c, p.espace_id), nom, ecarts.join(", ") + " : Notion dit autre chose, la fiche du studio est gardée");
+    if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("espaces_prive").update(maj).eq("espace_id", p.espace_id); await relierPage(c, page, base, "client", p.espace_id, n, liens); }
+  }
+}
+async function synchroAbsences(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
+  const { data: tf } = await c.db.from("temps_forts").select("id, libelle, debut, fin, espace_id").eq("type", "absence");
+  for (const page of pages) {
+    const lien = liens.get(page.id); if (lien && lien.edite_le === page.last_edited_time) continue;
+    const P = page.properties ?? {};
+    const d = prop(P, "Date") as any; if (!d?.debut) continue;
+    const n = { libelle: `${prop(P, "Type") || "Absence"} · ${titreDe(P)}`, debut: String(d.debut).slice(0, 10), fin: String(d.fin ?? d.debut).slice(0, 10) };
+    let t = lien?.cible_id ? (tf ?? []).find((x: any) => x.id === lien.cible_id) : (tf ?? []).find((x: any) => x.debut === n.debut && norme(x.libelle) === norme(n.libelle));
+    if (!t) {
+      note(c, "Nouvelle absence", nomEsp(c, base.espace_id), n.libelle, `${n.debut} → ${n.fin}`); plus(c, "absences créées");
+      if (!c.ecrire) continue;
+      const { data } = await c.db.from("temps_forts").insert({ ...n, espace_id: base.espace_id, type: "absence", visibilite: "partage" }).select("id").single();
+      if (data) await relierPage(c, page, base, "absence", data.id, n, liens); continue;
+    }
+    const maj = differences(n, t, lien?.valeurs ?? null, "notion");
+    if (Object.keys(maj).length) { note(c, "Absence mise à jour", nomEsp(c, base.espace_id), n.libelle, Object.keys(maj).join(", ")); plus(c, "absences mises à jour"); }
+    if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("temps_forts").update(maj).eq("id", t.id); await relierPage(c, page, base, "absence", t.id, n, liens); }
+  }
+}
+
+// ---------- 5. Un passage complet ----------
+async function passage(db: any, cle: string, ecrire: boolean) {
+  const c: Ctx = { db, cle, ecrire, debut: Date.now(), lili: null, espaces: [], comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false };
+  const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
+  c.lili = lili?.id ?? null;
+  c.espaces = ((await db.from("espaces").select("id, slug, nom, reseaux, statut")).data ?? []).sort((a: any, b: any) => (a.statut === "archive" ? 1 : 0) - (b.statut === "archive" ? 1 : 0));
+  c.comptes = (await db.from("comptes").select("id, espace_id, identifiant")).data ?? [];
+  const bases = await relever(c);
+  const { data: lp } = await db.from("notion_pages").select("page_id, cible, cible_id, edite_le, valeurs");
+  const liens = new Map<string, any>((lp ?? []).map((l: any) => [l.page_id, l]));
+  const vues = new Set<string>();
+  const ordre = ["clients", "factures", "taches", "absences", "calendrier"];
+  for (const b of bases.filter((x) => x.suivie && x.genre !== "autre").sort((a, b) => ordre.indexOf(a.genre) - ordre.indexOf(b.genre))) {
+    if (temps(c)) { c.arret = true; break; }
+    const pages = (await tout(cle, `/data_sources/${b.id}/query`)).filter((p) => !p.in_trash && !p.archived);
+    pages.forEach((p) => vues.add(p.id));
+    if (ecrire) await db.from("notion_bases").update({ lignes: pages.length }).eq("id", b.id);
+    if (b.genre === "calendrier") await synchroCalendrier(c, b, pages, liens);
+    else if (b.genre === "taches") await synchroTaches(c, b, pages, liens);
+    else if (b.genre === "factures") await synchroFactures(c, b, pages, liens);
+    else if (b.genre === "clients") await synchroClients(c, b, pages, liens);
+    else if (b.genre === "absences") await synchroAbsences(c, b, pages, liens);
+  }
+  if (!c.arret && !temps(c)) await synchroListe(c, liens).catch((e) => note(c, "Liste NOTES & TO DO non lue", null, "", (e as Error).message));
+  // Pages de calendrier disparues (corbeille de Notion) : la publication va à la corbeille du studio, si le passage a tout vu
+  if (!c.arret) {
+    const suivies = new Set(bases.filter((x) => x.suivie && x.genre === "calendrier").map((x) => x.id));
+    const { data: pl } = await db.from("notion_pages").select("page_id, base_id, cible_id").eq("cible", "publication");
+    for (const l of pl ?? []) {
+      if (vues.has(l.page_id) || !suivies.has(l.base_id) || temps(c)) continue;
+      let corbeille = false;
+      try { const p = await notion(cle, `/pages/${l.page_id}`); corbeille = !!(p.in_trash || p.archived); } catch (e) { corbeille = (e as any).statut === 404; }
+      if (!corbeille) continue;
+      const { data: pub } = await db.from("publications").select("titre, espace_id, corbeille_le, statut").eq("id", l.cible_id).maybeSingle();
+      if (!pub || pub.corbeille_le || pub.statut === "publie") continue;
+      note(c, "Supprimée dans Notion", nomEsp(c, pub.espace_id), pub.titre, "mise à la corbeille du studio (30 jours pour la récupérer)"); plus(c, "publications mises à la corbeille");
+      if (ecrire) { await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", l.cible_id); await db.from("notion_pages").delete().eq("page_id", l.page_id); }
+    }
+  }
+  return { changements: c.changements, compte: c.compte, bases: bases.length, inacheve: c.arret };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ erreur: "méthode" }, 405);
+  const db = base();
+  const { data: li } = await db.from("notion_liaison").select("*").maybeSingle();
+  const b = await req.json().catch(() => ({}));
+  const debut = new Date();
+  const synchro = async () => {
+    try {
+      const r = await passage(db, li!.cle, true);
+      const resume = { ...r.compte, bases: r.bases, inacheve: r.inacheve, lignes: r.changements.slice(0, 200) };
+      await db.from("notion_liaison").update({ derniere_synchro: new Date().toISOString(), derniere_erreur: null, resume }).eq("id", true);
+      const total = Object.entries(r.compte).filter(([k]) => !/vérifier/.test(k)).reduce((s, [, v]) => s + v, 0);
+      await noterPassage(db, "notion", debut, total ? `${total} changement(s) repris de Notion${r.inacheve ? " (suite au prochain passage)" : ""}` : "Rien de nouveau dans Notion", r.compte);
+      return r;
+    } catch (e) {
+      await db.from("notion_liaison").update({ derniere_erreur: (e as Error).message.slice(0, 300) }).eq("id", true);
+      await noterPassage(db, "notion", debut, "Synchronisation Notion en échec", {}, (e as Error).message);
+      throw e;
+    }
+  };
+  if (parCron(req)) {
+    if (!li?.cle || !li.actif) return json({ ok: true, rien: true });
+    try { const r = await synchro(); return json({ ok: true, compte: r.compte }); } catch (e) { return json({ erreur: (e as Error).message }, 502); }
+  }
+  const a = await appelant(db, req);
+  if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
+  try {
+    switch (b.action) {
+      case "relier": {
+        const cle = String(b.cle ?? "").trim();
+        if (!/^(ntn_|secret_)[\w-]{20,200}$/.test(cle)) return json({ erreur: "clé Notion invalide (elle commence par « ntn_ »)" }, 400);
+        const moi = await notion(cle, "/users/me");
+        const espace = moi?.bot?.workspace_name ?? "Notion";
+        await db.from("notion_liaison").upsert({ id: true, cle, espace_notion: espace, derniere_erreur: null, modifie_le: new Date().toISOString() }, { onConflict: "id" });
+        const c: Ctx = { db, cle, ecrire: true, debut: Date.now(), lili: null, espaces: (await db.from("espaces").select("id, slug, nom, reseaux, statut")).data ?? [], comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false };
+        const bases = await relever(c);
+        return json({ ok: true, espace, bases: bases.length });
+      }
+      case "apercu": {
+        if (!li?.cle) return json({ erreur: "Notion pas encore relié" }, 400);
+        const r = await passage(db, li.cle, false);
+        return json({ ok: true, ...r });
+      }
+      case "synchro": {
+        if (!li?.cle) return json({ erreur: "Notion pas encore relié" }, 400);
+        const r = await synchro();
+        return json({ ok: true, compte: r.compte, inacheve: r.inacheve, changements: r.changements.slice(0, 200) });
+      }
+      case "delier":
+        await db.from("notion_liaison").update({ cle: null, actif: false, derniere_erreur: null }).eq("id", true);
+        return json({ ok: true });
+    }
+    return json({ erreur: "action inconnue" }, 400);
+  } catch (e) {
+    return json({ erreur: (e as Error).message }, 502);
+  }
+});
