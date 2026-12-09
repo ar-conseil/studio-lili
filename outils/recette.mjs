@@ -153,7 +153,7 @@ if (journal?.length) { await admin.from("notifications").delete().in("journal_id
 await admin.from("medias").delete().eq("espace_id", ESPACE).like("chemin", "%/recette-%");
 
 if (process.argv.includes("--lien")) {
-  const l = ok(await admin.auth.admin.generateLink({ type: "magiclink", email: EMAIL, options: { redirectTo: "https://ar-conseil.github.io/studio-lili/" } }), "lien de parcours");
+  const l = ok(await admin.auth.admin.generateLink({ type: "magiclink", email: EMAIL, options: { redirectTo: "https://studio.lilirouzier.com/" } }), "lien de parcours");
   writeFileSync(join(homedir(), ".lili/recette-lien.txt"), l.properties.action_link + "\n", { mode: 0o600 });
   console.log("Lien de parcours (24 h, une fois) écrit dans ~/.lili/recette-lien.txt");
 }

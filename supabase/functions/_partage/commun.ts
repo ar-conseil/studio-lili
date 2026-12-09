@@ -3,7 +3,7 @@
 // l'appelant (session Supabase de Lili avec son code à 6 chiffres, ou clé de synchro des tâches planifiées).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-export const SITE = Deno.env.get("SITE_URL") ?? "https://ar-conseil.github.io/studio-lili/";
+export const SITE = Deno.env.get("SITE_URL") ?? "https://studio.lilirouzier.com/";
 export const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cle-synchro",
