@@ -14,7 +14,7 @@
   V.programmation = function (r) {
     var q = (r && r.query) || {}, n = [7, 14, 30].indexOf(+q.jours) >= 0 ? +q.jours : 14, voir = q.voir === "tout" ? "tout" : "a-faire";
     var maint = new Date(), fin = St.ajouterJours(St.debutJour(maint), n + 1);
-    var toutes = S.publications.filter(function (p) { return !p.corbeille_le && p.date_prevue && new Date(p.date_prevue) >= St.debutJour(maint) && new Date(p.date_prevue) < fin && p.statut !== "publie" && St.espace(p.espace_id); })
+    var toutes = S.publications.filter(function (p) { return !p.corbeille_le && p.date_prevue && new Date(p.date_prevue) >= St.debutJour(maint) && new Date(p.date_prevue) < fin && p.statut !== "publie" && St.espace(p.espace_id) && !St.archivee(p.espace_id); })
       .sort(function (a, b) { return String(a.date_prevue).localeCompare(String(b.date_prevue)); });
     var etats = {}; toutes.forEach(function (p) { etats[p.id] = St.etatDiffusion ? St.etatDiffusion(p) : []; });
     var compte = function (etat) { return toutes.filter(function (p) { return etats[p.id].some(function (x) { return x.etat === etat; }); }).length; };

@@ -179,6 +179,9 @@ window.Studio = (function () {
     var ids = estLili() ? null : espacesClient().map(function (e) { return e.id; });
     return S.publications.filter(function (p) { return !p.corbeille_le && (!ids || ids.indexOf(p.espace_id) >= 0); });
   }
+  // Cliente archivée (09/12/2026, demande d'Antonin) : masquée de tout ce que Lili planifie (calendrier, tâches,
+  // Aujourd'hui, programmation) ; ses données restent (factures gardées 10 ans).
+  function archivee(espaceId) { var e = espaceId && S.espaces.filter(function (x) { return x.id === espaceId; })[0]; return !!(e && e.statut === "archive"); }
   function espacesActifs() { return S.espaces.filter(function (e) { return e.statut !== "archive"; }).sort(function (a, b) { return (a.ordre - b.ordre) || a.nom.localeCompare(b.nom); }); }
   // « Programmé jusqu'au » : dernière publication programmée ou validée datée de l'espace ; seuils validés le 21/11/2026
   function avance(espaceId) {
@@ -1026,7 +1029,7 @@ window.Studio = (function () {
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
-    espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
+    espacesActifs: espacesActifs, archivee: archivee, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };
