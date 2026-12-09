@@ -2757,7 +2757,18 @@ html.editeur-ouvert { overflow: hidden; }
 .fr-frise-auj > header h2 { margin: 0; }
 .fr-frise-auj > header small { font: 12.5px var(--mono); color: var(--encre-3); }
 .fr-frise-auj .fr-nav { margin-left: auto; }
-.auj-frise .fr-barre small.fini::before { content: "✓ "; }
+.fr-mois-nom { font: 500 16px var(--titres); text-transform: capitalize; padding: 0 4px; }
+/* Frise d'Aujourd'hui au mois : partie foncée = programmé, partie claire = reste à programmer */
+.auj-frise .fr-prog .fr-barre { background: linear-gradient(to right, var(--c) var(--p), color-mix(in srgb, var(--c) 28%, var(--blanc)) var(--p)); padding: 0 6px; }
+.auj-frise .fr-etiq { display: inline-flex; align-items: center; gap: 8px; background: var(--blanc); color: var(--encre); border-radius: 6px; padding: 3px 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgb(30 26 23 / .18); }
+.auj-frise .fr-etiq { position: relative; z-index: 2; }
+.auj-frise .fr-etiq small { color: var(--encre-2); opacity: 1; }
+.auj-frise .fr-etiq small.fini { color: #2F7A55; }
+.fr-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 12px; color: var(--encre-3); }
+.fr-legende i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: -8px; }
+.fr-legende i.plein { background: var(--encre-2); } .fr-legende i.clair { background: color-mix(in srgb, var(--encre-2) 28%, var(--blanc)); }
+.fr-legende i.rouge { width: 10px; border-radius: 5px; background: var(--rouge); }
+.auj-frise small.fini::before { content: "✓ "; }
 .auj-frise .fr-col { min-height: 0; }
 .auj-frise .fr-vis { height: 52px; }
 .auj-frise .fr-plus { justify-self: start; text-decoration: none; }

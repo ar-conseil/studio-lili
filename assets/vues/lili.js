@@ -40,52 +40,59 @@
     })) : St.vide("Rien à signaler pour les quinze prochains jours."), { classe: "bloc-rappels" });
   }
 
-  // La frise (09/12/2026, retour d'Antonin : même présentation que la frise des actualités de l'espace des clientes,
-  // classes fr-* d'actualites.js) : neuf semaines, une bande pleine par cliente, de sa première à sa dernière
-  // publication, avec son nom, les dates et le compte « n sur m en ligne » ; pastille rouge = publications en retard.
-  var decalageSem = 0;   // décalage en semaines, gardé le temps de la visite
+  // La frise (09/12/2026, retours d'Antonin : même présentation que la frise des actualités de l'espace des clientes,
+  // classes fr-* d'actualites.js ; puis « au mois et pas à la semaine », pour savoir où Lili en est de la
+  // programmation de chaque cliente). Un mois, une bande par cliente, de sa première à sa dernière publication du mois.
+  // Partie foncée = déjà programmé ou en ligne, jusqu'à la première publication à venir qui ne l'est pas encore ;
+  // partie claire = reste à programmer. Pastille rouge = publications dont l'heure est passée sans être en ligne.
+  var decalageMois = 0;   // décalage en mois, gardé le temps de la visite
   var ACT = { ok: "act-ok", prog: "act-ok", prete: "act-prep", afaire: "act-pub", manque: "act-manque" };
   function etiquetteEtat(p, et) { return et === "manque" ? "Pas en ligne" : COURT[p.statut] || p.statut; }
   function jourCourt(d) { return St.fmt(d, { day: "numeric", month: "short" }); }
+  var calee = function (p) { return p.statut === "programme" || p.statut === "publie"; };
 
   function frise(pubs, maintenant) {
-    var lun0 = St.ajouterJours(St.lundi(maintenant), decalageSem * 7), debut = St.ajouterJours(lun0, -7), fin = St.ajouterJours(lun0, 56);
+    var debut = new Date(maintenant.getFullYear(), maintenant.getMonth() + decalageMois, 1), fin = new Date(debut.getFullYear(), debut.getMonth() + 1, 1);
     var duree = fin - debut, pos = function (d) { return Math.max(0, Math.min(1, (new Date(d) - debut) / duree)); };
     var dedans = pubs.filter(function (p) { var d = p.date_prevue && new Date(p.date_prevue); return d && d >= debut && d < fin && !(St.ideeAgent && St.ideeAgent(p)); })
       .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
     var bandes = St.espacesActifs().map(function (e) {
       var ps = dedans.filter(function (p) { return p.espace_id === e.id; }); if (!ps.length) return null;
-      return { e: e, ps: ps, ok: ps.filter(function (p) { return p.statut === "publie"; }).length, manque: ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length };
+      // Première publication à venir pas encore programmée : la programmation s'arrête là
+      var trou = ps.filter(function (p) { return !calee(p) && new Date(p.date_prevue) >= maintenant; })[0] || null;
+      return { e: e, ps: ps, trou: trou, cal: ps.filter(calee).length, manque: ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length };
     }).filter(Boolean).sort(function (a, b) { return a.ps[0].date_prevue.localeCompare(b.ps[0].date_prevue) || b.ps[b.ps.length - 1].date_prevue.localeCompare(a.ps[a.ps.length - 1].date_prevue); });
-    var graduations = el("div", { class: "fr-mois" }, Array.apply(null, Array(9)).map(function (x, i) {
-      var d = St.ajouterJours(debut, i * 7);
-      return el("span", { style: "left:" + (i / 9 * 100) + "%", text: i === 0 || d.getDate() <= 7 ? jourCourt(d) : String(d.getDate()) });
-    }));
     var rangs = el("div", { class: "fr-rangs" }, bandes.map(function (b) {
       var p0 = b.ps[0].date_prevue, p1 = b.ps[b.ps.length - 1].date_prevue;
-      var fini = b.ok === b.ps.length;
-      var texte = (St.memeJour(p0, p1) ? jourCourt(p0) : jourCourt(p0) + " – " + jourCourt(p1)) + " · " + (fini ? "tout est en ligne" : b.ok + " sur " + b.ps.length + " en ligne");
-      // Texte dans la bande seulement s'il y tient (largeur estimée sur une frise d'environ 1 300 px)
-      var g = pos(St.debutJour(new Date(p0))), l = Math.max(pos(St.ajouterJours(St.debutJour(new Date(p1)), 1)) - g, .012), court = l < (b.e.nom.length * 7.5 + texte.length * 7 + 40) / 1300;
-      var contenu = [el("b", { text: b.e.nom }), el("small", { class: fini ? "fini" : "", text: texte })];
-      return el("a", { href: "#" + b.e.slug + "/calendrier", class: "fr-bande" + (court ? " court" : ""),
-        style: "--c:" + St.foncee(b.e.couleur || "#8C8276") + ";--g:" + (g * 100) + "%;--l:" + (l * 100) + "%",
-        title: b.e.nom + " : " + b.ok + " publication(s) en ligne sur " + b.ps.length + (b.manque ? ", " + b.manque + " dont l'heure est passée sans être en ligne" : "") },
-        [el("span", { class: "fr-barre" }, court ? [] : contenu), court ? el("span", { class: "fr-hors" }, contenu) : null,
+      var g = pos(St.debutJour(new Date(p0))), dr = pos(St.ajouterJours(St.debutJour(new Date(p1)), 1)), l = Math.max(dr - g, .02);
+      // Jusqu'où c'est programmé, en part de la bande
+      var bout = b.trou ? pos(St.debutJour(new Date(b.trou.date_prevue))) : dr, part = l ? Math.max(0, Math.min(1, (bout - g) / l)) : 1;
+      var fini = !b.trou, texte = fini ? (b.cal === b.ps.length ? "tout est programmé" : "rien d'autre à programmer")
+        : b.cal ? "programmé jusqu'au " + jourCourt(St.ajouterJours(new Date(b.trou.date_prevue), -1)) : "rien de programmé";
+      texte += " · " + b.cal + " sur " + b.ps.length;
+      var court = l < (b.e.nom.length * 7.5 + texte.length * 7 + 60) / 1300;
+      var contenu = [el("b", { text: b.e.nom }), el("small", { class: fini && !b.manque ? "fini" : "", text: texte })];
+      return el("a", { href: "#calendrier?vue=mois&client=" + b.e.slug + "&jour=" + St.iso(debut).slice(0, 10), class: "fr-bande fr-prog" + (court ? " court" : ""),
+        style: "--c:" + St.foncee(b.e.couleur || "#8C8276") + ";--g:" + (g * 100) + "%;--l:" + (l * 100) + "%;--p:" + (part * 100) + "%",
+        title: b.e.nom + " : " + b.cal + " publication(s) programmée(s) ou en ligne sur " + b.ps.length + " ce mois-ci" + (b.trou ? ". Prochaine à programmer : « " + (b.trou.titre || "Sans titre") + " », " + jourCourt(b.trou.date_prevue) : "") + (b.manque ? ". " + b.manque + " dont l'heure est passée sans être en ligne" : "") },
+        [el("span", { class: "fr-barre" }, court ? [] : [el("span", { class: "fr-etiq" }, contenu)]), court ? el("span", { class: "fr-hors" }, contenu) : null,
           b.manque ? el("span", { class: "fr-alerte", title: b.manque + " en retard", text: String(b.manque) }) : null].filter(Boolean));
-    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune publication sur ces semaines." })]));
+    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune publication prévue ce mois-ci." })]));
     var aujPos = pos(maintenant);
-    var total = dedans.length, enLigne = dedans.filter(function (p) { return p.statut === "publie"; }).length, retard = dedans.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
-    var aller = function (n) { decalageSem = n; St.dessiner(false); };
+    var total = dedans.length, cal = dedans.filter(calee).length, retard = dedans.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
+    var aller = function (n) { decalageMois = n; St.dessiner(false); };
+    var nomMois = function (n) { return St.fmt(new Date(debut.getFullYear(), debut.getMonth() + n, 1), { month: "long" }); };
     return el("div", { class: "fr-frise-auj" }, [
       el("header", {}, [el("h2", { text: "Où en sont mes clientes" }),
-        el("small", { text: total ? enLigne + " en ligne sur " + total + (retard ? " · " + retard + " en retard" : "") : "" }),
+        el("small", { text: total ? cal + " programmées ou en ligne sur " + total + (retard ? " · " + retard + " en retard" : "") : "" }),
         el("div", { class: "fr-nav" }, [
-          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageSem - 3); } }, ["‹ Avant"]),
-          decalageSem ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(0); } }, ["Aujourd'hui"]) : null,
-          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageSem + 3); } }, ["Après ›"])].filter(Boolean))]),
-      el("div", { class: "fr-frise" }, [graduations, el("div", { class: "fr-corps" }, [
-        aujPos > 0 && aujPos < 1 ? el("i", { class: "fr-auj", style: "left:" + (aujPos * 100) + "%" }, [el("span", { text: "Aujourd'hui" })]) : null, rangs].filter(Boolean))])
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois - 1); } }, ["‹ " + nomMois(-1)]),
+          el("b", { class: "fr-mois-nom", text: St.fmt(debut, { month: "long", year: "numeric" }) }),
+          decalageMois ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(0); } }, ["Ce mois-ci"]) : null,
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois + 1); } }, [nomMois(1) + " ›"])].filter(Boolean))]),
+      el("div", { class: "fr-frise" }, [St.graduationsMois(debut, fin), el("div", { class: "fr-corps" }, [
+        aujPos > 0 && aujPos < 1 ? el("i", { class: "fr-auj", style: "left:" + (aujPos * 100) + "%" }, [el("span", { text: "Aujourd'hui" })]) : null, rangs].filter(Boolean))]),
+      el("p", { class: "fr-legende" }, [el("i", { class: "plein" }), "programmé ou en ligne", el("i", { class: "clair" }), "reste à programmer", el("i", { class: "rouge" }), "heure passée sans être en ligne"])
     ]);
   }
 
