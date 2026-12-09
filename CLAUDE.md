@@ -632,12 +632,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Actualités).
 - **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
   « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
-  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, refaite
-  le même jour : MÊME présentation que la frise des actualités de l'espace des clientes, classes `fr-*` d'actualites.js ;
-  ne jamais redéfinir ces classes ailleurs) : neuf semaines (‹ Avant / Après › de 3 semaines), une bande pleine par
-  cliente à sa couleur (`St.foncee`), de sa première à sa dernière publication, avec nom, dates et « n sur m en ligne »
-  (texte à droite si la bande est trop courte), pastille rouge = publications dont l'heure est passée sans être en ligne
-  (`etatFrise`), trait « Aujourd'hui » ; puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis « Avancement des publications » (`frise`, lili.js ; 09/12/2026, retour d'Antonin : « la même chose » que la
+  chronologie de son Notion « Mon espace CM », « en plus beau » ; remplace la frise par bandes et les points) : un mois,
+  une colonne par jour (initiale + numéro, week-ends grisés `.av-we`, jour J dans un rond rouge et trait rouge `.av-auj`),
+  « ‹ mois / mois › ». Une ligne par cliente (publications des 60 derniers jours au moins), triée de la plus en retard à la
+  plus en avance : une étiquette (`.av-carte`, nom en capitales, phrase « → 14 déc. » sur une ligne, « +n » = trous avant cette date, phrase entière au survol (étiquettes raccourcies le 09/12) ; ancien texte « programmé jusqu'au X » / « à programmer depuis
+  le X ») posée au jour du DERNIER contenu programmé ou en ligne (`jusquOu` ; précision d'Antonin du 09/12 : « si Aushopping
+  est programmé jusqu'au 10 décembre, l'icône au 10 décembre »), avec « · n à programmer avant » s'il reste des trous
+  à venir avant cette date ; sans rien de programmé : « rien de programmé », la veille du jour J. Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en
+  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance ». Clic = calendrier du mois de
+  la cliente. Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
   semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
@@ -713,7 +717,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Frise des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste B de
   `maquettes/planning-cliente.html`, la piste C codée d'abord par erreur a été remplacée) : vue par défaut à la place du
   Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js` (`St.murActualites`, `St.editerActualite` ; classes `fr-*`
-  et `act-*`). En haut, la frise de 9 semaines (`sem` = décalage en semaines, « ‹ Avant » / « Après › » de 3) : une bande
+  et `act-*`). En haut, la frise du mois (`mois=AAAA-MM`, « ‹ mois / mois › », au mois depuis le 09/12/2026 ; `sem` n'existe plus) : une bande
   par actualité (`operations`, colonne « ACTUALITÉ » de Notion), pastille rouge = visuels attendus ; un clic choisit
   l'actualité (`op`) : son texte (`operations.description`, écrit par Lili) et les colonnes filtrées. Puis trois colonnes
   (cette semaine, la suivante, celle d'après) : cartes bordées de la couleur de l'actualité, visuel ou case « Déposer ».

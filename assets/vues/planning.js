@@ -2,7 +2,7 @@
    connaissent (Actualités, Tableau, Calendrier, Galerie ; le Kanban a laissé place au mur des actualités le 09/12/2026), groupée par mois, filtrable, et chaque ligne qui s'ouvre sur le
    côté comme une page Notion. En plus de Notion : valider ou demander une modification en un geste, commenter, voir
    les visuels et la légende tels qu'ils partiront.
-   Adresses : #planning?vue=actualites|tableau|calendrier|galerie&sem=…&op=…&mois=AAAA-MM&statut=…&q=…  (client, et Lili sur tous les clients)
+   Adresses : #planning?vue=actualites|tableau|calendrier|galerie&op=…&mois=AAAA-MM (aussi le mois de la frise)&statut=…&q=…  (client, et Lili sur tous les clients)
               #<slug>/planning  (Lili : ce que voit le client). Ouverture sur le côté : &ouvrir=<id de publication>. */
 (function (St) {
   "use strict";
@@ -31,7 +31,7 @@
     var lien = function (o) {
       var x = Object.assign({ vue: vue, sem: q.sem || "", op: q.op || "", statut: q.statut || "", mois: q.mois || "", cal: q.cal || "", jour: q.jour || "", q: q.q || "", client: !eForce && lili && e ? e.id : "" }, o), s = [];
       if (x.vue !== "calendrier") { x.cal = ""; x.jour = ""; }
-      if (x.vue !== "actualites") { x.sem = ""; x.op = ""; }
+      x.sem = ""; if (x.vue !== "actualites") x.op = "";
       ["vue", "sem", "op", "cal", "jour", "statut", "mois", "q", "client", "ouvrir"].forEach(function (k) { if (x[k]) s.push(k + "=" + encodeURIComponent(x[k])); });
       return base + (s.length ? "?" + s.join("&") : "");
     };
