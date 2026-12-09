@@ -107,15 +107,16 @@
   document.addEventListener("contextmenu", function (e) { if (St.X.glisse) e.preventDefault(); });
 
   // Couleur de toute l'étiquette (09/12/2026, demande d'Antonin) : vert si programmée ou publiée, rouge sinon.
+  // Plus de point de statut (même jour) : l'étiquette dit réseaux, format (Story, Post, Réel…) et cliente.
   function etatCal(p) { return p.statut === "programme" || p.statut === "publie" ? " cal-ok" : " cal-ko"; }
 
   function puceCal(p, avecClient) {
     var e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0];
-    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
+    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
       m ? St.image(m, { classe: "puce-cal-img" }) : el("span", { class: "puce-cal-img vide" }),
-      el("span", { class: "puce-cal-texte" }, [el("b", { text: (p.date_prevue ? St.hm(p.date_prevue) + " " : "") + (p.titre || "Sans titre") }),
-        el("small", {}, [St.pastillesReseaux(p.reseaux), avecClient ? " " + (e.nom || "") : " " + (St.FORMATS[p.format] || "")])]),
-      el("i", { class: "puce-cal-statut", "aria-hidden": "true" })
+      el("span", { class: "puce-cal-texte" }, [el("b", { text: p.titre || "Sans titre" }),
+        el("small", {}, [St.pastillesReseaux(p.reseaux), St.FORMATS[p.format] ? el("span", { class: "puce-cal-format", text: St.FORMATS[p.format] }) : null,
+          avecClient && e.nom ? el("span", { class: "puce-cal-client", text: e.nom }) : null])])
     ]);
     if (opts.ouvrir) a.addEventListener("click", function (ev) { opts.ouvrir(p, ev); });
     activerGlisser(a, p);
@@ -239,8 +240,8 @@
         }))
       ])
     ]);
-    var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), el("span", { class: "cal-legende-sep", "aria-hidden": "true" })]
-      .concat(St.ORDRE_STATUTS.map(function (s) { return el("span", { class: "s-" + s }, [el("i", { class: "cal-pt" }), St.STATUTS[s]]); })));
+    var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), ]);
+    allerAujourdhui();
     return el("div", { class: "vue-calendrier" }, [
       eForce || opts.lien ? null : St.entete(null, "Calendrier", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
       outils, legende, corps,
@@ -248,6 +249,22 @@
         el("div", { class: "sans-date-liste" }, sansDate.map(function (p) { return puceCal(p, !eId); }))]) : null
     ]);
   };
+  // À l'ouverture du calendrier (ou d'une autre période), la page défile jusqu'au jour J (vue Jour : l'heure qu'il est),
+  // une seule fois par adresse : un nouveau dessin (temps réel, glisser) ne bouge pas la page.
+  var adresseDefilee = null;
+  function allerAujourdhui() {
+    var adr = location.hash;
+    if (adr === adresseDefilee) return;
+    adresseDefilee = adr;
+    var essais = 0;
+    (function chercher() {
+      var cible = document.querySelector(".vue-calendrier .cj-heure.maintenant, .vue-calendrier .cal-jour.aujourdhui, .vue-calendrier .cal-liste-jour.aujourdhui");
+      if (!cible) { if (++essais < 20) setTimeout(chercher, 50); return; }
+      var b = cible.getBoundingClientRect(), haut = 90;
+      if (b.top >= haut && (b.bottom <= innerHeight || b.top <= innerHeight * 0.6)) return;
+      scrollTo({ top: Math.max(0, scrollY + b.top - Math.max(haut, (innerHeight - b.height) / 3)), behavior: "auto" });
+    })();
+  }
   // Glisser un rendez-vous : sur un autre jour (mois, semaine, liste) il garde son heure ; sur une heure (vue Jour)
   // il prend cette heure et garde ses minutes. Sa durée ne change pas.
   function glisserRdv(bouton, r) {
