@@ -16,7 +16,7 @@
 
   // Vignette : la photo ou la vidéo, ou une carte « document » avec son extension
   St.vignette = function (m, o) {
-    if (m && m.type === "document") return el("div", { class: "doc-vignette " + ((o && o.classe) || "") }, [St.icone("brief"), el("b", { text: (ext(m) || "doc").toUpperCase() }),
+    if (m && m.type === "document") return St.vignetteDocument ? St.vignetteDocument(m, o) : el("div", { class: "doc-vignette " + ((o && o.classe) || "") }, [St.icone("brief"), el("b", { text: (ext(m) || "doc").toUpperCase() }),
       o && o.sansNom ? null : el("small", { text: nomMedia(m) })]);
     return St.image(m, o);
   };
@@ -51,8 +51,9 @@
   St.fichierFile = function (src, nom) {
     return St.fichierBlob(src).then(function (b) { return new File([b], nom, { type: b.type || "application/octet-stream" }); });
   };
-  // Ouvrir un document dans un nouvel onglet (PDF, image) ou le télécharger
-  St.ouvrirFichier = function (m) {
+  // Ouvrir un document : aperçu dans le studio (apercu.js), avec Télécharger ; sinon nouvel onglet ou téléchargement
+  St.ouvrirFichier = function (m, o) {
+    if (St.apercuFichier) return St.apercuFichier(m, o);
     var nom = nomMedia(m), w = /^(pdf|jpe?g|png|webp|gif|mp4|mov)$/.test(ext(m)) ? window.open("", "_blank") : null;
     St.fichierBlob({ media: m }).then(function (b) {
       var url = URL.createObjectURL(b);
@@ -162,9 +163,9 @@
     return f ? l.slice().sort(f) : l;
   };
   V.rub_documents = function (r, e) {
-    var q = r.query || {}, tri = q.tri || "recents", vue = q.voir || "";
+    var q = r.query || {}, tri = q.tri || "recents", vue = q.voir || "", affichage = q.affichage === "liste" ? "liste" : "grille";
     var A = St.aides, base = "#" + e.slug + "/documents";
-    var lien = function (o) { var x = Object.assign({ tri: tri, voir: vue }, o), s = []; if (x.voir) s.push("voir=" + x.voir); if (x.tri && x.tri !== "recents") s.push("tri=" + x.tri); return base + (s.length ? "?" + s.join("&") : ""); };
+    var lien = function (o) { var x = Object.assign({ tri: tri, voir: vue, affichage: affichage }, o), s = []; if (x.voir) s.push("voir=" + x.voir); if (x.tri && x.tri !== "recents") s.push("tri=" + x.tri); if (x.affichage === "liste") s.push("affichage=liste"); return base + (s.length ? "?" + s.join("&") : ""); };
     var fichiers = St.trierFichiers(S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le && m.type === "document"; }), tri);
     var fs = S.factures.filter(function (f) { return f.espace_id === e.id; }).sort(function (a, b) { return (b.numero || 1e9) - (a.numero || 1e9) || String(b.cree_le).localeCompare(String(a.cree_le)); });
     var ds = S.devis.filter(function (d) { return d.espace_id === e.id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
@@ -184,17 +185,28 @@
     page.appendChild(el("div", { class: "barre-outils" }, [
       el("nav", { class: "puces-filtre", "aria-label": "Documents" }, vues.map(function (v) { return el("a", { href: lien({ voir: v[0] }), class: "puce" + (vue === v[0] ? " active" : "") }, [v[1], el("span", { text: String(v[2]) })]); })),
       el("span", { class: "espace" }),
+      fichiers.length && (!vue || vue === "fichiers") ? el("nav", { class: "vues", "aria-label": "Affichage des fichiers" }, [["grille", "Aperçus"], ["liste", "Liste"]].map(function (a) {
+        return el("a", { href: lien({ affichage: a[0] }), class: affichage === a[0] ? "actif" : "", "aria-current": affichage === a[0] ? "true" : null, text: a[1] }); })) : null,
       el("label", { class: "tri" }, [el("span", { text: "Trier" }), el("select", { "aria-label": "Trier les fichiers", onchange: function (ev) { St.aller(lien({ tri: ev.target.value }).slice(1)); } },
         TRIS.map(function (t) { return el("option", { value: t[0], selected: t[0] === tri, text: t[1] }); }))]),
       el("button", { type: "button", class: "btn-plein", onclick: function () { entree.click(); } }, [St.icone("deposer"), "Déposer un document"]), entree]));
     if (!vue || vue === "fichiers") page.appendChild(el("section", { class: "bloc" }, [
       el("header", {}, [el("h2", { text: "Fichiers" }), el("span", { class: "compte", text: String(fichiers.length) })]),
-      fichiers.length ? el("ul", { class: "liste-docs" }, fichiers.map(function (m) {
+      fichiers.length && affichage === "grille" ? el("div", { class: "grille-docs" }, fichiers.map(function (m) {
+        return el("div", { class: "doc-carte" }, [
+          el("button", { type: "button", class: "doc-carte-apercu", title: "Aperçu", onclick: function () { St.ouvrirFichier(m, { liste: fichiers }); } }, [St.vignette(m, { sansNom: true })]),
+          el("div", { class: "doc-carte-pied" }, [el("span", { class: "doc-ligne-nom" }, [el("b", { text: nomMedia(m) }), el("small", { text: [m.dossier, taille(m.taille), St.fmt(m.cree_le, { day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ") })]),
+            el("span", { class: "actions-ligne" }, [
+              el("button", { type: "button", class: "btn-icone petit", title: "Envoyer par mail", "aria-label": "Envoyer par mail", onclick: function () { St.envoyerParMail(m); } }, [St.icone("mail")]),
+              el("button", { type: "button", class: "btn-icone petit", title: "Dossier, partage, corbeille", "aria-label": "Modifier", onclick: function () { St.ouvrirMedia(m); } }, [St.icone("plume")])])]),
+          m.visibilite === "interne" ? el("span", { class: "etiquette-interne", text: "Lili seule" }) : el("span", { class: "etiquette-partage", text: "Visible du client" })]);
+      })) : fichiers.length ? el("ul", { class: "liste-docs" }, fichiers.map(function (m) {
         return el("li", {}, [
-          el("button", { type: "button", class: "doc-ligne", onclick: function () { St.ouvrirFichier(m); }, title: "Ouvrir" }, [el("span", { class: "doc-ext", text: (ext(m) || "doc").toUpperCase() }),
+          el("button", { type: "button", class: "doc-ligne", onclick: function () { St.ouvrirFichier(m, { liste: fichiers }); }, title: "Aperçu" }, [el("span", { class: "doc-ext", "data-famille": St.familleFichier ? St.familleFichier(m) : null, text: (ext(m) || "doc").toUpperCase() }),
             el("span", { class: "doc-ligne-nom" }, [el("b", { text: nomMedia(m) }), el("small", { text: [m.dossier, taille(m.taille), St.fmt(m.cree_le, { day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ") })])]),
           m.visibilite === "interne" ? el("span", { class: "etiquette-interne", text: "Lili seule" }) : el("span", { class: "etiquette-partage", text: "Visible du client" }),
           el("span", { class: "actions-ligne" }, [
+            el("button", { type: "button", class: "btn-icone petit", title: "Aperçu", "aria-label": "Aperçu", onclick: function () { St.ouvrirFichier(m, { liste: fichiers }); } }, [St.icone("oeil")]),
             el("button", { type: "button", class: "btn-icone petit", title: "Envoyer par mail", "aria-label": "Envoyer par mail", onclick: function () { St.envoyerParMail(m); } }, [St.icone("mail")]),
             el("button", { type: "button", class: "btn-icone petit", title: "Dossier, partage, corbeille", "aria-label": "Modifier", onclick: function () { St.ouvrirMedia(m); } }, [St.icone("plume")])])]);
       })) : el("div", { class: "depot-vide", onclick: function () { entree.click(); } }, [St.icone("deposer"), el("p", { text: "Contrats, chartes, PDF reçus par mail…" }),
