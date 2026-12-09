@@ -47,7 +47,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
   studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
-- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
+- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen ; actus des réseaux (09/12/2026) : 4 et 2, chaque semaine, en différé. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
 - **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
   veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
@@ -124,7 +124,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Cloud), les rendez-vous du studio, messages des clientes, rappels URSSAF/TVA, factures, propositions des agents et
   veille ; 3 à 5 phrases. `briefs_jour.donnees.sources` = {gmail, agenda_google} (texte des mails non gardé).
   Affiché en tête d'Aujourd'hui en mode simple (« Votre journée en bref »), avec « Le relier » si l'agenda manque ;
-  « À faire en priorité » montre 3 lignes puis « Afficher le reste » (`listePriorites`, lili.js). `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
+  `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
   Migration `20261121130000_etape7.sql` : `reglages`, `briefs_jour`, `assistant_journal`, numérotation des devis.
   Clé `ANTHROPIC_API_KEY` dans `~/.lili/anthropic.env` (posée le 21/11/2026), envoyée en secret Supabase par le déploiement.
 - Page Mails (`#mails`, touche E, Lili seule) : `assets/vues/mails.js`, une vraie messagerie : conversations (fils
@@ -298,6 +298,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Depuis le 05/12/2026, la remontée a son propre passage
   (pg_cron « statistiques-historique » à la 40e minute, {action: historique}, 120 s partagées entre les comptes, ordre
   tournant) : le relevé du jour de 7 comptes prenait déjà 77 s et ne laissait plus rien au passé. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215110000_stats_clientes.sql`,
+  testée) : interrupteur par cliente `espaces.stats_cliente` (éteint par défaut), Réglages › Espace des clientes
+  (`ongletClientes`, reglages.js). Allumé : lien « Statistiques » dans le menu de la cliente, page `#statistiques` =
+  `V.rub_statistiques` sans Actualiser, Rapport PDF, Rapport du mois ni concurrents. Politiques `client_lit` sur
+  `stats_jours`, `stats_medias`, `stats_audience` (`stats_compte_ouvert`, rôle « client » seulement) ; comptes lus par
+  `mes_comptes_stats()` (ni jetons ni erreurs de Meta ; `meta_comptes` reste fermé). Invités : rien.
   **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
   -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
   entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
@@ -345,6 +351,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   refuse qu'une proposition ou un lien écarté soit partagé. Rubrique Veille : bloc « Votre agent de veille »
   (« Chercher maintenant » = {action: cliente}), Garder / En faire une publication / Écarter ; Actualités et résumés
   ne montrent que ce qui est gardé. Page Agents : carte « La veille », bloc « Veille à relire » ; bloc d'Aujourd'hui.
+- **Actus des réseaux** (09/12/2026, demande d'Antonin : « Le Super Daily, indispensable à la réussite d'un bon CM », et
+  « les trends Insta, TikTok et autres ») : même fonction `veille`, veille MÉTIER pour Lili, une fois par semaine
+  (`reglages.agents.actus {actif, jours: 7, liens: 6, fait}`), dans le même lot différé de la nuit ({action: actus} =
+  tout de suite, bouton de la carte « Les actus des réseaux »). Le serveur lit le flux RSS des épisodes
+  (`https://lesuperdaily.com/feed/?post_type=episode` ; `/feed/` est vide), 10 derniers jours, 8 épisodes, 2 500 signes
+  chacun (`superDaily`, regex, sans bibliothèque) ; Claude (Sonnet, `CONSIGNES_ACTUS`) en tire les nouveautés des
+  plateformes et fait 4 recherches (2 lectures) sur les tendances (formats, sons, sujets) Instagram, TikTok et autres.
+  Liens `veille` SANS cliente (espace_id nul : Lili seule), proposés, internes ; résumé précédé du réseau, idée suivie de
+  « Pour : <clientes> ». Les liens du flux comptent comme trouvés (autorisés). Écrans : `St.actusProposees`,
+  `St.listeActusProposees` (rubriques.js), bloc « Actus des réseaux » d'Idées de l'IA, en tête d'Actualités, ligne du bloc
+  d'Aujourd'hui ; passages notés sous `veille` avec `details.actus` (`estActus`, agents.js). Les épisodes (titre, début
+  du résumé) sont aussi donnés à la veille de chaque cliente (`actus_reseaux`), qui doit proposer au moins une tendance
+  des réseaux. Pas de migration. Coût estimé (non mesuré) : 0,10 $ la semaine, environ 0,50 $ par mois.
 - **Agent des réponses** (04/12/2026, demande d'Antonin ; migration `20261206100000_reponses.sql`, testée) : fonction
   `reponses` (pg_cron « reponses » toutes les 15 min) : pour chaque compte de `meta_comptes` associé à une cliente,
   commentaires des 7 derniers jours sans réponse du compte (Instagram `/{ig}/media` puis `/comments` ; Facebook
@@ -577,9 +596,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
   dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
   Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
-  Actualités). Aujourd'hui : une liste « À faire en priorité » (`priorites()` dans lili.js : modifications demandées,
-  retards, publications du jour pas prêtes, URSSAF/TVA, factures, rendez-vous, tâches, relances, commentaires), la
-  semaine, les publications du jour, les clients.
+  Actualités).
+- **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
+  « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, inspirée
+  de la piste « Frise » du planning des clientes) : deux mois (‹ › par mois), une barre par cliente de sa première à sa
+  dernière publication, partie foncée = jusqu'à la dernière publication en ligne, un point par publication coloré par
+  état (`etatFrise` : en ligne, programmée, prête, à préparer, heure passée sans être en ligne), trait rouge
+  « Aujourd'hui », « Tout est en ligne » quand tout est publié ; puis trois colonnes Cette semaine / Semaine prochaine /
+  Dans deux semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
+  seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
+  priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
 - Espace « Lili Rouzier » (`#lili-rouzier`, 22/11/2026) : sa propre marque ; ses portraits (dossier Portraits, internes). HTML des mails dans un iframe isolé,
   images distantes bloquées jusqu'au clic ; le HTML envoyé est nettoyé côté serveur (`nettoyerHtml`).
 - **Ma signature** (22/11/2026, comme Evoalys) : `assets/vues/signature.js`, en tête de Réglages › Signatures de mail.

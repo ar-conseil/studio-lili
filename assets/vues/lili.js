@@ -3,186 +3,144 @@
   "use strict";
   var el = St.el, S = St.S, V = St.V;
 
-  // Mode simple : une seule liste, triée (1 urgent, 2 aujourd'hui, 3 bientôt), où chaque ligne mène à l'endroit où agir
-  function priorites(o) {
-    var L = [], auj = St.iso(o.maintenant), dans7 = St.iso(St.ajouterJours(St.debutJour(o.maintenant), 7));
-    var titre = function (p) { return "« " + (p.titre || "Sans titre") + " »"; };
-    o.modifs.forEach(function (p) { L.push({ niveau: 1, ordre: 0, texte: "Reprendre " + titre(p), sous: (St.espace(p.espace_id) || {}).nom + " demande une modification", lien: "#p/" + p.id, espace: St.espace(p.espace_id) }); });
-    o.enRetard.forEach(function (p) { L.push({ niveau: 1, ordre: 1, texte: "En retard : " + titre(p), sous: (St.STATUTS[p.statut] || p.statut) + " · prévue " + St.quand(p.date_prevue), lien: "#p/" + p.id, espace: St.espace(p.espace_id) }); });
-    o.duJour.filter(function (p) { return ["idee", "en-creation", "a-valider", "modifs-demandees"].indexOf(p.statut) >= 0; }).forEach(function (p) {
-      L.push({ niveau: 1, ordre: 2, texte: "Aujourd'hui : " + titre(p) + " n'est pas prête", sous: (St.STATUTS[p.statut] || p.statut) + " · " + St.hm(p.date_prevue), lien: "#p/" + p.id, espace: St.espace(p.espace_id) });
-    });
-    (St.echeancesCompta ? St.echeancesCompta(7) : []).forEach(function (x) {
-      var j = Math.round((x.date - St.debutJour(o.maintenant)) / 86400000);
-      L.push({ niveau: j <= 2 ? 1 : 3, ordre: 3, texte: x.titre + " : ≈ " + St.aides.euros(x.montant), sous: "Avant le " + St.fmt(x.date, { day: "numeric", month: "long" }) + " · " + x.detail, lien: x.lien });
-    });
-    S.factures.filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < auj; }).forEach(function (f) {
-      L.push({ niveau: 2, ordre: 4, texte: "Facture " + (f.numero || "") + " pas encore payée", sous: (St.espace(f.espace_id) || {}).nom + " · échéance " + St.quand(f.echeance + "T12:00:00"), lien: "#compta", espace: St.espace(f.espace_id) });
-    });
-    S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; }).forEach(function (f) {
-      L.push({ niveau: 2, ordre: 5, texte: "Facture du mois à relire et envoyer", sous: (St.espace(f.espace_id) || {}).nom, lien: "#compta", espace: St.espace(f.espace_id) });
-    });
-    var props = (S.propositions || []).filter(function (x) { var p = St.publication(x.publication_id); return St.propositionUtile ? St.propositionUtile(x) : x.statut === "proposee" && p && !p.corbeille_le; });
-    var cal = St.proposeesCalendrier ? St.proposeesCalendrier() : [];
-    if (cal.length) L.push({ niveau: 2, ordre: 5.4, texte: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier", sous: "Par votre agent : à garder ou écarter d'un clic", lien: "#idees" });
-    if (props.length) L.push({ niveau: 2, ordre: 5.5, texte: props.length + " proposition" + (props.length > 1 ? "s" : "") + " de votre agent (légendes et visuels)", sous: "À relire : un clic pour les reprendre, les refaire ou les écarter", lien: "#idees" });
-    (o.rdvs || []).filter(function (r) { return St.memeJour(r.debut, o.maintenant); }).forEach(function (r) {
-      L.push({ niveau: 2, ordre: 6, texte: r.titre, sous: "Rendez-vous · " + St.libelleRdv(r), action: function () { St.editerRdv(r); }, espace: r.espace_id && St.espace(r.espace_id) });
-    });
-    o.taches.filter(function (t) { return t.echeance && t.echeance <= dans7; }).forEach(function (t) {
-      L.push({ niveau: t.echeance <= auj ? 2 : 3, ordre: 7, texte: t.titre, sous: "Tâche · " + (t.echeance < auj ? "en retard" : t.echeance === auj ? "aujourd'hui" : St.quand(t.echeance + "T12:00:00")), lien: "#taches", espace: t.espace_id && St.espace(t.espace_id) });
-    });
-    // Envoi groupé : les publications prêtes de la semaine, une ligne par cliente ; relance : une ligne par cliente
-    S.espaces.filter(function (e) { return e.statut !== "archive"; }).forEach(function (e) {
-      var pr = St.pretesAEnvoyer ? St.pretesAEnvoyer(e.id, 7) : [];
-      if (pr.length) L.push({ niveau: 2, ordre: 5.2, texte: "Envoyer à " + e.nom + " : " + pr.length + " publication" + (pr.length > 1 ? "s" : "") + " prête" + (pr.length > 1 ? "s" : "") + " à valider",
-        sous: "Cette semaine · un seul e-mail pour la cliente", action: function () { St.envoiGroupe(e); }, espace: e });
-    });
-    (S.rapportsMois || []).filter(function (x) { var e = St.espace(x.espace_id); return x.visibilite !== "partage" && e && e.statut !== "archive"; }).forEach(function (x) {
-      var e = St.espace(x.espace_id);
-      L.push({ niveau: 2, ordre: 5.3, texte: (function (m) { return "Rapport " + (/^[ao]/.test(m) ? "d'" : "de ") + m; })(St.fmt(x.mois + "T12:00:00", { month: "long" })) + " prêt pour " + e.nom, sous: "Préparé par votre agent : relire le mot, puis l'envoyer à la cliente", lien: "#" + e.slug + "/rapports", espace: e });
-    });
-    (St.aRelancer ? St.aRelancer() : []).forEach(function (x) {
-      var plusVieille = x.pubs.reduce(function (m, p) { return !m || p.envoye_le < m ? p.envoye_le : m; }, null);
-      L.push({ niveau: 3, ordre: 8, texte: "Relancer " + x.espace.nom, sous: (x.pubs.length > 1 ? x.pubs.length + " publications attendent" : titre(x.pubs[0]) + " attend") + " sa validation depuis " + St.ilya(plusVieille).replace(/^il y a /, ""),
-        action: function () { St.relancer(x.espace); }, espace: x.espace });
-    });
-    o.comms.slice(0, 5).forEach(function (c) {
-      var p = St.publication(c.publication_id) || {}, a = St.personne(c.auteur_id) || {};
-      L.push({ niveau: 3, ordre: 9, texte: "Répondre à " + ((a.nom || "").split(" ")[0] || "un commentaire"), sous: "« " + String(c.contenu || "").slice(0, 70) + " » · " + titre(p), lien: "#p/" + p.id, espace: St.espace(p.espace_id) });
-    });
-    return L.sort(function (a, b) { return a.niveau - b.niveau || a.ordre - b.ordre; });
-  }
-  // Les 3 premières lignes, puis « Afficher le reste » (demande d'Antonin, 04/12/2026 : la liste était trop longue).
-  // Le choix reste ouvert jusqu'au prochain chargement de la page (redessins du temps réel compris).
-  var prioritesOuvertes = false;
-  function listePriorites(prios) {
-    var VISIBLES = 3;
-    var ligne = function (x) {
-      var contenu = [el("i", { class: "prio-niveau n" + x.niveau, "aria-label": ["", "Urgent", "Aujourd'hui", "Bientôt"][x.niveau] }), x.espace ? St.logoEspace(x.espace, "petit") : el("span", { class: "prio-vide" }),
-        el("span", { class: "prio-texte" }, [el("b", { text: x.texte }), x.sous ? el("small", { text: x.sous }) : null]), St.icone("fleche", "prio-fleche")];
-      return el("li", {}, [x.lien ? el("a", { href: x.lien }, contenu) : el("button", { type: "button", onclick: x.action }, contenu)]);
-    };
-    var reste = prios.length - VISIBLES;
-    var liste = el("ol", { class: "priorites", id: "liste-priorites" }, (prioritesOuvertes || reste <= 0 ? prios : prios.slice(0, VISIBLES)).map(ligne));
-    if (reste <= 0) return liste;
-    var bouton = el("button", { type: "button", class: "btn-texte prio-reste", "aria-controls": "liste-priorites", "aria-expanded": prioritesOuvertes ? "true" : "false",
-      text: prioritesOuvertes ? "Afficher moins" : "Afficher le reste (" + reste + ")", onclick: function () {
-        prioritesOuvertes = !prioritesOuvertes;
-        liste.textContent = "";
-        (prioritesOuvertes ? prios : prios.slice(0, VISIBLES)).forEach(function (x) { liste.appendChild(ligne(x)); });
-        bouton.textContent = prioritesOuvertes ? "Afficher moins" : "Afficher le reste (" + reste + ")";
-        bouton.setAttribute("aria-expanded", prioritesOuvertes ? "true" : "false");
-      } });
-    return el("div", {}, [liste, bouton]);
-  }
-  function phraseDuJour(duJour, aValider, modifs) {
-    var m = [];
-    m.push(duJour.length ? duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " aujourd'hui" : "Aucune publication aujourd'hui");
-    if (aValider.length) m.push(aValider.length + " en attente d'un client");
-    if (modifs.length) m.push(modifs.length + " à reprendre");
-    return m.join(", ") + ".";
+  // ---------- Aujourd'hui (09/12/2026, demande d'Antonin) : le résumé du matin, les rappels importants, puis la frise
+  // des deux mois par cliente et les trois prochaines semaines. Tout se
+  // redessine seul à chaque changement de publication (temps réel) : une story ou un post passé « Publié » s'y voit
+  // aussitôt, et une cliente dont tout est en ligne est marquée « Tout est en ligne ».
+  var COURT = { "idee": "Idée", "en-creation": "En création", "a-valider": "À valider", "modifs-demandees": "À reprendre", "valide": "Prête", "programme": "Programmée", "publie": "En ligne" };
+
+  function etatFrise(p, maintenant) {
+    if (p.statut === "publie") return "ok";
+    if (new Date(p.date_prevue) < maintenant) return "manque";   // l'heure est passée et rien n'est en ligne
+    if (p.statut === "programme") return "prog";
+    if (p.statut === "valide") return "prete";
+    return "afaire";
   }
 
-  // ---------- Aujourd'hui ----------
+  function rappelsImportants(maintenant) {
+    var auj = St.debutJour(maintenant), isoAuj = St.iso(maintenant), L = [];
+    var jours = function (d) { var j = Math.round((St.debutJour(d) - auj) / 86400000); return j <= 0 ? "Aujourd'hui" : j === 1 ? "Demain" : "Dans " + j + " jours"; };
+    (St.echeancesCompta ? St.echeancesCompta(15) : []).forEach(function (x) {
+      L.push({ date: x.date, quand: jours(x.date), sous: St.fmt(x.date, { day: "numeric", month: "long" }), titre: x.titre, detail: x.detail + (x.montant != null ? " · environ " + String(Math.round(x.montant)) + " €" : ""), lien: x.lien, proche: (x.date - auj) / 86400000 <= 3 });
+    });
+    var retard = S.factures.filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < isoAuj; });
+    if (retard.length) L.push({ date: auj, quand: "En retard", sous: "", titre: retard.length + " facture" + (retard.length > 1 ? "s" : "") + " non payée" + (retard.length > 1 ? "s" : ""), detail: "Échéance dépassée : une relance est possible depuis la Comptabilité", lien: "#compta", proche: true });
+    var aEnvoyer = S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; });
+    if (aEnvoyer.length) L.push({ date: auj, quand: "À envoyer", sous: "", titre: aEnvoyer.length + " facture" + (aEnvoyer.length > 1 ? "s" : "") + " du mois prête" + (aEnvoyer.length > 1 ? "s" : ""), detail: "À relire, émettre et envoyer", lien: "#compta", proche: true });
+    var demain = St.ajouterJours(auj, 2);
+    (S.rdv || []).filter(function (r) { return new Date(r.fin || r.debut) >= maintenant && new Date(r.debut) < demain; }).forEach(function (r) {
+      var e = r.espace_id && St.espace(r.espace_id);
+      L.push({ date: new Date(r.debut), quand: jours(r.debut), sous: St.libelleRdv(r), titre: r.titre, detail: ["Rendez-vous", e && e.nom, r.lieu].filter(Boolean).join(" · "), action: function () { St.editerRdv(r); }, proche: St.memeJour(r.debut, maintenant) });
+    });
+    L.sort(function (a, b) { return a.date - b.date; });
+    return St.bloc("Rappels importants", L.length || null, L.length ? el("ul", { class: "echeances rappels" }, L.map(function (x) {
+      var corps = [el("span", { class: "echeance-quand" }, [el("b", { text: x.quand }), x.sous ? el("small", { text: x.sous }) : null]),
+        el("span", { class: "echeance-quoi" }, [el("b", { text: x.titre }), el("small", { text: x.detail })])];
+      return el("li", { class: x.proche ? "proche" : "" }, [x.lien ? el("a", { href: x.lien }, corps) : el("button", { type: "button", onclick: x.action }, corps)]);
+    })) : St.vide("Rien à signaler pour les quinze prochains jours."), { classe: "bloc-rappels" });
+  }
+
+  // La frise (inspirée de la piste « Frise » du planning des clientes) : deux mois, une barre par cliente qui va de sa
+  // première à sa dernière publication de la période ; la partie foncée = ce qui est déjà en ligne, chaque point = une
+  // publication (couleur = son état). Puis les trois prochaines semaines en colonnes.
+  var decalageMois = 0;   // 0 = ce mois-ci et le suivant ; gardé le temps de la visite
+  function etiquetteEtat(p, et) { return et === "manque" ? "Pas en ligne" : COURT[p.statut] || p.statut; }
+
+  function frise(pubs, maintenant) {
+    var debut = new Date(maintenant.getFullYear(), maintenant.getMonth() + decalageMois, 1), fin = new Date(debut.getFullYear(), debut.getMonth() + 2, 1);
+    var duree = fin - debut, pos = function (d) { return Math.max(0, Math.min(100, (new Date(d) - debut) / duree * 100)); };
+    var dedans = pubs.filter(function (p) { var d = p.date_prevue && new Date(p.date_prevue); return d && d >= debut && d < fin && !(St.ideeAgent && St.ideeAgent(p)); })
+      .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+    // Repères : le 1er du mois et chaque lundi
+    var reperes = [], j = new Date(debut);
+    while (j < fin) { if (j.getDate() === 1 || (j.getDay() === 1 && j.getDate() > 3 && j.getDate() < new Date(j.getFullYear(), j.getMonth() + 1, 0).getDate() - 2)) reperes.push(new Date(j)); j = St.ajouterJours(j, 1); }
+    var axe = el("div", { class: "fr-axe" }, reperes.map(function (d) {
+      return el("span", { style: { left: pos(d) + "%" }, text: d.getDate() === 1 ? St.fmt(d, { day: "numeric", month: "short" }) : String(d.getDate()) });
+    }));
+    var ligneAuj = maintenant >= debut && maintenant < fin ? el("i", { class: "fr-auj", style: { left: pos(maintenant) + "%" } }, [el("span", { text: "Aujourd'hui" })]) : null;
+    var espaces = St.espacesActifs().filter(function (e) { return e.statut !== "pause" || dedans.some(function (p) { return p.espace_id === e.id; }); });
+    var lignes = espaces.map(function (e) {
+      var ps = dedans.filter(function (p) { return p.espace_id === e.id; });
+      var ok = ps.filter(function (p) { return p.statut === "publie"; }), manque = ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
+      var fini = ps.length && ok.length === ps.length;
+      var etat = !ps.length ? "Rien de prévu" : fini ? "Tout est en ligne" : ok.length + " sur " + ps.length + " en ligne" + (manque ? " · " + manque + " en retard" : "");
+      var piste = el("div", { class: "fr-piste" });
+      if (ps.length) {
+        var g = pos(ps[0].date_prevue), dr = pos(ps[ps.length - 1].date_prevue), dernierOk = ok.length ? pos(ok[ok.length - 1].date_prevue) : g;
+        piste.appendChild(el("span", { class: "fr-barre", style: { left: g + "%", width: Math.max(dr - g, 0.6) + "%" } }));
+        if (ok.length) piste.appendChild(el("span", { class: "fr-fait", style: { left: g + "%", width: Math.max(dernierOk - g, 0.6) + "%" } }));
+        ps.forEach(function (p) {
+          var et = etatFrise(p, maintenant);
+          piste.appendChild(el("a", { class: "fr-point f-" + et, href: "#p/" + p.id, style: { left: pos(p.date_prevue) + "%" },
+            title: St.fmt(p.date_prevue, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(p.date_prevue) + " · " + (St.FORMATS[p.format] || "") + " · " + (p.titre || "Sans titre") + " · " + etiquetteEtat(p, et),
+            "aria-label": (p.titre || "Sans titre") + ", " + etiquetteEtat(p, et) }));
+        });
+      }
+      return el("div", { class: "fr-ligne" + (fini ? " fini" : "") + (!ps.length ? " vide" : ""), style: { "--c": e.couleur } }, [
+        el("a", { class: "fr-client", href: "#" + e.slug + "/calendrier" }, [el("b", { text: e.nom }), el("small", { class: fini ? "frise-fini" : manque ? "frise-manque" : "", text: etat })]),
+        piste]);
+    });
+    var titre = decalageMois === 0 ? "Où en sont mes clientes" : St.fmt(debut, { month: "long" }) + " et " + St.fmt(St.ajouterJours(fin, -1), { month: "long", year: "numeric" });
+    var aller = function (n) { decalageMois = n; St.dessiner(false); };
+    var moisPrec = new Date(debut.getFullYear(), debut.getMonth() - 1, 1);
+    var total = { ok: 0, prog: 0, prete: 0, afaire: 0, manque: 0 };
+    dedans.forEach(function (p) { total[etatFrise(p, maintenant)]++; });
+    var resume = dedans.length ? total.ok + " en ligne sur " + dedans.length + " publications" + (total.manque ? " · " + total.manque + " en retard" : "") : "Aucune publication sur ces deux mois";
+    return el("section", { class: "bloc frise", "aria-label": "Frise des publications par cliente" }, [
+      el("header", {}, [el("h2", { text: titre }), el("span", { class: "frise-resume", text: resume }),
+        el("span", { class: "frise-nav" }, [
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois - 1); } }, ["‹ " + St.fmt(moisPrec, { month: "long" })]),
+          decalageMois ? el("button", { type: "button", class: "btn-texte petit", text: "Aujourd'hui", onclick: function () { aller(0); } }) : null,
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois + 1); } }, [St.fmt(fin, { month: "long" }) + " ›"])])]),
+      el("ul", { class: "frise-legende" }, [["ok", "En ligne"], ["prog", "Programmée"], ["prete", "Prête"], ["afaire", "À préparer"], ["manque", "Heure passée, pas en ligne"]].map(function (x) { return el("li", { class: "f-" + x[0] }, [el("i"), x[1]]); })),
+      el("div", { class: "fr-defile" }, [el("div", { class: "fr-grille" }, [
+        el("div", { class: "fr-ligne fr-tete" }, [el("span"), axe]),
+        el("div", { class: "fr-corps" }, lignes.concat([el("div", { class: "fr-repere" }, [el("span"), el("div", { class: "fr-piste" }, [ligneAuj])])]))])])
+    ]);
+  }
+
+  // Les trois prochaines semaines, toutes clientes, en colonnes (comme la piste « Frise »)
+  function semaines(pubs, maintenant) {
+    var lundi = St.ajouterJours(St.debutJour(maintenant), -((maintenant.getDay() + 6) % 7));
+    var noms = ["Cette semaine", "Semaine prochaine", "Dans deux semaines"];
+    return el("div", { class: "fr-semaines" }, noms.map(function (nom, i) {
+      var d = St.ajouterJours(lundi, 7 * i), f = St.ajouterJours(d, 7);
+      var ps = pubs.filter(function (p) { var x = p.date_prevue && new Date(p.date_prevue); return x && x >= d && x < f && !(St.ideeAgent && St.ideeAgent(p)); })
+        .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+      var MAX = 8;
+      return el("section", { class: "fr-semaine" }, [
+        el("header", {}, [el("h3", { text: nom }), el("small", { class: "mono", text: d.getDate() + " – " + St.fmt(St.ajouterJours(f, -1), { day: "numeric", month: "short" }) })]),
+        ps.length ? el("div", { class: "fr-cartes" }, ps.slice(0, MAX).map(function (p) {
+          var e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0], et = etatFrise(p, maintenant);
+          return el("a", { class: "fr-carte f-" + et, href: "#p/" + p.id, style: { "--c": e.couleur } }, [
+            el("span", { class: "fr-vignette" }, [m ? St.image(m, { classe: "frise-img" }) : el("span", { text: St.FORMATS[p.format] || "" })]),
+            el("span", { class: "fr-carte-texte" }, [el("b", { text: p.titre || "Sans titre" }),
+              el("small", { text: St.fmt(p.date_prevue, { weekday: "short", day: "numeric" }) + " · " + St.hm(p.date_prevue) + " · " + (e.nom || "") }),
+              el("span", { class: "fr-etiquettes" }, [p.format ? el("span", { class: "fr-format", text: St.FORMATS[p.format] || p.format }) : null, el("span", { class: "fr-etat", text: etiquetteEtat(p, et) })])])]);
+        }).concat(ps.length > MAX ? [el("a", { class: "btn-texte petit fr-plus", href: "#calendrier?vue=semaine&jour=" + St.iso(d), text: (ps.length - MAX) + " de plus dans le calendrier" })] : []))
+          : el("p", { class: "vide", text: "Rien de prévu." })]);
+    }));
+  }
+
   V.aujourdhui = function () {
     var archives = S.espaces.filter(function (e) { return e.statut === "archive"; }).map(function (e) { return e.id; });
-    var pubs = St.publicationsVisibles().filter(function (p) { return archives.indexOf(p.espace_id) < 0; }), maintenant = new Date(), h = maintenant.getHours();   // un espace archivé ne remonte plus
-    var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, maintenant); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
-    var aValider = pubs.filter(function (p) { return p.statut === "a-valider"; }).sort(function (a, b) { return String(a.envoye_le).localeCompare(String(b.envoye_le)); });
-    var modifs = pubs.filter(function (p) { return p.statut === "modifs-demandees"; });
-    // En retard : ce qui était en cours (pas les vieilles idées) et dont la date est passée depuis moins de 30 jours
-    var il30 = St.ajouterJours(St.debutJour(maintenant), -30);
-    var enRetard = pubs.filter(function (p) { var d = p.date_prevue && new Date(p.date_prevue); return d && d < St.debutJour(maintenant) && d >= il30 && ["en-creation", "a-valider", "modifs-demandees", "valide"].indexOf(p.statut) >= 0; });
-    var hier = Date.now() - 36 * 3600000;
-    var comms = S.commentaires.filter(function (c) { var a = St.personne(c.auteur_id); return a && a.role !== "proprietaire" && new Date(c.cree_le) > hier; })
-      .sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
-    var taches = S.taches.filter(function (t) { return t.statut !== "fait"; }).sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")); });
+    var pubs = St.publicationsVisibles().filter(function (p) { return archives.indexOf(p.espace_id) < 0 && !p.corbeille_le; }), maintenant = new Date(), h = maintenant.getHours();
     var prenom = ((S.moi && S.moi.nom) || "").split(" ")[0];
-
-    var semaine = el("section", { class: "semaine", "aria-label": "Les sept prochains jours" }, Array.from({ length: 7 }, function (_, i) {
-      var j = St.ajouterJours(St.debutJour(maintenant), i), ps = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, j); });
-      return el("a", { class: "semaine-jour" + (i === 0 ? " aujourdhui" : ""), href: "#calendrier?vue=semaine&jour=" + St.iso(j) }, [
-        el("span", { class: "semaine-nom", text: i === 0 ? "Aujourd'hui" : St.fmt(j, { weekday: "short", day: "numeric" }) }),
-        el("span", { class: "semaine-points" }, ps.map(function (p) { var e = St.espace(p.espace_id) || {}; return el("i", { class: "s-" + p.statut, style: { "--c": e.couleur }, title: (e.nom || "") + " · " + (p.titre || "") }); })),
-        el("span", { class: "semaine-nb", text: ps.length ? ps.length + " publi." : "" })
-      ]);
-    }));
-
-    var colGauche = el("div", { class: "pile" }, [
-      St.blocBriefDuJour ? St.blocBriefDuJour() : null,
-      St.bloc("Publications du jour", duJour.length, duJour.length ? el("div", { class: "liste-pubs" }, duJour.map(function (p) { return St.lignePublication(p); }))
-        : St.vide("Rien n'est prévu aujourd'hui.", el("button", { type: "button", class: "btn-texte", text: "Prévoir une publication", onclick: function () { St.nouvellePublication(null, new Date()); } }))),
-      modifs.length ? St.bloc("Modifications demandées", modifs.length, el("div", { class: "liste-pubs" }, modifs.map(function (p) {
-        var dernier = St.commentairesDe(p.id).filter(function (c) { return c.visibilite === "partage"; }).pop();
-        return St.lignePublication(p, el("span", { class: "extrait", text: dernier ? "« " + dernier.contenu.slice(0, 60) + (dernier.contenu.length > 60 ? "…" : "") + " »" : "" }));
-      })), { classe: "alerte" }) : null,
-      enRetard.length ? St.bloc("En retard", enRetard.length, el("div", { class: "liste-pubs" }, enRetard.map(function (p) {
-        return St.lignePublication(p, el("span", { class: "retard", text: St.quand(p.date_prevue) }));
-      }))) : null
+    var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, maintenant) && !(St.ideeAgent && St.ideeAgent(p)); });
+    var enLigne = duJour.filter(function (p) { return p.statut === "publie"; }).length;
+    var phrase = duJour.length ? (enLigne === duJour.length ? "Tout ce qui était prévu aujourd'hui est en ligne." : enLigne + " sur " + duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " d'aujourd'hui en ligne.") : "Aucune publication prévue aujourd'hui.";
+    var page = el("div", { class: "vue-aujourdhui simple" }, [
+      St.entete(St.fmt(maintenant, { weekday: "long", day: "numeric", month: "long" }), (h < 5 || h >= 18 ? "Bonsoir" : "Bonjour") + (prenom ? " " + prenom : ""), phrase),
+      el("div", { class: "auj-haut" }, [St.blocBriefDuJour ? St.blocBriefDuJour({ enTete: true }) : null, rappelsImportants(maintenant)]),
+      frise(pubs, maintenant),
+      semaines(pubs, maintenant)
     ]);
-    // Agenda : les rendez-vous d'aujourd'hui et des 7 prochains jours
-    var dans7 = St.ajouterJours(St.debutJour(maintenant), 8);
-    var rdvs = (S.rdv || []).filter(function (r) { return new Date(r.fin || r.debut) >= maintenant && new Date(r.debut) < dans7; }).sort(function (a, b) { return String(a.debut).localeCompare(String(b.debut)); });
-    var blocAgenda = St.bloc("Agenda", rdvs.length, rdvs.length ? el("ul", { class: "agenda" }, rdvs.slice(0, 6).map(function (r) {
-      var e = r.espace_id && St.espace(r.espace_id);
-      return el("li", {}, [el("button", { type: "button", onclick: function () { St.editerRdv(r); } }, [
-        el("span", { class: "agenda-quand" }, [el("b", { text: St.memeJour(r.debut, maintenant) ? "Aujourd'hui" : St.fmt(r.debut, { weekday: "short", day: "numeric" }) }), el("small", { text: St.libelleRdv(r) })]),
-        el("span", { class: "agenda-quoi" }, [el("b", { text: r.titre }), el("small", { text: [e && e.nom, r.lieu].filter(Boolean).join(" · ") })])])]);
-    })) : el("p", { class: "vide" }, ["Aucun rendez-vous cette semaine. ", el("button", { type: "button", class: "btn-texte petit", text: "En ajouter un", onclick: function () { St.editerRdv(); } })]));
-    var colDroite = el("div", { class: "pile" }, [
-      St.blocEcheances ? St.blocEcheances() : null,
-      blocAgenda,
-      St.bloc("En attente des clients", aValider.length, aValider.length ? el("ul", { class: "attente" }, aValider.map(function (p) {
-        var e = St.espace(p.espace_id) || {};
-        return el("li", {}, [el("a", { href: "#p/" + p.id }, [St.logoEspace(e, "petit"), el("span", {}, [el("b", { text: p.titre || "Sans titre" }), el("small", { text: e.nom + " · envoyé " + (p.envoye_le ? St.ilya(p.envoye_le) : "") })])])]);
-      })) : St.vide("Aucune publication n'attend de réponse.")),
-      St.bloc("Commentaires depuis hier", comms.length, comms.length ? el("ul", { class: "commentaires-recents" }, comms.slice(0, 6).map(function (c) {
-        var p = St.publication(c.publication_id) || {}, a = St.personne(c.auteur_id) || {}, e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0];
-        return el("li", {}, [el("a", { href: "#p/" + p.id }, [m ? St.image(m) : St.logoEspace(e, "petit"), el("span", {}, [el("q", { text: c.contenu }), el("small", {}, [el("b", { text: a.nom || "" }), " · " + e.nom + " · " + St.ilya(c.cree_le)])])])]);
-      })) : St.vide("Pas de nouveau commentaire.")),
-      St.bloc("À faire", taches.length, taches.length ? el("ul", { class: "taches" }, taches.slice(0, 8).map(function (t) {
-        var e = t.espace_id && St.espace(t.espace_id), retard = t.echeance && t.echeance < St.iso(maintenant);
-        return el("li", { class: retard ? "retard" : "" }, [
-          el("input", { type: "checkbox", class: "coche", "aria-label": "Terminer : " + t.titre, onchange: function () { St.maj("taches", t.id, { statut: "fait", fait_le: new Date().toISOString() }).then(function () { St.dessiner(false); }); } }),
-          el("span", {}, [t.titre, e ? el("small", { text: " · " + e.nom }) : null]),
-          el("small", { class: "echeance", text: t.echeance ? St.quand(t.echeance + "T12:00:00") : "" })
-        ]);
-      })) : St.vide("Tout est fait."))
-    ]);
-
-    var nbArch = S.espaces.filter(function (e) { return e.statut === "archive"; }).length;
-    var cartes = el("section", { class: "clients-cartes" }, [el("div", { class: "titre-ligne" }, [el("h2", { text: "Mes clients" }),
-      el("a", { class: "btn-texte", href: "#clients" }, [St.icone("personnes"), "Tous les clients" + (nbArch ? " (" + nbArch + " archivé" + (nbArch > 1 ? "s" : "") + ")" : "")])]),
-      el("div", { class: "cartes" }, St.espacesActifs().map(function (e) {
-      var av = St.avance(e.id), couv = St.urlEspace(e, "couverture_path"), aV = pubs.filter(function (p) { return p.espace_id === e.id && p.statut === "a-valider"; }).length;
-      return el("a", { class: "carte-client", href: "#" + e.slug, style: { "--c": e.couleur } }, [
-        el("div", { class: "carte-client-couv" }, [couv ? el("img", { src: couv, alt: "", loading: "lazy" }) : null]),
-        el("div", { class: "carte-client-texte" }, [St.logoEspace(e), el("b", { text: e.nom }), el("small", { text: [e.metier, (e.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom; }).join(", ")].filter(Boolean).join(" · ") }),
-          el("span", { class: "avance a-" + av.niveau, text: av.texte }), aV ? el("span", { class: "a-valider-nb", text: aV + " à valider" }) : null])
-      ]);
-    }).concat([el("button", { type: "button", class: "carte-client carte-nouveau", onclick: function () { St.nouveauClient(); } }, [St.icone("plus"), el("b", { text: "Nouveau client" }), el("small", { text: "Créer l'espace d'une marque" })])]))]);
-
-    if (St.modeSimple && St.modeSimple()) {
-      var prios = priorites({ pubs: pubs, duJour: duJour, aValider: aValider, modifs: modifs, enRetard: enRetard, comms: comms, taches: taches, rdvs: rdvs, maintenant: maintenant });
-      return el("div", { class: "vue-aujourdhui simple" }, [
-        St.entete(St.fmt(maintenant, { weekday: "long", day: "numeric", month: "long" }), (h < 5 || h >= 18 ? "Bonsoir" : "Bonjour") + (prenom ? " " + prenom : ""),
-          prios.length ? (prios.length > 1 ? prios.length + " choses à faire, de la plus urgente à la moins urgente." : "Une seule chose à faire aujourd'hui.") : "Rien d'urgent. Bonne journée !"),
-        St.blocBriefDuJour ? St.blocBriefDuJour({ enTete: true }) : null,
-        St.bloc("À faire en priorité", prios.length, prios.length ? listePriorites(prios) : St.vide("Tout est à jour. Profitez-en pour avancer le calendrier de la semaine prochaine."), { classe: "bloc-priorites" }),
-        semaine,
-        St.blocAgents ? St.blocAgents() : null,
-        St.bloc("Publications du jour", duJour.length, duJour.length ? el("div", { class: "liste-pubs" }, duJour.map(function (p) { return St.lignePublication(p); }))
-          : St.vide("Rien n'est prévu aujourd'hui.", el("button", { type: "button", class: "btn-texte", text: "Prévoir une publication", onclick: function () { St.nouvellePublication(null, new Date()); } }))),
-        cartes
-      ]);
-    }
-    return el("div", { class: "vue-aujourdhui" }, [
-      St.entete(St.fmt(maintenant, { weekday: "long", day: "numeric", month: "long" }), (h < 5 || h >= 18 ? "Bonsoir" : "Bonjour") + (prenom ? " " + prenom : ""), phraseDuJour(duJour, aValider, modifs)),
-      semaine,
-      el("div", { class: "grille-aujourdhui" }, [colGauche, colDroite]),
-      cartes
-    ]);
+    // Sur téléphone, la frise défile : elle s'ouvre sur aujourd'hui
+    requestAnimationFrame(function () {
+      var d = page.querySelector(".fr-defile"), a = page.querySelector(".fr-auj");
+      if (d && a && d.scrollWidth > d.clientWidth) d.scrollLeft = Math.max(0, a.getBoundingClientRect().left - d.getBoundingClientRect().left - 160);
+    });
+    return page;
   };
 
   // ---------- Sommaire d'un client : quatre « unes » vivantes, puis le dossier en table des matières ----------

@@ -2661,3 +2661,74 @@ html.editeur-ouvert { overflow: hidden; }
   .dos-mini > *:nth-child(n+5) { display: none; }
   .dos-barre { bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; }
 }
+
+/* ---------- Aujourd'hui (09/12/2026) : résumé et rappels, frise des deux mois par cliente, trois semaines ---------- */
+.auj-haut { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.auj-haut > .bloc { margin: 0; }
+.rappels button { width: 100%; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rappels a { grid-template-columns: 92px minmax(0, 1fr); }
+.rappels button:hover { background: var(--survol); }
+.rappels .echeance-quoi small { display: block; color: var(--encre-3); }
+.frise > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.frise-resume { font: 12.5px var(--mono); color: var(--encre-3); }
+.frise-nav { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.frise-nav .retourne svg { transform: scaleX(-1); }
+.frise-legende { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; padding: 0; font-size: 12px; color: var(--encre-2); }
+.frise-legende li { display: inline-flex; align-items: center; gap: 6px; }
+.frise-legende i { width: 9px; height: 9px; border-radius: 50%; background: var(--fe); }
+.f-ok { --fe: #3F8A66; } .f-prog { --fe: #3F78AE; } .f-prete { --fe: #B98A52; } .f-afaire { --fe: #A8A29A; } .f-manque { --fe: var(--rouge); }
+
+.fr-client small.frise-fini { color: #3F8A66; font-weight: 600; }
+.fr-client small.frise-manque { color: var(--rouge); }
+.fr-defile { overflow-x: auto; padding-bottom: 4px; }
+.fr-grille { min-width: 760px; position: relative; }
+.fr-ligne, .fr-repere { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; align-items: center; }
+.fr-ligne { padding: 7px 0; }
+.fr-tete { padding: 0 0 8px; border-bottom: 1px solid var(--filet); margin-bottom: 4px; }
+.fr-axe { position: relative; height: 18px; }
+.fr-axe span { position: absolute; top: 0; font: 11.5px var(--mono); color: var(--encre-3); white-space: nowrap; }
+.fr-axe span::before { content: ""; position: absolute; left: 0; top: 18px; width: 1px; height: 6px; background: var(--filet-fort); }
+.fr-corps { position: relative; padding-bottom: 22px; }
+.fr-repere { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.fr-repere .fr-piste { height: 100%; }
+.fr-auj { position: absolute; top: -6px; bottom: -22px; width: 2px; margin-left: -1px; background: var(--rouge); }
+.fr-auj span { position: absolute; left: 6px; bottom: 0; font: 11px var(--mono); color: var(--rouge); white-space: nowrap; background: var(--blanc); padding: 0 3px; }
+.fr-client { display: block; color: inherit; text-decoration: none; min-width: 0; position: sticky; left: 0; z-index: 3; align-self: stretch; padding-right: 6px; background: var(--blanc); }
+.fr-client b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-client:hover b { text-decoration: underline; }
+.fr-piste { position: relative; height: 26px; }
+.fr-ligne.vide .fr-piste { height: 14px; background: repeating-linear-gradient(90deg, var(--filet) 0 6px, transparent 6px 12px) center / 100% 1px no-repeat; }
+.fr-ligne.vide .fr-client { opacity: .7; }
+.fr-barre { position: absolute; top: 3px; height: 20px; border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--blanc)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+.fr-fait { position: absolute; top: 3px; height: 20px; border-radius: 6px; background: var(--c); transition: width .5s var(--doux); }
+.fr-ligne.fini .fr-fait { box-shadow: 0 0 0 2px color-mix(in srgb, #3F8A66 50%, transparent); }
+.fr-point { position: absolute; top: 8px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--fe); box-shadow: 0 0 0 2px var(--blanc); transition: transform .12s; }
+.fr-point:hover, .fr-point:focus-visible { transform: scale(1.5); z-index: 2; }
+.fr-semaines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.fr-semaine { background: var(--creme); border-radius: var(--rayon); padding: 14px; display: grid; gap: 10px; }
+.fr-semaine header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fr-semaine h3 { margin: 0; font: 500 19px var(--titres); }
+.fr-semaine small.mono { font: 11.5px var(--mono); color: var(--encre-3); }
+.fr-cartes { display: grid; gap: 8px; }
+.fr-carte { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; padding: 8px; background: var(--blanc); border: 1px solid var(--filet); border-left: 3px solid var(--c); border-radius: 10px; color: inherit; text-decoration: none; }
+.fr-carte:hover { border-color: var(--filet-fort); border-left-color: var(--c); }
+.fr-vignette { width: 50px; height: 50px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, var(--blanc)); font-size: 10px; color: var(--encre-3); }
+.fr-carte-texte { display: grid; gap: 3px; min-width: 0; }
+.fr-carte-texte b { font-size: 13.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-carte-texte small { font-size: 12px; color: var(--encre-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-etiquettes { display: flex; flex-wrap: wrap; gap: 5px; }
+.fr-format { padding: 1px 7px; border-radius: 6px; background: var(--creme); font-size: 11px; }
+.fr-etat { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--filet); font-size: 11px; }
+.fr-etat::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--fe); }
+.fr-carte.f-manque .fr-etat { color: var(--rouge); border-color: color-mix(in srgb, var(--rouge) 40%, transparent); }
+.fr-plus { justify-self: start; }
+.fr-semaine .vide { margin: 0; font-size: 13px; color: var(--encre-3); }
+@media (max-width: 900px) {
+  .auj-haut { grid-template-columns: minmax(0, 1fr); }
+  .fr-semaines { grid-template-columns: minmax(0, 1fr); }
+  .fr-ligne, .fr-repere { grid-template-columns: 120px minmax(0, 1fr); gap: 10px; }
+  .fr-grille { min-width: 820px; }
+  .frise-nav { margin-left: 0; }
+}
+.vue-aujourdhui.simple > *, .frise { min-width: 0; }
+.frise-img { width: 100%; height: 100%; object-fit: cover; display: block; }
