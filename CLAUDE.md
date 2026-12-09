@@ -152,6 +152,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
+- **Aperçu des documents** (09/12/2026, demande d'Antonin : « pour les PDF, Word, Excel ») : `assets/vues/apercu.js`,
+  sans bibliothèque ni site tiers. `St.apercuFichier(m, {liste, details})` = fenêtre en grand (flèches ← → entre les
+  fichiers voisins, Ouvrir dans un onglet, Télécharger, Envoyer par mail, Détails) ; `St.ouvrirFichier` y mène
+  désormais (Documents, médiathèque, messages). PDF : lecteur du navigateur dans un cadre (`navigator.pdfViewerEnabled`,
+  sinon bouton « Ouvrir le PDF ») ; docx, xlsx (feuilles en onglets, dates et nombres à la française, 1 000 lignes et
+  60 colonnes au plus), pptx, odt, csv, texte lus dans le navigateur (zip + `DecompressionStream`) ; Pages, Numbers,
+  Keynote, ods, odp : image d'aperçu enregistrée dans le fichier ; .doc / .xls / .ppt anciens : pas d'aperçu, télécharger.
+  `St.apercuZone(m)` (posée dans la fiche d'un document, `ouvrirMedia`) ; `St.vignetteDocument` : carte colorée par
+  genre (`data-famille`) remplie d'un extrait quand elle devient visible (fichiers de moins de 8 Mo, 3 à la fois).
+  Rubrique Documents : affichage « Aperçus » (cartes, par défaut) ou « Liste » (`?affichage=liste`). Classes `apf-*`
+  (le préfixe `ap-` est pris par les aperçus des réseaux).
 - **PDF des devis et factures** (22/11/2026) : `assets/vues/pdf.js`, fabriqués dans le navigateur sans bibliothèque
   (Helvetica et Times des lecteurs PDF, WinAnsi, largeurs mesurées sur Arial et Times New Roman, logo et signature en
   JPEG). `St.pdfPiece(table, f)` -> Blob ; `St.ouvrirPdfPiece`, `St.nomPdfPiece`, `St.envoyerPieceParMail` (documents.js).
@@ -270,7 +281,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   jamais écrite dans la publication sans son clic). Réglages `reglages.agents.legendes {actif, jours}`.
   `agents_passages` : trace de chaque passage (légendes, tri des mails, statistiques, brief du jour, rappels compta ;
   `noterPassage` dans `_partage/commun.ts`, `rappels_compta_passage()`). Interface : `assets/vues/agents.js`,
-  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
+  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (budget, cartes des agents avec interrupteur et « Lancer maintenant », journal). **Ce qui est à relire n'est plus dans les Réglages** (09/12/2026, demande d'Antonin) : page `#idees` « Idées de l'IA » (`V.idees`, agents.js ; lien du menu de gauche avec le nombre, `St.ideesARelire`, visible seulement s'il y a quelque chose) = propositions de légendes et visuels, publications proposées pour le calendrier, veille à relire ; priorités, bloc d'Aujourd'hui et notification `agent.legendes` y mènent. Encadré
   « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
   d'Aujourd'hui (`St.blocAgents`).
   **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,
@@ -332,6 +343,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **Laboratoire activable** (09/12/2026, demande d'Antonin : certaines personnes ne s'en serviront pas) : Réglages ›
+  Apparence, carte « Laboratoire de montage » (`carteLabo`, reglages.js), et interrupteur des cartes Laboratoire et
+  Semaines de l'onglet Agents ; `reglages.agents.laboratoire.actif` (vrai par défaut, pour tout le studio), lu par
+  `St.laboActif()` (studio.js). Éteint : ni lien du menu, ni touche L, ni recherche, ni thème des tutoriels, page
+  `#laboratoire` = « Le Laboratoire est éteint » ; ses fonctions (`laboratoire`, `semaine`) ne sont appelées que depuis
+  ces pages, donc plus aucun appel. Rien n'est effacé. L'éditeur des visuels de la fiche reste (il emprunte du code au Laboratoire).
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
@@ -485,6 +502,13 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   existants). Interface : `assets/vues/notion.js` (`St.ongletNotion`). Migration `20261213100000_notion.sql`, testée.
   Limite : une page partagée depuis l'espace Notion de quelqu'un d'autre (« CAROLINE X LEADERKIFF ») n'est pas lisible
   par l'intégration de Lili.
+- **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
+  fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
+  hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
+  les propositions de l'agent du calendrier (bouton « Modifier ») et chaque étiquette d'une semaine programmée (crayon).
+  Fiche d'une idée de l'IA (`St.ideeAgent` : statut idée + étiquette agent-calendrier, agent-semaine ou laboratoire) :
+  bandeau `St.bandeauIdee` avec Garder / Écarter. Légendes de la nuit : hashtags modifiables et « Choisir d'autres
+  photos ». Choix dans la médiathèque partagé : `St.choisirVisuels(espace, ids, valider, titre)` (publication.js).
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
