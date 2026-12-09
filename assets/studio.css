@@ -2460,6 +2460,16 @@ html.editeur-ouvert { overflow: hidden; }
 @media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
 @media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
 
+/* Réglages › Notion (09/12/2026) */
+.liste-notion-bases { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.liste-notion-bases li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--filet); }
+.liste-notion-bases li:first-child { border-top: 0; }
+.notion-base-nom { display: grid; flex: 1 1 260px; min-width: 0; } .notion-base-nom small { color: var(--encre-douce, #6b625a); }
+.liste-notion-bases select { width: auto; max-width: 220px; }
+.notion-changements { max-height: 420px; overflow: auto; border: 1px solid var(--filet); border-radius: 12px; }
+.notion-changements table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.notion-changements th, .notion-changements td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--filet); vertical-align: top; }
+.notion-changements th { position: sticky; top: 0; background: var(--papier, #FBF8F3); font-weight: 600; }
 /* Idées de l'IA à modifier avant de les garder (09/12/2026) : fenêtre « Modifier l'idée », bandeau de la fiche */
 .idee-fenetre .fenetre-corps { display: grid; gap: 12px; }
 .idee-champ { display: grid; gap: 5px; min-width: 0; }
