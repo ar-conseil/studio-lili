@@ -596,6 +596,7 @@ window.Studio = (function () {
     var ordre = e.menu_client || [], rang = function (a) { var i = ordre.indexOf(a.dataset.onglet); return i < 0 ? 1000 + items.indexOf(a) : i; };
     var apres = items[items.length - 1].nextSibling;
     items.slice().sort(function (x, y) { return rang(x) - rang(y); }).forEach(function (a) { nav.insertBefore(a, apres); });
+    if (!X.demo && !("menu_client" in e)) return;   // base pas encore à jour : menu dans l'ordre du studio
     glisserClients(nav, { sel: "a.cote-lien[data-onglet]", cle: "onglet", enregistrer: function (l) {
       if (l.join() === (e.menu_client || []).join()) return;
       var fin = function () { e.menu_client = l; dessiner(false); signaler("Ordre du menu enregistré"); };

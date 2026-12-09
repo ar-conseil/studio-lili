@@ -778,7 +778,7 @@
       ["rapports", "Rapports"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
     var ordreMenu = ONGLETS.map(function (x) { return x[0]; }), rangM = function (k) { var i = (e.menu_client || []).indexOf(k); return i < 0 ? 100 + ONGLETS.map(function (x) { return x[0]; }).indexOf(k) : i; };
     ordreMenu.sort(function (a, b) { return rangM(a) - rangM(b); });
-    var listeMenu = el("ol", { class: "ordre-menu" });
+    var listeMenu = "menu_client" in e || St.X.demo ? el("ol", { class: "ordre-menu" }) : null;
     var peindreMenu = function () {
       listeMenu.textContent = "";
       ordreMenu.forEach(function (k, i) {
@@ -789,7 +789,7 @@
           el("button", { type: "button", class: "btn-icone petit", "aria-label": "Descendre " + nomO, disabled: i === ordreMenu.length - 1, onclick: bouger(1) }, ["↓"])]));
       });
     };
-    peindreMenu();
+    if (listeMenu) peindreMenu();
     var vueClient = choix([["classique", "Accueil classique (validation, calendrier)"], ["planning", "Planning façon Notion (tableau, Kanban, galerie)"]], e.vue_client || "classique", { nom: "Espace du client" });
     var logo = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", "aria-label": "Logo" });
     var couv = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": "Photo de couverture" });
@@ -842,7 +842,7 @@
       el("div", { class: "deux-colonnes" }, [champ("Nom", nom), champ("Métier", metier)]),
       el("div", { class: "deux-colonnes" }, [champ("État", statut, "« Archivé » le retire du studio ; il reste dans la page Clients"), champ("Couleur de la marque", couleur)]),
       champ("Ce que le client voit en arrivant", vueClient, "« Planning façon Notion » : pour les clients habitués à Notion. Aperçu : rubrique « Planning (vue client) »."),
-      el("div", { class: "champ" }, [el("span", { text: "Ordre du menu de son espace" }), listeMenu, el("small", { text: "La cliente peut aussi glisser ses onglets dans son menu ; devis et factures n'apparaissent que s'il y en a." })]),
+      listeMenu ? el("div", { class: "champ" }, [el("span", { text: "Ordre du menu de son espace" }), listeMenu, el("small", { text: "La cliente peut aussi glisser ses onglets dans son menu ; devis et factures n'apparaissent que s'il y en a." })]) : null,
       St.reglerValidation ? el("label", { class: "case" }, [sansValid, el("span", { text: "Pas de validation par le client : Lili marque elle-même les publications « validées », rien ne lui est envoyé à valider ni relancé" })]) : null,
       el("div", { class: "deux-colonnes" }, [champ("Logo", zoneLogo, "PNG ou JPG carré"), champ("Photo de couverture", zoneCouv, "Paysage, sur les cartes et en tête de son espace")]),
       el("h3", { class: "titre-fiche", text: "Réseaux et heures de publication" }),
@@ -862,8 +862,9 @@
         if (!nom.value.trim()) { nom.focus(); return; }
         var cochés = lignesReseaux.filter(function (x) { return x.coche.checked; });
         var h = {}; cochés.forEach(function (x) { if (x.heure.value) h[x.k] = x.heure.value; });
-        var champs = { nom: nom.value.trim(), metier: metier.value.trim() || null, couleur: couleur.value, statut: statut.value, vue_client: vueClient.value, menu_client: ordreMenu.slice(),
+        var champs = { nom: nom.value.trim(), metier: metier.value.trim() || null, couleur: couleur.value, statut: statut.value, vue_client: vueClient.value,
           reseaux: cochés.map(function (x) { return x.k; }), heures_defaut: h, modifie_le: new Date().toISOString() };
+        if ("menu_client" in e || St.X.demo) champs.menu_client = ordreMenu.slice();   // colonne présente seulement après la migration du 15/12
         if (oterLogo) { champs.logo_path = null; e.logo_url = null; }
         if (oterCouv) { champs.couverture_path = null; e.couverture_url = null; }
         var prive = { espace_id: e.id }; Object.keys(p).forEach(function (k) { var v = String(p[k].value).trim(); prive[k] = v === "" ? null : (/forfait|heures/.test(k) ? +v : v); }); prive.facture_auto = factureAuto.checked; prive.facture_libelle = factureLibelle.value.trim() || null;
