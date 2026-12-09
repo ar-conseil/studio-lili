@@ -2758,16 +2758,22 @@ html.editeur-ouvert { overflow: hidden; }
 .fr-frise-auj > header small { font: 12.5px var(--mono); color: var(--encre-3); }
 .fr-frise-auj .fr-nav { margin-left: auto; }
 .fr-mois-nom { font: 500 16px var(--titres); text-transform: capitalize; padding: 0 4px; }
-/* Frise d'Aujourd'hui au mois : partie foncée = programmé, partie claire = reste à programmer */
-.auj-frise .fr-prog .fr-barre { background: linear-gradient(to right, var(--c) var(--p), color-mix(in srgb, var(--c) 28%, var(--blanc)) var(--p)); padding: 0 6px; }
-.auj-frise .fr-etiq { display: inline-flex; align-items: center; gap: 8px; background: var(--blanc); color: var(--encre); border-radius: 6px; padding: 3px 9px; min-width: 0; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgb(30 26 23 / .18); }
-.auj-frise .fr-etiq { position: relative; z-index: 2; }
-.auj-frise .fr-etiq small { color: var(--encre-2); opacity: 1; }
-.auj-frise .fr-etiq small.fini { color: #2F7A55; }
+/* Frise d'Aujourd'hui au mois : un point par publication sur la bande de la cliente */
+.auj-frise .fr-points .fr-barre { background: color-mix(in srgb, var(--c) 16%, var(--blanc)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--blanc)); overflow: visible; padding: 0; }
+.fr-point { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; box-sizing: border-box; }
+.fr-point.plein { background: var(--c, var(--encre-2)); }
+.fr-point.vide { background: var(--blanc); border: 2px solid var(--c, var(--encre-2)); }
+.fr-point.retard { background: var(--rouge); box-shadow: 0 0 0 2px var(--blanc); }
+.auj-frise .fr-points .fr-hors b { font-weight: 600; }
+.auj-frise .fr-points .fr-hors small { font: 12.5px var(--texte, inherit); color: var(--encre-2); }
+.auj-frise .fr-points .fr-hors small.fini { color: #2F7A55; }
+.auj-frise .fr-points .fr-hors .fr-retard { color: var(--rouge); font-weight: 500; }
+.auj-frise .fr-points { height: 46px; }
+.auj-frise .fr-points .fr-barre { top: 24px; }
+.auj-frise .fr-points .fr-hors { left: var(--g); top: 0; bottom: auto; height: 20px; z-index: 2; background: var(--blanc); padding-right: 6px; }
+.auj-frise .fr-points.a-gauche .fr-hors { left: auto; right: calc(100% - var(--g) - var(--l)); }
 .fr-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 12px; color: var(--encre-3); }
-.fr-legende i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: -8px; }
-.fr-legende i.plein { background: var(--encre-2); } .fr-legende i.clair { background: color-mix(in srgb, var(--encre-2) 28%, var(--blanc)); }
-.fr-legende i.rouge { width: 10px; border-radius: 5px; background: var(--rouge); }
+.fr-legende .fr-point { position: static; display: inline-block; margin: 0 -6px 0 0; vertical-align: -1px; }
 .auj-frise small.fini::before { content: "✓ "; }
 .auj-frise .fr-col { min-height: 0; }
 .auj-frise .fr-vis { height: 52px; }

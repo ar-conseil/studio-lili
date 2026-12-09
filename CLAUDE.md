@@ -629,10 +629,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise` ; MÊME présentation que la frise des actualités de l'espace des clientes,
   classes `fr-*` d'actualites.js ; ne jamais redéfinir ces classes ailleurs, seulement sous `.auj-frise`) : AU MOIS depuis le
   09/12/2026 (demande d'Antonin : savoir où Lili en est de la programmation de chaque cliente), « ‹ mois / mois › », graduations
-  `St.graduationsMois` (actualites.js). Une bande par cliente de sa première à sa dernière publication du mois : partie
-  foncée (`--p`) = programmé ou en ligne jusqu'à la première publication à venir ni programmée ni publiée, partie claire =
-  reste à programmer ; étiquette blanche « programmé jusqu'au X · n sur m » (`.fr-etiq`), légende `.fr-legende`, pastille
-  rouge = heure passée sans être en ligne (`etatFrise`), trait « Aujourd'hui » ; clic = calendrier du mois de la cliente; puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  `St.graduationsMois` (actualites.js). Une bande claire par cliente de sa première à sa dernière publication du mois, avec un point par publication à sa date
+  (`.fr-point` : plein = programmée ou en ligne, vide = à programmer, rouge = heure passée sans être en ligne ; retour
+  d'Antonin du 09/12 : Lili n'aimait pas « 2 sur 5 », aucune fraction) ; au-dessus, nom et phrase « encore n à programmer,
+  la prochaine le X » ou « tout est programmé », « n en retard » en rouge (`.fr-points`, `a-gauche` si la bande commence
+  après la moitié du mois), légende `.fr-legende`, trait « Aujourd'hui » ; clic = calendrier du mois de la cliente; puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
   semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
