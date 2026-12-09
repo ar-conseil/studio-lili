@@ -2,6 +2,11 @@
    cartes blanches bordées, accent terre cuite ; la couleur du client teinte sa page (--marque, --c).
    Variables de couleur dans assets/style.css (mode sombre automatique). */
 
+/* La barre de défilement garde toujours sa place : sans cela, passer d'une page courte à une page longue rétrécissait
+   la page de sa largeur, et les onglets d'un client (« Notes internes ») sautaient d'une ligne à l'autre (09/12/2026). */
+html { scrollbar-gutter: stable; }
+html.page-mails, html.labo-plein { scrollbar-gutter: auto; }
+
 :root { --rayon: 16px; --rayon-image: 10px; --ombre-douce: 0 1px 2px rgb(30 26 23 / .04); --h-barre: 52px; }
 .ic { display: inline-flex; width: 16px; height: 16px; flex: none; }
 .ic svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
