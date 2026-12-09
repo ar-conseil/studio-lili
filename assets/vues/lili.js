@@ -55,12 +55,14 @@
   // « en plus beau ») : un jour par colonne, le jour J entouré de rouge et un trait rouge, week-ends grisés ; une
   // étiquette par cliente posée au jour jusqu'où sa programmation va. À gauche du trait = en retard, à droite = d'avance.
   function jusquOu(ps, maintenant) {
-    // ps : publications de la cliente, dans l'ordre. Jour jusqu'où tout est programmé (ou en ligne), sans trou.
-    var auj = St.debutJour(maintenant), futures = ps.filter(function (p) { return new Date(p.date_prevue) >= auj; });
-    var trou = futures.filter(function (p) { return !calee(p); })[0];
-    if (trou) return { jour: St.ajouterJours(St.debutJour(new Date(trou.date_prevue)), -1), trou: trou, reste: futures.filter(function (p) { return !calee(p); }).length };
-    var der = futures.length ? futures[futures.length - 1] : ps[ps.length - 1];
-    return { jour: St.debutJour(new Date(der.date_prevue)), trou: null, reste: 0, fin: !futures.length };
+    // ps : publications de la cliente, dans l'ordre. Jour du DERNIER contenu programmé (ou en ligne) : demande d'Antonin
+    // du 09/12/2026 (« si Aushopping est programmé jusqu'au 10 décembre, l'icône au 10 décembre »).
+    var auj = St.debutJour(maintenant), cal = ps.filter(calee), der = cal[cal.length - 1];
+    if (!der) return { jour: null, avant: 0 };
+    var jour = St.debutJour(new Date(der.date_prevue));
+    // Publications pas encore programmées avant cette date (à venir) : un trou à combler
+    var avant = ps.filter(function (p) { var d = new Date(p.date_prevue); return !calee(p) && d >= auj && d < St.ajouterJours(jour, 1); }).length;
+    return { jour: jour, avant: avant };
   }
 
   function frise(pubs, maintenant) {
@@ -73,7 +75,9 @@
       var ps = pubs.filter(function (p) { return p.espace_id === e.id && p.date_prevue && new Date(p.date_prevue) >= depuis && !(St.ideeAgent && St.ideeAgent(p)); })
         .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
       if (!ps.length) return null;
-      var j = jusquOu(ps, maintenant), ecart = Math.round((j.jour - auj) / 864e5);
+      var j = jusquOu(ps, maintenant);
+      if (!j.jour) j = { jour: St.ajouterJours(auj, -1), avant: 0, rien: true };
+      var ecart = Math.round((j.jour - auj) / 864e5);
       var retard = ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
       return { e: e, j: j, ecart: ecart, retard: retard, ton: ecart < 0 ? "rouge" : ecart < 7 ? "orange" : "vert" };
     }).filter(Boolean).sort(function (a, b) { return a.j.jour - b.j.jour; });
@@ -91,8 +95,8 @@
     var rangs = lignes.map(function (x) {
       var c = colonne(x.j.jour), dehors = c < 0 ? "avant" : c >= nbJours ? "apres" : "";
       var cc = Math.max(0, Math.min(nbJours - 1, c)), aDroite = cc / nbJours > .66;
-      var quand = x.ecart < 0 ? (x.j.trou ? "à programmer depuis le " + jourCourt(x.j.trou.date_prevue) : "rien de prévu depuis le " + jourCourt(x.j.jour))
-        : x.ecart === 0 ? "programmé jusqu'à aujourd'hui" : (x.j.trou ? "programmé jusqu'au " : "tout est programmé, jusqu'au ") + jourCourt(x.j.jour);
+      var quand = x.j.rien ? "rien de programmé" : x.ecart === 0 ? "programmé jusqu'à aujourd'hui" : "programmé jusqu'au " + jourCourt(x.j.jour);
+      if (x.j.avant) quand += " · " + x.j.avant + " à programmer avant";
       var sous = x.ecart < 0 ? "en retard" : x.ecart === 0 ? "à faire aujourd'hui" : x.ecart + " jour" + (x.ecart > 1 ? "s" : "") + " d'avance";
       var carte = el("span", { class: "av-carte" }, [
         el("span", { class: "av-nom" }, [el("i", { class: "av-pastille" }), el("b", { text: x.e.nom }),
@@ -101,7 +105,7 @@
       return el("a", { href: "#calendrier?vue=mois&client=" + x.e.slug + "&jour=" + St.iso(x.j.jour).slice(0, 10),
         class: "av-ligne ton-" + x.ton + (aDroite ? " a-droite" : "") + (dehors ? " dehors" : ""),
         style: "--c:" + St.foncee(x.e.couleur || "#8C8276") + ";--x:" + gauche(cc),
-        title: x.e.nom + " : " + quand + " (" + sous + ")" + (x.j.reste ? ", encore " + x.j.reste + " à programmer" : "") + (x.retard ? ", " + x.retard + " en retard" : "") },
+        title: x.e.nom + " : " + quand + " (" + sous + ")" + (x.retard ? ", " + x.retard + " en retard" : "") },
         [el("i", { class: "av-fil" }), el("i", { class: "av-point" }), carte, el("em", { class: "av-ecart", text: sous })]);
     });
 
