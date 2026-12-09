@@ -216,18 +216,34 @@
     var caseAvis = el("input", { type: "checkbox", checked: !!r.avis, onchange: function () { r.avis = caseAvis.checked; local.change = true; peindre(); } });
 
     // Enregistrer : dépose ce qui a changé (photo, anneau), puis garde les réglages de cette personne
+    // mode : true = sans message ; "photo" = enregistrement automatique de la photo (09/12/2026 : sans clic sur
+    // « Enregistrer », la photo se perdait au changement d'onglet)
     function enregistrer(silence) {
-      if (r.avis && r.lien_avis && !/^https:\/\//.test(r.lien_avis)) { champs.lien_avis.focus(); St.signaler("Le lien de l'avis doit commencer par https://", true); return Promise.reject(new Error("lien")); }
+      if (silence !== "photo" && r.avis && r.lien_avis && !/^https:\/\//.test(r.lien_avis)) { champs.lien_avis.focus(); St.signaler("Le lien de l'avis doit commencer par https://", true); return Promise.reject(new Error("lien")); }
       var etapes = Promise.resolve();
-      if (local.photo) etapes = etapes.then(function () { return deposer(local.photo, "image/jpeg"); }).then(function (u) { r.photo_url = u; local.photo = null; });
+      var photo = local.photo, anneau = null;   // un geste pendant l'envoi garde sa nouvelle version pour le suivant
+      if (photo) etapes = etapes.then(function () { return deposer(photo, "image/jpeg"); }).then(function (u) { r.photo_url = u; if (local.photo === photo) local.photo = null; });
       if (local.avatar || !r.avatar_url) etapes = etapes.then(function () { return local.avatar ? null : refaireAvatar(); })
-        .then(function () { return chargerImage(local.avatar); }).then(function (img) { var t = toile(90, 90, 2); t.x.drawImage(img, 0, 0, 90, 90); return deposer(t.c, "image/png"); })
-        .then(function (u) { r.avatar_url = u; local.avatar = null; });
+        .then(function () { anneau = local.avatar; return chargerImage(anneau); }).then(function (img) { var t = toile(90, 90, 2); t.x.drawImage(img, 0, 0, 90, 90); return deposer(t.c, "image/png"); })
+        .then(function (u) { r.avatar_url = u; if (local.avatar === anneau) local.avatar = null; });
       return etapes.then(function () {
         r.image = null;   // la version image sera redessinée
         var v = Object.assign({}, reglage("signature_carte")); v[moi()] = r;
         return St.enregistrer("reglages", { cle: "signature_carte", valeur: v, modifie_le: new Date().toISOString() });
-      }).then(function () { local.change = false; peindre(); if (!silence) St.signaler("Signature enregistrée"); return r; });
+      }).then(function () {
+        local.change = !!(local.photo || local.avatar); peindre(); bAjouter.lastChild.textContent = r.photo_url ? "Changer de photo" : "Ajouter ma photo";
+        if (silence === "photo") St.signaler(r.photo_url ? "Photo enregistrée" : "Photo retirée"); else if (!silence) St.signaler("Signature enregistrée");
+        return r;
+      });
+    }
+    // La photo s'enregistre toute seule, un instant après le dernier geste (ajout, recadrage, retrait), un envoi à la fois
+    var filePhoto = Promise.resolve(), minPhoto = null;
+    function sauverPhoto() {
+      clearTimeout(minPhoto);
+      minPhoto = setTimeout(function () {
+        filePhoto = filePhoto.then(function () { return enregistrer("photo"); })
+          .catch(function (err) { St.signaler("Photo non enregistrée : " + err.message, true); });
+      }, 700);
     }
     function pret() { return local.change || local.photo || local.avatar || !r.avatar_url ? enregistrer(true) : Promise.resolve(r); }
 
@@ -309,7 +325,7 @@
     var minuterie = null;
     function appliquer(vite) {   // la photo carrée et l'anneau suivent le cadre (un peu après le dernier geste)
       clearTimeout(minuterie);
-      minuterie = setTimeout(function () { local.photo = carrePhoto(cad.img, cad.c); local.change = true; refaireAvatar(); }, vite ? 0 : 180);
+      minuterie = setTimeout(function () { local.photo = carrePhoto(cad.img, cad.c); local.change = true; refaireAvatar().then(sauverPhoto); }, vite ? 0 : 180);
     }
     function centrer(signal) {
       return trouverVisage(cad.img).then(function (v) {
@@ -319,7 +335,7 @@
       });
     }
     function ouvrirCadrage() { panneau.hidden = false; cad.ouvert = true; dessinerVue(); }
-    function fermerCadrage() { panneau.hidden = true; cad.ouvert = false; St.signaler("Cadrage gardé : « Enregistrer » pour le garder dans la signature"); }
+    function fermerCadrage() { panneau.hidden = true; cad.ouvert = false; }
     function deplacer(dx, dy) { var c = cad.c; cad.c = bornerCadre(cad.img, { cote: c.cote, x: c.x + dx, y: c.y + dy }); dessinerVue(); appliquer(); }
     var tire = null;
     vue.addEventListener("pointerdown", function (ev) { if (!cad.img) return; tire = { x: ev.clientX, y: ev.clientY }; vue.setPointerCapture(ev.pointerId); ev.preventDefault(); });
@@ -353,17 +369,17 @@
       if (f.size > 15 * 1024 * 1024) return St.signaler("Photo trop lourde (15 Mo au plus)", true);
       var u = URL.createObjectURL(f);
       chargerImage(u).then(function (img) { URL.revokeObjectURL(u); cad.img = img; recadrer.hidden = false; return centrer(false); })
-        .then(function (v) { ouvrirCadrage(); St.signaler(v ? "Photo recadrée sur le visage : ajustez si besoin, puis « Enregistrer »" : "Visage introuvable : photo centrée, ajustez-la à la main"); },
+        .then(function (v) { ouvrirCadrage(); if (!v) St.signaler("Visage introuvable : photo centrée, ajustez-la à la main"); },
           function () { St.signaler("Cette image ne se lit pas : essayez un JPEG ou un PNG", true); });
     } });
     var retirer = el("button", { type: "button", class: "btn-texte", text: "Retirer", onclick: function () {
-      local.photo = null; r.photo_url = null; r.avatar_url = null; local.change = true; cad.img = null; panneau.hidden = true; recadrer.hidden = true; refaireAvatar();
+      local.photo = null; r.photo_url = null; r.avatar_url = null; local.change = true; cad.img = null; panneau.hidden = true; recadrer.hidden = true; refaireAvatar().then(sauverPhoto);
     } });
+    var bAjouter = el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("span", { text: r.photo_url ? "Changer de photo" : "Ajouter ma photo" })]);
 
     var blocPhoto = carte("personnes", "Ma photo", "Elle s'affiche dans votre signature. Sans photo, ce sont vos initiales.", [
       el("div", { class: "sig-photo-ligne" }, [rond90, fichier,
-        el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), r.photo_url ? "Changer de photo" : "Ajouter ma photo"]),
-        recadrer, retirer, el("p", { class: "aide", text: "Sur téléphone, vous pouvez la prendre directement. Elle est cadrée toute seule sur votre visage ; «\u00a0Recadrer\u00a0» pour ajuster." })]), panneau]);
+        bAjouter, recadrer, retirer, el("p", { class: "aide", text: "Sur téléphone, vous pouvez la prendre directement. Elle est cadrée toute seule sur votre visage et enregistrée aussitôt ; «\u00a0Recadrer\u00a0» pour ajuster." })]), panneau]);
     var blocInfos = carte("plume", "Mes informations", "Proposées depuis Réglages › Entreprise ; modifiables ici.", [
       saisie("nom", "Prénom NOM"), saisie("fonction", "Fonction", { aide: "Community manager" }), saisie("telephone", "Téléphone", { attrs: { inputmode: "tel", autocomplete: "tel" } }),
       saisie("email", "E-mail", { type: "email" }), saisie("site", "Site ou Instagram", { aide: "https://…" }), saisie("phrase", "Phrase sous la carte", { aide: "Vos réseaux, racontés avec soin." }),
