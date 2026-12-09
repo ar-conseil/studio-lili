@@ -152,6 +152,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
+- **Aperçu des documents** (09/12/2026, demande d'Antonin : « pour les PDF, Word, Excel ») : `assets/vues/apercu.js`,
+  sans bibliothèque ni site tiers. `St.apercuFichier(m, {liste, details})` = fenêtre en grand (flèches ← → entre les
+  fichiers voisins, Ouvrir dans un onglet, Télécharger, Envoyer par mail, Détails) ; `St.ouvrirFichier` y mène
+  désormais (Documents, médiathèque, messages). PDF : lecteur du navigateur dans un cadre (`navigator.pdfViewerEnabled`,
+  sinon bouton « Ouvrir le PDF ») ; docx, xlsx (feuilles en onglets, dates et nombres à la française, 1 000 lignes et
+  60 colonnes au plus), pptx, odt, csv, texte lus dans le navigateur (zip + `DecompressionStream`) ; Pages, Numbers,
+  Keynote, ods, odp : image d'aperçu enregistrée dans le fichier ; .doc / .xls / .ppt anciens : pas d'aperçu, télécharger.
+  `St.apercuZone(m)` (posée dans la fiche d'un document, `ouvrirMedia`) ; `St.vignetteDocument` : carte colorée par
+  genre (`data-famille`) remplie d'un extrait quand elle devient visible (fichiers de moins de 8 Mo, 3 à la fois).
+  Rubrique Documents : affichage « Aperçus » (cartes, par défaut) ou « Liste » (`?affichage=liste`). Classes `apf-*`
+  (le préfixe `ap-` est pris par les aperçus des réseaux).
 - **PDF des devis et factures** (22/11/2026) : `assets/vues/pdf.js`, fabriqués dans le navigateur sans bibliothèque
   (Helvetica et Times des lecteurs PDF, WinAnsi, largeurs mesurées sur Arial et Times New Roman, logo et signature en
   JPEG). `St.pdfPiece(table, f)` -> Blob ; `St.ouvrirPdfPiece`, `St.nomPdfPiece`, `St.envoyerPieceParMail` (documents.js).
