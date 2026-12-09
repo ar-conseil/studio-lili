@@ -112,9 +112,9 @@
 
   function puceCal(p, avecClient) {
     var e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0];
-    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
+    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
       m ? St.image(m, { classe: "puce-cal-img" }) : el("span", { class: "puce-cal-img vide" }),
-      el("span", { class: "puce-cal-texte" }, [el("b", { text: (p.date_prevue ? St.hm(p.date_prevue) + " " : "") + (p.titre || "Sans titre") }),
+      el("span", { class: "puce-cal-texte" }, [el("b", { text: p.titre || "Sans titre" }),
         el("small", {}, [St.pastillesReseaux(p.reseaux), St.FORMATS[p.format] ? el("span", { class: "puce-cal-format", text: St.FORMATS[p.format] }) : null,
           avecClient && e.nom ? el("span", { class: "puce-cal-client", text: e.nom }) : null])])
     ]);
