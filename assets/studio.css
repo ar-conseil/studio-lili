@@ -2460,5 +2460,112 @@ html.editeur-ouvert { overflow: hidden; }
 @media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
 @media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
 
+/* Idées de l'IA à modifier avant de les garder (09/12/2026) : fenêtre « Modifier l'idée », bandeau de la fiche */
+.idee-fenetre .fenetre-corps { display: grid; gap: 12px; }
+.idee-champ { display: grid; gap: 5px; min-width: 0; }
+.idee-champ > span, .idee-partie h4 { font-size: 12.5px; font-weight: 600; color: var(--encre-2); margin: 0; }
+.idee-champ input, .idee-champ select, .idee-champ textarea, .idee-partie textarea { width: 100%; font: 14.5px/1.5 var(--sans); padding: 8px 10px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier); color: var(--encre); }
+.idee-champ textarea, .idee-partie textarea { resize: vertical; }
+.idee-partie { display: grid; gap: 5px; }
+.idee-ligne { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 10px; }
+.idee-visuels { display: grid; gap: 6px; justify-items: start; }
+.idee-vignette { position: relative; }
+.idee-retirer { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(30, 26, 23, .75); color: #fff; cursor: pointer; }
+.idee-retirer svg { width: 12px; height: 12px; }
+.idee-bandeau { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--filet); border-left: 3px solid var(--terre); border-radius: 12px; background: var(--blanc); }
+.idee-bandeau p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.prop-tags-champ { width: 100%; font: 12.5px var(--mono); padding: 6px 10px; border: 1px solid var(--filet); border-radius: 8px; background: var(--papier); color: var(--encre-2); }
+.sem-jour li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: start; }
+.sem-modifier { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--filet); border-radius: 8px; background: var(--blanc); color: var(--encre-2); cursor: pointer; }
+.sem-modifier:hover { border-color: var(--c, var(--terre)); color: var(--encre); }
+.sem-modifier svg { width: 14px; height: 14px; }
+@media (max-width: 700px) { .idee-ligne { grid-template-columns: 1fr 1fr; } .idee-ligne > :last-child { grid-column: 1 / -1; } }
 /* Liens dans la phrase d'introduction des pages Idées de l'IA et Agents (09/12/2026) */
 .vue-agents > .phrase a { color: var(--terre, #A9553A); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Aperçu des documents (apercu.js, 09/12/2026) ---------- */
+[data-famille] { --fam: var(--terre); }
+[data-famille="word"] { --fam: #3A5F95; } [data-famille="excel"] { --fam: #2F6E4A; } [data-famille="ppt"] { --fam: #B0582A; }
+[data-famille="pdf"] { --fam: #A9353A; } [data-famille="texte"], [data-famille="autre"] { --fam: var(--encre-2); }
+.doc-vignette[data-famille] { position: relative; overflow: hidden; background: color-mix(in srgb, var(--fam) 7%, var(--creme)); }
+.doc-vignette[data-famille] .ic { color: var(--fam); }
+.doc-vignette[data-famille] b { color: var(--fam); border-color: color-mix(in srgb, var(--fam) 40%, transparent); }
+.doc-ext[data-famille] { color: var(--fam); background: color-mix(in srgb, var(--fam) 8%, var(--creme)); }
+/* Extrait posé dans la vignette quand elle devient visible : une petite page, l'extension en bas */
+.doc-vignette.avec-extrait { display: block; padding: 0; }
+.doc-vignette.avec-extrait > .ic, .doc-vignette.avec-extrait > small { display: none; }
+.doc-vignette.avec-extrait > b { position: absolute; left: 8px; bottom: 8px; font-size: 10.5px; box-shadow: 0 2px 8px -2px rgb(30 26 23 / .25); }
+.doc-mini { position: absolute; inset: 10px 10px 0; padding: 12px 12px 0; background: var(--blanc); border-radius: 6px 6px 0 0; box-shadow: 0 1px 4px rgb(30 26 23 / .12); overflow: hidden; text-align: left; color: var(--encre); font-size: 7.5px; line-height: 1.45; animation: fondu .3s ease; }
+.doc-mini::after { content: ""; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, var(--blanc)); }
+.doc-mini p { margin: 0 0 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; }
+.doc-mini .doc-mini-titre, .doc-mini b { display: block; font: 500 10px/1.25 var(--titres); margin-bottom: 6px; color: var(--encre); padding: 0; border: 0; background: none; letter-spacing: 0; }
+.doc-mini-grille { padding: 6px; } .doc-mini-grille .apf-grille { font-size: 7px; } .doc-mini-grille .apf-grille td { padding: 2px 4px; max-width: 60px; }
+.doc-mini-diapo { inset: auto 10px; top: 50%; transform: translateY(-50%); aspect-ratio: 16 / 9; border-radius: 6px; padding: 10px; }
+.doc-mini-image { padding: 0; background: var(--creme); } .doc-mini-image::after { display: none; }
+.doc-mini-image img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+@keyframes fondu { from { opacity: 0; } }
+
+.media-tuile .doc-vignette.avec-extrait > b { left: auto; bottom: auto; top: 8px; right: 8px; }
+.media-tuile .doc-mini { inset: 12px 12px 0; }
+/* Rubrique Documents : affichage en aperçus */
+.grille-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-top: 12px; }
+.doc-carte { position: relative; display: grid; grid-template-rows: auto auto; border: 1px solid var(--filet); border-radius: var(--rayon); background: var(--blanc); overflow: hidden; }
+.doc-carte-apercu { display: block; aspect-ratio: 4 / 3.4; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.doc-carte-apercu:hover .doc-mini { box-shadow: 0 4px 14px -4px rgb(30 26 23 / .3); }
+.doc-carte-pied { display: flex; align-items: center; gap: 6px; padding: 8px 6px 8px 12px; border-top: 1px solid var(--filet); }
+.doc-carte-pied .doc-ligne-nom { flex: 1; } .doc-carte-pied .doc-ligne-nom b { font-size: 13.5px; } .doc-carte-pied .actions-ligne { display: flex; gap: 0; }
+.doc-carte > .etiquette-interne, .doc-carte > .etiquette-partage { position: absolute; top: 8px; right: 8px; background: var(--blanc); }
+
+/* Fenêtre d'aperçu */
+.fenetre.apercu-fenetre { width: min(96vw, 1180px); }
+.apercu-fenetre .fenetre-corps { grid-template-rows: auto auto auto minmax(0, 1fr); height: 92dvh; max-height: 92dvh; gap: 8px; }
+.apercu-fenetre .fenetre-corps > h2 { font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apf-outils { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .apf-outils .espace { flex: 1; }
+.apf-nav { display: inline-flex; align-items: center; gap: 4px; } .apf-position { font: 500 12.5px var(--mono); color: var(--encre-3); min-width: 54px; text-align: center; }
+.apf-cadre { min-height: 0; display: grid; }
+.apercu-zone { min-height: 0; height: 100%; overflow: auto; border-radius: 12px; background: var(--creme); display: grid; }
+.apf-attente { align-self: center; justify-self: center; color: var(--encre-3); font-size: 14px; }
+.apf-pdf { width: 100%; height: 100%; min-height: 60dvh; border: 0; background: var(--blanc); }
+.apf-photo { max-width: 100%; max-height: 100%; object-fit: contain; place-self: center; }
+.apf-video { width: 100%; height: 100%; max-height: 80dvh; background: #000; }
+.apf-son { place-self: center; display: grid; justify-items: center; gap: 12px; padding: 30px; } .apf-son .ic { width: 34px; height: 34px; color: var(--terre); } .apf-son audio { width: min(460px, 80vw); }
+.apf-texte { margin: 0; padding: 22px; font: 13px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; background: var(--blanc); }
+.apf-message { place-self: center; display: grid; justify-items: center; gap: 14px; max-width: 460px; padding: 30px 20px; text-align: center; color: var(--encre-2); }
+.apf-message .doc-vignette { width: 120px; height: 140px; border-radius: 12px; } .apf-message p { margin: 0; }
+.apf-interne { display: grid; justify-items: center; align-content: start; gap: 10px; padding: 20px; } .apf-interne img { box-shadow: 0 6px 24px -8px rgb(30 26 23 / .35); background: var(--blanc); }
+/* Word : une page blanche sur fond crème */
+.apf-page { justify-self: center; align-self: start; width: min(100%, 820px); margin: 18px auto; padding: 56px 64px; background: var(--blanc); box-shadow: 0 2px 10px rgb(30 26 23 / .1); border-radius: 4px; font-size: 14.5px; line-height: 1.6; color: var(--encre); overflow-wrap: anywhere; }
+.apf-page p { margin: 0 0 .55em; } .apf-page .apf-vide { min-height: .8em; }
+.apf-page h1 { font-family: var(--titres); font-weight: 500; font-size: 32px; margin: 0 0 .5em; } .apf-page h2 { font-size: 23px; margin: 1em 0 .4em; } .apf-page h3 { font-size: 19px; margin: 1em 0 .35em; } .apf-page h4, .apf-page h5, .apf-page h6 { font-size: 16px; margin: .9em 0 .3em; }
+.apf-page .apf-sous { color: var(--encre-2); font-size: 17px; } .apf-page .apf-citation { font-family: var(--titres); font-style: italic; padding-left: 14px; border-left: 2px solid var(--terre); }
+.apf-page .apf-puce { position: relative; } .apf-page .apf-puce::before { content: "•"; position: absolute; left: -1em; color: var(--encre-2); }
+.apf-img { max-width: 100%; height: auto; vertical-align: middle; border-radius: 4px; }
+.apf-table-cadre { overflow-x: auto; margin: .6em 0 1em; }
+.apf-table { border-collapse: collapse; width: 100%; font-size: 13.5px; } .apf-table td { border: 1px solid var(--filet-fort); padding: 6px 8px; vertical-align: top; } .apf-table td p { margin: 0; }
+/* Excel, CSV : grille avec lettres de colonnes, feuilles en onglets */
+.apf-classeur { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; height: 100%; }
+.apf-feuille { overflow: auto; background: var(--blanc); min-height: 0; }
+.apf-feuille > .aide { padding: 10px 14px; }
+.apf-grille { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.apf-grille td, .apf-grille th { border: 1px solid var(--filet); padding: 4px 8px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.apf-grille td.nb { text-align: right; }
+.apf-grille th { position: sticky; top: 0; background: var(--creme); color: var(--encre-3); font: 500 11.5px var(--mono); text-align: center; z-index: 1; }
+.apf-grille tr > th:first-child { position: sticky; left: 0; z-index: 1; min-width: 38px; } .apf-grille .apf-coin { z-index: 2; }
+.apf-onglets { display: flex; gap: 2px; padding: 4px 6px; overflow-x: auto; border-top: 1px solid var(--filet); background: var(--creme); }
+.apf-onglets button { border: 0; background: none; font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; color: var(--encre-2); cursor: pointer; white-space: nowrap; }
+.apf-onglets button.actif { background: var(--blanc); color: var(--fam, var(--encre)); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+/* PowerPoint : une carte par diapositive */
+.apf-diapos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; padding: 18px; align-content: start; }
+.apf-diapo { position: relative; aspect-ratio: 16 / 9; overflow: hidden; padding: 18px 20px; background: var(--blanc); border-radius: 8px; box-shadow: 0 2px 10px rgb(30 26 23 / .1); font-size: 12.5px; }
+.apf-diapo img { position: absolute; right: 10px; bottom: 10px; width: 38%; max-height: 55%; object-fit: cover; border-radius: 4px; }
+.apf-diapo h3 { font-size: 17px; margin: 0 0 8px; } .apf-diapo p { margin: 0 0 3px; color: var(--encre-2); }
+.apf-diapo-n { position: absolute; top: 8px; right: 10px; font: 500 11px var(--mono); color: var(--encre-3); }
+/* Fiche d'un média : l'aperçu à la place de la carte */
+.media-apercu { display: grid; place-items: stretch; height: min(46dvh, 440px); } .media-apercu .apercu-zone { border-radius: 0; }
+.media-apercu .apf-pdf { min-height: 0; } .media-apercu .apf-page { padding: 32px 36px; margin: 12px auto; }
+@media (max-width: 720px) {
+  .fenetre.apercu-fenetre { width: 100vw; } .apercu-fenetre .fenetre-corps { height: 94dvh; max-height: 94dvh; }
+  .apf-page { padding: 26px 20px; margin: 8px auto; font-size: 14px; } .apf-diapos { grid-template-columns: 1fr; padding: 10px; }
+  .apf-outils .btn-texte { font-size: 13px; padding-left: 6px; padding-right: 6px; }
+  .grille-docs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .doc-carte-pied .actions-ligne { display: none; }
+}
