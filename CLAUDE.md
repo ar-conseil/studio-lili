@@ -49,8 +49,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   calendrier, mot du rapport du mois et veille ; Sonnet 5.5 pour assistant et semaines ; Opus 5.5 pour le Laboratoire
   depuis le 07/12/2026 ; secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
-  studio `reglages.agents.ia.plafond` (**14 $ par défaut** : objectif « moins de 15 $ par mois » d'Antonin le 07/12/2026,
-  1 $ de marge ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
+  studio `reglages.agents.ia.plafond` (**20 $ par défaut** : choix d'Antonin le 09/12/2026, après un essai à 14 $ ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
   Mesure avant l'audit (console Anthropic, espace « Studio Lili ») : 22 $ du 1er au 7 décembre 2026, presque tout en
   Opus 5.5, jusqu'à 8 $ par jour les 4 et 5 décembre.
@@ -100,6 +99,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
+  (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
+  et va dans la puce « Date passée » (`?statut=passees`, Lili seule, plus récente d'abord). Affichage seulement : statut
+  inchangé, rien n'est envoyé vers Notion. Cause : pages Notion importées le 09/12 sans « Done » ni « POSTÉ ».
+- **Cliente archivée = archivée partout** (09/12/2026 au soir, demande d'Antonin : « tout est archivé de partout en même temps ») : `rangerArchives` (studio.js, après chaque chargement et à chaque dessin, Lili seule) range les lignes de ses espaces archivés dans `S.archives` (`ARCHIVABLES` : publications, médias, tâches, rendez-vous, échanges, propositions, veille, actualités, Laboratoire, messages, briefs, rapports, notes, partenaires, journal) ; elles reviennent seules au désarchivage. Restent : factures, devis, fiche, comptes Meta. Page Clients › Archivés : bouton « Idées à la corbeille (n) » (`boutonIdeesArchivees`, rubriques.js, confirmation, corbeille 30 jours).
+- **Cliente archivée masquée** (09/12/2026, demande d'Antonin) : `St.archivee(id)` (studio.js) ; ses publications et rendez-vous sortent du calendrier (sauf sa propre rubrique ou le filtre sur elle), ses tâches de la page Tâches (sauf filtre), ses publications de Programmation (Aujourd'hui les excluait déjà). Synchro Notion : `St.arreterNotionArchives` (rubriques.js) décoche « Reprise » de ses bases Notion à l'archivage et une fois par session à l'ouverture du calendrier ; la fonction `notion` ignore les bases non suivies. Rien n'est effacé.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
   plus de point de statut ni de légende des statuts (même jour) : titre sans l'heure (heure dans l'infobulle), ligne du bas : réseaux, format en gras (Story, Post, Reel, Événement…) et cliente. À l'ouverture d'une période, la page défile jusqu'au jour J (`allerAujourdhui`, une fois par adresse) ; le jour J est encadré de rouge (#C0392B). Le « + n » d'une case du mois ouvre toutes les publications du jour dans une fenêtre posée sur la case (`ouvrirJour`, classe `.cal-jour-ouvert`), sans quitter le calendrier. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
@@ -423,6 +428,28 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `St.laboActif()` (studio.js). Éteint : ni lien du menu, ni touche L, ni recherche, ni thème des tutoriels, page
   `#laboratoire` = « Le Laboratoire est éteint » ; ses fonctions (`laboratoire`, `semaine`) ne sont appelées que depuis
   ces pages, donc plus aucun appel. Rien n'est effacé. L'éditeur des visuels de la fiche reste (il emprunte du code au Laboratoire).
+- **Retouche par ChatGPT** (09/12/2026, demande d'Antonin : « ChatGPT est bien meilleur que Claude » pour les retouches) :
+  fonction `retouche` (Lili avec code ; {action: retoucher | etat}) -> API Images d'OpenAI (`POST /v1/images/edits`, JSON,
+  `images: [{image_url: data:…}]`, modèle `gpt-image-2.6-sunburst`, secret `MODELE_RETOUCHE` pour changer, `input_fidelity`
+  high seulement pour gpt-image-1 (refusé par les modèles 2.x, 09/12/2026 ; un réglage facultatif refusé est retiré puis
+  la demande repart, 3 fois au plus), sortie JPEG 1024x1536 / 1536x1024 / 1024x1024 selon la photo). Clé `OPENAI_API_KEY` : `~/.lili/openai.env`, posée en
+  secret par deployer.sh, jamais dans le dépôt. Seul appel à une IA hors de `ia.ts`, mais il en reprend `verifierBudget`
+  (plafond IA du studio, réserve à 80 %) et `noterDepense` (`ia_depenses`, agent `retouche`, coût calculé sur les jetons :
+  5 $ texte, 8 $ image en entrée, 30 $ image en sortie par million) ; plafond propre `reglages.agents.retouche.plafond`
+  (4 $ par défaut), interrupteur `reglages.agents.retouche.actif` (carte « La retouche ChatGPT » de Réglages › Agents).
+  Atelier photo (labo-photo.js) : outil « ChatGPT » (`retoucherIa`) : la photo d'origine réduite à 1 536 px part, le
+  résultat est rangé dans la médiathèque (dossier Laboratoire, interne) et devient la photo de la retouche
+  (`ph.original` garde l'ancienne : « Revenir à l'original », Cmd+Z). L'outil « Agent » (Claude : réglages, cadrage,
+  textes) reste. Passages `agents_passages` agent `retouche` (migration `20261219100000_retouche_chatgpt.sql`, testée).
+  Données : OpenAI n'entraîne pas ses modèles sur l'API par défaut, garde 30 jours pour les abus ; à inscrire au registre.
+  **Laboratoire = retouche des photos seulement** (09/12/2026, demande d'Antonin : « Lili ne se servira pas du reste », retouches
+  « aussi bien que dans l'application ChatGPT ») : `photoSeule()` (laboratoire.js) masque les onglets réel, série et semaines
+  (code gardé ; `reglages.agents.laboratoire.tout = true` les rend) et ne liste que les projets photo. ChatGPT allumé :
+  « Retoucher avec ChatGPT » crée le projet sans passer par Claude (`retoucherProjet` : chaque photo envoyée à la suite,
+  recette neutre au format « original », `ph.original` gardé) puis ouvre l'atelier ; plus de champ Format ; les exemples
+  d'inspiration partent comme images de style (`exemples`, 3 au plus) ; qualité « high » par défaut (environ 0,09 $ la
+  photo) ; budget des retouches affiché et modifiable sous le bouton (`budgetRetouche`). Dans l'atelier, l'outil « Agent »
+  (Claude) disparaît pour ces retouches ; on enchaîne les demandes dans l'outil ChatGPT, comme dans l'application.
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
@@ -626,10 +653,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Vitesse de lecture** (05/12/2026, demande d'Antonin) : boutons x1, x1,25, x1,5, x2 sous la vidéo (`.tuto-vitesse`), choix gardé pour toutes les vidéos (`studio-tutos-vitesse`, sur cet appareil).
   Fichiers `assets/videos/<id>.mp4` et `<id>.jpg`, tournés en mode démonstration seulement (marques fictives : rien de
   privé dans le dépôt public). Voix off ElevenLabs, même voix que les vidéos Evoalys. Outils de tournage hors dépôt.
-- **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
-  dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
-  Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
-  Actualités).
+- **Mode simple retiré** (09/12/2026, demande d'Antonin) : le menu simplifié du 03/12/2026 (avec « Plus ») et le choix
+  Simple / Complet de Réglages › Apparence n'existent plus ; un seul menu pour Lili, rangé en glissant les onglets.
+  `St.modeSimple()` renvoie toujours faux (gardé pour les anciens appels).
 - **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
   « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
   ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis « Avancement des publications » (`frise`, lili.js ; 09/12/2026, retour d'Antonin : « la même chose » que la
@@ -733,6 +759,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   quatre « unes » vivantes (prochaine date en grand, publications avec barre des statuts, prochaines lignes du
   planning, derniers visuels), puis « Le dossier » en table des matières numérotée (résumés de `St.resumes`).
   Accueil du client : même sommaire (`sommaireClient()`, client.js) : Calendrier, Vos photos, Une idée ?, puis « Votre espace ».
+- **Couverture reprise de Facebook** (09/12/2026, demande d'Antonin : la couverture de Noyelles n'était plus la bonne) :
+  à chaque relevé horaire, `statistiques` lit `cover{id,source}` de la Page (`couvertureFacebook`) ; si la photo a changé,
+  copie dans `medias` (`<espace>/couverture-facebook-<id>.jpg`, l'ancienne copie retirée) et pose `espaces.couverture_path`.
+  `espaces.couverture_facebook` (vrai par défaut) : case de la fiche ; déposer sa propre couverture la décoche ; cochée à
+  l'enregistrement = {action: couverture, espace_id} tout de suite. Migration `20261220100000_couverture_facebook.sql`, testée.
 - Couleur de marque lisible : `Studio.foncee(couleur)` fonce une couleur trop claire jusqu'au contraste AA sous du texte
   blanc (variable CSS `--cf`, utilisée pour les boutons et pastilles ; `--c` reste la couleur d'origine pour les teintes).
 - `outils/notion-analyse.mjs` : lit l'export Notion (`~/.lili/notion-export/`) et décrit sa STRUCTURE (bases, colonnes,

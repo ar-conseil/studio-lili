@@ -16,7 +16,10 @@
   var A_FAIRE = ["a-traiter", "proposee", "erreur"];
   var choisis = {}, zones = {};   // sélection pour l'envoi groupé (gardée entre deux dessins), zones de texte affichées
 
-  function echanges() { demo(); return (S.echanges || []).filter(function (x) { return St.espace(x.espace_id); }); }
+  // Lili a traité dans Meta Business Suite tout ce qui est arrivé avant le 9 décembre 2026 (demande d'Antonin) :
+  // ces échanges ne sont plus montrés. Ils restent en base et s'effacent seuls après 90 jours.
+  var DEPUIS = new Date(2026, 11, 9);
+  function echanges() { demo(); return (S.echanges || []).filter(function (x) { return St.espace(x.espace_id) && (St.X.demo || !x.recu_le || new Date(x.recu_le) >= DEPUIS); }); }
   St.reponsesAFaire = function () { return echanges().filter(function (x) { return A_FAIRE.indexOf(x.statut) >= 0; }).length; };
   function trop24(x) { return x.type === "message" && Date.now() - new Date(x.recu_le).getTime() > DELAI; }
   function resteMessage(x) { return x.type === "message" ? DELAI - (Date.now() - new Date(x.recu_le).getTime()) : null; }

@@ -173,12 +173,15 @@ window.Studio = (function () {
   // studio, reglages.agents.laboratoire.actif (allumé par défaut). Éteint : ni lien, ni raccourci, ni page, ni agents
   // du Laboratoire (montage, séries, semaines) ; projets et fichiers gardés tels quels.
   function laboActif() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (((r && r.valeur) || {}).laboratoire || {}).actif !== false; }
-  function modeSimple() { var m = null; try { m = localStorage.getItem("studio-mode"); } catch (x) { /* stockage indisponible */ } return estLili() && m !== "complet"; }
+  function modeSimple() { return false; }   // mode simple retiré le 09/12/2026 (gardé pour les anciens appels)
   // Côté client, la base ne renvoie déjà que ses publications ; le filtre sert aussi à la démonstration (« Voir comme »)
   function publicationsVisibles() {
     var ids = estLili() ? null : espacesClient().map(function (e) { return e.id; });
     return S.publications.filter(function (p) { return !p.corbeille_le && (!ids || ids.indexOf(p.espace_id) >= 0); });
   }
+  // Cliente archivée (09/12/2026, demande d'Antonin) : masquée de tout ce que Lili planifie (calendrier, tâches,
+  // Aujourd'hui, programmation) ; ses données restent (factures gardées 10 ans).
+  function archivee(espaceId) { var e = espaceId && S.espaces.filter(function (x) { return x.id === espaceId; })[0]; return !!(e && e.statut === "archive"); }
   function espacesActifs() { return S.espaces.filter(function (e) { return e.statut !== "archive"; }).sort(function (a, b) { return (a.ordre - b.ordre) || a.nom.localeCompare(b.nom); }); }
   // « Programmé jusqu'au » : dernière publication programmée ou validée datée de l'espace ; seuils validés le 21/11/2026
   function avance(espaceId) {
@@ -224,7 +227,7 @@ window.Studio = (function () {
         var vc = (new URLSearchParams(location.search).get("demo") || "").trim(), ev = vc && S.espaces.filter(function (e) { return e.slug === vc; })[0];
         if (ev) S.voirCommeEspace = ev.id;
       }
-      appliquerRoleDemo();
+      appliquerRoleDemo(); rangerArchives();
       return Promise.resolve();
     }
     var liste = TABLES.concat(estLili() ? TABLES_LILI : []);
@@ -244,11 +247,28 @@ window.Studio = (function () {
       return q.then(function (r) {
         // Table pas encore créée dans la base (nouveau code mis en ligne avant sa migration) : le studio s'ouvre quand même
         if (r.error && (r.error.code === "PGRST205" || /could not find the table/i.test(r.error.message || ""))) { console.warn("Table absente : " + t[0]); r = { data: [] }; }
-        if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || [];
+        if (r.error) throw r.error; if (n === generations[t[0]]) { S[t[1]] = r.data || []; if (S.archives) S.archives[t[1]] = []; }
       });
-    }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
+    }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(function () { rangerArchives(); return signerMedias(); });
   }
   var generations = {};
+  // Cliente archivée = archivée partout (09/12/2026, demande d'Antonin : « quand tu archives un client, tout est archivé de
+  // partout en même temps »). Côté Lili, ses lignes sortent des listes de travail et attendent dans S.archives ; elles
+  // reviennent seules si la cliente est désarchivée. Factures, devis, fiche (espaces_prive) et comptes Meta restent
+  // (comptabilité, URSSAF, réglages). Rien n'est effacé dans la base.
+  var ARCHIVABLES = ["publications", "medias", "taches", "rdv", "echanges", "propositions", "veille", "operations", "laboProjets",
+    "messages", "briefs", "rapports", "rapportsMois", "notes", "partenaires", "journal"];
+  S.archives = {};
+  function rangerArchives() {
+    if (!estLili() || !S.espaces) return;
+    var arch = {}; S.espaces.forEach(function (e) { if (e.statut === "archive") arch[e.id] = true; });
+    ARCHIVABLES.forEach(function (k) {
+      if (!S[k]) return;
+      var mis = S.archives[k] || [], tout = S[k].concat(mis);
+      S[k] = tout.filter(function (x) { return !x.espace_id || !arch[x.espace_id]; });
+      S.archives[k] = tout.filter(function (x) { return x.espace_id && arch[x.espace_id]; });
+    });
+  }
   // La base ne renvoie que 1 000 lignes par demande (05/12/2026 : 4 174 médias importés du Drive d'une cliente, seuls
   // ~830 s'affichaient). Ces tables sont lues par pages de 1 000, dans un ordre stable, jusqu'à la dernière.
   var PAGINEES = { medias: ["id"], publications: ["id"], publication_medias: ["publication_id", "media_id"], commentaires: ["id"], versions: ["id"] };
@@ -633,38 +653,21 @@ window.Studio = (function () {
     var tete = lili
       ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
-    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
+    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
     // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
     // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
-    var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
-    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
-      lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
-      lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lReponses(),
-      lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
-      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
-      lienSite("Mon site"),
-      el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
-        el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
-        el("div", { class: "cote-plus-liens" }, [
-          lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
-          lTaches(),
-          lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
-          lienCote("#actualites", "Actualités", "lien", r.nom === "actualites")])])
-    ] : lili ? [
+    // Menu simplifié (« mode simple » du 03/12/2026, avec « Plus ») retiré le 09/12/2026 à la demande d'Antonin :
+    // un seul menu pour Lili, que l'on range en glissant les onglets.
+    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
+      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
@@ -907,6 +910,7 @@ window.Studio = (function () {
   function laboEteint() { return el("section", { class: "vide-page" }, [el("h1", { class: "titre-page", text: "Le Laboratoire est éteint" }), el("p", { text: "Vos montages et vos fichiers sont gardés. Pour le rallumer : Réglages, onglet Apparence et menu." }), el("a", { class: "btn-plein", href: "#reglages?onglet=apparence", text: "Ouvrir les réglages" })]); }
   function dessiner(transition) {
     if (!X.demarre) return;
+    rangerArchives();   // une cliente archivée (ou désarchivée) à l'instant change les listes tout de suite
     var defil = window.scrollY, faire = function () {
       dessinerCoquille();
       document.documentElement.classList.toggle("page-mails", S.route.nom === "mails" && estLili());
@@ -1043,7 +1047,7 @@ window.Studio = (function () {
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
-    espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
+    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };
