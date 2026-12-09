@@ -574,9 +574,18 @@ window.Studio = (function () {
     return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
+  // Validation par la cliente (09/12/2026) : plus aucune cliente ne valide, sauf exception cochée dans sa fiche
+  // (reglages « validation ».avec, que la cliente ne peut pas lire). En ligne, côté cliente, on ne montre donc la
+  // validation que si Lili lui a vraiment envoyé quelque chose à valider. En démonstration ou vu par Lili : le réglage.
+  function validationCliente() {
+    if (estLili()) return true;
+    var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
+    if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
+    return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
+  }
   function dessinerCoquille() {
     appliquerCote();
-    var c = X.coquille, r = S.route, lili = estLili(), aValider = publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
+    var c = X.coquille, r = S.route, lili = estLili(), aValider = !lili && !validationCliente() ? [] : publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
     // La barre latérale est redessinée à chaque page : on garde sa position de défilement (sinon elle remonte en haut)
     var ancienne = c.querySelector(".cote"); if (ancienne && ancienne.scrollTop) X.defilCote = ancienne.scrollTop;
     c.textContent = "";
@@ -626,7 +635,7 @@ window.Studio = (function () {
       lienSite("Mon site")
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
-      lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null),
+      validationCliente() ? lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null) : null,
       (espacesClient()[0] || {}).vue_client === "planning" ? null : lienCote("#planning", "Planning", "liste", r.nom === "planning"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications"),
@@ -692,7 +701,7 @@ window.Studio = (function () {
       ["#", "aujourdhui", "Aujourd'hui", r.nom === ""], ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"],
       ["#publications", "publications", "Publications", r.nom === "publications"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
     ] : [
-      ["#", "aujourdhui", "Accueil", r.nom === ""], ["#valider", "valider", "À valider", r.nom === "valider"],
+      ["#", "aujourdhui", "Accueil", r.nom === ""], validationCliente() ? ["#valider", "valider", "À valider", r.nom === "valider"] : ["#publications", "publications", "Publications", r.nom === "publications"],
       ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
     ]).map(function (x) { return el("a", { href: x[0], "aria-current": x[3] ? "page" : null }, [icone(x[1]), el("span", { text: x[2] })]); })
       .concat([el("button", { type: "button", onclick: function () { menu(true); } }, [icone("menu"), el("span", { text: "Plus" })])]));
@@ -989,7 +998,7 @@ window.Studio = (function () {
     RESERVES: RESERVES, STATUTS: STATUTS, ORDRE_STATUTS: ORDRE_STATUTS, RESEAUX: RESEAUX, FORMATS: FORMATS, ETAPES: ETAPES, HEURES: HEURES,
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
-    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
+    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
     espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer

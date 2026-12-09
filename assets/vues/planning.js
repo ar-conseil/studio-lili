@@ -40,7 +40,7 @@
     var pubs = toutes.filter(function (p) {
       return (!q.statut || p.statut === q.statut) && (!recherche || norm([p.titre, p.legende, p.format].join(" ")).indexOf(recherche) >= 0);
     }).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
-    var aValider = toutes.filter(function (p) { return p.statut === "a-valider"; });
+    var valid = lili || St.validationCliente(), aValider = valid ? toutes.filter(function (p) { return p.statut === "a-valider"; }) : [];
 
     // ---------- En-tête façon page Notion ----------
     var titre = e ? "Planning " + e.nom : "Planning de tous les clients";
@@ -91,7 +91,7 @@
       // jamais « En création ». Les colonnes terminées montrent le plus récent d'abord.
       var colonnes = (lili ? St.ORDRE_STATUTS : ["idee", "a-valider", "modifs-demandees", "valide", "programme", "publie"]).filter(function (s) {
         if (q.statut) return s === q.statut;
-        return s === "a-valider" || pubs.some(function (p) { return p.statut === s; });
+        return (s === "a-valider" && valid) || pubs.some(function (p) { return p.statut === s; });
       });
       var carte = function (p) {
         return el("a", { href: "#p/" + p.id, class: "pl-carte", onclick: ouvrir(p) }, [St.mediasDe(p.id)[0] ? vignette(p, "pl-carte-img") : null, el("b", { text: p.titre || "Sans titre" }),
@@ -180,7 +180,7 @@
     ].filter(Boolean).reduce(function (a, x) { a.push(el("dt", { text: x[0] }), el("dd", {}, [x[1]])); return a; }, []));
     // Répondre (client) : valider ou demander une modification, sans quitter le planning
     var reponse = null;
-    if (!lili && p.statut === "a-valider") {
+    if (!lili && p.statut === "a-valider" && St.validationCliente()) {
       var motif = el("textarea", { rows: 3, placeholder: "Qu'aimeriez-vous changer ?", "aria-label": "Votre demande de modification" });
       var zoneModif = el("div", { class: "pl-modif", hidden: true }, [motif, el("div", { class: "pl-actions" }, [
         el("button", { type: "button", class: "btn-texte", text: "Annuler", onclick: function () { zoneModif.hidden = true; boutons.hidden = false; } }),
