@@ -2480,3 +2480,5 @@ html.editeur-ouvert { overflow: hidden; }
 .sem-modifier:hover { border-color: var(--c, var(--terre)); color: var(--encre); }
 .sem-modifier svg { width: 14px; height: 14px; }
 @media (max-width: 700px) { .idee-ligne { grid-template-columns: 1fr 1fr; } .idee-ligne > :last-child { grid-column: 1 / -1; } }
+/* Liens dans la phrase d'introduction des pages Idées de l'IA et Agents (09/12/2026) */
+.vue-agents > .phrase a { color: var(--terre, #A9553A); text-decoration: underline; text-underline-offset: 3px; }
