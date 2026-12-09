@@ -99,6 +99,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
+  (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
+  et va dans la puce « Date passée » (`?statut=passees`, Lili seule, plus récente d'abord). Affichage seulement : statut
+  inchangé, rien n'est envoyé vers Notion. Cause : pages Notion importées le 09/12 sans « Done » ni « POSTÉ ».
 - **Cliente archivée masquée** (09/12/2026, demande d'Antonin) : `St.archivee(id)` (studio.js) ; ses publications et rendez-vous sortent du calendrier (sauf sa propre rubrique ou le filtre sur elle), ses tâches de la page Tâches (sauf filtre), ses publications de Programmation (Aujourd'hui les excluait déjà). Synchro Notion : `St.arreterNotionArchives` (rubriques.js) décoche « Reprise » de ses bases Notion à l'archivage et une fois par session à l'ouverture du calendrier ; la fonction `notion` ignore les bases non suivies. Rien n'est effacé.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
