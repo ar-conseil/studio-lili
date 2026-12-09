@@ -192,6 +192,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   dessous ; sélection par le rond au survol, Cmd / Ctrl / Maj + clic, ou clic quand une sélection existe ; barre `.fx-sel`
   fixe seulement s'il y a une sélection ; clic droit (`menuCtx`) sur un dossier ou un fichier. Cocher ne redessine
   jamais la page (la page remontait en haut à chaque clic) ; sélection vidée quand on change de dossier.
+  **Glisser à la souris** (09/12/2026, demande d'Antonin : « déplacer comme sur un Mac en gardant le clic ») : glisser HTML5
+  remplacé par des événements souris (`prendre`, client.js ; souris seulement) : pile des vignettes et nombre en rouge
+  (`.fx-fantome`), cibles `[data-cible]` (icônes de dossier, étapes du chemin) et barre « Lâcher sur un dossier » en bas
+  (`.fx-plateau` : dossiers de la cliente, Hors dossier, Nouveau dossier…), défilement près des bords, Échap annule.
+  Bouton gardé appuyé sur le vide = rectangle de sélection (`.fx-lasso`, Cmd / Maj pour ajouter). Pas encore au doigt.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
