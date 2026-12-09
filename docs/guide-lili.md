@@ -77,6 +77,10 @@ C'est la page d'ouverture (touche **0**). De haut en bas :
 3. **Avancer le statut** avec le bouton en haut de la fiche :
    Idée › « Commencer la création » › En création › **« Envoyer au client »** › À valider.
    Tant qu'une publication est une idée ou en création, le client ne la voit pas.
+   **Depuis le 9 décembre, tes clientes ne valident plus** : tu es autonome. Le bouton devient « Marquer prête (sans
+   validation) » et passe la publication en Validée, rien n'est envoyé ni relancé. Tes clientes peuvent toujours
+   commenter et t'écrire. Pour remettre la validation chez une cliente précise : case de sa fiche (les points 4 à 6
+   ci-dessous s'appliquent alors à elle seule).
 4. **Envoyer au client** fige une version : c'est elle que le client valide. Il est prévenu par une notification, et
    par un e-mail groupé si ta boîte Gmail est reliée (voir 10).
    **Tout envoyer d'un coup** : « Envoyer à valider » (page du client, page Programmation, ou la ligne « Envoyer à … »

@@ -226,7 +226,7 @@
       var suivant = { "idee": ["en-creation", "Commencer la création"], "en-creation": ["a-valider", "Envoyer au client"], "modifs-demandees": ["a-valider", "Renvoyer au client"],
         "valide": ["programme", "Marquer programmée"], "programme": ["publie", "Marquer publiée"] }[p.statut];
       // Cliente sans validation : Lili valide elle-même, rien n'est envoyé au client
-      if (St.sansValidation && St.sansValidation(p.espace_id) && (p.statut === "en-creation" || p.statut === "modifs-demandees")) suivant = ["valide", "Marquer prête (sans validation)"];
+      if (St.sansValidation && St.sansValidation(p.espace_id) && (p.statut === "en-creation" || p.statut === "modifs-demandees" || p.statut === "a-valider")) suivant = ["valide", "Marquer prête (sans validation)"];
       var choix = el("select", { class: "choix-statut s-" + p.statut, "aria-label": "Statut", onchange: function (ev) { changerStatut(ev.target.value); } },
         St.ORDRE_STATUTS.map(function (s) { return el("option", { value: s, selected: s === p.statut, text: St.STATUTS[s] }); }));
       return el("div", { class: "pub-statut" }, [choix,
