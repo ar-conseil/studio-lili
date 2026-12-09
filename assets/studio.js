@@ -636,8 +636,8 @@ window.Studio = (function () {
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
-    // Idées de l'IA (09/12/2026) : ce que les agents proposent, à relire ; montré seulement s'il y a quelque chose
-    var lIdees = function () { var n = window.Studio.ideesARelire ? window.Studio.ideesARelire() : 0; return n || r.nom === "idees" ? lienCote("#idees", "Idées de l'IA", "etincelle", r.nom === "idees", n || null) : null; };
+    // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
+    // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
     var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
@@ -646,7 +646,6 @@ window.Studio = (function () {
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lReponses(),
-      lIdees(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
@@ -669,7 +668,6 @@ window.Studio = (function () {
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
-      lIdees(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
