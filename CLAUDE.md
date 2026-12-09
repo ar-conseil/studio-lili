@@ -83,6 +83,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261122170000_rendez_vous.sql`, testée), `St.editerRdv`, `St.rdvDu`, bloc « Agenda » d'Aujourd'hui, calendrier.
   Clavier : / assistant, N nouvelle publication, 0 accueil, C calendrier, P publications, M médiathèque, 1-9 clients, Échap retour,
   ← → rubriques ou période du calendrier, T aujourd'hui.
+- **Espace des clientes, retouches du 09/12/2026** (demandes d'Antonin, PR 84) : l'onglet Calendrier du planning façon
+  Notion = le calendrier de Lili (`V.calendrier(r, e, {lien, filtre, commeClient, ouvrir})`, `liliCal()` dans calendrier.js :
+  vu par Lili dans « Planning (vue client) », rien d'interne, ni rendez-vous ni glisser). Sans validation, la cliente ne
+  voit plus « À valider » ni les boutons Valider (`St.validationCliente()`, studio.js : en ligne elle ne lit pas les
+  réglages, donc validation montrée seulement s'il existe une publication « à valider »). Ordre des onglets de son menu :
+  `espaces.menu_client` (migration `20261215100000_menu_client.sql`, testée), elle glisse ses onglets (`rangerMenuClient`,
+  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). « Faire un brief » (rubrique Brief, titre « Brief ») :
+  message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
   le point garde le statut exact. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
@@ -286,7 +294,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Depuis le 05/12/2026, la remontée a son propre passage
   (pg_cron « statistiques-historique » à la 40e minute, {action: historique}, 120 s partagées entre les comptes, ordre
   tournant) : le relevé du jour de 7 comptes prenait déjà 77 s et ne laissait plus rien au passé. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
-  **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215100000_stats_clientes.sql`,
+  **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215110000_stats_clientes.sql`,
   testée) : interrupteur par cliente `espaces.stats_cliente` (éteint par défaut), Réglages › Espace des clientes
   (`ongletClientes`, reglages.js). Allumé : lien « Statistiques » dans le menu de la cliente, page `#statistiques` =
   `V.rub_statistiques` sans Actualiser, Rapport PDF, Rapport du mois ni concurrents. Politiques `client_lit` sur

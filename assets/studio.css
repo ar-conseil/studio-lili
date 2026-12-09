@@ -2602,6 +2602,14 @@ html.editeur-ouvert { overflow: hidden; }
 .vue-mediatheque.med-cherche .med-clients-bloc, .vue-mediatheque.med-cherche .med-clients-bloc + .med-titre,
 .vue-mediatheque.med-cherche .med-outils ~ .puces-filtre { display: none; }
 @media (max-width: 720px) { .med-recherche { order: 3; flex-basis: 100%; max-width: none; } }
+/* Ordre du menu d'une cliente (fiche) et briefs envoyés par la cliente (09/12/2026) */
+.ordre-menu { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 360px; }
+.ordre-menu li { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border: 1px solid var(--filet, #E7E0D5); border-radius: 10px; background: #fff; }
+.ordre-menu li span { flex: 1; }
+.cote-nav a.cote-lien[data-onglet] { touch-action: pan-y; }
+.briefs-envoyes { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.briefs-envoyes a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.briefs-envoyes small { color: var(--gris, #6a635c); }
 
 /* Médiathèque : dossiers (création, sélection, classement par sujet ; 09/12/2026) */
 .dos-outils { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 4px 0 10px; }

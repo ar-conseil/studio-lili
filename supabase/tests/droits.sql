@@ -397,6 +397,13 @@ update public.medias set dossier = 'Shooting', etiquettes = array['noel'] where 
 select essais.verifier((select dossier from public.medias where id = '30000000-0000-4000-a000-00000000000d') = 'Shooting', 'A range son propre média');
 insert into public.messages (espace_id, auteur_id, contenu) values ('10000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-0000000000a1', 'Bonjour Lili');
 select essais.verifier(public.repondre_publication('20000000-0000-4000-a000-000000000001', 'valide') = 'valide', 'A valide sa publication');
+-- Ordre des onglets de son menu : seulement le sien, seulement cela
+select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['planning', 'messages', 'brief']);
+select essais.verifier((select menu_client from public.espaces where id = '10000000-0000-4000-a000-00000000000a') = array['planning', 'messages', 'brief'], 'A range les onglets de son menu');
+select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000b', array['brief'])$$, 'A range le menu de B');
+select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['<script>'])$$, 'A glisse autre chose qu''un onglet dans son menu');
+update public.espaces set nom = 'Piratée' where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet : aucune ligne modifiable
+select essais.verifier((select nom from public.espaces where id = '10000000-0000-4000-a000-00000000000a') = 'Marque A (essai)', 'A ne renomme pas son espace');
 reset role;
 
 select essais.verifier((select statut from public.publications where id = '20000000-0000-4000-a000-000000000001') = 'valide', 'la publication est validée (et pas publiée par A)');
@@ -450,6 +457,7 @@ set local role authenticated;
 select essais.verifier((select count(*) from public.publications) = 1, 'l''invité ne voit que la publication partagée avec lui');
 select essais.verifier((select count(*) from public.messages) = 0, 'l''invité ne lit pas les messages du client');
 select essais.verifier((select count(*) from public.briefs) = 0, 'l''invité ne lit pas le brief');
+select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['brief'])$$, 'l''invité range le menu de la cliente');
 select essais.verifier((select count(*) from public.medias) = 0, 'l''invité ne voit pas la médiathèque');
 select essais.verifier((select count(*) from public.rendez_vous) = 0, 'l''invité ne voit pas l''agenda de Lili');
 select essais.doit_echouer($q$insert into public.espaces (slug, nom) values ('essai-invite', 'Invité')$q$, 'un invité crée un espace');
