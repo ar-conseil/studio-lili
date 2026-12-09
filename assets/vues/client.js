@@ -232,10 +232,10 @@
     var liste = tous.filter(function (m) { var d = m.dossier || "Sans dossier"; return (!dossier || d === dossier) && (!annee || anneeDe[d] === annee); });
     var base = eForce ? "#" + eForce.slug + "/mediatheque" : "#mediatheque";
     var lien = function (o) {
-      var x = Object.assign({ dossier: dossier, annee: annee, client: eForce ? "" : eId, tri: q.tri || "", type: genre }, o), s = [];
+      var x = Object.assign({ dossier: dossier, annee: annee, client: eForce ? "" : eId, tri: q.tri || "", type: genre, q: q.q || "" }, o), s = [];
       if (x.annee && !x.dossier) s.push("annee=" + encodeURIComponent(x.annee));
       if (x.dossier) s.push("dossier=" + encodeURIComponent(x.dossier)); if (x.client && lili && !eForce) s.push("client=" + x.client);
-      if (x.type) s.push("type=" + x.type); if (x.tri) s.push("tri=" + x.tri);
+      if (x.type) s.push("type=" + x.type); if (x.tri) s.push("tri=" + x.tri); if (x.q) s.push("q=" + encodeURIComponent(x.q));
       return base + (s.length ? "?" + s.join("&") : "");
     };
 
@@ -280,10 +280,34 @@
       page.appendChild(el("section", { class: "med-clients-bloc" }, [el("h2", { class: "med-titre", text: "Par client" }), el("div", { class: "med-clients" }, cartes)]));
       page.appendChild(el("h2", { class: "med-titre", text: "Tous les fichiers" }));
     }
+    // Recherche par mots-clés (09/12/2026, demande d'Antonin) : nom du fichier, dossier, étiquettes, cliente, genre, mois
+    // et année d'ajout, titre et légende des publications où le fichier sert. Tous les mots sont requis, sans accents ;
+    // elle porte sur tous les dossiers du genre choisi. La grille se refait sur place (le champ garde la main).
+    var norm = function (t) { return String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+    var GENRES = { image: "photo image", video: "video", document: "document fichier" }, textes = {};
+    function texte(m) {
+      if (textes[m.id] !== undefined) return textes[m.id];
+      var e = St.espace(m.espace_id) || {}, d = m.cree_le ? new Date(m.cree_le) : null;
+      var pubs = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).map(function (x) { return St.publication(x.publication_id); }).filter(Boolean);
+      return (textes[m.id] = norm([m.nom_fichier, m.dossier || "sans dossier", (m.etiquettes || []).join(" "), e.nom, estSon(m) ? "son musique bruitage" : GENRES[m.type],
+        d ? d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "", (m.mime || "").split("/").pop()]
+        .concat(pubs.map(function (p) { return [p.titre, p.legende, p.hashtags].join(" "); })).join(" ")));
+    }
+    function chercher(mots) {
+      var l = norm(mots).split(/\s+/).filter(Boolean);
+      return !l.length ? null : tous.filter(function (m) { var t = texte(m); return l.every(function (x) { return t.indexOf(x) >= 0; }); });
+    }
+    var minuterie = null;
+    var champ = el("label", { class: "med-recherche" }, [St.icone("recherche"), el("input", { type: "search", value: q.q || "", placeholder: "Rechercher : nom, dossier, mot-clé, légende…", "aria-label": "Rechercher dans la médiathèque",
+      oninput: function (ev) {
+        var v = ev.target.value; clearTimeout(minuterie);
+        minuterie = setTimeout(function () { q.q = v.trim(); try { history.replaceState(null, "", lien({ q: q.q })); } catch (x) {} montrer(); }, 160);
+      } })]);
     // Genre et tri
     var genres = [["", "Tout"], ["image", "Photos"], ["video", "Vidéos"], ["son", "Sons"], ["document", "Documents"]].filter(function (g) { return !g[0] || (g[0] === "son" ? lili || tousGenres.some(estSon) : tousGenres.some(function (m) { return m.type === g[0] && !estSon(m); })); });
     page.appendChild(el("div", { class: "med-outils" }, [
       genres.length > 2 ? el("nav", { class: "vues", "aria-label": "Genre" }, genres.map(function (g) { return el("a", { href: lien({ type: g[0], dossier: "" }), class: genre === g[0] ? "actif" : "", "aria-current": genre === g[0] ? "true" : null, text: g[1] }); })) : el("span"),
+      champ,
       el("label", { class: "tri" }, [el("span", { text: "Trier" }), el("select", { "aria-label": "Trier les fichiers", onchange: function (ev) { try { localStorage.setItem("studio.tri-medias", ev.target.value); } catch (x) {} St.aller(lien({ tri: ev.target.value }).slice(1)); } },
         [["recents", "Plus récents"], ["anciens", "Plus anciens"], ["nom", "Nom (A à Z)"], ["type", "Type"], ["taille", "Plus lourds"]].map(function (t) { return el("option", { value: t[0], selected: t[0] === tri, text: t[1] }); }))])]));
     var nb = function (f) { return String(tous.filter(f).length); };
@@ -296,15 +320,26 @@
       .concat(visibles.map(function (d) { return el("a", { href: lien({ dossier: d }), class: "puce" + (d === dossier ? " active" : "") }, [d, el("span", { text: nb(function (m) { return (m.dossier || "Sans dossier") === d; }) })]); }))));
     // Grille par paquets de 120 : des milliers de vignettes d'un coup rendaient la page lourde
     var PAQUET = 120, montres = 0, grille = el("div", { class: "grille-medias" }), plus = el("button", { type: "button", class: "btn-texte med-plus", onclick: function () { suite(); } });
+    var parDossier = liste, resume = el("p", { class: "med-resultats", "aria-live": "polite" }), zone = el("div", { class: "med-zone" });
     function suite() {
       liste.slice(montres, montres + PAQUET).forEach(function (m) { grille.appendChild(tuile(m)); });
       montres = Math.min(liste.length, montres + PAQUET);
       plus.hidden = montres >= liste.length;
       plus.textContent = "Afficher " + Math.min(PAQUET, liste.length - montres) + " de plus (" + (liste.length - montres) + " restants)";
     }
-    if (liste.length) { page.appendChild(grille); page.appendChild(plus); suite(); }
-    else page.appendChild(el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("p", { text: genre === "son" ? "Aucun son pour l'instant." : "Aucun fichier ici pour l'instant." }), el("small", { text: genre === "son" ? "Glissez ici vos musiques et bruitages (mp3, wav, m4a), plusieurs à la fois. Ils restent privés et servent dans le Laboratoire." : "Glissez vos photos et vidéos, ou touchez pour les choisir." })]));
+    function montrer() {
+      var trouves = chercher(q.q || "");
+      liste = trouves || parDossier; montres = 0; grille.textContent = ""; zone.textContent = "";
+      page.classList.toggle("med-cherche", !!trouves);
+      resume.hidden = !trouves;
+      if (trouves) resume.textContent = trouves.length ? trouves.length + " fichier" + (trouves.length > 1 ? "s trouvés" : " trouvé") + " pour « " + q.q + " », dans tous les dossiers" + (genre ? "" : " et tous les genres") + "."
+        : "Rien ne correspond à « " + q.q + " ». Essayez un autre mot, ou moins de mots.";
+      if (liste.length) { zone.appendChild(grille); zone.appendChild(plus); suite(); }
+      else if (!trouves) zone.appendChild(vide());
+    }
+    page.appendChild(resume); page.appendChild(zone); montrer();
     return page;
+    function vide() { return el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("p", { text: genre === "son" ? "Aucun son pour l'instant." : "Aucun fichier ici pour l'instant." }), el("small", { text: genre === "son" ? "Glissez ici vos musiques et bruitages (mp3, wav, m4a), plusieurs à la fois. Ils restent privés et servent dans le Laboratoire." : "Glissez vos photos et vidéos, ou touchez pour les choisir." })]); }
     function tuile(m) {
       var e = St.espace(m.espace_id) || {}, utilise = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).length;
       return el("button", { type: "button", class: "media-tuile" + (m.type === "document" && !estSon(m) ? " media-tuile-doc" : ""), style: { "--c": e.couleur }, onclick: function () {
@@ -318,6 +353,14 @@
     }
   };
   St.ouvrirMedia = function (m, o) { return ouvrirMedia(m, o); };
+  // Vidéo de la fiche : un vrai lecteur (lecture, pause, son, plein écran), pas la vignette muette de la grille
+  function lecteurVideo(n) {
+    if (!n || n.tagName !== "VIDEO") return n;
+    n.removeAttribute("muted"); n.removeAttribute("loop"); n.muted = false; n.loop = false; n.controls = true;
+    n.setAttribute("controls", ""); n.setAttribute("preload", "metadata");
+    n.addEventListener("error", function () { if (n.parentNode) n.parentNode.appendChild(el("p", { class: "aide", text: "Ce navigateur ne sait pas lire cette vidéo (format de l'iPhone par exemple). Ouvrez-la dans Safari ou téléchargez-la." })); }, { once: true });
+    return n;
+  }
   function ouvrirMedia(m, o) {
     o = o || {};
     var lili = St.estLili(), e = St.espace(m.espace_id) || {}, auteur = St.personne(m.depose_par) || {};
@@ -333,7 +376,7 @@
     var son = (m.mime || "").indexOf("audio/") === 0, lecteur = son ? el("audio", { controls: true, preload: "none", style: { width: "100%" } }) : null;
     if (son) (St.X.demo ? Promise.resolve(m.url || S.urls[m.chemin]) : St.fichierBlob ? St.fichierBlob(m).then(function (b) { return URL.createObjectURL(b); }) : Promise.reject()).then(function (u) { if (u) lecteur.src = u; }, function () {});
     var doc = m.type === "document" && !son, zone = doc && !o.sansApercu && St.apercuZone ? St.apercuZone(m) : null;
-    var corps = [son ? el("div", { class: "pile-serree" }, [el("b", { text: m.nom_fichier || "Son" }), lecteur]) : zone ? el("div", { class: "media-grand media-apercu" }, [zone]) : el("div", { class: "media-grand" }, [St.vignette(m, { apercu: false })]), el("p", { class: "aside", text: infos })];
+    var corps = [son ? el("div", { class: "pile-serree" }, [el("b", { text: m.nom_fichier || "Son" }), lecteur]) : zone ? el("div", { class: "media-grand media-apercu" }, [zone]) : el("div", { class: "media-grand" }, [lecteurVideo(St.vignette(m, { apercu: false }))]), el("p", { class: "aside", text: infos })];
     var liens = [doc ? el("button", { type: "button", class: "btn-texte", onclick: function () { var d = document.querySelector("dialog[open]"); if (d) d.close(); St.ouvrirFichier(m, { details: false }); } }, [St.icone("agrandir"), "Voir en grand"]) : null,
       doc && St.telechargerFichier ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.telechargerFichier(m); } }, [St.icone("telecharger"), "Télécharger"]) : null,
       lili && St.envoyerParMail ? el("button", { type: "button", class: "btn-texte", onclick: function () { var d = document.querySelector("dialog[open]"); if (d) d.close(); St.envoyerParMail(m); } }, [St.icone("mail"), "Envoyer par mail"]) : null].filter(Boolean);

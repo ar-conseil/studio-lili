@@ -152,6 +152,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Beaucoup de dossiers (plus de 12, au moins 2 années) : puces des années d'abord (`?annee=`, année tirée du nom du
   dossier, sinon des dates dans les noms de fichiers, sinon « Autres »), puis les dossiers de l'année ; grille par
   paquets de 120 (« Afficher 120 de plus ») (05/12/2026). `St.televerser(f, espace, dossier, {visibilite})`.
+  **Recherche par mots-clés** (09/12/2026, demande d'Antonin) : champ `.med-recherche` (`?q=`, adresse mise à jour sans
+  redessiner) : nom du fichier, dossier, étiquettes, cliente, genre, mois et année d'ajout, titre, légende et hashtags des
+  publications où le fichier sert ; tous les mots requis, sans accents ; porte sur tous les dossiers du genre choisi
+  (puces des dossiers et cartes « Par client » masquées pendant la recherche, classe `med-cherche`). Fiche d'une vidéo :
+  vrai lecteur avec le son (`lecteurVideo`, client.js). Cartes « Par client » : pistes de grille en `minmax(0, …)` (une
+  image très large faisait déborder la carte).
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
