@@ -53,7 +53,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
   Mesure avant l'audit (console Anthropic, espace « Studio Lili ») : 22 $ du 1er au 7 décembre 2026, presque tout en
   Opus 5.5, jusqu'à 8 $ par jour les 4 et 5 décembre.
-- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
+- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen ; actus des réseaux (09/12/2026) : 4 et 2, chaque semaine, en différé. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
 - **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
   veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
@@ -89,6 +89,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261122170000_rendez_vous.sql`, testée), `St.editerRdv`, `St.rdvDu`, bloc « Agenda » d'Aujourd'hui, calendrier.
   Clavier : / assistant, N nouvelle publication, 0 accueil, C calendrier, P publications, M médiathèque, 1-9 clients, Échap retour,
   ← → rubriques ou période du calendrier, T aujourd'hui.
+- **Espace des clientes, retouches du 09/12/2026** (demandes d'Antonin, PR 84) : l'onglet Calendrier du planning façon
+  Notion = le calendrier de Lili (`V.calendrier(r, e, {lien, filtre, commeClient, ouvrir})`, `liliCal()` dans calendrier.js :
+  vu par Lili dans « Planning (vue client) », rien d'interne, ni rendez-vous ni glisser). Sans validation, la cliente ne
+  voit plus « À valider » ni les boutons Valider (`St.validationCliente()`, studio.js : en ligne elle ne lit pas les
+  réglages, donc validation montrée seulement s'il existe une publication « à valider »). Ordre des onglets de son menu :
+  `espaces.menu_client` (migration `20261215100000_menu_client.sql`, testée), elle glisse ses onglets (`rangerMenuClient`,
+  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). Menu de Lili aussi (même jour) : onglets glissés à la souris (bouton
+  gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
+  (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
+  message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
   le point garde le statut exact. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
@@ -109,6 +119,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   fiche d'un client (bouton « Fiche » : couleur, logo, réseaux, facturation interne), assistant (touche /, micro),
   brief du jour (bloc d'Aujourd'hui). Côté client : `#brief`, `#rapports`, `#messages` (seulement ce qui est partagé).
   Factures : brouillon, puis « Émettre » (numéro donné par la base), PDF = page imprimable ; devis D<année>-<n°>.
+  Colonnes des Tâches renommables par Lili (09/12/2026) : `reglages` clé `taches`, `colonnes {statut: nom}` ; `St.etapesTache()`,
+  `colonnes(..., renommer)` ; seul le nom affiché change, jamais le statut.
   Fonctions : `inviter` (lien de connexion 24 h, envoyé depuis le Gmail de Lili ou rendu pour qu'elle le copie ;
   rôle posé côté serveur), `assistant` (Claude Opus 5.5, outils sur les données du studio, crée seulement des
   brouillons « idée » internes ; repli automatique de modèle activé, beta `server-side-fallback-2026-07-01`),
@@ -158,6 +170,24 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Beaucoup de dossiers (plus de 12, au moins 2 années) : puces des années d'abord (`?annee=`, année tirée du nom du
   dossier, sinon des dates dans les noms de fichiers, sinon « Autres »), puis les dossiers de l'année ; grille par
   paquets de 120 (« Afficher 120 de plus ») (05/12/2026). `St.televerser(f, espace, dossier, {visibilite})`.
+  **Recherche par mots-clés** (09/12/2026, demande d'Antonin) : champ `.med-recherche` (`?q=`, adresse mise à jour sans
+  redessiner) : nom du fichier, dossier, étiquettes, cliente, genre, mois et année d'ajout, titre, légende et hashtags des
+  publications où le fichier sert ; tous les mots requis, sans accents ; porte sur tous les dossiers du genre choisi
+  (puces des dossiers et cartes « Par client » masquées pendant la recherche, classe `med-cherche`). Fiche d'une vidéo :
+  vrai lecteur avec le son (`lecteurVideo`, client.js). Cartes « Par client » : pistes de grille en `minmax(0, …)` (une
+  image très large faisait déborder la carte).
+  **Dossiers** (09/12/2026, demande d'Antonin : dossiers par sujet et dossiers faits à la main) : `assets/vues/dossiers.js`
+  (`St.medDossiers`, Lili seule ; classes `dos-*`). Un dossier reste le texte `medias.dossier` : ranger ne copie, ne
+  déplace dans le stockage ni n'efface rien. Dossier vide créé à la main gardé dans `reglages` « mediatheque ».dossiers
+  {espace_id: [noms]} (pas de migration). Barre `.dos-outils` : « Nouveau dossier », « Sélectionner » (tuiles à cocher,
+  barre `.dos-barre` : Tout sélectionner, « Ranger dans… »), glisser des tuiles sur la puce d'un dossier, « Renommer »
+  (change le dossier de tous ses fichiers), « Retirer ce dossier vide ». « Classer par sujet » (`proposer`) : règles
+  dans le navigateur, SANS IA (`SUJETS` : Noël, jeu concours, salon du mariage, Saint-Valentin, soldes… ; mots pondérés
+  des étiquettes, du nom du fichier, du dossier, des titres, hashtags et légendes des publications liées ; année tirée de
+  la date de la publication ou du nom), puis un mot qui revient dans les titres d'au moins 3 fichiers (décoché, à
+  vérifier). Par défaut seulement les fichiers sans dossier ou dans un dossier fourre-tout (`GENERIQUES` : Notion, Reçu
+  par mail…) ; jamais Musiques, Bruitages, Laboratoire, Portraits. Aperçu à cocher et renommer avant « Ranger » ;
+  « Annuler le classement » remet le dernier rangement (mémoire de la page). Écriture en base par paquets de 200.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
@@ -274,6 +304,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Depuis le 05/12/2026, la remontée a son propre passage
   (pg_cron « statistiques-historique » à la 40e minute, {action: historique}, 120 s partagées entre les comptes, ordre
   tournant) : le relevé du jour de 7 comptes prenait déjà 77 s et ne laissait plus rien au passé. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215110000_stats_clientes.sql`,
+  testée) : interrupteur par cliente `espaces.stats_cliente` (éteint par défaut), Réglages › Espace des clientes
+  (`ongletClientes`, reglages.js). Allumé : lien « Statistiques » dans le menu de la cliente, page `#statistiques` =
+  `V.rub_statistiques` sans Actualiser, Rapport PDF, Rapport du mois ni concurrents. Politiques `client_lit` sur
+  `stats_jours`, `stats_medias`, `stats_audience` (`stats_compte_ouvert`, rôle « client » seulement) ; comptes lus par
+  `mes_comptes_stats()` (ni jetons ni erreurs de Meta ; `meta_comptes` reste fermé). Invités : rien.
   **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
   -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
   entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
@@ -321,6 +357,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   refuse qu'une proposition ou un lien écarté soit partagé. Rubrique Veille : bloc « Votre agent de veille »
   (« Chercher maintenant » = {action: cliente}), Garder / En faire une publication / Écarter ; Actualités et résumés
   ne montrent que ce qui est gardé. Page Agents : carte « La veille », bloc « Veille à relire » ; bloc d'Aujourd'hui.
+- **Actus des réseaux** (09/12/2026, demande d'Antonin : « Le Super Daily, indispensable à la réussite d'un bon CM », et
+  « les trends Insta, TikTok et autres ») : même fonction `veille`, veille MÉTIER pour Lili, une fois par semaine
+  (`reglages.agents.actus {actif, jours: 7, liens: 6, fait}`), dans le même lot différé de la nuit ({action: actus} =
+  tout de suite, bouton de la carte « Les actus des réseaux »). Le serveur lit le flux RSS des épisodes
+  (`https://lesuperdaily.com/feed/?post_type=episode` ; `/feed/` est vide), 10 derniers jours, 8 épisodes, 2 500 signes
+  chacun (`superDaily`, regex, sans bibliothèque) ; Claude (Sonnet, `CONSIGNES_ACTUS`) en tire les nouveautés des
+  plateformes et fait 4 recherches (2 lectures) sur les tendances (formats, sons, sujets) Instagram, TikTok et autres.
+  Liens `veille` SANS cliente (espace_id nul : Lili seule), proposés, internes ; résumé précédé du réseau, idée suivie de
+  « Pour : <clientes> ». Les liens du flux comptent comme trouvés (autorisés). Écrans : `St.actusProposees`,
+  `St.listeActusProposees` (rubriques.js), bloc « Actus des réseaux » d'Idées de l'IA, en tête d'Actualités, ligne du bloc
+  d'Aujourd'hui ; passages notés sous `veille` avec `details.actus` (`estActus`, agents.js). Les épisodes (titre, début
+  du résumé) sont aussi donnés à la veille de chaque cliente (`actus_reseaux`), qui doit proposer au moins une tendance
+  des réseaux. Pas de migration. Coût estimé (non mesuré) : 0,10 $ la semaine, environ 0,50 $ par mois.
 - **Agent des réponses** (04/12/2026, demande d'Antonin ; migration `20261206100000_reponses.sql`, testée) : fonction
   `reponses` (pg_cron « reponses » toutes les 15 min) : pour chaque compte de `meta_comptes` associé à une cliente,
   commentaires des 7 derniers jours sans réponse du compte (Instagram `/{ig}/media` puis `/comments` ; Facebook
@@ -521,6 +570,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
+  Retirée du menu de gauche le 09/12/2026 (demande d'Antonin : « j'en ai pas besoin ») ; la page reste ouverte par son adresse.
 - **Rapport du mois par un agent** (04/12/2026, demande d'Antonin ; migration `20261205100000_rapports_mois.sql`,
   testée) : table `rapports_mois` (une ligne par cliente et par mois : `mot`, `mot_agent`, `donnees` figées à l'envoi,
   `visibilite`, `envoye_le` posé par la base ; journal `rapport.envoye` -> e-mail aux clientes). La fonction

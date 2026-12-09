@@ -2,7 +2,8 @@
    fonction « statistiques » et mises à jour en direct (temps réel Supabase).
    Pages : #statistiques?periode=7|30|90|180|365 (toutes les clientes) et #<slug>/statistiques?periode&reseau (une cliente :
    chiffres clés comparés à la période d'avant, évolution, meilleures publications, formats, stories, public, meilleurs
-   moments pour publier, concurrents, rapport du mois). Lili seule ; la cliente ne voit que le rapport partagé.
+   moments pour publier, concurrents, rapport du mois). Lili ; la cliente lit les mêmes chiffres de ses comptes (sans
+   concurrents ni boutons de Lili) si Lili lui a ouvert ses statistiques (Réglages › Espace des clientes).
    En démonstration (?demo), chiffres fictifs calculés ici. */
 (function (St) {
   "use strict";
@@ -35,15 +36,19 @@
     if (T.pret && !force && Date.now() - T.chargeLe < 5 * 60000) return Promise.resolve();
     if (St.X.demo) { demo(); T.pret = true; T.chargeLe = Date.now(); return Promise.resolve(); }
     T.charge = true;
+    // Cliente (statistiques ouvertes par Lili) : ses comptes viennent de mes_comptes_stats(), sans jeton ni erreur
+    // de Meta ; pas de concurrents (le travail de veille de Lili). La base ne lui rend que ses propres chiffres.
+    var cliente = !St.estLili();
     var db = St.X.db, debut = moins(jourIso(new Date()), 740), debutPubs = moins(jourIso(new Date()), 740);
     return T.encours = Promise.all([
       db.from("stats_jours").select("compte_id, jour, valeurs").gte("jour", debut).order("jour").limit(30000),
       db.from("stats_medias").select("*").gte("publie_le", debutPubs).order("publie_le", { ascending: false }).limit(8000),
       db.from("stats_audience").select("*"),
-      db.from("stats_concurrents").select("*").order("cree_le"),
-      db.from("meta_comptes").select("id, stats_le, stats_erreur, rattrapage_jour, rattrapage_fini")
+      cliente ? Promise.resolve({ data: [] }) : db.from("stats_concurrents").select("*").order("cree_le"),
+      cliente ? db.rpc("mes_comptes_stats") : db.from("meta_comptes").select("id, stats_le, stats_erreur, rattrapage_jour, rattrapage_fini")
     ]).then(function (r) {
       T.jours = r[0].data || []; T.medias = r[1].data || []; T.audience = r[2].data || []; T.concurrents = r[3].data || [];
+      if (cliente) S.metaComptes = r[4].data || [];
       T.etat = {}; (r[4].data || []).forEach(function (c) { T.etat[c.id] = c; });
       T.pret = true; T.chargeLe = Date.now(); ecouter();
     }).catch(function () { T.pret = true; }).then(function () { T.charge = false; });
@@ -283,22 +288,26 @@
   // ======================================================================
   // Une cliente
   // ======================================================================
+  // Vue par la cliente (#statistiques, interrupteur de Lili) : mêmes chiffres, sans Actualiser, ni rapport à
+  // préparer, ni concurrents.
   V.rub_statistiques = function (r, e) {
-    var n = periodeDe(r), res = (r.query && r.query.reseau) || "tous", zone = el("div", { class: "stat-page" });
+    var lili = St.estLili(), n = periodeDe(r), res = (r.query && r.query.reseau) || "tous", zone = el("div", { class: "stat-page" });
+    if (!lili) zone.appendChild(St.entete(null, "Statistiques", "Instagram et Facebook de " + e.nom + ", relevés toutes les heures."));
+    if (!lili && !T.pret) { charger().then(redessiner); zone.appendChild(attente()); return zone; }
     var tous = comptesDe(e.id), reseaux = Array.from(new Set(tous.map(function (c) { return c.reseau; })));
-    if (!tous.length) { zone.appendChild(sansCompte(e)); return zone; }
+    if (!tous.length) { zone.appendChild(lili ? sansCompte(e) : St.vide("Vos statistiques arrivent bientôt : " + ((window.MARQUE || {}).proprietaire || "votre community manager") + " relie vos comptes Instagram et Facebook.")); return zone; }
     if (!T.pret) { charger().then(redessiner); zone.appendChild(attente()); return zone; }
     charger();
     var comptes = comptesDe(e.id, res), ids = comptes.map(function (c) { return c.id; }), igs = comptes.filter(function (c) { return c.reseau === "instagram"; }).map(function (c) { return c.id; });
-    var couleur = St.foncee(e.couleur) || "#1E1A17", lien = function (o) { var q = Object.assign({ periode: n, reseau: res }, o); return "#" + e.slug + "/statistiques?periode=" + q.periode + (q.reseau !== "tous" ? "&reseau=" + q.reseau : ""); };
+    var couleur = St.foncee(e.couleur) || "#1E1A17", lien = function (o) { var q = Object.assign({ periode: n, reseau: res }, o); return (lili ? "#" + e.slug + "/statistiques" : "#statistiques") + "?periode=" + q.periode + (q.reseau !== "tous" ? "&reseau=" + q.reseau : ""); };
     zone.appendChild(el("div", { class: "stat-barre" }, [
       puces(PERIODES, n, function (p) { return lien({ periode: p }); }),
       reseaux.length > 1 ? puces([["tous", "Tous les réseaux"]].concat(reseaux.map(function (x) { return [x, (St.RESEAUX[x] || {}).nom || x]; })), res, function (x) { return lien({ reseau: x }); }) : null,
       el("span", { class: "espace" }),
       el("small", { class: "aside" }, dernierReleve(ids)),
-      el("button", { type: "button", class: "btn-texte mx-actualiser", onclick: actualiser(e.id) }, [St.icone("rafraichir"), "Actualiser"]),
-      el("button", { type: "button", class: "btn-texte", title: "Rapport aux couleurs de la cliente, sur la période choisie", onclick: function () { if (St.rapportStatsPdf) St.rapportStatsPdf(e, n, res); } }, [St.icone("imprimer"), "Rapport PDF"]),
-      el("button", { type: "button", class: "btn-texte", title: "Prépare le rapport du mois dernier dans Rapports (interne tant que vous ne le partagez pas)", onclick: function (ev) { rapportDuMois(e, ev.currentTarget); } }, [St.icone("rapports"), "Rapport du mois"])]));
+      lili ? el("button", { type: "button", class: "btn-texte mx-actualiser", onclick: actualiser(e.id) }, [St.icone("rafraichir"), "Actualiser"]) : null,
+      lili ? el("button", { type: "button", class: "btn-texte", title: "Rapport aux couleurs de la cliente, sur la période choisie", onclick: function () { if (St.rapportStatsPdf) St.rapportStatsPdf(e, n, res); } }, [St.icone("imprimer"), "Rapport PDF"]) : null,
+      lili ? el("button", { type: "button", class: "btn-texte", title: "Prépare le rapport du mois dernier dans Rapports (interne tant que vous ne le partagez pas)", onclick: function (ev) { rapportDuMois(e, ev.currentTarget); } }, [St.icone("rapports"), "Rapport du mois"]) : null]));
 
     // Chiffres clés
     var b = bilan(ids, n), a = bilan(ids, n, n);
@@ -359,7 +368,7 @@
     }
 
     // Concurrents
-    zone.appendChild(concurrentsBloc(e, igs, n));
+    if (lili) zone.appendChild(concurrentsBloc(e, igs, n));
     return zone;
   };
 
