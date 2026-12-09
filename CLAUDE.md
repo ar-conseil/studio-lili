@@ -20,6 +20,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   montants en Geist Mono ; cartes blanches bordées d'un filet (rayon 16 px), images arrondies 10 px ; citations et
   commentaires des clients en Bodoni italique. Référence : `maquettes/maquette.html?piste=papier`. Les pistes Galerie
   et Atelier sont écartées.
+- Adresse : **https://studio.lilirouzier.com/** (09/12/2026, demande d'Antonin : le domaine déjà payé ; fichier `CNAME`, ligne CNAME `studio` -> `ar-conseil.github.io.` chez Scaleway). L'ancienne adresse ar-conseil.github.io/studio-lili/ renvoie vers la nouvelle (GitHub) ; elle reste dans la liste des retours de connexion de Supabase (`ANCIEN_SITE`, deployer.sh). Changer de domaine = nouvelle origine : appareil de confiance, réglages de l'appareil et notifications à refaire une fois. Meta, Google et Notion n'utilisent que les adresses de Supabase : rien à changer.
 - Cache GitHub Pages (10 min) : à chaque modification de `app.js` ou `style.css`, changer `?v=AAAAMMJJx` dans `index.html`.
 
 ## Différence majeure avec le cockpit d'Antonin : plusieurs personnes

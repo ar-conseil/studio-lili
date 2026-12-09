@@ -10,7 +10,7 @@
   var el = St.el, S = St.S, A = St.aides, MARQUE = window.MARQUE || {}, CFG = window.STUDIO_CONFIG || {};
   var TERRE = "#A9553A", TERRE_F = "#7A3A24", ENCRE = "#1E1A17", ENCRE2 = "#5F574F", FILET = "#E7E0D5", PAPIER = "#FBF8F3", OR = "#D99A1E";
   // Adresse publique du site (le logo doit être lisible par les messageries, même quand Lili travaille en local)
-  var SITE = /^https:/.test(location.href) ? new URL(".", location.href).href : "https://ar-conseil.github.io/studio-lili/";
+  var SITE = /^https:/.test(location.href) ? new URL(".", location.href).href : "https://studio.lilirouzier.com/";
   var LOGO = SITE + "assets/marque/signature-lr.png";
   var DEGRADE = "background:" + TERRE + ";background-image:linear-gradient(135deg," + TERRE + "," + TERRE_F + ");";
   var LARGEUR = 560;
