@@ -640,12 +640,21 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   état, couleur, logo et couverture (retirables), réseaux et `heures_defaut` par réseau, comptes des aperçus (table
   `comptes` : ajout, modification, retrait, rang), facturation interne avec contrat et note. Droits testés.
 - Planning façon Notion (22/11/2026, pour les clients habitués à Notion comme Nhood / Aushopping Noyelles) :
-  `assets/vues/planning.js`, `V.planning` (`#planning?vue=tableau|kanban|calendrier|galerie&mois&statut&q&client&ouvrir`,
+  `assets/vues/planning.js`, `V.planning` (`#planning?vue=actualites|tableau|calendrier|galerie&act&mois&statut&q&client&ouvrir`,
   rubrique Lili `#<slug>/planning` = vue client exacte, sans rien d'interne), page latérale `St.ouvrirCote(p)`
   (propriétés, valider / demander une modification, visuels, légende, commentaires). `espaces.vue_client`
   (`classique` | `planning`, migration `20261122180000_vue_client.sql`, réglé dans la fiche) : `planning` = l'accueil
   du client est le planning. Aushopping Noyelles réglé sur `planning` le 22/11/2026.
-  Kanban : seules les colonnes non vides (plus « À valider ») ; galerie : à venir d'abord, puis passées, sans visuel =
+  **Mur des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste C de
+  `maquettes/planning-cliente.html`) : vue par défaut à la place du Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js`
+  (`St.murActualites`, `St.editerActualite`, classes `act-*`). Une rangée par actualité (`operations`, colonne
+  « ACTUALITÉ » de Notion ; `operations.description` = « ce qui se passe », écrit par Lili) puis « Autres publications » ;
+  filtres `act=en-cours` (en cours ou commence dans 14 jours) | `a-venir` | `terminees` | `manque` (sans visuel, ni
+  programmée ni publiée). Case vide = dépôt direct (clic ou glisser) dans la médiathèque, dossier = nom de l'actualité,
+  puis rattachement ; « Déposer des fichiers » / glisser sur une rangée = fenêtre « à quoi servent-ils ? » (publication
+  la plus proche proposée). Base : migration `20261216100000_actualites_cliente.sql`, testée (politiques
+  `client_joint_visuel` / `client_retire_visuel` : son fichier, une publication qu'elle voit, ni programmée ni publiée ;
+  journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).

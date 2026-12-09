@@ -169,8 +169,9 @@ reliée, voir 10), comme les liens de connexion. Joins-lui le guide « Comment v
 https://ar-conseil.github.io/studio-lili/guide.html
 
 **Un client habitué à Notion** (Nhood, par exemple) : dans sa fiche, « Ce que le client voit en arrivant » ›
-« Planning façon Notion ». Il arrive alors sur sa base de publications : vues Tableau (groupé par mois), Kanban,
-Calendrier et Galerie, recherche, filtre par statut, et chaque ligne s'ouvre sur le côté comme une page Notion, avec
+« Planning façon Notion ». Il arrive alors sur les **Actualités** (une rangée par actualité : son texte, ses dates, ses
+visuels dans l'ordre de sortie, des cases à remplir où la cliente dépose ses photos), puis les vues Tableau, Calendrier
+et Galerie, recherche, filtre par statut, et chaque ligne s'ouvre sur le côté comme une page Notion, avec
 « Valider » et « Demander une modification » juste là, les visuels et les commentaires. Ce qu'il voit exactement :
 rubrique « Planning (vue client) » de son espace. Tous les clients ont aussi « Planning » dans leur menu.
 
