@@ -208,6 +208,7 @@
   // dossiers en icônes (rangés par année quand il y en a beaucoup), les fichiers sans dossier dessous. Sélection comme sur
   // Mac : rond au survol, Cmd / Maj + clic, la barre n'apparaît que s'il y a une sélection ; clic droit sur un dossier ou
   // un fichier. Rien ne redessine la page pendant qu'on coche (la page ne remonte plus en haut).
+  var GL = { fin: 0, actif: false };
   var SEL = { ids: {} }, AFF = { cle: "", montres: 0 };
   var DOSSIER_SVG = '<svg class="fx-icone" viewBox="0 0 100 80" aria-hidden="true">'
     + '<path class="fx-dos-fond" d="M4 12a6 6 0 0 1 6-6h22.5a6 6 0 0 1 4.3 1.8l4.6 4.7h48.6a6 6 0 0 1 6 6V70a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/></svg>';
@@ -385,6 +386,7 @@
     }
     // Glisser des fichiers sur un dossier (icône ou étape du fil d'Ariane) = les y ranger
     function cible(n, d) {
+      n.setAttribute("data-cible", d);
       n.addEventListener("dragover", function (ev) { if (ev.dataTransfer.types.indexOf("text/x-medias") >= 0) { ev.preventDefault(); n.classList.add("fx-survol"); } });
       n.addEventListener("dragleave", function () { n.classList.remove("fx-survol"); });
       n.addEventListener("drop", function (ev) {
@@ -429,7 +431,7 @@
     function tuile(m) {
       var e = St.espace(m.espace_id) || {}, utilise = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).length, doc = m.type === "document" && !estSon(m);
       var nom = String(m.nom_fichier || "Fichier");
-      var t = el("div", { class: "fx-fichier" + (SEL.ids[m.id] ? " choisi" : ""), "data-id": m.id, role: "button", tabindex: "0", "aria-label": nom, "aria-selected": D ? (SEL.ids[m.id] ? "true" : "false") : null, draggable: D ? "true" : null }, [
+      var t = el("div", { class: "fx-fichier" + (SEL.ids[m.id] ? " choisi" : ""), "data-id": m.id, role: "button", tabindex: "0", "aria-label": nom, "aria-selected": D ? (SEL.ids[m.id] ? "true" : "false") : null, draggable: "false" }, [
         el("div", { class: "fx-vignette" + (doc ? " doc" : ""), style: { "--c": e.couleur } }, [
           estSon(m) ? el("div", { class: "doc-vignette son-vignette" }, [St.icone("musique"), el("b", { text: m.dossier === "Bruitages" ? "BRUITAGE" : "MUSIQUE" })]) : St.vignette(m, { sansNom: true }),
           m.type === "video" ? el("span", { class: "fx-lecture", "aria-hidden": "true" }, [St.icone("lecture")]) : null,
@@ -439,12 +441,13 @@
         el("small", { class: "fx-detail" }, [!eId ? el("i", { class: "pastille-client", style: { "--c": e.couleur } }) : null, el("span", { text: (!eId ? e.nom : "") || (utilise ? utilise + " publication" + (utilise > 1 ? "s" : "") : m.cree_le ? new Date(m.cree_le).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "") })])]);
       var ouvrir = function () { if (doc && St.apercuFichier) return St.apercuFichier(m, { liste: liste.filter(function (x) { return x.type === "document" && !estSon(x); }) }); ouvrirMedia(m); };
       t.addEventListener("click", function (ev) {
+        if (Date.now() - GL.fin < 350) { ev.preventDefault(); return; }
         if (D && (ev.metaKey || ev.ctrlKey || ev.shiftKey || choisis().length)) { ev.preventDefault(); basculer(m); return; }
         ouvrir();
       });
       t.addEventListener("keydown", function (ev) { if (ev.key === "Enter") ouvrir(); else if (ev.key === " " && D) { ev.preventDefault(); basculer(m); } });
       if (D) {
-        t.addEventListener("dragstart", function (ev) { var ids = SEL.ids[m.id] ? choisis() : [m.id]; ev.dataTransfer.setData("text/x-medias", ids.join(",")); ev.dataTransfer.effectAllowed = "move"; });
+        prendre(t, m);
         t.addEventListener("contextmenu", function (ev) {
           ev.preventDefault();
           var ids = SEL.ids[m.id] ? choisis() : [m.id];
@@ -468,6 +471,105 @@
       setTimeout(function () { document.addEventListener("pointerdown", dehors, true); document.addEventListener("keydown", echap, true); }, 0);
       var b = m.querySelector("button"); if (b) b.focus();
     }
+
+    // ------------------------------------------------ glisser à la souris, comme dans le Finder du Mac
+    // Bouton gardé appuyé sur un fichier : les fichiers suivent la souris (pile + nombre), on les lâche sur un dossier,
+    // une étape du chemin ou la barre « Ranger dans » qui apparaît en bas. Sur le vide : rectangle de sélection.
+    function defileur() {
+      for (var n = page.parentElement; n && n !== document.body; n = n.parentElement) {
+        var o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
+      }
+      return document.scrollingElement || document.documentElement;
+    }
+    function bordDefile(sc, y) {
+      var h = sc === document.scrollingElement || sc === document.documentElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+      var marge = 60, v = 0;
+      if (y < h.top + marge) v = -Math.ceil((h.top + marge - y) / 4); else if (y > h.bottom - marge) v = Math.ceil((y - h.bottom + marge) / 4);
+      if (v) sc.scrollTop += Math.max(-24, Math.min(24, v));
+      return v;
+    }
+    function plateau(ids) {
+      var p = el("div", { class: "fx-plateau", role: "group", "aria-label": "Ranger dans" }, [el("span", { class: "fx-plateau-titre", text: "Lâcher sur un dossier :" })]);
+      var dest = noms.filter(function (d) { return d !== dossier; });
+      if (dossier && dossier !== "Sans dossier") dest.unshift("");
+      dest.forEach(function (d) {
+        var b = el("span", { class: "fx-plateau-dos" + (d ? "" : " hors"), "data-cible": d }, [el("span", { class: "fx-mini", html: DOSSIER_SVG }), el("span", { text: d || "Hors dossier" })]);
+        p.appendChild(b);
+      });
+      p.appendChild(el("span", { class: "fx-plateau-dos nouveau", "data-nouveau": "1" }, [St.icone("plus"), el("span", { text: "Nouveau dossier…" })]));
+      return p;
+    }
+    function prendre(t, m) {
+      if (!e0) return;
+      t.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
+      t.addEventListener("pointerdown", function (ev) {
+        if (ev.pointerType !== "mouse" || ev.button !== 0 || ev.target.closest(".fx-coche")) return;
+        var x0 = ev.clientX, y0 = ev.clientY, g = null, ids, fantome, pl, survol = null, sc = defileur(), raf = 0, px = x0, py = y0;
+        function viser() {
+          fantome.style.transform = "translate(" + (px + 14) + "px," + (py + 10) + "px)";
+          fantome.style.display = "none"; pl.style.pointerEvents = "auto";
+          var sous = document.elementFromPoint(px, py); fantome.style.display = "";
+          var c = sous && sous.closest("[data-cible], [data-nouveau]");
+          if (c && c.hasAttribute("data-cible") && c.getAttribute("data-cible") === (dossier === "Sans dossier" ? "" : dossier)) c = null;
+          if (c !== survol) { if (survol) survol.classList.remove("fx-survol"); survol = c; if (c) c.classList.add("fx-survol"); }
+          fantome.classList.toggle("vise", !!c);
+        }
+        function boucle() { raf = 0; if (!g) return; if (bordDefile(sc, py)) { viser(); raf = requestAnimationFrame(boucle); } }
+        function bouge(e) {
+          px = e.clientX; py = e.clientY;
+          if (!g) {
+            if (Math.abs(px - x0) + Math.abs(py - y0) < 6) return;
+            g = true; GL.actif = true;
+            if (!SEL.ids[m.id]) { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) SEL.ids = {}; SEL.ids[m.id] = true; majSel(); }
+            ids = choisis();
+            var vues = ids.slice(0, 3).map(function (id) { var n = page.querySelector('.fx-fichier[data-id="' + id + '"] .fx-vignette'); return n ? n.cloneNode(true) : null; });
+            fantome = el("div", { class: "fx-fantome", "aria-hidden": "true" }, vues.map(function (v, i) { var c = el("span", { class: "fx-fantome-carte c" + i }); if (v) { Array.prototype.forEach.call(v.querySelectorAll(".fx-coche, .fx-prive"), function (x) { x.remove(); }); c.appendChild(v); } return c; }).reverse());
+            fantome.appendChild(el("b", { class: "fx-fantome-n", text: String(ids.length) }));
+            pl = plateau(ids);
+            document.body.appendChild(fantome); document.body.appendChild(pl);
+            document.documentElement.classList.add("fx-glisse");
+          }
+          e.preventDefault(); viser();
+          if (!raf) raf = requestAnimationFrame(boucle);
+        }
+        function fin(e) {
+          document.removeEventListener("pointermove", bouge, true); document.removeEventListener("pointerup", fin, true); document.removeEventListener("keydown", echap, true);
+          if (!g) return;
+          GL.fin = Date.now(); GL.actif = false; cancelAnimationFrame(raf);
+          document.documentElement.classList.remove("fx-glisse"); fantome.remove(); pl.remove();
+          var c = survol; if (c) c.classList.remove("fx-survol"); g = null;
+          if (!e || !c) return;
+          if (c.hasAttribute("data-nouveau")) D.fenetreRanger(ids, eId, function () { SEL.ids = {}; St.dessiner(false); });
+          else rangerDans(ids, c.getAttribute("data-cible"));
+        }
+        function echap(e) { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); fin(null); } }
+        document.addEventListener("pointermove", bouge, true); document.addEventListener("pointerup", fin, true); document.addEventListener("keydown", echap, true);
+      });
+    }
+    // Rectangle de sélection : bouton gardé appuyé sur le vide de la zone
+    if (D) zone.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType !== "mouse" || ev.button !== 0 || ev.target.closest(".fx-fichier, .fx-dossier, a, button, input, select, label, .fx-encore")) return;
+      var sc = defileur(), s0 = sc.scrollTop, x0 = ev.clientX, y0 = ev.clientY, px = x0, py = y0, cadre = null, avant = Object.assign({}, SEL.ids), ajout = ev.metaKey || ev.ctrlKey || ev.shiftKey, raf = 0, tuiles = null;
+      function tracer() {
+        var ya = y0 - (sc.scrollTop - s0), l = Math.min(x0, px), h = Math.min(ya, py), w = Math.abs(px - x0), ht = Math.abs(py - ya);
+        cadre.style.left = l + "px"; cadre.style.top = h + "px"; cadre.style.width = w + "px"; cadre.style.height = ht + "px";
+        var nv = ajout ? Object.assign({}, avant) : {};
+        tuiles.forEach(function (t) { var b = t.getBoundingClientRect(); if (b.right > l && b.left < l + w && b.bottom > h && b.top < h + ht) nv[t.dataset.id] = ajout ? !avant[t.dataset.id] : true; });
+        SEL.ids = nv; majSel();
+      }
+      function boucle() { raf = 0; if (!cadre) return; if (bordDefile(sc, py)) { tracer(); raf = requestAnimationFrame(boucle); } }
+      function bouge(e) {
+        px = e.clientX; py = e.clientY;
+        if (!cadre) { if (Math.abs(px - x0) + Math.abs(py - y0) < 5) return; cadre = el("div", { class: "fx-lasso", "aria-hidden": "true" }); document.body.appendChild(cadre); document.documentElement.classList.add("fx-glisse"); tuiles = Array.prototype.slice.call(page.querySelectorAll(".fx-fichier")); }
+        e.preventDefault(); tracer(); if (!raf) raf = requestAnimationFrame(boucle);
+      }
+      function fin() {
+        document.removeEventListener("pointermove", bouge, true); document.removeEventListener("pointerup", fin, true);
+        if (cadre) { cadre.remove(); cadre = null; cancelAnimationFrame(raf); document.documentElement.classList.remove("fx-glisse"); GL.fin = Date.now(); }
+        else if (!ajout && choisis().length) { SEL.ids = {}; majSel(); }
+      }
+      document.addEventListener("pointermove", bouge, true); document.addEventListener("pointerup", fin, true);
+    });
     page.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && choisis().length && !ev.target.closest("dialog")) { ev.stopPropagation(); SEL.ids = {}; majSel(); } });
     page.appendChild(zone); page.appendChild(barreSel); montrer(); majSel();
     return page;

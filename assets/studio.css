@@ -2881,3 +2881,27 @@ a.fx-etape:hover { background: var(--survol, rgba(30,26,23,.06)); color: var(--e
 @media (max-width: 720px) { .fx-long { display: none; } .fx-sel { font-size: 14px; } }
 .auj-frise a.fr-carte { color: inherit; text-decoration: none; }
 .auj-frise a.fr-carte:hover .fr-texte b { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Glisser des fichiers à la souris, comme dans le Finder (09/12/2026) */
+html.fx-glisse, html.fx-glisse * { user-select: none; -webkit-user-select: none; }
+html.fx-glisse { cursor: grabbing; }
+html.fx-glisse .fx-fichier { cursor: grabbing; }
+.fx-fichier img, .fx-fichier video { -webkit-user-drag: none; }
+.fx-fantome { position: fixed; left: 0; top: 0; z-index: 9000; pointer-events: none; width: 92px; height: 92px; will-change: transform; }
+.fx-fantome-carte { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; background: #E7E0D5; border: 2px solid #fff; box-shadow: 0 6px 18px rgba(30,26,23,.25); opacity: .92; }
+.fx-fantome-carte.c1 { transform: rotate(-6deg) translate(-4px, 2px); }
+.fx-fantome-carte.c2 { transform: rotate(6deg) translate(5px, 3px); }
+.fx-fantome-n { position: absolute; top: -9px; right: -9px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #E5484D; color: #fff; font: 600 13px/24px var(--police-texte, system-ui); text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.fx-fantome.vise .fx-fantome-carte { opacity: 1; }
+.fx-plateau { position: fixed; left: calc(50% + var(--l-cote, 0px) / 2); bottom: 18px; transform: translateX(-50%); z-index: 8999; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: min(92vw, 980px); max-height: 40vh; overflow: hidden; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.97); border: 1px solid #E7E0D5; box-shadow: 0 10px 30px rgba(30,26,23,.18); animation: fx-monte .14s ease-out; }
+.fx-plateau-titre { font-size: 12.5px; color: #6E655D; white-space: nowrap; padding: 0 4px; }
+.fx-plateau-dos { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 10px; white-space: nowrap; font-size: 13.5px; background: #F4EFE7; transition: background .1s, transform .1s; }
+.fx-plateau-dos .fx-mini { width: 18px; height: 15px; }
+.fx-plateau-dos.hors, .fx-plateau-dos.nouveau { background: transparent; border: 1px dashed #CFC5B7; }
+.fx-plateau-dos.fx-survol { background: #3B8BE0; color: #fff; transform: scale(1.05); outline: 0; }
+@keyframes fx-monte { from { opacity: 0; transform: translate(-50%, 10px); } }
+.fx-lasso { position: fixed; z-index: 8998; pointer-events: none; background: rgba(59,139,224,.14); border: 1px solid rgba(59,139,224,.8); border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .fx-plateau { animation: none; } }
+.fx-fantome-carte .fx-vignette { width: 100%; height: 100%; box-shadow: none !important; }
+.fx-fantome-carte .fx-vignette > *, .fx-fantome-carte img, .fx-fantome-carte video { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+html.fx-glisse .fx-sel { visibility: hidden; }
