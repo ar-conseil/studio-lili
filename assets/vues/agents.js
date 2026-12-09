@@ -315,7 +315,7 @@
       majBoutonIa();
     });
   }
-  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 14; }
+  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
   function reglerPlafond(v) {
     v = Math.max(0, Math.min(200, Math.round(+v || 0)));
     var r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });

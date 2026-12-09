@@ -49,8 +49,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   calendrier, mot du rapport du mois et veille ; Sonnet 5.5 pour assistant et semaines ; Opus 5.5 pour le Laboratoire
   depuis le 07/12/2026 ; secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
-  studio `reglages.agents.ia.plafond` (**14 $ par défaut** : objectif « moins de 15 $ par mois » d'Antonin le 07/12/2026,
-  1 $ de marge ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
+  studio `reglages.agents.ia.plafond` (**20 $ par défaut** : choix d'Antonin le 09/12/2026, après un essai à 14 $ ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
   Mesure avant l'audit (console Anthropic, espace « Studio Lili ») : 22 $ du 1er au 7 décembre 2026, presque tout en
   Opus 5.5, jusqu'à 8 $ par jour les 4 et 5 décembre.
