@@ -633,7 +633,7 @@ window.Studio = (function () {
     var tete = lili
       ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
-    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
+    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
     // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
@@ -647,7 +647,7 @@ window.Studio = (function () {
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
+      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
