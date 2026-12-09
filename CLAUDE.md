@@ -630,7 +630,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   chronologie de son Notion « Mon espace CM », « en plus beau » ; remplace la frise par bandes et les points) : un mois,
   une colonne par jour (initiale + numéro, week-ends grisés `.av-we`, jour J dans un rond rouge et trait rouge `.av-auj`),
   « ‹ mois / mois › ». Une ligne par cliente (publications des 60 derniers jours au moins), triée de la plus en retard à la
-  plus en avance : une étiquette (`.av-carte`, nom en capitales, phrase « programmé jusqu'au X » / « à programmer depuis
+  plus en avance : une étiquette (`.av-carte`, nom en capitales, phrase « → 14 déc. » sur une ligne, « +n » = trous avant cette date, phrase entière au survol (étiquettes raccourcies le 09/12) ; ancien texte « programmé jusqu'au X » / « à programmer depuis
   le X ») posée au jour du DERNIER contenu programmé ou en ligne (`jusquOu` ; précision d'Antonin du 09/12 : « si Aushopping
   est programmé jusqu'au 10 décembre, l'icône au 10 décembre »), avec « · n à programmer avant » s'il reste des trous
   à venir avant cette date ; sans rien de programmé : « rien de programmé », la veille du jour J. Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en

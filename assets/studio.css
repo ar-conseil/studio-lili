@@ -954,7 +954,7 @@ kbd { font: 12px var(--mono); padding: 2px 7px; border-radius: 6px; border: 1px 
 @media (max-width: 980px) { .reglages-deux { grid-template-columns: 1fr; } .fiche-progres { position: static; } .choix-theme { grid-template-columns: 1fr 1fr 1fr; } }
 .etape-code { display: grid; gap: 10px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--terre) 7%, var(--blanc)); border: 1px solid color-mix(in srgb, var(--terre) 30%, var(--filet)); }
 .etape-code .phrase { margin: 0; font-size: 14px; color: var(--encre); } .etape-code .btn-texte { justify-self: start; }
-.code-signature { font: 600 22px var(--mono) !important; letter-spacing: .35em; max-width: 220px; text-align: center; }
+.code-signature { font: 600 22px var(--mono) !important; letter-spacing: .35em; max-width: 300px; text-align: center; }
 /* La rédaction d'un mail se fait sur fond blanc, comme le message reçu (la signature, en encre, reste lisible en mode sombre) */
 .mx-redaction .editeur-zone { background: #FFFFFF; color: #1E1A17; }
 .mx-redaction .editeur-zone:empty::before { color: #8B8178; }
@@ -2576,7 +2576,7 @@ html.editeur-ouvert { overflow: hidden; }
 .liste-notion-bases li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--filet); }
 .liste-notion-bases li:first-child { border-top: 0; }
 .notion-base-nom { display: grid; flex: 1 1 260px; min-width: 0; } .notion-base-nom small { color: var(--encre-douce, #6b625a); }
-.liste-notion-bases select { width: auto; max-width: 220px; }
+.liste-notion-bases select { width: auto; max-width: 300px; }
 .notion-changements { max-height: 420px; overflow: auto; border: 1px solid var(--filet); border-radius: 12px; }
 .notion-changements table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .notion-changements th, .notion-changements td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--filet); vertical-align: top; }
@@ -2776,13 +2776,14 @@ html.editeur-ouvert { overflow: hidden; }
 .av-ligne.ton-orange { --ton: #C77A1A; } .av-ligne.ton-rouge { --ton: #C0392B; }
 .av-fil { position: absolute; left: 0; width: var(--x); top: 50%; height: 2px; margin-top: -1px; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--c) 35%, transparent)); border-radius: 2px; }
 .av-point { position: absolute; left: var(--x); top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ton); box-shadow: 0 0 0 3px var(--blanc); }
-.av-carte { position: absolute; left: calc(var(--x) + 12px); top: 50%; transform: translateY(-50%); display: grid; gap: 1px; padding: 6px 12px 6px 10px; background: var(--blanc); border: 1px solid var(--filet); border-left: 3px solid var(--c); border-radius: 10px; box-shadow: 0 6px 18px -12px rgb(30 26 23 / .45); white-space: nowrap; transition: transform .15s var(--doux), box-shadow .15s; }
+.av-carte { position: absolute; left: calc(var(--x) + 12px); top: 50%; transform: translateY(-50%); display: grid; gap: 1px; padding: 4px 9px 4px 8px; max-width: 300px; background: var(--blanc); border: 1px solid var(--filet); border-left: 3px solid var(--c); border-radius: 10px; box-shadow: 0 6px 18px -12px rgb(30 26 23 / .45); white-space: nowrap; transition: transform .15s var(--doux), box-shadow .15s; }
 .av-ligne.a-droite .av-carte { left: auto; right: calc(100% - var(--x) + 12px); }
 .av-ligne:hover .av-carte { transform: translateY(calc(-50% - 1px)); box-shadow: 0 12px 24px -14px rgb(30 26 23 / .55); }
-.av-nom { display: flex; align-items: center; gap: 7px; }
-.av-nom b { font: 600 12.5px var(--texte, inherit); letter-spacing: .02em; text-transform: uppercase; }
+.av-nom { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.av-trous { font: 600 10.5px/16px var(--mono); padding: 0 5px; border-radius: 8px; background: #F6E7D2; color: #9A5B10; }
+.av-nom b { font: 600 12px var(--texte, inherit); overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
 .av-pastille { width: 8px; height: 8px; border-radius: 50%; background: var(--ton); flex: none; }
-.av-carte small { font: 11.5px var(--mono); color: var(--encre-3); padding-left: 15px; }
+.av-carte small { font: 11px var(--mono); color: var(--encre-3); white-space: nowrap; }
 .av-ligne.ton-rouge .av-carte small { color: #C0392B; }
 .av-retard { min-width: 17px; height: 17px; border-radius: 9px; background: #C0392B; color: #fff; font: 10.5px/17px var(--mono); text-align: center; padding: 0 4px; }
 .av-ecart { position: absolute; left: calc(var(--x) - 8px); transform: translateX(-100%); top: 50%; margin-top: -9px; font: italic 400 12.5px/18px var(--titres); color: var(--ton); white-space: nowrap; opacity: 0; transition: opacity .15s; }

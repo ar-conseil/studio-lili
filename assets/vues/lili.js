@@ -95,13 +95,16 @@
     var rangs = lignes.map(function (x) {
       var c = colonne(x.j.jour), dehors = c < 0 ? "avant" : c >= nbJours ? "apres" : "";
       var cc = Math.max(0, Math.min(nbJours - 1, c)), aDroite = cc / nbJours > .66;
+      // Étiquettes courtes (09/12/2026, demande d'Antonin) : la phrase entière reste dans l'infobulle.
       var quand = x.j.rien ? "rien de programmé" : x.ecart === 0 ? "programmé jusqu'à aujourd'hui" : "programmé jusqu'au " + jourCourt(x.j.jour);
       if (x.j.avant) quand += " · " + x.j.avant + " à programmer avant";
+      var court = x.j.rien ? "rien" : x.ecart === 0 ? "auj." : "→ " + jourCourt(x.j.jour);
       var sous = x.ecart < 0 ? "en retard" : x.ecart === 0 ? "à faire aujourd'hui" : x.ecart + " jour" + (x.ecart > 1 ? "s" : "") + " d'avance";
       var carte = el("span", { class: "av-carte" }, [
         el("span", { class: "av-nom" }, [el("i", { class: "av-pastille" }), el("b", { text: x.e.nom }),
-          x.retard ? el("span", { class: "av-retard", title: x.retard + " publication(s) dont l'heure est passée sans être en ligne", text: String(x.retard) }) : null].filter(Boolean)),
-        el("small", { text: (dehors === "avant" ? "‹ " : "") + quand + (dehors === "apres" ? " ›" : "") })]);
+          el("small", { text: (dehors === "avant" ? "‹ " : "") + court + (dehors === "apres" ? " ›" : "") }),
+          x.j.avant ? el("span", { class: "av-trous", title: x.j.avant + " à programmer avant", text: "+" + x.j.avant }) : null,
+          x.retard ? el("span", { class: "av-retard", title: x.retard + " publication(s) dont l'heure est passée sans être en ligne", text: String(x.retard) }) : null].filter(Boolean))]);
       return el("a", { href: "#calendrier?vue=mois&client=" + x.e.slug + "&jour=" + St.iso(x.j.jour).slice(0, 10),
         class: "av-ligne ton-" + x.ton + (aDroite ? " a-droite" : "") + (dehors ? " dehors" : ""),
         style: "--c:" + St.foncee(x.e.couleur || "#8C8276") + ";--x:" + gauche(cc),
