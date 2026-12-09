@@ -701,6 +701,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   passage en arrière-plan (`relire` si un passage tourne déjà). Le passage des 15 minutes reste le filet. Photos et
   vidéos collées dans le corps d'une page Notion (blocs image / vidéo) reprises comme la colonne VISUEL. Notion arrondit
   `last_edited_time` à la minute : une page lue moins de 70 s après sa modification est relue (`valeurs.lu_le`).
+  Tâche supprimée dans Notion (page de Deadlines ou case de NOTES & TO DO) = supprimée du studio (demande d'Antonin du
+  09/12/2026) ; cochée ou « Terminé » = faite. Le 09/12/2026, 19 tâches absentes de Notion supprimées (copie privée
+  dans `~/.lili/sauvegardes/`).
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis

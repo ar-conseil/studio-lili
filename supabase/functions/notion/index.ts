@@ -896,7 +896,8 @@ async function passageVerrouille(db: any, cle: string, ecrire: boolean) {
       if (ecrire) { await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", l.cible_id); await db.from("notion_pages").delete().eq("page_id", l.page_id); }
     }
   }
-  // Tâches supprimées dans Notion (page de Deadlines ou case de NOTES & TO DO disparue) : marquées faites dans le studio
+  // Tâches supprimées dans Notion (page de Deadlines ou case de NOTES & TO DO disparue) : supprimées du studio aussi
+  // (09/12/2026, Antonin : « supprimer celles qui ne sont plus dans mon Notion, c'est que je les ai faites »)
   if (!c.arret && c.blocsVus) {
     const suiviesT = new Set(bases.filter((x) => x.suivie && x.genre === "taches").map((x) => x.id));
     const { data: lt } = await db.from("notion_pages").select("page_id, base_id, cible_id").eq("cible", "tache");
@@ -907,9 +908,9 @@ async function passageVerrouille(db: any, cle: string, ecrire: boolean) {
       try { const o = await notion(cle, l.base_id ? `/pages/${l.page_id}` : `/blocks/${l.page_id}`); partie = !!(o.in_trash || o.archived); } catch (e) { partie = (e as any).statut === 404; }
       if (!partie) continue;
       const { data: t } = await db.from("taches").select("titre, statut, espace_id").eq("id", l.cible_id).maybeSingle();
-      if (t && t.statut !== "fait") {
-        note(c, "Tâche supprimée dans Notion", nomEsp(c, t.espace_id), t.titre, "marquée faite dans le studio"); plus(c, "tâches marquées faites");
-        if (ecrire) await db.from("taches").update({ statut: "fait", fait_le: new Date().toISOString() }).eq("id", l.cible_id);
+      if (t) {
+        note(c, "Tâche supprimée dans Notion", nomEsp(c, t.espace_id), t.titre, "supprimée du studio aussi"); plus(c, "tâches supprimées");
+        if (ecrire) await db.from("taches").delete().eq("id", l.cible_id);
       }
       if (ecrire) await db.from("notion_pages").delete().eq("page_id", l.page_id);
     }
