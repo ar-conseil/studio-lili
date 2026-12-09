@@ -80,6 +80,7 @@
   THEMES.forEach(function (th) { th.videos = th.videos.map(function (id) { return parId[id]; }).filter(Boolean); th.videos.forEach(function (t) { t.theme = th; }); });
   var reste = TUTOS.filter(function (t) { return !t.theme; });
   if (reste.length) { var autres = { id: "autres", titre: "Autres vidéos", texte: "", videos: reste }; reste.forEach(function (t) { t.theme = autres; }); THEMES.push(autres); }
+  var THEMES_TOUS = THEMES;
   var ORDRE = []; THEMES.forEach(function (th) { ORDRE = ORDRE.concat(th.videos); });
   St.TUTORIELS_THEMES = THEMES;
 
@@ -99,8 +100,11 @@
   }
 
   function menu(q) {
+    // Laboratoire éteint dans les Réglages : ses vidéos ne sont pas proposées
+    var THEMES = THEMES_TOUS.filter(function (th) { return th.id !== "laboratoire" || !St.laboActif || St.laboActif(); });
+    var total = THEMES.reduce(function (n, th) { return n + th.videos.length; }, 0);
     var vus = vues(), choix = q.theme || "", page = el("div", { class: "vue-tutoriels pile" });
-    page.appendChild(St.entete(null, "Tutoriels", TUTOS.length + " vidéos courtes, avec la voix et les sous-titres, pour retrouver comment tout marche. Elles utilisent des marques fictives."));
+    page.appendChild(St.entete(null, "Tutoriels", total + " vidéos courtes, avec la voix et les sous-titres, pour retrouver comment tout marche. Elles utilisent des marques fictives."));
     var champ = el("input", { type: "search", class: "tuto-recherche", placeholder: "Chercher une vidéo : facture, story, musique…", "aria-label": "Chercher une vidéo" });
     var puces = el("nav", { class: "puces-filtre", "aria-label": "Thèmes" }, [el("a", { class: "puce" + (!choix ? " active" : ""), href: "#tutoriels", text: "Tout" })].concat(THEMES.map(function (th) {
       return el("a", { class: "puce" + (th.id === choix ? " active" : ""), href: "#tutoriels?theme=" + th.id }, [th.titre, el("span", { text: String(th.videos.length) })]);
