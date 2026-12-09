@@ -1173,7 +1173,7 @@ a.pl-ligne:hover .pl-ouvrir, a.pl-ligne:focus-visible .pl-ouvrir { opacity: 1; }
 .fr-mois { height: 22px; border-bottom: 1px solid var(--filet); margin-bottom: 12px; }
 .fr-mois span { position: absolute; top: 0; font: 12px var(--mono); color: var(--encre-3); white-space: nowrap; }
 .fr-corps { padding: 14px 0 10px; }
-.fr-rangs { display: grid; gap: 7px; position: relative; z-index: 2; }
+.fr-rangs { display: grid; gap: 2px; position: relative; z-index: 2; }
 .fr-auj { position: absolute; top: -14px; bottom: -6px; width: 2px; background: var(--terre); z-index: 1; pointer-events: none; }
 .fr-auj span { position: absolute; bottom: -2px; left: 6px; font: 11px var(--mono); color: var(--terre); white-space: nowrap; }
 .fr-bande { position: relative; display: block; height: 30px; text-decoration: none; color: var(--encre); }
@@ -2795,6 +2795,13 @@ html.editeur-ouvert { overflow: hidden; }
 .av-ligne.dehors .av-point { background: transparent; border: 2px dashed var(--ton); box-shadow: none; }
 .av-l { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: -8px; }
 .av-l.vert { background: #2F7A55; } .av-l.orange { background: #C77A1A; } .av-l.rouge { background: #C0392B; }
+.fr-op { --ton: var(--c); height: 50px; }
+.fr-op .av-carte { max-width: none; } .fr-op .av-nom b { max-width: none; }
+.fr-op .av-fil { left: var(--g); width: calc(var(--x) - var(--g)); height: 4px; margin-top: -2px; background: color-mix(in srgb, var(--c) 40%, transparent); }
+.fr-op .av-nom small { font: 11px var(--mono); color: var(--encre-3); }
+.fr-op .fr-esp { position: static; transform: none; font-size: 11px; color: var(--encre-3); background: none; padding: 0; }
+.fr-op.choisie .av-carte { box-shadow: 0 0 0 2px var(--blanc), 0 0 0 4px var(--c); }
+.fr-op.estompee { opacity: .38; } .fr-op.estompee:hover { opacity: .8; }
 .fr-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 12px; color: var(--encre-3); }
 .auj-frise small.fini::before { content: "✓ "; }
 .auj-frise .fr-col { min-height: 0; }

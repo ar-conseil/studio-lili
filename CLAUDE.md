@@ -717,7 +717,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Frise des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste B de
   `maquettes/planning-cliente.html`, la piste C codée d'abord par erreur a été remplacée) : vue par défaut à la place du
   Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js` (`St.murActualites`, `St.editerActualite` ; classes `fr-*`
-  et `act-*`). En haut, la frise du mois (même style que l'avancement d'Aujourd'hui depuis le 09/12/2026 : un jour par colonne, week-ends grisés, jour J en rond rouge et trait rouge `av-*` ; nom seul dans la bande, dates au survol) (`mois=AAAA-MM`, « ‹ mois / mois › », au mois depuis le 09/12/2026 ; `sem` n'existe plus) : une bande
+  et `act-*`). En haut, la frise du mois (même style que l'avancement d'Aujourd'hui depuis le 09/12/2026 : un jour par colonne, week-ends grisés, jour J en rond rouge et trait rouge `av-*` ; chaque actualité = trait du début à la fin, point au dernier jour et étiquette courte « nom → date » avec le nombre de visuels attendus, classe `fr-op` ; dates et texte au survol) (`mois=AAAA-MM`, « ‹ mois / mois › », au mois depuis le 09/12/2026 ; `sem` n'existe plus) : une bande
   par actualité (`operations`, colonne « ACTUALITÉ » de Notion), pastille rouge = visuels attendus ; un clic choisit
   l'actualité (`op`) : son texte (`operations.description`, écrit par Lili) et les colonnes filtrées. Puis trois colonnes
   (cette semaine, la suivante, celle d'après) : cartes bordées de la couleur de l'actualité, visuel ou case « Déposer ».
