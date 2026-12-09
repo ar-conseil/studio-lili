@@ -469,6 +469,13 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   photo, `entier: true` ; `St.peindreCadre` pour l'image publiée et l'éditeur ; classe `.fond-flou` dans les aperçus) ;
   bouton « Photo entière (fond flou) » / « Remplir le cadre » du cadrage (`formats[k] = {entier: true}`). Sans
   visage, le sujet estimé ne décale le cadre que de moitié. Signature : même détecteur (`St.trouverVisage`).
+- **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
+  fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
+  hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
+  les propositions de l'agent du calendrier (bouton « Modifier ») et chaque étiquette d'une semaine programmée (crayon).
+  Fiche d'une idée de l'IA (`St.ideeAgent` : statut idée + étiquette agent-calendrier, agent-semaine ou laboratoire) :
+  bandeau `St.bandeauIdee` avec Garder / Écarter. Légendes de la nuit : hashtags modifiables et « Choisir d'autres
+  photos ». Choix dans la médiathèque partagé : `St.choisirVisuels(espace, ids, valider, titre)` (publication.js).
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
