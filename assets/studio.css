@@ -793,6 +793,13 @@ input[type="number"]:focus { outline: none; border-color: var(--encre); box-shad
 .colonne { display: grid; gap: 8px; align-content: start; min-height: 140px; padding: 12px; border-radius: var(--rayon); background: var(--creme); border: 1px dashed transparent; transition: border-color .15s, background .15s; }
 .colonne.survol { border-color: var(--filet-fort); background: color-mix(in srgb, var(--creme) 60%, var(--blanc)); }
 .colonne > header { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 4px; } .colonne h2 { font-size: 17px; }
+.col-titre { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: text; text-align: left; border-radius: 4px; }
+.col-titre:hover, .col-titre:focus-visible { text-decoration: underline dotted; text-underline-offset: 4px; }
+.col-crayon { align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--encre-3); cursor: pointer; opacity: 0; transition: opacity .15s; }
+.col-crayon svg { width: 14px; height: 14px; }
+.colonne > header:hover .col-crayon, .col-crayon:focus-visible { opacity: 1; }
+@media (hover: none) { .col-crayon { opacity: .6; } }
+.colonne > header .col-champ { font: 500 17px/1.2 var(--titres); flex: 1; min-width: 0; height: auto; padding: 3px 8px; border: 1px solid var(--filet-fort); border-radius: 6px; background: var(--blanc); }
 .carte-colonne { display: grid; gap: 4px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--filet); border-radius: 12px; background: var(--blanc); color: var(--encre); font: inherit; cursor: grab; box-shadow: var(--ombre-douce); }
 .carte-colonne:hover { border-color: var(--filet-fort); } .carte-colonne:active { cursor: grabbing; }
 .carte-colonne small { color: var(--encre-3); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
