@@ -203,7 +203,7 @@ window.Studio = (function () {
     ["meta_liaison", "metaLiaison", "id, personne_id, meta_user_id, nom, expire_le, derniere_erreur, cree_le, modifie_le"],
     ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, modifie_le"],
     ["propositions_legende", "propositions"], ["agents_passages", "passages"], ["echanges", "echanges"], ["labo_projets", "laboProjets"],
-    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"]];
+    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, vers_notion, vers_notion_depuis, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"]];
   function charger(seules) {
     if (X.demo) {
       if (!X.donneesDemo) {

@@ -1,6 +1,7 @@
 /* Réglages › Notion (09/12/2026, demande d'Antonin : « Lili utilise encore Notion, lie son Notion », « avec une option
-   dans les réglages pour l'arrêter »). Sens unique : ce que Lili écrit dans Notion arrive dans le studio ; rien n'est
-   jamais écrit dans Notion. La clé d'intégration part au serveur (fonction « notion ») et n'en revient jamais.
+   dans les réglages pour l'arrêter »). Ce que Lili écrit dans Notion arrive dans le studio ; second interrupteur
+   (notion_liaison.vers_notion, éteint par défaut) : ce qu'elle change dans le studio repart dans Notion, le studio
+   gagnant en cas de conflit. La clé d'intégration part au serveur (fonction « notion ») et n'en revient jamais.
    Interrupteur : notion_liaison.actif (toutes les 15 minutes). « Voir ce qui changerait » : aperçu sans rien écrire.
    Photos et vidéos sans doublon (empreinte du contenu, voir la fonction). Lili rattache chaque base à sa cliente. */
 (function (St) {
@@ -53,11 +54,15 @@
           if (!confirm("Délier Notion ? La synchronisation s'arrête ; ce qui a déjà été repris reste dans le studio.")) return;
           St.appel("notion", { action: "delier" }).then(function () { St.signaler("Notion délié"); return recharger(); }, function (e) { St.signaler(e.message, true); });
         } }, [St.icone("fermer"), "Délier"]) : null]),
-      el("p", { class: "aide", text: "La clé est vérifiée auprès de Notion puis gardée sur le serveur : elle ne s'affiche plus jamais ici. Elle ne permet que de lire." })]));
+      el("p", { class: "aide", text: "La clé est vérifiée auprès de Notion puis gardée sur le serveur : elle ne s'affiche plus jamais ici. Pour renvoyer les changements du studio dans Notion, l'intégration doit aussi pouvoir modifier et insérer du contenu." })]));
 
     if (relie) {
       var inter = el("input", { type: "checkbox", checked: !!li.actif, onchange: function () {
         St.maj("notion_liaison", true, { actif: inter.checked }).then(function () { St.signaler(inter.checked ? "Synchronisation automatique allumée (toutes les 15 minutes)" : "Synchronisation arrêtée"); St.dessiner(false); });
+      } });
+      var versN = el("input", { type: "checkbox", checked: !!li.vers_notion, onchange: function () {
+        if (versN.checked && !confirm("Renvoyer dans Notion ce que vous changez dans le studio ?\n\nTitre, date, légende, voix off, format, statut et photos ajoutées partiront dans la page Notion, et une publication créée dans le studio sera créée dans Notion. Si la même case change des deux côtés entre deux passages, le studio gagne.")) { versN.checked = false; return; }
+        St.maj("notion_liaison", true, { vers_notion: versN.checked }).then(function () { St.signaler(versN.checked ? "Les changements du studio partiront aussi dans Notion" : "Plus rien n'est renvoyé vers Notion"); St.dessiner(false); });
       } });
       var r = li.resume || {};
       var voir = function () {
@@ -70,6 +75,8 @@
       };
       blocs.push(carte("rafraichir", "Synchronisation", "Toutes les 15 minutes, seul ce qui a changé dans Notion est repris. Une correction faite dans le studio n'est pas écrasée tant que la même case n'a pas changé dans Notion.", [
         el("label", { class: "case" }, [inter, el("span", { text: "Synchronisation automatique depuis Notion" })]),
+        el("label", { class: "case" }, [versN, el("span", { text: "Renvoyer aussi les changements du studio vers Notion" })]),
+        el("p", { class: "aide", text: li.vers_notion ? "Allumé : titre, date, légende, voix off, format, statut et photos ajoutées dans le studio repartent dans Notion à chaque passage ; une publication créée dans le studio est créée dans le calendrier Notion de la cliente ; une publication mise à la corbeille du studio part à la corbeille de Notion (30 jours pour la récupérer). Une photo retirée dans le studio reste dans Notion. En cas de conflit, le studio gagne." : "Éteint : rien n'est écrit dans Notion." }),
         li.derniere_erreur ? el("p", { class: "alerte-texte", text: "Dernière erreur : " + li.derniere_erreur }) : null,
         li.derniere_synchro ? el("p", { class: "aide", text: "Dernier passage " + St.ilya(li.derniere_synchro) + " : " + resumeChiffres(r) + (r.inacheve ? " (la suite au prochain passage)" : "") }) : el("p", { class: "aide", text: "Pas encore de passage. Commencez par « Voir ce qui changerait »." }),
         el("p", { class: "aide", text: "Photos et vidéos : comparées à celles déjà dans le studio par leur contenu exact ; une photo déjà présente est seulement rattachée, jamais copiée une seconde fois." }),
