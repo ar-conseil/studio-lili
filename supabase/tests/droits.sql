@@ -644,5 +644,57 @@ update public.notion_liaison set actif = true;
 reset role;
 select essais.verifier(not (select actif from public.notion_liaison), 'une cliente allume la synchronisation Notion');
 
+-- ---------- Statistiques ouvertes à une cliente (interrupteur de Lili, 09/12/2026) ----------
+-- Un compte Instagram pour B, avec ses chiffres ; A et B fermés au départ
+reset role;
+insert into public.meta_comptes (id, liaison_id, reseau, meta_id, nom, jeton_page, espace_id) values ('50000000-0000-4000-a000-0000000000b1', '50000000-0000-4000-a000-000000000001', 'instagram', '1790', 'compte_b', 'jeton-page-b', '10000000-0000-4000-a000-00000000000b');
+insert into public.stats_jours (compte_id, jour, valeurs) values ('50000000-0000-4000-a000-0000000000b1', current_date, '{"abonnes": 50}');
+insert into public.stats_medias (media_id, compte_id, espace_id, reseau, genre, valeurs) values ('m-essai-b', '50000000-0000-4000-a000-0000000000b1', '10000000-0000-4000-a000-00000000000b', 'instagram', 'post', '{"reach": 10}');
+insert into public.stats_audience (compte_id, valeurs) values ('50000000-0000-4000-a000-0000000000b1', '{"pays": {"FR": 40}}');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.mes_comptes_stats()) = 0, 'interrupteur éteint : A ne voit aucune statistique');
+update public.espaces set stats_cliente = true where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet : aucune ligne modifiable
+reset role;
+select essais.verifier(not (select stats_cliente from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'A ouvre elle-même ses statistiques');
+-- Lili (avec son code) ouvre les statistiques de A seulement
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+update public.espaces set stats_cliente = true where id = '10000000-0000-4000-a000-00000000000a';
+select essais.verifier((select stats_cliente from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'Lili ouvre les statistiques de A');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.stats_jours) = 1 and exists (select 1 from public.stats_jours where compte_id = '50000000-0000-4000-a000-0000000000a1'), 'A lit les chiffres par jour de son compte, et seulement les siens');
+select essais.verifier((select count(*) from public.stats_medias) = 1 and exists (select 1 from public.stats_medias where media_id = 'm-essai-1'), 'A lit ses publications, aucune de B');
+select essais.verifier((select count(*) from public.stats_audience) = 1 and exists (select 1 from public.stats_audience where compte_id = '50000000-0000-4000-a000-0000000000a1'), 'A lit son public, pas celui de B');
+select essais.verifier((select count(*) from public.mes_comptes_stats()) = 1 and (select nom from public.mes_comptes_stats()) = 'compte_a', 'A voit le nom de son compte, pas celui de B');
+select essais.verifier((select count(*) from public.meta_comptes) = 0, 'A ne lit toujours pas les comptes Meta (ni jetons ni erreurs)');
+select essais.verifier((select count(*) from public.stats_concurrents) = 0, 'A ne voit pas les concurrents suivis par Lili');
+select essais.doit_echouer($$insert into public.stats_medias (media_id, compte_id, reseau, genre) values ('faux-a', '50000000-0000-4000-a000-0000000000a1', 'instagram', 'post')$$, 'A invente une publication dans ses statistiques');
+select essais.doit_echouer($$update public.stats_jours set valeurs = '{"abonnes": 99999}'$$, 'A modifie un chiffre de ses statistiques');
+select essais.doit_echouer('delete from public.stats_medias', 'A efface une publication de ses statistiques');
+reset role;
+select essais.verifier((select (valeurs ->> 'abonnes')::int from public.stats_jours where compte_id = '50000000-0000-4000-a000-0000000000a1' and jour = current_date) = 1200 and exists (select 1 from public.stats_medias where media_id = 'm-essai-1'), 'A n''a modifié ni effacé aucun chiffre');
+-- La seconde personne de A (code activé) ne voit rien sans son code ; B (fermée) ne voit rien ; le photographe non plus
+select essais.devenir('00000000-0000-4000-a000-0000000000a2', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.mes_comptes_stats()) = 0, 'un client qui a activé son code ne voit pas les statistiques sans l''avoir saisi');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000b1', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.stats_audience) = 0 and (select count(*) from public.mes_comptes_stats()) = 0, 'B (interrupteur éteint) ne voit ni ses statistiques ni celles de A');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.mes_comptes_stats()) = 0, 'le photographe invité chez A ne voit pas les statistiques de A');
+reset role;
+-- Lili referme : A ne voit plus rien
+update public.espaces set stats_cliente = false where id = '10000000-0000-4000-a000-00000000000a';
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.mes_comptes_stats()) = 0, 'interrupteur refermé : A ne voit plus rien');
+reset role;
+
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;
