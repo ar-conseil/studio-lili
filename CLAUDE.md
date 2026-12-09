@@ -120,7 +120,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Cloud), les rendez-vous du studio, messages des clientes, rappels URSSAF/TVA, factures, propositions des agents et
   veille ; 3 à 5 phrases. `briefs_jour.donnees.sources` = {gmail, agenda_google} (texte des mails non gardé).
   Affiché en tête d'Aujourd'hui en mode simple (« Votre journée en bref »), avec « Le relier » si l'agenda manque ;
-  « À faire en priorité » montre 3 lignes puis « Afficher le reste » (`listePriorites`, lili.js). `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
+  `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
   Migration `20261121130000_etape7.sql` : `reglages`, `briefs_jour`, `assistant_journal`, numérotation des devis.
   Clé `ANTHROPIC_API_KEY` dans `~/.lili/anthropic.env` (posée le 21/11/2026), envoyée en secret Supabase par le déploiement.
 - Page Mails (`#mails`, touche E, Lili seule) : `assets/vues/mails.js`, une vraie messagerie : conversations (fils
@@ -573,9 +573,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
   dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
   Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
-  Actualités). Aujourd'hui : une liste « À faire en priorité » (`priorites()` dans lili.js : modifications demandées,
-  retards, publications du jour pas prêtes, URSSAF/TVA, factures, rendez-vous, tâches, relances, commentaires), la
-  semaine, les publications du jour, les clients.
+  Actualités).
+- **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
+  « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, inspirée
+  de la piste « Frise » du planning des clientes) : deux mois (‹ › par mois), une barre par cliente de sa première à sa
+  dernière publication, partie foncée = jusqu'à la dernière publication en ligne, un point par publication coloré par
+  état (`etatFrise` : en ligne, programmée, prête, à préparer, heure passée sans être en ligne), trait rouge
+  « Aujourd'hui », « Tout est en ligne » quand tout est publié ; puis trois colonnes Cette semaine / Semaine prochaine /
+  Dans deux semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
+  seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
+  priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
 - Espace « Lili Rouzier » (`#lili-rouzier`, 22/11/2026) : sa propre marque ; ses portraits (dossier Portraits, internes). HTML des mails dans un iframe isolé,
   images distantes bloquées jusqu'au clic ; le HTML envoyé est nettoyé côté serveur (`nettoyerHtml`).
 - **Ma signature** (22/11/2026, comme Evoalys) : `assets/vues/signature.js`, en tête de Réglages › Signatures de mail.
