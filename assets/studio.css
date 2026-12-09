@@ -1166,11 +1166,14 @@ a.pl-ligne:hover .pl-ouvrir, a.pl-ligne:focus-visible .pl-ouvrir { opacity: 1; }
 .act-actions, .fr-nav { display: flex; gap: 8px; align-items: center; }
 .fr-nav a { text-decoration: none; }
 .fr-frise { background: var(--blanc); border: 1px solid var(--filet); border-radius: 16px; padding: 14px 18px 16px; overflow-x: auto; }
-.fr-mois, .fr-corps { position: relative; min-width: 640px; }
+.fr-mois, .fr-corps, .fr-jours { position: relative; min-width: 760px; }
+.fr-frise .fr-jours { margin: -14px 0 0; }
+.fr-corps .av-auj { top: 0; bottom: 0; z-index: 3; }
+.fr-corps .av-we { bottom: 0; }
 .fr-mois { height: 22px; border-bottom: 1px solid var(--filet); margin-bottom: 12px; }
 .fr-mois span { position: absolute; top: 0; font: 12px var(--mono); color: var(--encre-3); white-space: nowrap; }
-.fr-corps { padding: 2px 0 22px; }
-.fr-rangs { display: grid; gap: 7px; position: relative; }
+.fr-corps { padding: 14px 0 10px; }
+.fr-rangs { display: grid; gap: 7px; position: relative; z-index: 2; }
 .fr-auj { position: absolute; top: -14px; bottom: -6px; width: 2px; background: var(--terre); z-index: 1; pointer-events: none; }
 .fr-auj span { position: absolute; bottom: -2px; left: 6px; font: 11px var(--mono); color: var(--terre); white-space: nowrap; }
 .fr-bande { position: relative; display: block; height: 30px; text-decoration: none; color: var(--encre); }
