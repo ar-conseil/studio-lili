@@ -2810,3 +2810,114 @@ html.editeur-ouvert { overflow: hidden; }
 }
 .vue-aujourdhui.simple > *, .frise { min-width: 0; }
 .frise-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Médiathèque façon Finder du Mac (09/12/2026) : fil d'Ariane, dossiers en icônes, fichiers avec leur nom dessous */
+.fx-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 10px; margin: 6px 0 10px;
+  background: var(--blanc); border: 1px solid var(--filet); border-radius: 14px; position: sticky; top: calc(var(--h-barre, 52px) + 6px); z-index: 15; }
+.fx-gauche, .fx-droite { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fx-gauche { flex: 1 1 320px; }
+.fx-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 34px; min-width: 34px; padding: 0 8px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--encre-2); cursor: pointer; text-decoration: none; position: relative; }
+.fx-bouton:hover { background: var(--survol, rgba(30,26,23,.06)); color: var(--encre); }
+.fx-plus { position: absolute; right: 3px; bottom: 3px; font: 700 11px/1 var(--mono, monospace); color: var(--terre); }
+.fx-points { font-size: 10px; letter-spacing: 1px; }
+.fx-chemin { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.fx-chemin::-webkit-scrollbar { display: none; }
+.fx-etape-l { display: inline-flex; align-items: center; flex: none; }
+.fx-etape { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 8px; color: var(--encre-2); text-decoration: none; font-size: 14px; white-space: nowrap; max-width: 260px; }
+.fx-etape > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+a.fx-etape:hover { background: var(--survol, rgba(30,26,23,.06)); color: var(--encre); }
+.fx-etape.ici { color: var(--encre); font-weight: 600; }
+.fx-etape.fx-survol { background: #DCEBFB; outline: 2px solid #3B8BE0; }
+.fx-sep { color: var(--encre-3); padding: 0 1px; }
+.fx-mini { display: inline-flex; width: 18px; height: 15px; } .fx-mini svg { width: 100%; height: 100%; }
+.fx-mini.grand { width: 64px; height: 52px; margin-bottom: 6px; }
+.fx-recherche { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 9px; background: var(--creme); border: 1px solid transparent; width: 230px; color: var(--encre-3); }
+.fx-recherche:focus-within { border-color: var(--filet-fort); background: var(--blanc); }
+.fx-recherche input { border: 0; background: transparent; outline: 0; font: inherit; font-size: 14px; color: var(--encre); width: 100%; min-width: 0; padding: 0; }
+.fx-filtres { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 2px 18px; }
+.fx-segments { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--creme); border: 1px solid var(--filet); }
+.fx-segments a { padding: 5px 13px; border-radius: 7px; font-size: 13.5px; color: var(--encre-2); text-decoration: none; }
+.fx-segments a.actif { background: var(--blanc); color: var(--encre); font-weight: 600; box-shadow: 0 1px 2px rgba(30,26,23,.12); }
+.fx-tri { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--encre-3); }
+.fx-tri select { border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--encre); cursor: pointer; }
+.fx-section { margin: 0 0 30px; }
+.fx-section-titre { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--filet); padding: 0 2px 8px; margin-bottom: 16px; }
+.fx-section-titre h2 { font: 600 13px var(--texte, inherit); letter-spacing: .01em; color: var(--encre-2); margin: 0; }
+.fx-lien { font-size: 13.5px; color: var(--terre); text-decoration: none; } .fx-lien:hover { text-decoration: underline; }
+.fx-resultats { color: var(--encre-2); margin: 0 2px 14px; }
+/* Dossiers */
+.fx-dossiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 18px 10px; }
+.fx-dossier { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px 8px; border-radius: 12px; text-decoration: none; color: var(--encre); text-align: center; min-width: 0; }
+.fx-dossier:hover, .fx-dossier:focus-visible { background: var(--survol, rgba(30,26,23,.06)); }
+.fx-dossier.fx-survol { background: #DCEBFB; outline: 2px solid #3B8BE0; }
+.fx-dossier.fx-survol .fx-dos { transform: scale(1.06); }
+.fx-dos { position: relative; width: 96px; height: 76px; margin-bottom: 6px; transition: transform .15s ease; }
+.fx-dossier:hover .fx-dos { transform: translateY(-2px); }
+.fx-dos-dos, .fx-dos-dos svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fx-dos-fond { fill: #5FA9EC; }
+.fx-dos-face { position: absolute; left: 0; right: 0; bottom: 4%; height: 70%; filter: drop-shadow(0 -1px 1.5px rgba(20,60,110,.25)); }
+.fx-dos-face svg { width: 100%; height: 100%; display: block; }
+.fx-dos-face path:first-child { fill: #8DCBFA; }
+.fx-reflet { stroke: rgba(255,255,255,.65); stroke-width: 1.2; fill: none; }
+.fx-feuilles { position: absolute; left: 14%; right: 14%; top: 16%; height: 60%; }
+.fx-feuille { position: absolute; width: 56%; height: 100%; object-fit: cover; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); background: #fff; }
+.fx-feuilles .fx-feuille:nth-child(1) { left: 0; transform: rotate(-7deg); top: 6%; }
+.fx-feuilles .fx-feuille:nth-child(2) { right: 0; transform: rotate(6deg); top: 4%; }
+.fx-feuilles .fx-feuille:nth-child(3) { left: 22%; transform: rotate(-1deg); top: 0; }
+.fx-feuilles.n1 .fx-feuille { left: 22%; transform: rotate(-3deg); }
+.fx-dossier.vide .fx-dos-fond { fill: #8EC0EE; } .fx-dossier.vide .fx-dos-face path:first-child { fill: #B4DBFB; }
+.fx-nom { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13.5px; font-weight: 500; line-height: 1.25; }
+.fx-nom > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.fx-compte { font-size: 12px; color: var(--encre-3); }
+/* Fichiers */
+.fx-fichiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; }
+.fx-fichier { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; border-radius: 12px; cursor: pointer; min-width: 0; outline: 0; }
+.fx-fichier:hover { background: var(--survol, rgba(30,26,23,.05)); }
+.fx-fichier:focus-visible { box-shadow: 0 0 0 2px #3B8BE0; }
+.fx-vignette { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--creme); }
+.fx-vignette > img, .fx-vignette > video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fx-vignette.doc > * { width: 100%; height: 100%; }
+.fx-vignette .doc-vignette { height: 100%; }
+.fx-nom-fichier { font-size: 12.5px; font-weight: 500; text-align: center; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; }
+.fx-detail { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11.5px; color: var(--encre-3); min-height: 15px; overflow: hidden; white-space: nowrap; }
+.fx-detail span { overflow: hidden; text-overflow: ellipsis; }
+.fx-lecture { position: absolute; left: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.fx-lecture .ic svg { width: 12px; height: 12px; }
+.fx-prive { position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.9); color: var(--encre-2); }
+.fx-prive .ic svg { width: 12px; height: 12px; }
+.fx-coche { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(255,255,255,.85); border: 1.5px solid rgba(30,26,23,.35); color: transparent; opacity: 0; transition: opacity .12s; }
+.fx-coche .ic svg { width: 13px; height: 13px; }
+.fx-fichier:hover .fx-coche, .fx-en-selection .fx-coche, .fx-coche:focus-visible { opacity: 1; }
+.fx-fichier.choisi { background: #DCEBFB; }
+.fx-fichier.choisi .fx-vignette { box-shadow: 0 0 0 3px #3B8BE0; }
+.fx-fichier.choisi .fx-coche { background: #3B8BE0; border-color: #3B8BE0; color: #fff; opacity: 1; }
+.fx-fichier.choisi .fx-nom-fichier { background: #3B8BE0; color: #fff; }
+.fx-encore { display: block; margin: 18px auto 0; }
+.fx-sel { position: fixed; bottom: 20px; left: calc(50% + var(--l-cote, 0px) / 2); transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 18px; border-radius: 14px; background: var(--encre); color: var(--papier); box-shadow: 0 10px 30px rgba(30,26,23,.22); animation: fx-monte .16s ease; }
+.fx-sel[hidden] { display: none; }
+.fx-sel .btn-texte, .fx-sel .btn-icone { color: var(--papier); }
+.fx-sel .btn-plein { display: inline-flex; align-items: center; gap: 6px; background: #3B8BE0; border-color: #3B8BE0; color: #fff; }
+@keyframes fx-monte { from { transform: translate(-50%, 8px); opacity: 0; } }
+/* Menu du clic droit */
+.fx-menu { position: fixed; z-index: 1000; min-width: 220px; padding: 5px; border-radius: 10px; background: var(--blanc); border: 1px solid var(--filet-fort);
+  box-shadow: 0 12px 32px rgba(30,26,23,.18); display: flex; flex-direction: column; }
+.fx-menu button { text-align: left; padding: 7px 12px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 13.5px; color: var(--encre); cursor: pointer; }
+.fx-menu button:hover, .fx-menu button:focus-visible { background: #3B8BE0; color: #fff; outline: 0; }
+@media (max-width: 720px) {
+  .fx-barre { top: 6px; }
+  .fx-recherche { width: 100%; } .fx-droite { flex: 1 1 100%; }
+  .fx-dossiers { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 4px; }
+  .fx-dos { width: 76px; height: 60px; }
+  .fx-fichiers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; }
+  .fx-fichier { padding: 3px; } .fx-detail { display: none; }
+  .fx-coche { opacity: 1; width: 22px; height: 22px; }
+  .fx-sel { left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); gap: 8px; padding-left: 14px; }
+}
+@media (prefers-color-scheme: dark) { .fx-fichier.choisi { background: rgba(59,139,224,.22); } }
+
+.vue-mediatheque.fx { padding-bottom: 90px; }
+.fx-sel b, .fx-sel button { white-space: nowrap; }
+@media (max-width: 720px) { .fx-long { display: none; } .fx-sel { font-size: 14px; } }

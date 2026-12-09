@@ -182,6 +182,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   vérifier). Par défaut seulement les fichiers sans dossier ou dans un dossier fourre-tout (`GENERIQUES` : Notion, Reçu
   par mail…) ; jamais Musiques, Bruitages, Laboratoire, Portraits. Aperçu à cocher et renommer avant « Ranger » ;
   « Annuler le classement » remet le dernier rangement (mémoire de la page). Écriture en base par paquets de 200.
+  **Façon Finder du Mac** (09/12/2026, retour d'Antonin : « un peu le bordel », « des dossiers beaux, comme un Mac ») :
+  `V.mediatheque` (client.js, classes `fx-*`) n'a plus de rangées de puces (années, dossiers) ni de bouton
+  « Sélectionner ». Barre collante `.fx-barre` : retour, fil d'Ariane (Médiathèque › cliente › dossier ; on peut y lâcher
+  des fichiers), « Nouveau dossier », menu « ••• » (Classer par sujet, Annuler le classement, Renommer, Tout
+  sélectionner), recherche ; dessous genre en segments et tri. Racine de Lili : un dossier par cliente puis « Ajoutés
+  récemment » (`?vue=tout` = tous les fichiers). Chez une cliente : dossiers en icônes bleues façon macOS (3 photos qui
+  dépassent, sections par année au-delà de 12 dossiers), puis « Fichiers sans dossier ». Fichiers : vignette carrée, nom
+  dessous ; sélection par le rond au survol, Cmd / Ctrl / Maj + clic, ou clic quand une sélection existe ; barre `.fx-sel`
+  fixe seulement s'il y a une sélection ; clic droit (`menuCtx`) sur un dossier ou un fichier. Cocher ne redessine
+  jamais la page (la page remontait en haut à chaque clic) ; sélection vidée quand on change de dossier.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
