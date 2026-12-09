@@ -588,21 +588,41 @@ window.Studio = (function () {
   }
   // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
   // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
-  function rangerMenuClient(nav) {
-    var e = espace(S.voirCommeEspace) || espacesClient()[0]; if (!e) return;
+  // Onglets du menu de gauche qu'on glisse pour les ranger (souris : bouton gardé appuyé, doigt : appui long).
+  // Cliente : ordre gardé pour tout son espace (espaces.menu_client, ranger_menu). Lili (09/12/2026, demande
+  // d'Antonin) : ordre gardé par personne dans reglages « menu » {<personne>: [onglets]}.
+  function ordonnerMenu(nav, ordre, enregistrer) {
     var items = Array.prototype.slice.call(nav.children).filter(function (a) { var h = a.getAttribute("href"); return a.matches("a.cote-lien") && h && h.charAt(0) === "#"; });
     if (!items.length) return;
     items.forEach(function (a) { a.dataset.onglet = a.getAttribute("href").slice(1).split("?")[0] || "accueil"; a.title = (a.title ? a.title + " · " : "") + "Glissez pour changer l'ordre"; });
-    var ordre = e.menu_client || [], rang = function (a) { var i = ordre.indexOf(a.dataset.onglet); return i < 0 ? 1000 + items.indexOf(a) : i; };
+    var rang = function (a) { var i = ordre.indexOf(a.dataset.onglet); return i < 0 ? 1000 + items.indexOf(a) : i; };
     var apres = items[items.length - 1].nextSibling;
     items.slice().sort(function (x, y) { return rang(x) - rang(y); }).forEach(function (a) { nav.insertBefore(a, apres); });
-    if (!X.demo && !("menu_client" in e)) return;   // base pas encore à jour : menu dans l'ordre du studio
+    if (!enregistrer) return;
     glisserClients(nav, { sel: "a.cote-lien[data-onglet]", cle: "onglet", enregistrer: function (l) {
-      if (l.join() === (e.menu_client || []).join()) return;
+      // Onglets absents à ce moment (Réponses, Idées de l'IA…) : gardés à leur place dans l'ordre enregistré
+      var complet = l.concat(ordre.filter(function (k) { return l.indexOf(k) < 0; }));
+      if (complet.join() === ordre.join()) return;
+      enregistrer(complet);
+    } });
+  }
+  function rangerMenuClient(nav) {
+    var e = espace(S.voirCommeEspace) || espacesClient()[0]; if (!e) return;
+    var actif = X.demo || "menu_client" in e;   // base pas encore à jour : menu dans l'ordre du studio
+    ordonnerMenu(nav, e.menu_client || [], actif && function (l) {
       var fin = function () { e.menu_client = l; dessiner(false); signaler("Ordre du menu enregistré"); };
       if (X.demo) return fin();
       X.db.rpc("ranger_menu", { p_espace: e.id, p_ordre: l }).then(function (rep) { if (rep.error) { signaler("Ordre non enregistré : " + rep.error.message, true); dessiner(false); } else fin(); });
-    } });
+    });
+  }
+  function rangerMenuLili(nav) {
+    var r = (S.reglages || []).filter(function (x) { return x.cle === "menu"; })[0], tous = (r && r.valeur) || {}, moi = (S.moi && S.moi.id) || "lili";
+    ordonnerMenu(nav, tous[moi] || [], function (l) {
+      var v = Object.assign({}, tous); v[moi] = l;
+      var fin = function () { if (r) r.valeur = v; else S.reglages.push({ cle: "menu", valeur: v }); dessiner(false); signaler("Ordre du menu enregistré"); };
+      if (X.demo) return fin();
+      enregistrer("reglages", { cle: "menu", valeur: v, modifie_le: new Date().toISOString() }).then(fin, function () { dessiner(false); });
+    });
   }
   function dessinerCoquille() {
     appliquerCote();
@@ -689,7 +709,7 @@ window.Studio = (function () {
       return a;
     }))] : [];
     if (lili && clients[1]) glisserClients(clients[1]);
-    if (!lili) rangerMenuClient(nav);
+    if (!lili) rangerMenuClient(nav); else rangerMenuLili(nav);
     var nonLues = S.notifications.filter(function (n) { return !n.lue_le && (!S.moi || n.personne_id === S.moi.id); }).length;
     var bas = el("div", { class: "cote-bas" }, [
       X.demo ? voirComme() : null,
