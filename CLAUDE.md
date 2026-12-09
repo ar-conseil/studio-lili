@@ -564,6 +564,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   existants). Interface : `assets/vues/notion.js` (`St.ongletNotion`). Migration `20261213100000_notion.sql`, testée.
   Limite : une page partagée depuis l'espace Notion de quelqu'un d'autre (« CAROLINE X LEADERKIFF ») n'est pas lisible
   par l'intégration de Lili.
+  **Studio -> Notion** (09/12/2026, demande d'Antonin : « que les modifications du studio se mettent aussi à jour dans
+  Notion ») : second interrupteur `notion_liaison.vers_notion` (éteint par défaut ; `vers_notion_depuis` posé par la base
+  à l'allumage ; migration `20261218100000_vers_notion.sql`, testée). Chaque lien garde une photo du studio
+  (`notion_pages.valeurs.studio` : titre, date, légende, voix off, format, statut, corbeille, médias) ; ce qui a changé
+  depuis part dans la page Notion (`versNotionCalendrier` : statut vers l'option de la colonne STATUT trouvée par motif,
+  case « Done ! » ; date sans heure si la page Notion n'en a pas ; photos ajoutées par l'envoi de fichiers de Notion,
+  20 Mo au plus, celles déjà dans la page renvoyées telles quelles, jamais retirées ; corbeille du studio = corbeille de
+  Notion). Publications créées dans le studio après l'allumage (hors idées des agents) : page créée dans le calendrier
+  Notion de la cliente (`creerDansNotion`). Conflit (même champ changé des deux côtés entre deux passages) : le studio
+  gagne. Éteint, la photo suit le studio sans rien envoyer. L'intégration doit avoir « Modifier le contenu » et
+  « Insérer du contenu » ; sinon le passage le dit (`derniere_erreur`) et ne renvoie rien.
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
@@ -609,12 +620,13 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Actualités).
 - **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
   « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
-  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, inspirée
-  de la piste « Frise » du planning des clientes) : deux mois (‹ › par mois), une barre par cliente de sa première à sa
-  dernière publication, partie foncée = jusqu'à la dernière publication en ligne, un point par publication coloré par
-  état (`etatFrise` : en ligne, programmée, prête, à préparer, heure passée sans être en ligne), trait rouge
-  « Aujourd'hui », « Tout est en ligne » quand tout est publié ; puis trois colonnes Cette semaine / Semaine prochaine /
-  Dans deux semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, refaite
+  le même jour : MÊME présentation que la frise des actualités de l'espace des clientes, classes `fr-*` d'actualites.js ;
+  ne jamais redéfinir ces classes ailleurs) : neuf semaines (‹ Avant / Après › de 3 semaines), une bande pleine par
+  cliente à sa couleur (`St.foncee`), de sa première à sa dernière publication, avec nom, dates et « n sur m en ligne »
+  (texte à droite si la bande est trop courte), pastille rouge = publications dont l'heure est passée sans être en ligne
+  (`etatFrise`), trait « Aujourd'hui » ; puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
 - Espace « Lili Rouzier » (`#lili-rouzier`, 22/11/2026) : sa propre marque ; ses portraits (dossier Portraits, internes). HTML des mails dans un iframe isolé,
