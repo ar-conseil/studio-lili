@@ -599,12 +599,13 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Actualités).
 - **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
   « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
-  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, inspirée
-  de la piste « Frise » du planning des clientes) : deux mois (‹ › par mois), une barre par cliente de sa première à sa
-  dernière publication, partie foncée = jusqu'à la dernière publication en ligne, un point par publication coloré par
-  état (`etatFrise` : en ligne, programmée, prête, à préparer, heure passée sans être en ligne), trait rouge
-  « Aujourd'hui », « Tout est en ligne » quand tout est publié ; puis trois colonnes Cette semaine / Semaine prochaine /
-  Dans deux semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis la frise « Où en sont mes clientes » (`frise`, refaite
+  le même jour : MÊME présentation que la frise des actualités de l'espace des clientes, classes `fr-*` d'actualites.js ;
+  ne jamais redéfinir ces classes ailleurs) : neuf semaines (‹ Avant / Après › de 3 semaines), une bande pleine par
+  cliente à sa couleur (`St.foncee`), de sa première à sa dernière publication, avec nom, dates et « n sur m en ligne »
+  (texte à droite si la bande est trop courte), pastille rouge = publications dont l'heure est passée sans être en ligne
+  (`etatFrise`), trait « Aujourd'hui » ; puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
 - Espace « Lili Rouzier » (`#lili-rouzier`, 22/11/2026) : sa propre marque ; ses portraits (dossier Portraits, internes). HTML des mails dans un iframe isolé,
