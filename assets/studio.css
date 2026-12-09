@@ -2460,6 +2460,9 @@ html.editeur-ouvert { overflow: hidden; }
 @media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
 @media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
 
+/* Liens dans la phrase d'introduction des pages Idées de l'IA et Agents (09/12/2026) */
+.vue-agents > .phrase a { color: var(--terre, #A9553A); text-decoration: underline; text-underline-offset: 3px; }
+
 /* ---------- Aperçu des documents (apercu.js, 09/12/2026) ---------- */
 [data-famille] { --fam: var(--terre); }
 [data-famille="word"] { --fam: #3A5F95; } [data-famille="excel"] { --fam: #2F6E4A; } [data-famille="ppt"] { --fam: #B0582A; }
