@@ -753,6 +753,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   quatre « unes » vivantes (prochaine date en grand, publications avec barre des statuts, prochaines lignes du
   planning, derniers visuels), puis « Le dossier » en table des matières numérotée (résumés de `St.resumes`).
   Accueil du client : même sommaire (`sommaireClient()`, client.js) : Calendrier, Vos photos, Une idée ?, puis « Votre espace ».
+- **Couverture reprise de Facebook** (09/12/2026, demande d'Antonin : la couverture de Noyelles n'était plus la bonne) :
+  à chaque relevé horaire, `statistiques` lit `cover{id,source}` de la Page (`couvertureFacebook`) ; si la photo a changé,
+  copie dans `medias` (`<espace>/couverture-facebook-<id>.jpg`, l'ancienne copie retirée) et pose `espaces.couverture_path`.
+  `espaces.couverture_facebook` (vrai par défaut) : case de la fiche ; déposer sa propre couverture la décoche ; cochée à
+  l'enregistrement = {action: couverture, espace_id} tout de suite. Migration `20261220100000_couverture_facebook.sql`, testée.
 - Couleur de marque lisible : `Studio.foncee(couleur)` fonce une couleur trop claire jusqu'au contraste AA sous du texte
   blanc (variable CSS `--cf`, utilisée pour les boutons et pastilles ; `--c` reste la couleur d'origine pour les teintes).
 - `outils/notion-analyse.mjs` : lit l'export Notion (`~/.lili/notion-export/`) et décrit sa STRUCTURE (bases, colonnes,

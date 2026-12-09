@@ -115,6 +115,11 @@ select essais.verifier((select count(*) from public.publications where espace_id
 select essais.verifier((select count(*) from public.commentaires where publication_id::text like '20000000-%') = 2, 'Lili voit les commentaires internes');
 select essais.verifier((select count(*) from public.espaces_prive where espace_id::text like '10000000-%') = 1, 'Lili voit la partie privée des espaces');
 select essais.verifier((select count(*) from storage.objects where name like '10000000-%') = 5, 'Lili voit tous les fichiers d''essai');
+-- Couverture reprise de Facebook : allumée par défaut, Lili la coupe et la remet
+select essais.verifier((select couverture_facebook from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'Couverture Facebook reprise par défaut');
+update public.espaces set couverture_facebook = false where id = '10000000-0000-4000-a000-00000000000a';
+select essais.verifier(not (select couverture_facebook from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'Lili coupe la reprise de la couverture Facebook');
+update public.espaces set couverture_facebook = true where id = '10000000-0000-4000-a000-00000000000a';
 -- Passage « à valider » : version figée ; idée qui avance : journal interne
 update public.publications set statut = 'en-creation' where id = '20000000-0000-4000-a000-000000000002';
 update public.publications set statut = 'modifs-demandees' where id = '20000000-0000-4000-a000-000000000001';
@@ -422,6 +427,8 @@ select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-
 select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['<script>'])$$, 'A glisse autre chose qu''un onglet dans son menu');
 update public.espaces set nom = 'Piratée' where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet : aucune ligne modifiable
 select essais.verifier((select nom from public.espaces where id = '10000000-0000-4000-a000-00000000000a') = 'Marque A (essai)', 'A ne renomme pas son espace');
+update public.espaces set couverture_facebook = false, couverture_path = 'x.jpg' where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet non plus
+select essais.verifier((select couverture_facebook and couverture_path is distinct from 'x.jpg' from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'A ne change pas la couverture de son espace');
 reset role;
 
 select essais.verifier((select statut from public.publications where id = '20000000-0000-4000-a000-000000000001') = 'valide', 'la publication est validée (et pas publiée par A)');
