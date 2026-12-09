@@ -47,7 +47,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
   studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
-- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
+- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen ; actus des réseaux (09/12/2026) : 4 et 2, chaque semaine, en différé. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
 - **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
   veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
@@ -341,6 +341,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   refuse qu'une proposition ou un lien écarté soit partagé. Rubrique Veille : bloc « Votre agent de veille »
   (« Chercher maintenant » = {action: cliente}), Garder / En faire une publication / Écarter ; Actualités et résumés
   ne montrent que ce qui est gardé. Page Agents : carte « La veille », bloc « Veille à relire » ; bloc d'Aujourd'hui.
+- **Actus des réseaux** (09/12/2026, demande d'Antonin : « Le Super Daily, indispensable à la réussite d'un bon CM », et
+  « les trends Insta, TikTok et autres ») : même fonction `veille`, veille MÉTIER pour Lili, une fois par semaine
+  (`reglages.agents.actus {actif, jours: 7, liens: 6, fait}`), dans le même lot différé de la nuit ({action: actus} =
+  tout de suite, bouton de la carte « Les actus des réseaux »). Le serveur lit le flux RSS des épisodes
+  (`https://lesuperdaily.com/feed/?post_type=episode` ; `/feed/` est vide), 10 derniers jours, 8 épisodes, 2 500 signes
+  chacun (`superDaily`, regex, sans bibliothèque) ; Claude (Sonnet, `CONSIGNES_ACTUS`) en tire les nouveautés des
+  plateformes et fait 4 recherches (2 lectures) sur les tendances (formats, sons, sujets) Instagram, TikTok et autres.
+  Liens `veille` SANS cliente (espace_id nul : Lili seule), proposés, internes ; résumé précédé du réseau, idée suivie de
+  « Pour : <clientes> ». Les liens du flux comptent comme trouvés (autorisés). Écrans : `St.actusProposees`,
+  `St.listeActusProposees` (rubriques.js), bloc « Actus des réseaux » d'Idées de l'IA, en tête d'Actualités, ligne du bloc
+  d'Aujourd'hui ; passages notés sous `veille` avec `details.actus` (`estActus`, agents.js). Les épisodes (titre, début
+  du résumé) sont aussi donnés à la veille de chaque cliente (`actus_reseaux`), qui doit proposer au moins une tendance
+  des réseaux. Pas de migration. Coût estimé (non mesuré) : 0,10 $ la semaine, environ 0,50 $ par mois.
 - **Agent des réponses** (04/12/2026, demande d'Antonin ; migration `20261206100000_reponses.sql`, testée) : fonction
   `reponses` (pg_cron « reponses » toutes les 15 min) : pour chaque compte de `meta_comptes` associé à une cliente,
   commentaires des 7 derniers jours sans réponse du compte (Instagram `/{ig}/media` puis `/comments` ; Facebook
