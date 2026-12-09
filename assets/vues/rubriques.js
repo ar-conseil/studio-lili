@@ -811,6 +811,15 @@
     return St.X.db.storage.from("medias").upload(chemin, f, { contentType: f.type }).then(function (r) { if (r.error) throw r.error; return { chemin: chemin }; });
   }
   function apercuImage(url, classe) { return url ? el("img", { class: "fiche-image " + (classe || ""), src: url, alt: "" }) : el("span", { class: "fiche-image vide " + (classe || ""), text: "Aucune" }); }
+  // Une cliente archivée ne suit plus la synchro Notion (ni dans un sens ni dans l'autre) : ses bases Notion sont
+  // décochées (« Reprise »), une fois par session ou à l'archivage. Rien n'est effacé, ni dans le studio ni dans Notion.
+  var notionArchivesFait = false;
+  St.arreterNotionArchives = function (forcer) {
+    if ((notionArchivesFait && !forcer) || St.X.demo || !St.estLili()) return;
+    notionArchivesFait = true;
+    (S.notionBases || []).filter(function (b) { return b.suivie && St.archivee(b.espace_id); })
+      .forEach(function (b) { St.maj("notion_bases", b.id, { suivie: false }).catch(function () {}); });
+  };
   St.editerEspace = function (e) {
     var pr = St.prive(e.id);
     var nom = texte(e.nom), metier = texte(e.metier || "", { aide: "Fleuriste, café, cabinet d'avocats…" });
@@ -924,7 +933,7 @@
         });
         var comptesValides = comptes.filter(function (c) { return String(c.nom_affiche || "").trim(); });
         Promise.all(envois).then(function () {
-          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]);
+          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]).then(function (r) { if (champs.statut === "archive") St.arreterNotionArchives(true); return r; });
         }).then(function () {
           // Comptes : retirés, ajoutés, modifiés (dans l'ordre affiché)
           return Promise.all(supprimes.map(function (id) { return St.supprimer("comptes", { id: id }); }).concat(comptesValides.map(function (c, n) {
@@ -1087,7 +1096,7 @@
     // Les tâches dont l'échéance est passée sont cachées (rien n'est effacé) ; « Voir les anciennes tâches » les remontre.
     var q = r.query || {}, cl = q.client || "", anciennes = q.anciennes === "1", il14 = St.iso(St.ajouterJours(new Date(), -14)), auj = St.iso(new Date());
     var passee = function (t) { return !!(t.echeance && t.echeance < auj); };
-    var duClient = S.taches.filter(function (t) { return (!cl || t.espace_id === cl) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14 || passee(t)); });
+    var duClient = S.taches.filter(function (t) { return (cl ? t.espace_id === cl : !St.archivee(t.espace_id)) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14 || passee(t)); });
     var nbAnciennes = duClient.filter(passee).length;
     var ts = duClient.filter(function (t) { return anciennes ? passee(t) : !passee(t); })
       .sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")) * (anciennes ? -1 : 1); });
