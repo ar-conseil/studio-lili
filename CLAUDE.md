@@ -423,6 +423,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `St.laboActif()` (studio.js). Éteint : ni lien du menu, ni touche L, ni recherche, ni thème des tutoriels, page
   `#laboratoire` = « Le Laboratoire est éteint » ; ses fonctions (`laboratoire`, `semaine`) ne sont appelées que depuis
   ces pages, donc plus aucun appel. Rien n'est effacé. L'éditeur des visuels de la fiche reste (il emprunte du code au Laboratoire).
+- **Retouche par ChatGPT** (09/12/2026, demande d'Antonin : « ChatGPT est bien meilleur que Claude » pour les retouches) :
+  fonction `retouche` (Lili avec code ; {action: retoucher | etat}) -> API Images d'OpenAI (`POST /v1/images/edits`, JSON,
+  `images: [{image_url: data:…}]`, modèle `gpt-image-2.6-sunburst`, secret `MODELE_RETOUCHE` pour changer, `input_fidelity`
+  high, sortie JPEG 1024x1536 / 1536x1024 / 1024x1024 selon la photo). Clé `OPENAI_API_KEY` : `~/.lili/openai.env`, posée en
+  secret par deployer.sh, jamais dans le dépôt. Seul appel à une IA hors de `ia.ts`, mais il en reprend `verifierBudget`
+  (plafond IA du studio, réserve à 80 %) et `noterDepense` (`ia_depenses`, agent `retouche`, coût calculé sur les jetons :
+  5 $ texte, 8 $ image en entrée, 30 $ image en sortie par million) ; plafond propre `reglages.agents.retouche.plafond`
+  (4 $ par défaut), interrupteur `reglages.agents.retouche.actif` (carte « La retouche ChatGPT » de Réglages › Agents).
+  Atelier photo (labo-photo.js) : outil « ChatGPT » (`retoucherIa`) : la photo d'origine réduite à 1 536 px part, le
+  résultat est rangé dans la médiathèque (dossier Laboratoire, interne) et devient la photo de la retouche
+  (`ph.original` garde l'ancienne : « Revenir à l'original », Cmd+Z). L'outil « Agent » (Claude : réglages, cadrage,
+  textes) reste. Passages `agents_passages` agent `retouche` (migration `20261219100000_retouche_chatgpt.sql`, testée).
+  Données : OpenAI n'entraîne pas ses modèles sur l'API par défaut, garde 30 jours pour les abus ; à inscrire au registre.
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,

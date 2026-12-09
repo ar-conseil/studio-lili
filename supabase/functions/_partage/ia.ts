@@ -78,7 +78,7 @@ export function limiteAgent(agent: string, plafond: number, maintenant = new Dat
 }
 
 // Refuse l'appel si le plafond du mois (ou la part de cet agent) est atteint
-async function verifierBudget(db: any, agent: string) {
+export async function verifierBudget(db: any, agent: string) {
   const b = await budgetIa(db);
   if (b.depense >= b.plafond) throw new BudgetAtteint(b.depense, b.plafond);
   const lim = limiteAgent(agent, b.plafond);
@@ -104,7 +104,7 @@ export async function claude(db: any, agent: string, params: any, o: { flux?: bo
   return r;
 }
 
-async function noterDepense(db: any, agent: string, vrai: string, u: any, cout: number, differe = false) {
+export async function noterDepense(db: any, agent: string, vrai: string, u: any, cout: number, differe = false) {
   try {
     await db.from("ia_depenses").insert({ agent, modele: vrai, differe, entree: +u.input_tokens || 0, sortie: +u.output_tokens || 0,
       cache_ecriture: +u.cache_creation_input_tokens || 0, cache_lecture: +u.cache_read_input_tokens || 0,
