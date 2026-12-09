@@ -811,6 +811,15 @@
     return St.X.db.storage.from("medias").upload(chemin, f, { contentType: f.type }).then(function (r) { if (r.error) throw r.error; return { chemin: chemin }; });
   }
   function apercuImage(url, classe) { return url ? el("img", { class: "fiche-image " + (classe || ""), src: url, alt: "" }) : el("span", { class: "fiche-image vide " + (classe || ""), text: "Aucune" }); }
+  // Une cliente archivée ne suit plus la synchro Notion (ni dans un sens ni dans l'autre) : ses bases Notion sont
+  // décochées (« Reprise »), une fois par session ou à l'archivage. Rien n'est effacé, ni dans le studio ni dans Notion.
+  var notionArchivesFait = false;
+  St.arreterNotionArchives = function (forcer) {
+    if ((notionArchivesFait && !forcer) || St.X.demo || !St.estLili()) return;
+    notionArchivesFait = true;
+    (S.notionBases || []).filter(function (b) { return b.suivie && St.archivee(b.espace_id); })
+      .forEach(function (b) { St.maj("notion_bases", b.id, { suivie: false }).catch(function () {}); });
+  };
   St.editerEspace = function (e) {
     var pr = St.prive(e.id);
     var nom = texte(e.nom), metier = texte(e.metier || "", { aide: "Fleuriste, café, cabinet d'avocats…" });
@@ -837,6 +846,9 @@
     var logo = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", "aria-label": "Logo" });
     var couv = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": "Photo de couverture" });
     var oterLogo = false, oterCouv = false;
+    // Couverture reprise de la Page Facebook (09/12/2026) : allumée par défaut, coupée dès que Lili dépose la sienne
+    var couvFb = el("input", { type: "checkbox", checked: e.couverture_facebook !== false });
+    couv.addEventListener("change", function () { if (couv.files && couv.files[0]) couvFb.checked = false; });
     var zoneLogo = el("div", { class: "fiche-media" }, [apercuImage(St.urlEspace(e, "logo_path"), "carre"), logo,
       e.logo_path || e.logo_url ? el("button", { type: "button", class: "btn-texte petit", text: "Retirer", onclick: function (ev) { oterLogo = true; ev.target.closest(".fiche-media").querySelector(".fiche-image").replaceWith(apercuImage(null, "carre")); ev.target.remove(); } }) : null]);
     var zoneCouv = el("div", { class: "fiche-media" }, [apercuImage(St.urlEspace(e, "couverture_path"), "large"), couv,
@@ -888,6 +900,7 @@
       listeMenu ? el("div", { class: "champ" }, [el("span", { text: "Ordre du menu de son espace" }), listeMenu, el("small", { text: "La cliente peut aussi glisser ses onglets dans son menu ; devis et factures n'apparaissent que s'il y en a." })]) : null,
       St.reglerValidation ? el("label", { class: "case" }, [sansValid, el("span", { text: "Pas de validation par le client : Lili marque elle-même les publications « validées », rien ne lui est envoyé à valider ni relancé" })]) : null,
       el("div", { class: "deux-colonnes" }, [champ("Logo", zoneLogo, "PNG ou JPG carré"), champ("Photo de couverture", zoneCouv, "Paysage, sur les cartes et en tête de son espace")]),
+      el("label", { class: "case-option" }, [couvFb, el("span", {}, [el("b", { text: "Reprendre la couverture de sa page Facebook" }), el("small", { text: "Mise à jour toute seule quand la cliente change sa photo de couverture sur Facebook. Déposer votre propre photo décoche cette case." })])]),
       el("h3", { class: "titre-fiche", text: "Réseaux et heures de publication" }),
       el("p", { class: "aide", text: "Cochez les réseaux suivis. L'heure sert de proposition pour chaque nouvelle publication (vide : heure habituelle)." }),
       el("div", { class: "fiche-reseaux" }, lignesReseaux.map(function (x) { return x.el; })),
@@ -910,6 +923,8 @@
         if ("menu_client" in e || St.X.demo) champs.menu_client = ordreMenu.slice();   // colonne présente seulement après la migration du 15/12
         if (oterLogo) { champs.logo_path = null; e.logo_url = null; }
         if (oterCouv) { champs.couverture_path = null; e.couverture_url = null; }
+        var reprendreCouv = couvFb.checked && (e.couverture_facebook === false || !e.couverture_path || oterCouv);
+        if ("couverture_facebook" in e || St.X.demo) champs.couverture_facebook = couvFb.checked;   // colonne présente seulement après la migration du 20/12
         var prive = { espace_id: e.id }; Object.keys(p).forEach(function (k) { var v = String(p[k].value).trim(); prive[k] = v === "" ? null : (/forfait|heures/.test(k) ? +v : v); }); prive.facture_auto = factureAuto.checked; prive.facture_libelle = factureLibelle.value.trim() || null;
         var envois = [];
         [[logo, "logo", "logo_path", "logo_url"], [couv, "couverture", "couverture_path", "couverture_url"]].forEach(function (x) {
@@ -918,13 +933,17 @@
         });
         var comptesValides = comptes.filter(function (c) { return String(c.nom_affiche || "").trim(); });
         Promise.all(envois).then(function () {
-          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]);
+          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]).then(function (r) { if (champs.statut === "archive") St.arreterNotionArchives(true); return r; });
         }).then(function () {
           // Comptes : retirés, ajoutés, modifiés (dans l'ordre affiché)
           return Promise.all(supprimes.map(function (id) { return St.supprimer("comptes", { id: id }); }).concat(comptesValides.map(function (c, n) {
             var ligne = { espace_id: e.id, reseau: c.reseau, nom_affiche: c.nom_affiche.trim(), identifiant: String(c.identifiant || "").trim().replace(/^@/, "") || null, rang: n };
             return c.nouveau ? St.creer("comptes", Object.assign({ id: c.id }, ligne)) : St.maj("comptes", c.id, ligne);
           })));
+        }).then(function () {
+          // Case cochée à l'instant : la couverture de Facebook est reprise tout de suite (sinon au prochain relevé horaire)
+          if (!reprendreCouv || St.X.demo || !("couverture_facebook" in e)) return null;
+          return St.appel("statistiques", { action: "couverture", espace_id: e.id }).catch(function () { return null; });
         }).then(function () { return St.X.demo ? null : St.charger(); })
           .then(function () { fermer(); St.signaler("Fiche de " + champs.nom + " enregistrée"); St.dessiner(false); }, function (x) { St.signaler("Non enregistré : " + (x && x.message || x), true); });
       } }] });
@@ -1077,7 +1096,7 @@
     // Les tâches dont l'échéance est passée sont cachées (rien n'est effacé) ; « Voir les anciennes tâches » les remontre.
     var q = r.query || {}, cl = q.client || "", anciennes = q.anciennes === "1", il14 = St.iso(St.ajouterJours(new Date(), -14)), auj = St.iso(new Date());
     var passee = function (t) { return !!(t.echeance && t.echeance < auj); };
-    var duClient = S.taches.filter(function (t) { return (!cl || t.espace_id === cl) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14 || passee(t)); });
+    var duClient = S.taches.filter(function (t) { return (cl ? t.espace_id === cl : !St.archivee(t.espace_id)) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14 || passee(t)); });
     var nbAnciennes = duClient.filter(passee).length;
     var ts = duClient.filter(function (t) { return anciennes ? passee(t) : !passee(t); })
       .sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")) * (anciennes ? -1 : 1); });

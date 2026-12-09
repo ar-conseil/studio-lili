@@ -4,6 +4,7 @@
 //    { action: "actualiser", espace_id? }            -> relève tout de suite (une cliente, ou toutes)
 //    { action: "concurrent", espace_id, identifiant } -> relève un compte Instagram public suivi par Lili
 //    { action: "rapport", espace_id?, mois? }        -> prépare le rapport du mois (table rapports, interne)
+//    { action: "couverture", espace_id }             -> reprend tout de suite la couverture de sa Page Facebook
 //  Le 1er du mois, le passage de 7 h (Paris) prépare les rapports du mois écoulé, sans rien partager : chiffres par
 //    réseau (table rapports) et, par cliente, le rapport PDF du mois (table rapports_mois) avec le mot de Lili proposé
 //    par Claude. Lili relit, puis l'envoie à la cliente d'un clic depuis la rubrique Rapports (jamais automatiquement).
@@ -12,6 +13,7 @@
 //    clics sur les liens, abonnements gagnés et perdus (par jour) ; chaque publication des 60 derniers jours ;
 //    stories (24 h chez Meta) ; public (âge, genre, villes, pays) et heures en ligne, une fois par jour.
 //  Facebook : abonnés, vues, vues uniques, engagements, abonnements gagnés et perdus ; 25 dernières publications.
+//    Et la photo de couverture de la Page, reprise en couverture de l'espace quand elle change (couverture_facebook).
 //  Historique (rattrapage) : à chaque passage horaire, un peu plus du passé que Meta garde (jours jusqu'à 2 ans,
 //    anciennes publications), jusqu'à ce que tout soit récupéré ; colonnes meta_comptes.rattrapage_*.
 //  Concurrents : business_discovery (abonnés, publications, j'aime et commentaires des 12 dernières publications).
@@ -188,7 +190,10 @@ async function releverInstagram(db: any, c: any, complet: boolean) {
 const FB_JOUR = ["page_media_view", "page_total_media_view_unique", "page_post_engagements", "page_daily_follows_unique", "page_daily_unfollows_unique", "page_views_total", "page_follows"];
 async function releverFacebook(db: any, c: any, complet: boolean) {
   const j = c.jeton_page, aujourdhui = jourParis();
-  const page = await graph(`/${c.meta_id}`, { fields: "followers_count,fan_count" }, j);
+  let page: any;
+  try { page = await graph(`/${c.meta_id}`, { fields: "followers_count,fan_count,cover{id,source}" }, j); }
+  catch (e) { if (passager(e)) throw e; page = await graph(`/${c.meta_id}`, { fields: "followers_count,fan_count" }, j); }   // couverture refusée : les chiffres d'abord
+  try { await couvertureFacebook(db, c, page.cover); } catch (e) { console.error("couverture", (e as Error).message); }   // jamais bloquant
   const jours = complet ? [aujourdhui, moinsJours(aujourdhui, 1), moinsJours(aujourdhui, 2)] : [aujourdhui];
   for (const jour of jours) {
     const valeurs = await jourFacebook(c, jour);
@@ -198,6 +203,35 @@ async function releverFacebook(db: any, c: any, complet: boolean) {
   const posts = await postsFacebook(c, { limit: "25" });
   for (const p of posts.data ?? []) await postFacebook(db, c, p);
 }
+// Couverture de la Page reprise en couverture de l'espace (09/12/2026) : seulement si elle a changé et si Lili n'a pas
+// posé la sienne (espaces.couverture_facebook). Copiée dans le stockage : l'adresse du CDN de Meta expire.
+async function couvertureFacebook(db: any, c: any, cover: any, forcer = false) {
+  if (!c.espace_id || !cover?.id || !cover?.source) return false;
+  const { data: e } = await db.from("espaces").select("id, couverture_path, couverture_facebook, couverture_fb_id").eq("id", c.espace_id).single();
+  if (!e || e.couverture_facebook === false) return false;
+  if (!forcer && e.couverture_fb_id === String(cover.id) && e.couverture_path) return false;
+  const r = await fetch(cover.source);
+  if (!r.ok) throw new Error(`couverture illisible (${r.status})`);
+  const type = r.headers.get("content-type") ?? "image/jpeg";
+  if (!/^image\/(jpeg|png|webp)/.test(type)) throw new Error("couverture : type " + type);
+  const octets = new Uint8Array(await r.arrayBuffer());
+  const chemin = `${e.id}/couverture-facebook-${String(cover.id).replace(/[^0-9a-z_]/gi, "")}.${type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg"}`;
+  const { error } = await db.storage.from("medias").upload(chemin, octets, { contentType: type, upsert: true });
+  if (error) throw new Error(error.message);
+  await db.from("espaces").update({ couverture_path: chemin, couverture_fb_id: String(cover.id) }).eq("id", e.id);
+  // L'ancienne couverture reprise de Facebook n'est plus utilisée nulle part : on la retire (jamais une couverture de Lili)
+  if (e.couverture_path && e.couverture_path !== chemin && e.couverture_path.startsWith(`${e.id}/couverture-facebook-`)) await db.storage.from("medias").remove([e.couverture_path]);
+  return true;
+}
+async function couvertures(db: any, espace_id: string) {
+  const { data: comptes } = await db.from("meta_comptes").select("*").eq("espace_id", espace_id).eq("reseau", "facebook");
+  for (const c of comptes ?? []) {
+    const page = await graph(`/${c.meta_id}`, { fields: "cover{id,source}" }, c.jeton_page);
+    if (page.cover?.source) return { couverture: await couvertureFacebook(db, c, page.cover, true) };
+  }
+  return { couverture: false, erreur: "Aucune Page Facebook associée avec une photo de couverture" };
+}
+
 const CHAMPS_FB = "id,message,created_time,permalink_url,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)";
 // Lire le nombre de commentaires d'une Page demande la permission « pages_read_user_content » (erreur #10 sinon).
 // Tant que l'appli ne l'a pas, on relit les publications sans les commentaires plutôt que de tout bloquer.
@@ -456,6 +490,7 @@ Deno.serve(async (req) => {
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     const espace = typeof b.espace_id === "string" && /^[0-9a-f-]{36}$/.test(b.espace_id) ? b.espace_id : undefined;
     if (b.action === "actualiser") { const n = await relever(db, espace); await concurrents(db, espace, true); return json({ comptes: n }); }
+    if (b.action === "couverture") { if (!espace) return json({ erreur: "cliente manquante" }, 400); return json(await couvertures(db, espace)); }
     if (b.action === "concurrent") {
       const id = String(b.identifiant ?? "").trim().replace(/^@/, "").toLowerCase();
       if (!espace || !/^[a-z0-9._]{1,30}$/.test(id)) return json({ erreur: "nom de compte Instagram invalide" }, 400);

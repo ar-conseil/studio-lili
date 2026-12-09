@@ -103,6 +103,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
   et va dans la puce « Date passée » (`?statut=passees`, Lili seule, plus récente d'abord). Affichage seulement : statut
   inchangé, rien n'est envoyé vers Notion. Cause : pages Notion importées le 09/12 sans « Done » ni « POSTÉ ».
+- **Cliente archivée masquée** (09/12/2026, demande d'Antonin) : `St.archivee(id)` (studio.js) ; ses publications et rendez-vous sortent du calendrier (sauf sa propre rubrique ou le filtre sur elle), ses tâches de la page Tâches (sauf filtre), ses publications de Programmation (Aujourd'hui les excluait déjà). Synchro Notion : `St.arreterNotionArchives` (rubriques.js) décoche « Reprise » de ses bases Notion à l'archivage et une fois par session à l'ouverture du calendrier ; la fonction `notion` ignore les bases non suivies. Rien n'est effacé.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
   plus de point de statut ni de légende des statuts (même jour) : titre sans l'heure (heure dans l'infobulle), ligne du bas : réseaux, format en gras (Story, Post, Reel, Événement…) et cliente. À l'ouverture d'une période, la page défile jusqu'au jour J (`allerAujourdhui`, une fois par adresse) ; le jour J est encadré de rouge (#C0392B). Le « + n » d'une case du mois ouvre toutes les publications du jour dans une fenêtre posée sur la case (`ouvrirJour`, classe `.cal-jour-ouvert`), sans quitter le calendrier. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
@@ -756,6 +757,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   quatre « unes » vivantes (prochaine date en grand, publications avec barre des statuts, prochaines lignes du
   planning, derniers visuels), puis « Le dossier » en table des matières numérotée (résumés de `St.resumes`).
   Accueil du client : même sommaire (`sommaireClient()`, client.js) : Calendrier, Vos photos, Une idée ?, puis « Votre espace ».
+- **Couverture reprise de Facebook** (09/12/2026, demande d'Antonin : la couverture de Noyelles n'était plus la bonne) :
+  à chaque relevé horaire, `statistiques` lit `cover{id,source}` de la Page (`couvertureFacebook`) ; si la photo a changé,
+  copie dans `medias` (`<espace>/couverture-facebook-<id>.jpg`, l'ancienne copie retirée) et pose `espaces.couverture_path`.
+  `espaces.couverture_facebook` (vrai par défaut) : case de la fiche ; déposer sa propre couverture la décoche ; cochée à
+  l'enregistrement = {action: couverture, espace_id} tout de suite. Migration `20261220100000_couverture_facebook.sql`, testée.
 - Couleur de marque lisible : `Studio.foncee(couleur)` fonce une couleur trop claire jusqu'au contraste AA sous du texte
   blanc (variable CSS `--cf`, utilisée pour les boutons et pastilles ; `--c` reste la couleur d'origine pour les teintes).
 - `outils/notion-analyse.mjs` : lit l'export Notion (`~/.lili/notion-export/`) et décrit sa STRUCTURE (bases, colonnes,
