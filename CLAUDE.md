@@ -89,7 +89,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   voit plus « À valider » ni les boutons Valider (`St.validationCliente()`, studio.js : en ligne elle ne lit pas les
   réglages, donc validation montrée seulement s'il existe une publication « à valider »). Ordre des onglets de son menu :
   `espaces.menu_client` (migration `20261215100000_menu_client.sql`, testée), elle glisse ses onglets (`rangerMenuClient`,
-  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). « Faire un brief » (rubrique Brief, titre « Brief ») :
+  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). Menu de Lili aussi (même jour) : onglets glissés à la souris (bouton
+  gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
+  (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
@@ -111,6 +113,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   fiche d'un client (bouton « Fiche » : couleur, logo, réseaux, facturation interne), assistant (touche /, micro),
   brief du jour (bloc d'Aujourd'hui). Côté client : `#brief`, `#rapports`, `#messages` (seulement ce qui est partagé).
   Factures : brouillon, puis « Émettre » (numéro donné par la base), PDF = page imprimable ; devis D<année>-<n°>.
+  Colonnes des Tâches renommables par Lili (09/12/2026) : `reglages` clé `taches`, `colonnes {statut: nom}` ; `St.etapesTache()`,
+  `colonnes(..., renommer)` ; seul le nom affiché change, jamais le statut.
   Fonctions : `inviter` (lien de connexion 24 h, envoyé depuis le Gmail de Lili ou rendu pour qu'elle le copie ;
   rôle posé côté serveur), `assistant` (Claude Opus 5.5, outils sur les données du studio, crée seulement des
   brouillons « idée » internes ; repli automatique de modèle activé, beta `server-side-fallback-2026-07-01`),
@@ -294,6 +298,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Depuis le 05/12/2026, la remontée a son propre passage
   (pg_cron « statistiques-historique » à la 40e minute, {action: historique}, 120 s partagées entre les comptes, ordre
   tournant) : le relevé du jour de 7 comptes prenait déjà 77 s et ne laissait plus rien au passé. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215110000_stats_clientes.sql`,
+  testée) : interrupteur par cliente `espaces.stats_cliente` (éteint par défaut), Réglages › Espace des clientes
+  (`ongletClientes`, reglages.js). Allumé : lien « Statistiques » dans le menu de la cliente, page `#statistiques` =
+  `V.rub_statistiques` sans Actualiser, Rapport PDF, Rapport du mois ni concurrents. Politiques `client_lit` sur
+  `stats_jours`, `stats_medias`, `stats_audience` (`stats_compte_ouvert`, rôle « client » seulement) ; comptes lus par
+  `mes_comptes_stats()` (ni jetons ni erreurs de Meta ; `meta_comptes` reste fermé). Invités : rien.
   **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
   -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
   entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
