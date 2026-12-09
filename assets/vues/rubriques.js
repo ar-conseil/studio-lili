@@ -1074,14 +1074,21 @@
     St.enregistrer("reglages", { cle: "taches", valeur: val, modifie_le: new Date().toISOString() }).then(fin, function () { St.dessiner(false); });
   }
   V.taches = function (r) {
-    var cl = (r.query && r.query.client) || "", il14 = St.iso(St.ajouterJours(new Date(), -14)), auj = St.iso(new Date());
-    var ts = S.taches.filter(function (t) { return (!cl || t.espace_id === cl) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14); })
-      .sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")); });
-    var filtre = el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller("taches" + (ev.target.value ? "?client=" + ev.target.value : "")); } },
+    // Les tâches dont l'échéance est passée sont cachées (rien n'est effacé) ; « Voir les anciennes tâches » les remontre.
+    var q = r.query || {}, cl = q.client || "", anciennes = q.anciennes === "1", il14 = St.iso(St.ajouterJours(new Date(), -14)), auj = St.iso(new Date());
+    var passee = function (t) { return !!(t.echeance && t.echeance < auj); };
+    var duClient = S.taches.filter(function (t) { return (!cl || t.espace_id === cl) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14 || passee(t)); });
+    var nbAnciennes = duClient.filter(passee).length;
+    var ts = duClient.filter(function (t) { return anciennes ? passee(t) : !passee(t); })
+      .sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")) * (anciennes ? -1 : 1); });
+    var adresse = function (c, a) { var p = []; if (c) p.push("client=" + c); if (a) p.push("anciennes=1"); return "taches" + (p.length ? "?" + p.join("&") : ""); };
+    var filtre = el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller(adresse(ev.target.value, anciennes)); } },
       [el("option", { value: "", text: "Tous les clients" })].concat(St.espacesActifs().map(function (e) { return el("option", { value: e.id, selected: e.id === cl, text: e.nom }); })));
+    var bascule = (anciennes || nbAnciennes) ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.aller(adresse(cl, !anciennes)); } },
+      [anciennes ? "Revenir aux tâches à venir" : "Voir les anciennes tâches (" + nbAnciennes + ")"]) : null;
     return el("div", { class: "vue-taches" }, [
-      St.entete(null, "Tâches", ts.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance < auj; }).length + " en retard. Glissez une carte pour changer son étape. Cliquez sur le titre d'une colonne pour le renommer.",
-        [filtre, el("button", { type: "button", class: "btn-plein", onclick: function () { editerTache({ espace_id: cl || null }); } }, [St.icone("plus"), "Nouvelle tâche"])]),
+      St.entete(null, anciennes ? "Anciennes tâches" : "Tâches", anciennes ? "Tâches dont l'échéance est passée, de la plus récente à la plus ancienne. Elles ne sont pas effacées." : "Glissez une carte pour changer son étape. Cliquez sur le titre d'une colonne pour le renommer.",
+        [bascule, filtre, el("button", { type: "button", class: "btn-plein", onclick: function () { editerTache({ espace_id: cl || null }); } }, [St.icone("plus"), "Nouvelle tâche"])].filter(Boolean)),
       colonnes(etapesTache(), ts, "statut", function (t) {
         var e = t.espace_id && St.espace(t.espace_id);
         return el("button", { type: "button", class: "carte-colonne p-" + t.priorite + (t.statut !== "fait" && t.echeance && t.echeance < auj ? " retard" : ""), onclick: function () { editerTache(t); } }, [
