@@ -28,8 +28,9 @@
     ecrire(cle, vue);
     var base = eForce ? "#" + eForce.slug + "/planning" : "#planning";
     var lien = function (o) {
-      var x = Object.assign({ vue: vue, statut: q.statut || "", mois: q.mois || "", q: q.q || "", client: !eForce && lili && e ? e.id : "" }, o), s = [];
-      ["vue", "statut", "mois", "q", "client", "ouvrir"].forEach(function (k) { if (x[k]) s.push(k + "=" + encodeURIComponent(x[k])); });
+      var x = Object.assign({ vue: vue, statut: q.statut || "", mois: q.mois || "", cal: q.cal || "", jour: q.jour || "", q: q.q || "", client: !eForce && lili && e ? e.id : "" }, o), s = [];
+      if (x.vue !== "calendrier") { x.cal = ""; x.jour = ""; }
+      ["vue", "cal", "jour", "statut", "mois", "q", "client", "ouvrir"].forEach(function (k) { if (x[k]) s.push(k + "=" + encodeURIComponent(x[k])); });
       return base + (s.length ? "?" + s.join("&") : "");
     };
     var toutes = St.publicationsVisibles().filter(function (p) { return !e || p.espace_id === e.id; });
@@ -120,24 +121,15 @@
         passees.length ? parPaquets(passees, 12, fiche, "pl-galerie") : null].filter(Boolean));
       if (!pubs.length) corps = St.vide("Aucune publication ne correspond.");
     } else if (vue === "calendrier") {
-      var ref = q.mois ? new Date(q.mois + "-01T12:00:00") : new Date(); ref.setDate(1);
-      var depart = St.lundi(ref), moisK = St.iso(ref).slice(0, 7), cases = [];
-      for (var i = 0; i < 42; i++) {
-        var j = St.ajouterJours(depart, i); if (i >= 35 && j.getMonth() !== ref.getMonth()) break;
-        var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, j); });
-        cases.push(el("div", { class: "pl-jour" + (j.getMonth() !== ref.getMonth() ? " hors" : "") + (St.memeJour(j, new Date()) ? " aujourdhui" : "") }, [
-          el("span", { class: "pl-num", text: String(j.getDate()) })].concat(duJour.map(function (p) {
-            return el("a", { href: "#p/" + p.id, class: "pl-evt s-" + p.statut, onclick: ouvrir(p), title: (p.titre || "") + " · " + (St.STATUTS[p.statut] || "") }, [el("i"), p.titre || "Sans titre"]);
-          }))));
-      }
-      var moisPrec = new Date(ref.getFullYear(), ref.getMonth() - 1, 1), moisSuiv = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
-      corps = el("div", { class: "pl-cal" }, [
-        el("div", { class: "pl-cal-nav" }, [el("b", { text: nomMois(moisK) }),
-          el("a", { class: "btn-icone", href: lien({ mois: St.iso(moisPrec).slice(0, 7) }), "aria-label": "Mois précédent" }, [St.icone("retour")]),
-          el("a", { class: "btn-texte petit", href: lien({ mois: "" }), text: "Aujourd'hui" }),
-          el("a", { class: "btn-icone", href: lien({ mois: St.iso(moisSuiv).slice(0, 7) }), "aria-label": "Mois suivant" }, [St.icone("fleche")])]),
-        el("div", { class: "pl-cal-tete" }, ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map(function (x) { return el("span", { text: x }); })),
-        el("div", { class: "pl-cal-grille" }, cases)]);
+      // Le même calendrier que Lili (mois, semaine, jour, liste ; vert si programmé ou publié, rouge sinon),
+      // limité aux publications du planning (recherche et statut compris) ; vu par Lili ici = comme la cliente.
+      var dansPlanning = {}; pubs.forEach(function (p) { dansPlanning[p.id] = true; });
+      corps = V.calendrier({ query: { vue: q.cal || "", jour: q.jour || "" } }, e || null, {
+        commeClient: lili && !!eForce,
+        filtre: function (p) { return !!dansPlanning[p.id]; },
+        lien: function (v, j) { return lien({ vue: "calendrier", cal: v, jour: j }).slice(1); },
+        ouvrir: function (p, ev) { ouvrir(p)(ev); }
+      });
     } else {
       // Tableau, groupé par mois (le mois en cours d'abord ouvert), comme un groupe Notion
       var groupes = {};
