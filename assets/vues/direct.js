@@ -56,6 +56,7 @@
       : d.vers === "publie" ? t + " est en ligne" : t + " : " + (St.STATUTS[d.vers] || d.vers);
     if (j.action === "commentaire.ajoute") return prenom + " a commenté " + t + (d.extrait ? " : « " + d.extrait + " »" : "");
     if (j.action === "media.depose") return prenom + " a déposé " + (d.nom ? "« " + d.nom + " »" : "un fichier");
+    if (j.action === "publication.visuel") return prenom + " a ajouté " + (d.nom ? "« " + d.nom + " »" : "un visuel") + " à " + t;
     if (j.action === "publication.idee") return prenom + " propose une idée : " + (d.titre || "");
     if (j.action === "compta.rappel") return d.texte || "Rappel URSSAF ou TVA";
     if (j.action === "publication.a_publier") return d.texte || t + " est à publier depuis votre téléphone";
