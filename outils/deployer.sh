@@ -3,6 +3,7 @@
 # Accès lus dans ~/.lili/ (jamais dans le dépôt) :
 #   supabase.env  SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF
 #   oauth.env     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MS_CLIENT_ID, MS_CLIENT_SECRET (facultatif : boutons Google / Microsoft)
+#   openai.env    OPENAI_API_KEY (facultatif : retouche des photos par ChatGPT, fonction retouche)
 #
 #   outils/deployer.sh                               tests locaux, schéma, tests des droits en ligne, connexion, fonctions, config.js
 #   outils/deployer.sh --proprietaire <e-mail>       en plus : compte de Lili (rôle propriétaire) et lien d'invitation dans ~/.lili/invitation.txt
@@ -12,7 +13,8 @@ set -a; source ~/.lili/supabase.env; set +a
 : "${SUPABASE_ACCESS_TOKEN:?jeton manquant dans ~/.lili/supabase.env}" "${SUPABASE_PROJECT_REF:?identifiant du projet manquant}"
 SB=(npx --yes supabase@2.122.0)
 API="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF"
-SITE="https://ar-conseil.github.io/studio-lili/"
+SITE="https://studio.lilirouzier.com/"
+ANCIEN_SITE="https://ar-conseil.github.io/studio-lili/"   # anciens liens déjà envoyés (GitHub renvoie vers la nouvelle adresse)
 PRIVE=$(mktemp -d ~/.lili/tmp.XXXX); trap 'rm -rf "$PRIVE"' EXIT
 APPLIQUEES=~/.lili/migrations-appliquees
 
@@ -38,12 +40,12 @@ sql supabase/tests/droits.sql && echo "   tous les tests passent"
 
 echo "4. Connexion : inscriptions fermées, code à 6 chiffres, Google et Microsoft"
 [ -f ~/.lili/oauth.env ] && { set -a; source ~/.lili/oauth.env; set +a; }
-python3 -I - "$PRIVE/auth.json" "$SITE" <<'PY'
+python3 -I - "$PRIVE/auth.json" "$SITE" "$ANCIEN_SITE" <<'PY'
 import json, os, sys
 c = {
   "disable_signup": True,                       # personne ne s'inscrit seul : Lili invite
   "site_url": sys.argv[2],
-  "uri_allow_list": sys.argv[2] + ",http://localhost:8772/",
+  "uri_allow_list": sys.argv[2] + "," + sys.argv[3] + ",http://localhost:8772/",
   "password_min_length": 10,
   "mfa_totp_enroll_enabled": True, "mfa_totp_verify_enabled": True, "mfa_max_enrolled_factors": 10,
   "mailer_otp_exp": 86400,                     # liens valables 24 h (invitation, connexion)
@@ -82,7 +84,8 @@ fi
   cat ~/.lili/vapid.env >> "$PRIVE/secrets.env"
   [ -f ~/.lili/oauth.env ] && grep -E '^GOOGLE_CLIENT_(ID|SECRET)=.+' ~/.lili/oauth.env >> "$PRIVE/secrets.env" || true
   [ -f ~/.lili/anthropic.env ] && grep -E '^ANTHROPIC_API_KEY=.+' ~/.lili/anthropic.env >> "$PRIVE/secrets.env" || true
-  [ -f ~/.lili/meta.env ] && grep -E '^META_(APP_ID|APP_SECRET|CONFIG_ID)=.+' ~/.lili/meta.env >> "$PRIVE/secrets.env" || true )
+  [ -f ~/.lili/meta.env ] && grep -E '^META_(APP_ID|APP_SECRET|CONFIG_ID)=.+' ~/.lili/meta.env >> "$PRIVE/secrets.env" || true
+  [ -f ~/.lili/openai.env ] && grep -E '^OPENAI_API_KEY=.+' ~/.lili/openai.env >> "$PRIVE/secrets.env" || true )
 "${SB[@]}" secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$PRIVE/secrets.env" >/dev/null && echo "   secrets à jour"
 fonctions=(supabase/functions/*/index.ts(N))
 for f in $fonctions; do f=${f:h:t}

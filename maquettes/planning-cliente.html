@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, noarchive, noai, noimageai">
+<title>Planning de la cliente : trois pistes (maquette, marque fictive)</title>
+<link rel="stylesheet" href="../assets/polices/polices.css">
+<style>
+:root { --papier:#FBF8F3; --cote:#F4EFE7; --encre:#1E1A17; --doux:#6F665D; --filet:#E7E0D5; --accent:#A9553A; --vert:#3E7A52; --rouge:#B0433A;
+  --mono:'Geist Mono', ui-monospace, monospace; --titre:'Bodoni Moda', serif; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font:14px/1.45 'Geist', system-ui, sans-serif; color:var(--encre); background:var(--papier); width:1440px; height:900px; overflow:hidden; display:flex; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+/* Coquille de l'espace cliente */
+.cote { width:232px; flex:none; background:var(--cote); border-right:1px solid var(--filet); padding:18px 14px; display:flex; flex-direction:column; gap:4px; }
+.cote .marque { display:flex; align-items:center; gap:10px; padding:4px 6px 18px; }
+.cote .logo { width:34px; height:34px; border-radius:9px; background:#2F5D50; color:#fff; display:grid; place-items:center; font:600 14px var(--titre); }
+.cote .marque b { font:500 15px var(--titre); display:block; } .cote .marque small { color:var(--doux); font-size:11.5px; }
+.cote a { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; color:var(--encre); text-decoration:none; font-size:13.5px; }
+.cote a.actif { background:#fff; box-shadow:0 0 0 1px var(--filet); font-weight:500; }
+.cote a i { width:16px; height:16px; border:1.5px solid currentColor; border-radius:4px; opacity:.55; flex:none; }
+.cote .bas { margin-top:auto; font-size:12px; color:var(--doux); padding:8px 10px; }
+main { flex:1; min-width:0; display:flex; flex-direction:column; }
+.barre { height:48px; flex:none; border-bottom:1px solid var(--filet); display:flex; align-items:center; padding:0 24px; gap:8px; color:var(--doux); font-size:13px; }
+.barre b { color:var(--encre); font-weight:500; }
+.barre .rech { margin-left:auto; border:1px solid var(--filet); background:#fff; border-radius:8px; padding:5px 12px; width:240px; }
+h1 { font:500 34px/1.1 var(--titre); letter-spacing:-.01em; }
+h2 { font:500 22px/1.15 var(--titre); }
+.mono { font-family:var(--mono); font-size:12px; }
+.puce { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:2px 8px; border-radius:20px; border:1px solid var(--filet); background:#fff; white-space:nowrap; }
+.puce i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.ok { color:var(--vert); } .ko { color:var(--rouge); } .att { color:#A0782E; }
+.fmt { font-size:11px; letter-spacing:.02em; padding:2px 7px; border-radius:5px; background:#F1ECE4; color:#5B5249; }
+.btn { display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border-radius:9px; background:var(--encre); color:#fff; font-size:13px; }
+.btn.clair { background:#fff; color:var(--encre); border:1px solid var(--filet); }
+/* Visuels fictifs : affiches dessinées en CSS */
+.vis { position:relative; border-radius:10px; overflow:hidden; background:var(--c, #2F5D50); color:#fff; display:flex; flex-direction:column; justify-content:flex-end; padding:8px; flex:none; }
+.vis::before { content:""; position:absolute; inset:0; background:radial-gradient(circle at 70% 30%, rgba(255,255,255,.28), transparent 45%), radial-gradient(circle at 20% 85%, rgba(0,0,0,.25), transparent 50%); }
+.vis span { position:relative; font:500 11px/1.05 var(--titre); text-transform:uppercase; letter-spacing:.02em; }
+.vide { border:1.5px dashed #CFC5B6; background:#FFFDF9; color:var(--doux); border-radius:10px; display:grid; place-items:center; text-align:center; font-size:11px; line-height:1.25; padding:6px; flex:none; }
+.vide em { font-style:normal; display:block; font-size:18px; color:var(--accent); line-height:1; margin-bottom:3px; }
+.carte { background:#fff; border:1px solid var(--filet); border-radius:16px; }
+.citation { font:italic 400 14px/1.45 var(--titre); color:#4A423B; }
+
+/* ===== Piste A : les actualités ===== */
+.pa { display:flex; flex:1; min-height:0; }
+.pa-liste { width:330px; flex:none; border-right:1px solid var(--filet); padding:22px 16px; overflow:hidden; display:flex; flex-direction:column; gap:8px; }
+.pa-liste h3 { font:500 12px var(--mono); color:var(--doux); padding:10px 6px 2px; text-transform:none; }
+.op { display:flex; gap:12px; padding:12px; border-radius:12px; align-items:center; border:1px solid transparent; }
+.op.actif { background:#fff; border-color:var(--filet); box-shadow:0 1px 0 rgba(0,0,0,.03); }
+.op .pastille { width:44px; height:44px; border-radius:10px; flex:none; }
+.op b { display:block; font-weight:500; font-size:14px; }
+.op small { color:var(--doux); font-size:12px; }
+.op .jauge { height:4px; border-radius:3px; background:#EEE7DC; margin-top:6px; overflow:hidden; }
+.op .jauge i { display:block; height:100%; background:var(--vert); }
+.pa-detail { flex:1; min-width:0; padding:26px 34px; overflow:hidden; display:flex; flex-direction:column; gap:18px; }
+.pa-tete { display:flex; gap:24px; align-items:flex-start; }
+.pa-tete .couv { width:150px; height:96px; border-radius:12px; }
+.pa-tete p.citation { max-width:560px; margin-top:8px; }
+.pa-infos { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.depot { border:1.5px dashed #D3C6B3; border-radius:14px; background:#FFFDF9; padding:14px 18px; display:flex; align-items:center; gap:16px; }
+.depot .ic { width:38px; height:38px; border-radius:10px; background:#F6EDE6; color:var(--accent); display:grid; place-items:center; font-size:20px; }
+.depot b { font-weight:500; } .depot small { color:var(--doux); display:block; }
+.depot .btn { margin-left:auto; }
+.semaine { display:flex; flex-direction:column; gap:8px; }
+.semaine > .mono { color:var(--doux); padding-left:2px; }
+.lig { display:grid; grid-template-columns:96px 52px 1fr auto; gap:16px; align-items:center; background:#fff; border:1px solid var(--filet); border-radius:14px; padding:9px 14px 9px 16px; }
+.lig .quand b { display:block; font-weight:500; font-size:13px; } .lig .quand { color:var(--doux); }
+.lig .t b { font-weight:500; display:block; } .lig .t small { color:var(--doux); }
+.lig .vis, .lig .vide { width:52px; height:66px; }
+.lig .vide { font-size:10px; padding:3px; }
+.lig.manque { border-color:#EBCFC6; background:#FFFBF9; }
+
+/* ===== Piste B : la frise ===== */
+.pb { flex:1; min-height:0; padding:22px 28px; display:flex; flex-direction:column; gap:16px; overflow:hidden; }
+.frise { padding:16px 18px 14px; }
+.frise .mois { display:grid; grid-template-columns:repeat(9, 1fr); font:12px var(--mono); color:var(--doux); border-bottom:1px solid var(--filet); padding-bottom:6px; margin-bottom:10px; position:relative; }
+.frise .rangs { position:relative; display:flex; flex-direction:column; gap:7px; }
+.bande { position:relative; height:28px; }
+.bande span { position:absolute; top:0; height:28px; border-radius:8px; color:#fff; font-size:12.5px; font-weight:500; display:flex; align-items:center; padding:0 10px; white-space:nowrap; overflow:hidden; }
+.bande span.court { overflow:visible; color:var(--encre); padding:0; }
+.bande span.court::before { content:""; width:var(--w); height:28px; border-radius:8px; background:var(--c); margin-right:10px; flex:none; }
+.bande span small { opacity:.8; font-weight:400; margin-left:8px; font-family:var(--mono); font-size:11px; }
+.auj { position:absolute; top:-30px; bottom:-4px; width:2px; background:var(--accent); }
+.auj::after { content:"Aujourd'hui"; position:absolute; top:-2px; left:6px; font:11px var(--mono); color:var(--accent); }
+.pb-bas { display:flex; gap:16px; flex:1; min-height:0; }
+.cols { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; min-width:0; }
+.col { background:var(--cote); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:9px; overflow:hidden; }
+.col > header { display:flex; justify-content:space-between; align-items:baseline; padding:2px 4px 4px; }
+.col > header b { font:500 17px var(--titre); } .col > header small { color:var(--doux); }
+.ct { background:#fff; border:1px solid var(--filet); border-radius:12px; padding:9px; display:flex; gap:10px; border-left:4px solid var(--c); }
+.ct .vis, .ct .vide { width:50px; height:62px; }
+.ct b { font-weight:500; font-size:13px; display:block; line-height:1.25; } .ct small { color:var(--doux); font-size:11.5px; }
+.ct .ligne { display:flex; gap:6px; margin-top:5px; align-items:center; flex-wrap:wrap; }
+.plateau { width:250px; flex:none; padding:14px; display:flex; flex-direction:column; gap:10px; }
+.plateau h2 { font-size:18px; }
+.plateau .grille { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.plateau .grille .vis { height:100px; }
+.glisse { transform:rotate(-4deg) translate(-40px, 6px); box-shadow:0 12px 28px rgba(30,26,23,.25); outline:2px solid var(--accent); }
+
+/* ===== Piste C : le mur ===== */
+.pc { flex:1; min-height:0; padding:22px 30px; display:flex; flex-direction:column; gap:14px; overflow:hidden; }
+.filtres { display:flex; gap:8px; align-items:center; }
+.filtres .puce { padding:5px 12px; font-size:12.5px; }
+.filtres .puce.actif { background:var(--encre); color:#fff; border-color:var(--encre); }
+.rang { display:flex; flex-direction:column; gap:10px; }
+.rang header { display:flex; align-items:baseline; gap:12px; }
+.rang header small { color:var(--doux); }
+.rang header .mono { margin-left:auto; color:var(--doux); }
+.defile { display:flex; gap:12px; overflow:hidden; }
+.tuile { width:150px; flex:none; display:flex; flex-direction:column; gap:6px; }
+.tuile .vis, .tuile .vide { width:150px; height:188px; border-radius:12px; }
+.tuile .vis.story, .tuile .vide.story { height:188px; }
+.tuile b { font-weight:500; font-size:12.5px; line-height:1.25; }
+.tuile small { color:var(--doux); font-size:11.5px; }
+.tuile .vis .etat { position:absolute; top:8px; left:8px; background:rgba(255,255,255,.92); color:var(--vert); font-size:10.5px; padding:2px 7px; border-radius:20px; }
+.tuile .vis .fmtv { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.35); font-size:10.5px; padding:2px 7px; border-radius:20px; }
+
+/* ===== Fenêtre de rattachement (piste A, après un dépôt) ===== */
+.voile { position:fixed; inset:0; background:rgba(30,26,23,.32); display:grid; place-items:center; }
+.fen { width:760px; background:var(--papier); border-radius:18px; box-shadow:0 30px 80px rgba(30,26,23,.3); padding:24px 26px; display:flex; flex-direction:column; gap:14px; }
+.fen header { display:flex; justify-content:space-between; align-items:flex-start; }
+.fen header small { color:var(--doux); display:block; margin-top:4px; }
+.rat { display:grid; grid-template-columns:70px 1fr 290px; gap:16px; align-items:center; background:#fff; border:1px solid var(--filet); border-radius:14px; padding:10px 14px; }
+.rat .vis { width:70px; height:88px; }
+.rat .nom b { font-weight:500; display:block; } .rat .nom small { color:var(--doux); }
+.choix { border:1px solid var(--filet); border-radius:10px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; background:#FFFDF9; }
+.choix small { color:var(--doux); display:block; font-size:11.5px; }
+.choix.propose { border-color:#B9D3BF; background:#F5FAF6; }
+.fen footer { display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
+.fen footer small { color:var(--doux); }
+</style>
+</head>
+<body>
+<nav class="cote">
+  <div class="marque"><span class="logo">GT</span><div><b>Galerie des Tilleuls</b><small>Marque fictive</small></div></div>
+  <a href="#" id="nav-planning" class="actif"><i></i>Actualités</a>
+  <a href="#"><i></i>Calendrier</a>
+  <a href="#"><i></i>Médiathèque</a>
+  <a href="#"><i></i>Brief</a>
+  <a href="#"><i></i>Messages</a>
+  <a href="#"><i></i>Rapports</a>
+  <a href="#"><i></i>Factures</a>
+  <div class="bas">Espace de la Galerie des Tilleuls<br>avec Lili Rouzier</div>
+</nav>
+<main id="page"></main>
+<script>
+/* Données fictives : une galerie commerciale inventée, des actualités inventées. */
+var OPS = [
+  { id:"noel", nom:"Un Noël enchanté", du:"27 nov.", au:"31 déc.", c:"#2F5D50", etat:"En cours", n:14, pret:9, manque:3,
+    texte:"Village de Noël dans le mail central, train des enfants tous les après-midi, échassiers lumineux les samedis. Ouverture exceptionnelle les dimanches 14 et 21 décembre." },
+  { id:"avent", nom:"Calendrier de l'Avent", du:"1er déc.", au:"24 déc.", c:"#A8413B", etat:"En cours", n:12, pret:10, manque:1 },
+  { id:"boutique", nom:"Ouverture : Maison Lumen", du:"6 déc.", au:"20 déc.", c:"#C07A35", etat:"En cours", n:6, pret:3, manque:2 },
+  { id:"match", nom:"Soirée match au QG", du:"12 déc.", au:"14 déc.", c:"#B8902E", etat:"Bientôt", n:4, pret:1, manque:2 },
+  { id:"mariage", nom:"Salon du mariage", du:"11 janv.", au:"16 janv.", c:"#C9718A", etat:"À venir", n:9, pret:0, manque:6 },
+  { id:"soldes", nom:"Soldes d'hiver", du:"7 janv.", au:"3 févr.", c:"#5A6E8C", etat:"À venir", n:5, pret:0, manque:5 }
+];
+var op = function (id) { return OPS.filter(function (o) { return o.id === id; })[0]; };
+var vis = function (c, t, cls) { return '<div class="vis ' + (cls || '') + '" style="--c:' + c + '"><span>' + t + '</span></div>'; };
+var vide = function (t, cls) { return '<div class="vide ' + (cls || '') + '"><div><em>+</em>' + (t || 'Ajouter<br>le visuel') + '</div></div>'; };
+var etat = function (e) { return e === "pret" ? '<span class="puce ok"><i></i>Prêt</span>' : e === "prog" ? '<span class="puce ok"><i></i>Programmé</span>' : e === "pub" ? '<span class="puce" style="color:#6F665D"><i></i>Publié</span>' : e === "manque" ? '<span class="puce ko"><i></i>Visuel attendu</span>' : '<span class="puce att"><i></i>En préparation</span>'; };
+var barre = function (titre) { return '<div class="barre">Galerie des Tilleuls <span>/</span> <b>' + titre + '</b><span class="rech">Rechercher…</span></div>'; };
+
+function pisteA(fenetre) {
+  var o = op("noel");
+  var lignes = [
+    ["Cette semaine · du 8 au 14 décembre", [
+      ["mer. 10 déc.", "10:00", "Reel", "Le petit train du mail", "Tourné samedi, en montage", vis("#2F5D50", "Petit<br>train"), "prog"],
+      ["sam. 13 déc.", "09:30", "Story", "Échassiers lumineux, ce soir 17 h", "3 stories : annonce, coulisses, rappel", vide(), "manque"],
+      ["dim. 14 déc.", "09:00", "Story", "Ouverture exceptionnelle (jour J)", "Horaires 10 h - 19 h", vis("#24493F", "Ouvert<br>dimanche"), "prog"]
+    ]],
+    ["Semaine prochaine · du 15 au 21 décembre", [
+      ["mar. 16 déc.", "18:00", "Post", "Escape game du Père Noël", "Inscriptions à l'accueil", vis("#3D6B57", "Escape<br>game"), "pret"],
+      ["jeu. 18 déc.", "12:00", "Carrousel", "Idées cadeaux de dernière minute", "6 boutiques, 6 idées", vide("Ajouter<br>6 visuels"), "manque"],
+      ["sam. 20 déc.", "10:00", "Story", "Photo avec le Père Noël", "Rappel des horaires du chalet", vide(), "manque"]
+    ]]
+  ];
+  var listeOps = function (titre, ids) { return '<h3>' + titre + '</h3>' + ids.map(function (id) { var x = op(id);
+    return '<div class="op' + (id === "noel" ? " actif" : "") + '"><span class="pastille" style="background:' + x.c + '"></span><div style="flex:1;min-width:0"><b>' + x.nom + '</b><small>' + x.du + ' – ' + x.au + ' · ' + x.n + ' publications' + (x.manque ? ' · <span class="ko">' + x.manque + ' visuel' + (x.manque > 1 ? 's' : '') + ' attendu' + (x.manque > 1 ? 's' : '') + '</span>' : '') + '</small><div class="jauge"><i style="width:' + Math.round(100 * x.pret / x.n) + '%"></i></div></div></div>'; }).join(""); };
+  document.getElementById("page").innerHTML = barre("Actualités") +
+  '<div class="pa"><aside class="pa-liste">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 6px"><h2>Actualités</h2><button class="btn clair" style="padding:6px 10px;font-size:12px">+ Une actualité</button></div>' +
+    listeOps("En ce moment", ["noel", "avent", "boutique", "match"]) + listeOps("À venir", ["soldes", "mariage"]) +
+    '<h3>Terminées (8)</h3>' +
+  '</aside><section class="pa-detail">' +
+    '<div class="pa-tete"><div class="couv" style="background:linear-gradient(135deg,#2F5D50,#1C3A31)"></div><div><h1>' + o.nom + '</h1>' +
+      '<p class="citation">« ' + o.texte + ' »</p>' +
+      '<div class="pa-infos"><span class="puce mono">27 nov. → 31 déc.</span><span class="puce">14 publications</span><span class="puce ok"><i></i>9 prêtes</span><span class="puce ko"><i></i>3 visuels attendus</span><span class="puce">Dossier « Un Noël enchanté » · 23 fichiers</span></div></div></div>' +
+    '<div class="depot"><span class="ic">↑</span><div><b>Déposez ici vos photos, vidéos et documents pour cette actualité</b><small>Ils vont dans la médiathèque, dossier « Un Noël enchanté », et vous choisissez à quelle publication ils servent.</small></div><button class="btn">Choisir des fichiers</button></div>' +
+    lignes.map(function (s) { return '<div class="semaine"><span class="mono">' + s[0] + '</span>' + s[1].map(function (l) {
+      return '<div class="lig' + (l[6] === "manque" ? " manque" : "") + '"><div class="quand"><b>' + l[0] + '</b><span class="mono">' + l[1] + '</span></div>' + l[5] + '<div class="t"><b>' + l[3] + ' <span class="fmt">' + l[2] + '</span></b><small>' + l[4] + '</small></div>' + etat(l[6]) + '</div>'; }).join("") + '</div>'; }).join("") +
+  '</section></div>';
+  if (fenetre) {
+    var d = document.createElement("div"); d.className = "voile";
+    d.innerHTML = '<div class="fen"><header><div><h2>3 fichiers déposés : à quoi servent-ils ?</h2><small>Rangés dans la médiathèque, dossier « Un Noël enchanté ». Le studio propose la publication la plus proche ; vous changez d’un clic.</small></div><span style="font-size:20px;color:#6F665D">×</span></header>' +
+      [["#2B4F44", "Échassiers", "echassiers-samedi.jpg", "Photo · 4,2 Mo", "Échassiers lumineux, ce soir 17 h", "Story · sam. 13 déc. · visuel attendu", true],
+       ["#8C3B2F", "Chalet", "chalet-pere-noel.jpg", "Photo · 3,1 Mo", "Photo avec le Père Noël", "Story · sam. 20 déc. · visuel attendu", true],
+       ["#5D4A3A", "Horaires", "horaires-fetes.pdf", "Document · 180 Ko", "Seulement dans la médiathèque", "Pour Lili, sans publication", false]].map(function (f) {
+        return '<div class="rat">' + vis(f[0], f[1]) + '<div class="nom"><b>' + f[2] + '</b><small>' + f[3] + '</small></div><div class="choix' + (f[6] ? " propose" : "") + '"><div><b style="font-weight:500">' + f[4] + '</b><small>' + f[5] + '</small></div><span>▾</span></div></div>'; }).join("") +
+      '<footer><small>Lili est prévenue et voit les fichiers à leur place.</small><div style="display:flex;gap:8px"><button class="btn clair">Plus tard</button><button class="btn">Rattacher</button></div></footer></div>';
+    document.body.appendChild(d);
+  }
+}
+
+function pisteB() {
+  var bandes = [ // [op, début %, largeur %]
+    ["noel", 0, 44], ["avent", 3.5, 26.5], ["boutique", 7.5, 16.5], ["match", 14, 3.5], ["soldes", 47, 53], ["mariage", 51, 7]
+  ];
+  var col = function (titre, sous, cartes) { return '<div class="col"><header><b>' + titre + '</b><small class="mono">' + sous + '</small></header>' + cartes.map(function (k) { var o = op(k[0]);
+    return '<div class="ct' + (k[5] ? ' ' + k[5] : '') + '" style="--c:' + o.c + '">' + k[4] + '<div style="min-width:0"><b>' + k[2] + '</b><small>' + k[1] + ' · ' + o.nom + '</small><div class="ligne"><span class="fmt">' + k[3] + '</span>' + etat(k[6]) + '</div></div></div>'; }).join("") + '</div>'; };
+  document.getElementById("page").innerHTML = barre("Actualités") + '<div class="pb">' +
+    '<div style="display:flex;align-items:flex-end;justify-content:space-between"><div><h1>Ce qui se passe en galerie</h1><p class="citation" style="margin-top:6px">Toutes les actualités sur la frise, puis les publications semaine par semaine.</p></div><div style="display:flex;gap:8px"><button class="btn clair">‹ Décembre</button><button class="btn clair">Janvier ›</button></div></div>' +
+    '<div class="carte frise"><div class="mois"><span>1 déc.</span><span>8</span><span>15</span><span>22</span><span>29</span><span>5 janv.</span><span>12</span><span>19</span><span>26</span></div><div class="rangs"><div class="auj" style="left:12.5%"></div>' +
+      bandes.map(function (b) { var o = op(b[0]); var court = b[2] < 10; return '<div class="bande"><span class="' + (court ? 'court' : '') + '" style="left:' + b[1] + '%;' + (court ? '--w:' + (b[2] * 11.3) + 'px;--c:' + o.c : 'width:' + b[2] + '%;background:' + o.c) + '">' + o.nom + '<small>' + o.du + ' – ' + o.au + '</small></span></div>'; }).join("") + '</div></div>' +
+    '<div class="pb-bas"><div class="cols">' +
+      col("Cette semaine", "8 – 14 déc.", [["noel", "mer. 10", "Le petit train du mail", "Reel", vis("#2F5D50", "Train"), "", "prog"], ["avent", "jeu. 11", "Case 11 : un brunch à gagner", "Story", vis("#A8413B", "Case 11"), "", "prog"], ["noel", "sam. 13", "Échassiers lumineux", "Story", vide("Déposer"), "", "manque"], ["match", "sam. 13", "Le match sur grand écran", "Post", vide("Déposer"), "", "manque"]]) +
+      col("Semaine prochaine", "15 – 21 déc.", [["noel", "mar. 16", "Escape game du Père Noël", "Post", vis("#3D6B57", "Escape"), "", "pret"], ["boutique", "mer. 17", "Maison Lumen : les coulisses", "Reel", vis("#C07A35", "Lumen"), "", "att"], ["noel", "jeu. 18", "Idées cadeaux de dernière minute", "Carrousel", vide("6 visuels"), "", "manque"]]) +
+      col("Dans deux semaines", "22 – 28 déc.", [["avent", "lun. 22", "Case 22 : la dernière ligne droite", "Story", vis("#A8413B", "Case 22"), "", "pret"], ["noel", "mer. 24", "Joyeux Noël de toute la galerie", "Post", vide("Déposer"), "", "att"]]) +
+    '</div><aside class="carte plateau"><h2>Vos dépôts</h2><small style="color:#6F665D;font-size:12px">Glissez une photo sur une publication pour la lui donner. Le reste attend ici, rangé dans la médiathèque.</small><div class="grille">' +
+      vis("#2B4F44", "Échassiers", "glisse") + vis("#8C3B2F", "Chalet") + vis("#B8902E", "Écran") + vis("#5A6E8C", "Vitrine") + '</div><div class="vide" style="height:70px;width:100%">Déposer des fichiers</div></aside></div></div>';
+}
+
+function pisteC() {
+  var rang = function (id, tuiles) { var o = op(id); return '<div class="rang"><header><span class="pastille" style="width:12px;height:12px;border-radius:4px;background:' + o.c + '"></span><h2>' + o.nom + '</h2><small class="mono">' + o.du + ' – ' + o.au + '</small><small>' + o.n + ' publications · ' + o.manque + ' visuels attendus</small><span class="mono">Tout voir ›</span></header><div class="defile">' +
+    tuiles.map(function (t) { return '<div class="tuile">' + (t[3] ? '<div class="vis" style="--c:' + (t[3] === 1 ? o.c : t[3]) + '"><b class="etat">' + (t[4] || "Prêt") + '</b><b class="fmtv">' + t[2] + '</b><span>' + t[1] + '</span></div>' : '<div class="vide"><div><em>+</em>Déposer le visuel<br><span style="font-size:10.5px">' + t[2] + '</span></div></div>') + '<b>' + t[1] + '</b><small class="mono">' + t[0] + '</small></div>'; }).join("") + '</div></div>'; };
+  document.getElementById("page").innerHTML = barre("Actualités") + '<div class="pc">' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end"><div><h1>Les actualités de la galerie</h1><p class="citation" style="margin-top:6px">Chaque actualité, ses visuels dans l’ordre où ils sortiront.</p></div><button class="btn">Déposer des fichiers</button></div>' +
+    '<div class="filtres"><span class="puce actif">En ce moment</span><span class="puce">À venir</span><span class="puce">Terminées</span><span class="puce ko"><i></i>Visuels attendus (9)</span></div>' +
+    rang("noel", [["mer. 10 déc.", "Le petit train", "Reel", 1, "Programmé"], ["sam. 13 déc.", "Échassiers lumineux", "Story", 0], ["dim. 14 déc.", "Ouvert dimanche", "Story", "#24493F", "Programmé"], ["mar. 16 déc.", "Escape game", "Post", "#3D6B57"], ["jeu. 18 déc.", "Idées cadeaux", "Carrousel", 0], ["sam. 20 déc.", "Photo avec le Père Noël", "Story", 0], ["mer. 24 déc.", "Joyeux Noël", "Post", "#1C3A31", "En préparation"], ["mer. 31 déc.", "Bonne année", "Story", "#2F5D50", "En préparation"]]) +
+    rang("boutique", [["sam. 6 déc.", "Maison Lumen arrive", "Post", 1, "Publié"], ["mer. 10 déc.", "Les coulisses", "Reel", "#A6642B", "Programmé"], ["mer. 17 déc.", "Les créatrices", "Carrousel", 0], ["sam. 20 déc.", "Dernier jour de l'offre", "Story", 0], ["dim. 21 déc.", "Merci !", "Story", "#C07A35", "En préparation"]]) +
+  '</div>';
+}
+
+var piste = (location.search.match(/piste=(\w+)/) || [])[1] || "a";
+if (piste === "b") pisteB(); else if (piste === "c") pisteC(); else pisteA(piste === "a2");
+</script>
+</body>
+</html>

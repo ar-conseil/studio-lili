@@ -203,51 +203,63 @@
   // ======================================================================
   // Médiathèque : dossiers, étiquettes, dépôt par glisser-déposer ou depuis la pellicule du téléphone
   // ======================================================================
-  // Sélection de plusieurs fichiers pour les ranger d'un coup (gardée d'un affichage à l'autre de la page)
-  var SEL = { actif: false, ids: {} };
+  // Médiathèque façon Finder du Mac (09/12/2026, retour d'Antonin : « un peu le bordel », « des dossiers beaux et design,
+  // un peu comme un Mac ») : plus de rangées de puces. Un fil d'Ariane (Médiathèque › cliente › dossier), de vrais
+  // dossiers en icônes (rangés par année quand il y en a beaucoup), les fichiers sans dossier dessous. Sélection comme sur
+  // Mac : rond au survol, Cmd / Maj + clic, la barre n'apparaît que s'il y a une sélection ; clic droit sur un dossier ou
+  // un fichier. Rien ne redessine la page pendant qu'on coche (la page ne remonte plus en haut).
+  var GL = { fin: 0, actif: false };
+  var SEL = { ids: {} }, AFF = { cle: "", montres: 0 };
+  var DOSSIER_SVG = '<svg class="fx-icone" viewBox="0 0 100 80" aria-hidden="true">'
+    + '<path class="fx-dos-fond" d="M4 12a6 6 0 0 1 6-6h22.5a6 6 0 0 1 4.3 1.8l4.6 4.7h48.6a6 6 0 0 1 6 6V70a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/></svg>';
+  var DOSSIER_FACE = '<svg class="fx-face" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">'
+    + '<path d="M4 6a6 6 0 0 1 6-6h80a6 6 0 0 1 6 6v44a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z"/><path class="fx-reflet" d="M10 1.2h80"/></svg>';
   V.mediatheque = function (r, eForce) {
     var q = r.query || {}, lili = St.estLili();
     var eId = eForce ? eForce.id : !lili ? (St.espacesClient()[0] || {}).id : q.client || "";
-    // Tri (gardé sur cet appareil) et genre : photos, vidéos, documents
     var triGarde = ""; try { triGarde = localStorage.getItem("studio.tri-medias") || ""; } catch (x) {}
     var tri = q.tri || triGarde || "recents", genre = q.type || "";
     var tousGenres = St.trierFichiers(S.medias.filter(function (m) { return !m.corbeille_le && (!eId || m.espace_id === eId) && (lili || m.visibilite === "partage"); }), tri);
     var estSon = function (m) { return (m.mime || "").indexOf("audio/") === 0; };
     var tous = tousGenres.filter(function (m) { return !genre || (genre === "son" ? estSon(m) : m.type === genre && !estSon(m)); });
     var D = lili && St.medDossiers;
-    var dossiers = Array.from(new Set(tous.map(function (m) { return m.dossier || "Sans dossier"; }).concat(D && genre !== "son" ? D.vides(eId) : []))).sort(function (a, b) { return a.localeCompare(b, "fr"); });
-    var dossier = q.dossier || "";
-    // Années (05/12/2026, demande d'Antonin après l'import d'un Drive de 184 dossiers) : l'année d'un dossier vient de
-    // son nom (« Été 2024 ») ou, à défaut, des dates dans les noms de ses fichiers (IMG_20240712…) ; sinon « Autres ».
-    // Beaucoup de dossiers : on choisit d'abord l'année, puis le dossier.
-    var anneeDe = {};
-    dossiers.forEach(function (d) {
-      var x = d.match(/(?:^|\D)((?:19|20)\d\d)(?!\d)/);
-      if (x) { anneeDe[d] = x[1]; return; }
-      var compte = {};
-      tous.forEach(function (m) { if ((m.dossier || "Sans dossier") !== d) return; var y = String(m.nom_fichier || "").match(/((?:19|20)\d\d)[-_.]?[01]\d[-_.]?[0-3]\d/); if (y) compte[y[1]] = (compte[y[1]] || 0) + 1; });
-      var meilleure = Object.keys(compte).sort(function (a, b) { return compte[b] - compte[a]; })[0];
-      anneeDe[d] = meilleure || "Autres";
-    });
-    var annees = Array.from(new Set(dossiers.map(function (d) { return anneeDe[d]; }))).sort(function (a, b) { return a === "Autres" ? 1 : b === "Autres" ? -1 : b.localeCompare(a); });
-    var parAnnee = dossiers.length > 12 && annees.length > 1;
-    var annee = parAnnee ? (q.annee || (dossier ? anneeDe[dossier] || "" : "")) : "";
-    var liste = tous.filter(function (m) { var d = m.dossier || "Sans dossier"; return (!dossier || d === dossier) && (!annee || anneeDe[d] === annee); });
+    var dossier = q.dossier || "", racine = lili && !eId && !eForce, toutVoir = q.vue === "tout";
     var base = eForce ? "#" + eForce.slug + "/mediatheque" : "#mediatheque";
     var lien = function (o) {
-      var x = Object.assign({ dossier: dossier, annee: annee, client: eForce ? "" : eId, tri: q.tri || "", type: genre, q: q.q || "" }, o), s = [];
-      if (x.annee && !x.dossier) s.push("annee=" + encodeURIComponent(x.annee));
+      var x = Object.assign({ dossier: dossier, client: eForce ? "" : eId, tri: q.tri || "", type: genre, q: q.q || "", vue: toutVoir ? "tout" : "" }, o), s = [];
       if (x.dossier) s.push("dossier=" + encodeURIComponent(x.dossier)); if (x.client && lili && !eForce) s.push("client=" + x.client);
-      if (x.type) s.push("type=" + x.type); if (x.tri) s.push("tri=" + x.tri); if (x.q) s.push("q=" + encodeURIComponent(x.q));
+      if (x.vue) s.push("vue=" + x.vue); if (x.type) s.push("type=" + x.type); if (x.tri) s.push("tri=" + x.tri); if (x.q) s.push("q=" + encodeURIComponent(x.q));
       return base + (s.length ? "?" + s.join("&") : "");
     };
+    var aller = function (o) { St.aller(lien(o).slice(1)); };
+    // Dossiers de la vue : nombre de fichiers, aperçus (3 photos récentes), année
+    var infos = {};
+    tous.forEach(function (m) {
+      if (!m.dossier) return;
+      var i = infos[m.dossier] = infos[m.dossier] || { n: 0, imgs: [], noms: [] };
+      i.n++; if (i.imgs.length < 3 && (m.type === "image" || m.type === "video") && !estSon(m)) i.imgs.push(m);
+      if (i.noms.length < 40) i.noms.push(m.nom_fichier || "");
+    });
+    if (D && genre !== "son") D.vides(eId).forEach(function (d) { if (!infos[d]) infos[d] = { n: 0, imgs: [], noms: [], vide: true }; });
+    var noms = Object.keys(infos).sort(function (a, b) { return a.localeCompare(b, "fr", { numeric: true }); });
+    // Année d'un dossier : dans son nom (« Été 2024 »), sinon la plus fréquente des dates des noms de fichiers ; sinon « Autres »
+    var anneeDe = {};
+    noms.forEach(function (d) {
+      var x = d.match(/(?:^|\D)((?:19|20)\d\d)(?!\d)/); if (x) { anneeDe[d] = x[1]; return; }
+      var c = {}; infos[d].noms.forEach(function (n) { var y = String(n).match(/((?:19|20)\d\d)[-_.]?[01]\d[-_.]?[0-3]\d/); if (y) c[y[1]] = (c[y[1]] || 0) + 1; });
+      anneeDe[d] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0] || "Autres";
+    });
+    var annees = Array.from(new Set(noms.map(function (d) { return anneeDe[d]; }))).sort(function (a, b) { return a === "Autres" ? 1 : b === "Autres" ? -1 : b.localeCompare(a); });
+    var parAnnee = noms.length > 12 && annees.length > 1;
+    var sansDossier = tous.filter(function (m) { return !m.dossier; });
+    var liste = dossier === "Sans dossier" ? sansDossier : dossier ? tous.filter(function (m) { return m.dossier === dossier; }) : (racine && !toutVoir) ? tous.slice(0, 14) : (toutVoir && !eId) ? tous : noms.length ? sansDossier : tous;
 
-    var page = el("div", { class: "vue-mediatheque" });
+    var page = el("div", { class: "vue-mediatheque fx" });
     var fichier = el("input", { type: "file", accept: lili ? null : "image/*,video/*", multiple: true, hidden: true, onchange: function (ev) { deposer(ev.target.files); } });
     var cibleDepot = eId || (lili ? null : (St.espacesClient()[0] || {}).id);
     function deposer(fichiers) {
       var l = Array.prototype.slice.call(fichiers || []); if (!l.length) return;
-      // Les sons que Lili dépose vont dans sa bibliothèque privée (espace Lili Rouzier, dossiers Musiques et Bruitages) : le Laboratoire et son agent les proposent pour toutes les clientes
+      // Les sons que Lili dépose vont dans sa bibliothèque privée (espace Lili Rouzier, dossiers Musiques et Bruitages)
       var sons = lili && St.laboMusique ? l.filter(function (f) { return /^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg)$/i.test(f.name); }) : [];
       if (sons.length) {
         l = l.filter(function (f) { return sons.indexOf(f) < 0; });
@@ -255,7 +267,7 @@
         else { St.signaler("Import de " + sons.length + (sons.length > 1 ? " sons…" : " son…")); St.laboMusique.importer(sons, cibleDepot).then(function (x) { St.signaler(x.texte + " (Lili Rouzier, dossiers Musiques et Bruitages)"); St.dessiner(false); }, function (e) { St.signaler("Import des sons impossible : " + e.message, true); }); }
         if (!l.length) return;
       }
-      if (!cibleDepot) { St.signaler("Choisissez d'abord un client.", true); return; }
+      if (!cibleDepot) { St.signaler("Ouvrez d'abord le dossier d'une cliente.", true); return; }
       page.classList.add("envoi"); St.signaler("Envoi de " + l.length + " fichier" + (l.length > 1 ? "s" : "") + "…");
       Promise.all(l.map(function (f) { return St.televerser(f, cibleDepot, dossier && dossier !== "Sans dossier" ? dossier : (lili ? null : "Déposé par le client")); }))
         .then(function () { St.signaler(l.length > 1 ? l.length + " fichiers déposés" : "Fichier déposé"); St.dessiner(false); })
@@ -265,137 +277,302 @@
     page.addEventListener("dragleave", function (ev) { if (!page.contains(ev.relatedTarget)) page.classList.remove("depot"); });
     page.addEventListener("drop", function (ev) { if (ev.dataTransfer.files.length) { ev.preventDefault(); page.classList.remove("depot"); deposer(ev.dataTransfer.files); } });
 
-    var actions = [lili && !eForce ? el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller(lien({ client: ev.target.value, dossier: "" }).slice(1)); } },
-      [el("option", { value: "", text: "Tous les clients" })].concat(St.espacesActifs().map(function (e) { return el("option", { value: e.id, selected: e.id === eId, text: e.nom }); }))) : null,
-      el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), lili ? "Déposer" : "Déposer des photos"]), fichier];
-    if (!eForce) page.appendChild(St.entete(null, "Médiathèque", lili ? "Glissez des fichiers n'importe où sur la page." : "Vos photos et vidéos, et celles que prépare Lili. Glissez-en ici ou choisissez-les sur votre téléphone.", actions));
-    else page.appendChild(el("div", { class: "barre-outils" }, actions));
-    // Une médiathèque par client : dans la vue « Tous les clients », une carte par client (photos récentes, nombre)
-    if (lili && !eId && !eForce) {
-      var cartes = St.espacesActifs().map(function (e) {
-        var ms = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le; });
-        var imgs = ms.filter(function (m) { return m.type === "image"; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); }).slice(0, 3);
-        return el("a", { class: "med-client", href: "#" + e.slug + "/mediatheque", style: { "--c": e.couleur } }, [
-          el("span", { class: "med-client-mos n" + imgs.length }, imgs.length ? imgs.map(function (m) { return St.image(m); }) : [St.icone("mediatheque")]),
-          el("span", { class: "med-client-nom" }, [el("i", { class: "pastille-client" }), el("b", { text: e.nom })]),
-          el("small", { text: ms.length ? ms.length + " fichier" + (ms.length > 1 ? "s" : "") : "Vide" })]);
-      });
-      page.appendChild(el("section", { class: "med-clients-bloc" }, [el("h2", { class: "med-titre", text: "Par client" }), el("div", { class: "med-clients" }, cartes)]));
-      page.appendChild(el("h2", { class: "med-titre", text: "Tous les fichiers" }));
-    }
-    // Recherche par mots-clés (09/12/2026, demande d'Antonin) : nom du fichier, dossier, étiquettes, cliente, genre, mois
-    // et année d'ajout, titre et légende des publications où le fichier sert. Tous les mots sont requis, sans accents ;
-    // elle porte sur tous les dossiers du genre choisi. La grille se refait sur place (le champ garde la main).
-    var norm = function (t) { return String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
-    var GENRES = { image: "photo image", video: "video", document: "document fichier" }, textes = {};
+    var deposerBtn = el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), lili ? "Déposer" : "Déposer des photos"]);
+    if (!eForce) page.appendChild(St.entete(null, "Médiathèque", lili ? "Glissez des fichiers n'importe où sur la page." : "Vos photos et vidéos, et celles que prépare Lili. Glissez-en ici ou choisissez-les sur votre téléphone.", [deposerBtn, fichier]));
+    else page.appendChild(el("div", { class: "barre-outils" }, [deposerBtn, fichier]));
+
+    // ------------------------------------------------ barre façon Finder : retour, fil d'Ariane, actions
+    var e0 = St.espace(eId);
+    var chemin = [];
+    if (lili && !eForce) chemin.push(["Médiathèque", { client: "", dossier: "", vue: "", q: "" }, ""]);
+    if (e0) chemin.push([e0.nom, { dossier: "", vue: "", q: "" }, "Sans dossier", e0.couleur]);
+    if (toutVoir && !eId) chemin.push(["Tous les fichiers", { vue: "tout" }]);
+    if (dossier) chemin.push([dossier, {}, dossier]);
+    var retour = chemin.length > 1 ? chemin[chemin.length - 2][1] : null;
+    var fil = el("nav", { class: "fx-chemin", "aria-label": "Emplacement" }, chemin.map(function (c, i) {
+      var dernier = i === chemin.length - 1;
+      var n = el(dernier ? "span" : "a", { class: "fx-etape" + (dernier ? " ici" : ""), href: dernier ? null : lien(c[1]), "aria-current": dernier ? "page" : null },
+        [i === 0 && lili && !eForce ? St.icone("mediatheque") : c[3] ? el("i", { class: "pastille-client", style: { "--c": c[3] } }) : el("span", { class: "fx-mini", html: DOSSIER_SVG }), el("span", { text: c[0] })]);
+      if (!dernier && i > 0 && c[2] !== undefined && D && e0) cible(n, c[2] === "Sans dossier" ? "" : c[2]);
+      return dernier ? n : el("span", { class: "fx-etape-l" }, [n, el("span", { class: "fx-sep", "aria-hidden": "true", text: "›" })]);
+    }));
+    var norm = function (t) { return String(t == null ? "" : t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
+    var minuterie = null;
+    var recherche = el("label", { class: "fx-recherche" }, [St.icone("recherche"), el("input", { type: "search", value: q.q || "", placeholder: "Rechercher", "aria-label": "Rechercher dans la médiathèque : nom, dossier, mot-clé, légende",
+      oninput: function (ev) { var v = ev.target.value; clearTimeout(minuterie); minuterie = setTimeout(function () { q.q = v.trim(); try { history.replaceState(null, "", lien({ q: q.q })); } catch (x) {} montrer(); }, 160); } })]);
+    var genres = [["", "Tout"], ["image", "Photos"], ["video", "Vidéos"], ["son", "Sons"], ["document", "Documents"]].filter(function (g) { return !g[0] || (g[0] === "son" ? lili || tousGenres.some(estSon) : tousGenres.some(function (m) { return m.type === g[0] && !estSon(m); })); });
+    var plusMenu = D ? el("button", { type: "button", class: "fx-bouton", title: "Plus d'actions", "aria-label": "Plus d'actions", onclick: function (ev) {
+      var r0 = ev.currentTarget.getBoundingClientRect();
+      menuCtx(r0.left, r0.bottom + 6, [
+        ["Nouveau dossier", function () { D.nouveau(eId, function (n, e) { aller({ dossier: n, client: eForce ? "" : (e || eId), vue: "" }); }); }],
+        ["Classer par sujet…", function () { D.fenetreProposer(tous, function () { St.dessiner(false); }); }],
+        D.peutAnnuler() ? ["Annuler le dernier classement", function () { D.annuler().then(function (n) { St.signaler(n + " fichier" + (n > 1 ? "s remis" : " remis") + " comme avant"); St.dessiner(false); }, function () {}); }] : null,
+        dossier && dossier !== "Sans dossier" ? ["Renommer « " + dossier + " »…", function () { D.renommer(dossier, eId, function (n) { aller({ dossier: n }); }); }] : null,
+        ["Tout sélectionner", function () { liste.forEach(function (m) { SEL.ids[m.id] = true; }); majSel(); }]
+      ]);
+    } }, [el("span", { class: "fx-points", text: "•••" })]) : null;
+    page.appendChild(el("div", { class: "fx-barre" }, [
+      el("div", { class: "fx-gauche" }, [
+        retour ? el("a", { class: "fx-bouton", href: lien(retour), title: "Revenir", "aria-label": "Revenir" }, [St.icone("retour")]) : null, fil]),
+      el("div", { class: "fx-droite" }, [
+        D ? el("button", { type: "button", class: "fx-bouton", title: "Nouveau dossier", "aria-label": "Nouveau dossier", onclick: function () { D.nouveau(eId, function (n, e) { aller({ dossier: n, client: eForce ? "" : (e || eId), vue: "" }); }); } }, [St.icone("dossier"), el("b", { class: "fx-plus", text: "+" })]) : null,
+        plusMenu, recherche])]));
+    page.appendChild(el("div", { class: "fx-filtres" }, [
+      genres.length > 2 ? el("div", { class: "fx-segments", role: "group", "aria-label": "Genre" }, genres.map(function (g) { return el("a", { href: lien({ type: g[0] }), class: genre === g[0] ? "actif" : "", "aria-current": genre === g[0] ? "true" : null, text: g[1] }); })) : el("span"),
+      el("label", { class: "fx-tri" }, [el("span", { text: "Trier par" }), el("select", { "aria-label": "Trier les fichiers", onchange: function (ev) { try { localStorage.setItem("studio.tri-medias", ev.target.value); } catch (x) {} aller({ tri: ev.target.value }); } },
+        [["recents", "Date d'ajout"], ["anciens", "Plus anciens"], ["nom", "Nom"], ["type", "Type"], ["taille", "Taille"]].map(function (t) { return el("option", { value: t[0], selected: t[0] === tri, text: t[1] }); }))])]));
+
+    // ------------------------------------------------ recherche (tous les dossiers du genre choisi)
+    var textes = {}, GENRES = { image: "photo image", video: "video", document: "document fichier" };
     function texte(m) {
       if (textes[m.id] !== undefined) return textes[m.id];
       var e = St.espace(m.espace_id) || {}, d = m.cree_le ? new Date(m.cree_le) : null;
       var pubs = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).map(function (x) { return St.publication(x.publication_id); }).filter(Boolean);
       return (textes[m.id] = norm([m.nom_fichier, m.dossier || "sans dossier", (m.etiquettes || []).join(" "), e.nom, estSon(m) ? "son musique bruitage" : GENRES[m.type],
-        d ? d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "", (m.mime || "").split("/").pop()]
-        .concat(pubs.map(function (p) { return [p.titre, p.legende, p.hashtags].join(" "); })).join(" ")));
+        d ? d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "", (m.mime || "").split("/").pop()].concat(pubs.map(function (p) { return [p.titre, p.legende, p.hashtags].join(" "); })).join(" ")));
     }
-    function chercher(mots) {
-      var l = norm(mots).split(/\s+/).filter(Boolean);
-      return !l.length ? null : tous.filter(function (m) { var t = texte(m); return l.every(function (x) { return t.indexOf(x) >= 0; }); });
+    function chercher(mots) { var l = norm(mots).split(/\s+/).filter(Boolean); return !l.length ? null : tous.filter(function (m) { var t = texte(m); return l.every(function (x) { return t.indexOf(x) >= 0; }); }); }
+
+    // ------------------------------------------------ contenu
+    var zone = el("div", { class: "fx-zone" }), barreSel = el("div", { class: "fx-sel", role: "toolbar", "aria-label": "Fichiers sélectionnés", hidden: true });
+    var cleAff = r.nom + "|" + JSON.stringify(q); var cleLieu = cleAff.replace(/"q":"[^"]*",?/, ""); if (AFF.cle !== cleAff) { if (AFF.lieu !== cleLieu) SEL.ids = {}; AFF.cle = cleAff; AFF.lieu = cleLieu; AFF.montres = 0; }
+    var PAQUET = 120;
+    function montrer() {
+      zone.textContent = "";
+      var trouves = chercher(q.q || "");
+      if (trouves) {
+        zone.appendChild(el("p", { class: "fx-resultats", "aria-live": "polite", text: trouves.length ? trouves.length + " fichier" + (trouves.length > 1 ? "s trouvés" : " trouvé") + " pour « " + q.q + " »" + (eId ? "" : ", toutes clientes") + "." : "Rien ne correspond à « " + q.q + " ». Essayez un autre mot." }));
+        liste = trouves; if (trouves.length) zone.appendChild(grilleFichiers(trouves));
+        return;
+      }
+      if (racine && !toutVoir) {
+        // Un dossier par cliente, puis les derniers fichiers ajoutés
+        zone.appendChild(section("Clientes", el("div", { class: "fx-dossiers" }, St.espacesActifs().map(function (e) {
+          var ms = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le && (!genre || (genre === "son" ? estSon(m) : m.type === genre && !estSon(m))); });
+          var imgs = ms.filter(function (m) { return m.type === "image"; }).slice(0, 3);
+          return iconeDossier(e.nom, ms.length, imgs, lien({ client: e.id, dossier: "", vue: "" }), e.couleur);
+        }))));
+        if (liste.length) zone.appendChild(section("Ajoutés récemment", grilleFichiers(liste, true), el("a", { class: "fx-lien", href: lien({ vue: "tout" }), text: "Tous les fichiers (" + tous.length + ")" })));
+        return;
+      }
+      if (!dossier && noms.length && !(toutVoir && !eId)) {
+        if (parAnnee) annees.forEach(function (a) { zone.appendChild(section(a === "Autres" ? "Sans année" : a, el("div", { class: "fx-dossiers" }, noms.filter(function (d) { return anneeDe[d] === a; }).map(dossierDe)))); });
+        else zone.appendChild(section("Dossiers", el("div", { class: "fx-dossiers" }, noms.map(dossierDe))));
+        if (liste.length) zone.appendChild(section("Fichiers sans dossier", grilleFichiers(liste)));
+        return;
+      }
+      if (liste.length) zone.appendChild(grilleFichiers(liste)); else zone.appendChild(vide());
     }
-    var minuterie = null;
-    var champ = el("label", { class: "med-recherche" }, [St.icone("recherche"), el("input", { type: "search", value: q.q || "", placeholder: "Rechercher : nom, dossier, mot-clé, légende…", "aria-label": "Rechercher dans la médiathèque",
-      oninput: function (ev) {
-        var v = ev.target.value; clearTimeout(minuterie);
-        minuterie = setTimeout(function () { q.q = v.trim(); try { history.replaceState(null, "", lien({ q: q.q })); } catch (x) {} montrer(); }, 160);
-      } })]);
-    // Genre et tri
-    var genres = [["", "Tout"], ["image", "Photos"], ["video", "Vidéos"], ["son", "Sons"], ["document", "Documents"]].filter(function (g) { return !g[0] || (g[0] === "son" ? lili || tousGenres.some(estSon) : tousGenres.some(function (m) { return m.type === g[0] && !estSon(m); })); });
-    page.appendChild(el("div", { class: "med-outils" }, [
-      genres.length > 2 ? el("nav", { class: "vues", "aria-label": "Genre" }, genres.map(function (g) { return el("a", { href: lien({ type: g[0], dossier: "" }), class: genre === g[0] ? "actif" : "", "aria-current": genre === g[0] ? "true" : null, text: g[1] }); })) : el("span"),
-      champ,
-      el("label", { class: "tri" }, [el("span", { text: "Trier" }), el("select", { "aria-label": "Trier les fichiers", onchange: function (ev) { try { localStorage.setItem("studio.tri-medias", ev.target.value); } catch (x) {} St.aller(lien({ tri: ev.target.value }).slice(1)); } },
-        [["recents", "Plus récents"], ["anciens", "Plus anciens"], ["nom", "Nom (A à Z)"], ["type", "Type"], ["taille", "Plus lourds"]].map(function (t) { return el("option", { value: t[0], selected: t[0] === tri, text: t[1] }); }))])]));
-    var nb = function (f) { return String(tous.filter(f).length); };
-    if (parAnnee) {
-      page.appendChild(el("nav", { class: "puces-filtre med-annees", "aria-label": "Années" }, [el("a", { href: lien({ dossier: "", annee: "" }), class: "puce" + (!annee ? " active" : "") }, ["Tout", el("span", { text: String(tous.length) })])]
-        .concat(annees.map(function (a) { return el("a", { href: lien({ dossier: "", annee: a }), class: "puce" + (a === annee ? " active" : "") }, [a, el("span", { text: nb(function (m) { return anneeDe[m.dossier || "Sans dossier"] === a; }) })]); }))));
-    }
-    // Dossiers (09/12/2026, demande d'Antonin) : créer, ranger plusieurs fichiers, classer par sujet, renommer
-    if (D) {
-      var vers = function (n, e) { St.aller(lien({ dossier: n, annee: "", client: eForce ? "" : (e || eId) }).slice(1)); };
-      page.appendChild(el("div", { class: "dos-outils" }, [
-        el("button", { type: "button", class: "btn-texte", onclick: function () { D.nouveau(eId, vers); } }, [St.icone("dossier"), "Nouveau dossier"]),
-        el("button", { type: "button", class: "btn-texte" + (SEL.actif ? " actif" : ""), "aria-pressed": SEL.actif ? "true" : "false", onclick: function () { SEL.actif = !SEL.actif; SEL.ids = {}; St.dessiner(false); } }, [St.icone("valider"), SEL.actif ? "Sélection en cours" : "Sélectionner"]),
-        el("button", { type: "button", class: "btn-texte", title: "Propose des dossiers (Noël, jeu concours, salon du mariage…) d'après les noms, mots-clés et publications ; rien ne bouge avant votre accord", onclick: function () { D.fenetreProposer(tous, function () { St.dessiner(false); }); } }, [St.icone("etincelle"), "Classer par sujet"]),
-        dossier && dossier !== "Sans dossier" ? el("button", { type: "button", class: "btn-texte", onclick: function () { D.renommer(dossier, eId, function (n) { vers(n); }); } }, [St.icone("crayon"), "Renommer « " + dossier + " »"]) : null,
-        dossier && dossier !== "Sans dossier" && !liste.length && D.vides(eId).indexOf(dossier) >= 0 ? el("button", { type: "button", class: "btn-texte", onclick: function () { D.oublier(eId, dossier).then(function () { St.signaler("Dossier vide retiré"); vers(""); }); } }, [St.icone("corbeille"), "Retirer ce dossier vide"]) : null,
-        D.peutAnnuler() ? el("button", { type: "button", class: "btn-texte", onclick: function () { D.annuler().then(function (n) { St.signaler(n + " fichier" + (n > 1 ? "s remis" : " remis") + " dans leur dossier d'avant"); St.dessiner(false); }, function () {}); } }, [St.icone("retour"), "Annuler le classement"]) : null
-      ]));
-    }
-    var visibles = parAnnee ? (annee ? dossiers.filter(function (d) { return anneeDe[d] === annee; }) : []) : dossiers;
-    if (visibles.length) page.appendChild(el("nav", { class: "puces-filtre" + (parAnnee ? " med-dossiers" : ""), "aria-label": "Dossiers" }, [el("a", { href: lien({ dossier: "" }), class: "puce" + (!dossier ? " active" : "") }, [parAnnee ? "Tout " + annee : "Tout", el("span", { text: String(parAnnee ? nb(function (m) { return anneeDe[m.dossier || "Sans dossier"] === annee; }) : tous.length) })])]
-      .concat(visibles.map(function (d) { return cible(el("a", { href: lien({ dossier: d }), class: "puce" + (d === dossier ? " active" : "") }, [d, el("span", { text: nb(function (m) { return (m.dossier || "Sans dossier") === d; }) })]), d); }))));
-    // Glisser des fichiers de la grille sur la puce d'un dossier = les y ranger
-    function cible(a, d) {
-      if (!D) return a;
-      a.addEventListener("dragover", function (ev) { if (ev.dataTransfer.types.indexOf("text/x-medias") >= 0) { ev.preventDefault(); a.classList.add("dos-survol"); } });
-      a.addEventListener("dragleave", function () { a.classList.remove("dos-survol"); });
-      a.addEventListener("drop", function (ev) {
-        var ids = (ev.dataTransfer.getData("text/x-medias") || "").split(",").filter(Boolean); a.classList.remove("dos-survol"); if (!ids.length) return;
-        ev.preventDefault(); ev.stopPropagation();
-        D.ranger(ids, d === "Sans dossier" ? "" : d).then(function (n) { SEL.ids = {}; St.signaler(n ? n + " fichier" + (n > 1 ? "s rangés" : " rangé") + " dans « " + d + " »" : "Déjà dans ce dossier"); St.dessiner(false); }, function () {});
-      });
+    function section(titre, contenu, apres) { return el("section", { class: "fx-section" }, [el("div", { class: "fx-section-titre" }, [el("h2", { text: titre }), apres || null]), contenu]); }
+    function dossierDe(d) { var i = infos[d]; return iconeDossier(d, i.n, i.imgs, lien({ dossier: d }), null, d); }
+    function iconeDossier(nom, n, imgs, href, couleur, d) {
+      var a = el("a", { class: "fx-dossier" + (n ? "" : " vide"), href: href, title: nom, draggable: "false" }, [
+        el("span", { class: "fx-dos" }, [el("span", { class: "fx-dos-dos", html: DOSSIER_SVG }),
+          el("span", { class: "fx-feuilles n" + imgs.length }, imgs.map(function (m) { return St.image(m, { classe: "fx-feuille" }); })),
+          el("span", { class: "fx-dos-face", html: DOSSIER_FACE })]),
+        el("span", { class: "fx-nom" }, [couleur ? el("i", { class: "pastille-client", style: { "--c": couleur } }) : null, el("span", { text: nom })]),
+        el("small", { class: "fx-compte", text: n ? n + " élément" + (n > 1 ? "s" : "") : "Vide" })]);
+      if (D && d) {
+        cible(a, d);
+        a.addEventListener("contextmenu", function (ev) {
+          ev.preventDefault(); var ch = choisis();
+          menuCtx(ev.clientX, ev.clientY, [["Ouvrir", function () { St.aller(href.slice(1)); }],
+            ch.length ? ["Ranger les " + ch.length + " fichiers sélectionnés ici", function () { rangerDans(ch, d); }] : null,
+            ["Renommer…", function () { D.renommer(d, eId, function () { St.dessiner(false); }); }],
+            !n && infos[d] && infos[d].vide ? ["Retirer ce dossier vide", function () { D.oublier(eId, d).then(function () { St.signaler("Dossier retiré"); St.dessiner(false); }); }] : null]);
+        });
+      }
       return a;
     }
-    // Grille par paquets de 120 : des milliers de vignettes d'un coup rendaient la page lourde
-    var PAQUET = 120, montres = 0, grille = el("div", { class: "grille-medias" }), plus = el("button", { type: "button", class: "btn-texte med-plus", onclick: function () { suite(); } });
-    var parDossier = liste, resume = el("p", { class: "med-resultats", "aria-live": "polite" }), zone = el("div", { class: "med-zone" });
-    function suite() {
-      liste.slice(montres, montres + PAQUET).forEach(function (m) { grille.appendChild(tuile(m)); });
-      montres = Math.min(liste.length, montres + PAQUET);
-      plus.hidden = montres >= liste.length;
-      plus.textContent = "Afficher " + Math.min(PAQUET, liste.length - montres) + " de plus (" + (liste.length - montres) + " restants)";
-    }
-    function montrer() {
-      var trouves = chercher(q.q || "");
-      liste = trouves || parDossier; montres = 0; grille.textContent = ""; zone.textContent = "";
-      page.classList.toggle("med-cherche", !!trouves);
-      resume.hidden = !trouves;
-      if (trouves) resume.textContent = trouves.length ? trouves.length + " fichier" + (trouves.length > 1 ? "s trouvés" : " trouvé") + " pour « " + q.q + " », dans tous les dossiers" + (genre ? "" : " et tous les genres") + "."
-        : "Rien ne correspond à « " + q.q + " ». Essayez un autre mot, ou moins de mots.";
-      if (liste.length) { zone.appendChild(grille); zone.appendChild(plus); suite(); }
-      else if (!trouves) zone.appendChild(vide());
-    }
-    page.appendChild(resume); page.appendChild(zone); montrer();
-    if (D && SEL.actif) page.appendChild(barreSel());
-    return page;
-    function choisis() { return Object.keys(SEL.ids).filter(function (id) { return SEL.ids[id] && St.media(id); }); }
-    function barreSel() {
-      var n = choisis().length, b = el("div", { class: "dos-barre", role: "toolbar", "aria-label": "Fichiers sélectionnés" }, [
-        el("b", { class: "dos-compte", text: n ? n + " sélectionné" + (n > 1 ? "s" : "") : "Touchez les fichiers à ranger" }),
-        el("button", { type: "button", class: "btn-texte", onclick: function () { var tousCoches = liste.every(function (m) { return SEL.ids[m.id]; }); liste.forEach(function (m) { SEL.ids[m.id] = !tousCoches; }); St.dessiner(false); } }, [liste.length && liste.every(function (m) { return SEL.ids[m.id]; }) ? "Tout désélectionner" : "Tout sélectionner (" + liste.length + ")"]),
-        el("button", { type: "button", class: "btn-plein", disabled: !n, onclick: function () { D.fenetreRanger(choisis(), eId, function () { SEL.ids = {}; SEL.actif = false; St.dessiner(false); }); } }, [St.icone("dossier"), "Ranger dans…"]),
-        el("button", { type: "button", class: "btn-icone", "aria-label": "Terminer la sélection", title: "Terminer la sélection", onclick: function () { SEL.actif = false; SEL.ids = {}; St.dessiner(false); } }, [St.icone("fermer")])]);
-      return b;
-    }
-    function vide() { return el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("p", { text: genre === "son" ? "Aucun son pour l'instant." : "Aucun fichier ici pour l'instant." }), el("small", { text: genre === "son" ? "Glissez ici vos musiques et bruitages (mp3, wav, m4a), plusieurs à la fois. Ils restent privés et servent dans le Laboratoire." : "Glissez vos photos et vidéos, ou touchez pour les choisir." })]); }
-    function tuile(m) {
-      var e = St.espace(m.espace_id) || {}, utilise = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).length;
-      var t = el("button", { type: "button", class: "media-tuile" + (m.type === "document" && !estSon(m) ? " media-tuile-doc" : "") + (D && SEL.actif ? " dos-choix" + (SEL.ids[m.id] ? " choisie" : "") : ""), style: { "--c": e.couleur },
-        "aria-pressed": D && SEL.actif ? (SEL.ids[m.id] ? "true" : "false") : null, draggable: D ? "true" : null, onclick: function () {
-        if (D && SEL.actif) { SEL.ids[m.id] = !SEL.ids[m.id]; t.classList.toggle("choisie", !!SEL.ids[m.id]); t.setAttribute("aria-pressed", SEL.ids[m.id] ? "true" : "false"); var c = page.querySelector(".dos-barre"); if (c) c.replaceWith(barreSel()); return; }
-        // Un document s'ouvre en aperçu (flèches : documents voisins) ; « Détails » y mène à la fiche
-        if (m.type === "document" && !estSon(m) && St.apercuFichier) return St.apercuFichier(m, { liste: liste.filter(function (x) { return x.type === "document" && !estSon(x); }) });
-        ouvrirMedia(m); } }, [
-        estSon(m) ? el("div", { class: "doc-vignette son-vignette" }, [St.icone("musique"), el("b", { text: m.dossier === "Bruitages" ? "BRUITAGE" : "MUSIQUE" }), el("small", { text: m.nom_fichier || "Son" })]) : St.vignette(m), m.type === "video" ? el("span", { class: "media-type", text: "Vidéo" }) : null,
-        m.visibilite === "interne" ? el("span", { class: "etiquette-interne", text: "Lili seule" }) : null,
-        el("span", { class: "media-legende" }, [!eId ? el("i", { class: "pastille-client", style: { "--c": e.couleur } }) : null, el("span", { text: m.dossier || "Sans dossier" }), utilise ? el("small", { text: " · " + utilise + " publi." }) : null]),
-        D && SEL.actif ? el("span", { class: "dos-coche", "aria-hidden": "true" }, [St.icone("valider")]) : null
-      ]);
-      if (D) t.addEventListener("dragstart", function (ev) {
-        var ids = SEL.actif && SEL.ids[m.id] ? choisis() : [m.id];
-        ev.dataTransfer.setData("text/x-medias", ids.join(",")); ev.dataTransfer.effectAllowed = "move";
+    // Glisser des fichiers sur un dossier (icône ou étape du fil d'Ariane) = les y ranger
+    function cible(n, d) {
+      n.setAttribute("data-cible", d);
+      n.addEventListener("dragover", function (ev) { if (ev.dataTransfer.types.indexOf("text/x-medias") >= 0) { ev.preventDefault(); n.classList.add("fx-survol"); } });
+      n.addEventListener("dragleave", function () { n.classList.remove("fx-survol"); });
+      n.addEventListener("drop", function (ev) {
+        var ids = (ev.dataTransfer.getData("text/x-medias") || "").split(",").filter(Boolean); n.classList.remove("fx-survol"); if (!ids.length) return;
+        ev.preventDefault(); ev.stopPropagation(); rangerDans(ids, d);
       });
+      return n;
+    }
+    function rangerDans(ids, d) {
+      D.ranger(ids, d).then(function (k) { SEL.ids = {}; St.signaler(k ? k + " fichier" + (k > 1 ? "s rangés" : " rangé") + (d ? " dans « " + d + " »" : " hors dossier") : "Déjà dans ce dossier"); St.dessiner(false); }, function () {});
+    }
+    function grilleFichiers(l, court) {
+      var g = el("div", { class: "fx-fichiers" }), plus = el("button", { type: "button", class: "btn-texte fx-encore" }), montres = 0;
+      var but = court ? l.length : Math.max(PAQUET, AFF.montres);
+      function suite(k) {
+        l.slice(montres, montres + k).forEach(function (m) { g.appendChild(tuile(m)); });
+        montres = Math.min(l.length, montres + k); if (!court) AFF.montres = montres;
+        plus.hidden = montres >= l.length; plus.textContent = "Afficher " + Math.min(PAQUET, l.length - montres) + " de plus (" + (l.length - montres) + " restants)";
+      }
+      plus.addEventListener("click", function () { suite(PAQUET); });
+      suite(but);
+      return el("div", {}, [g, plus]);
+    }
+    function vide() { return el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [el("span", { class: "fx-mini grand", html: DOSSIER_SVG }), el("p", { text: genre === "son" ? "Aucun son pour l'instant." : "Ce dossier est vide." }), el("small", { text: genre === "son" ? "Glissez ici vos musiques et bruitages (mp3, wav, m4a). Ils restent privés et servent dans le Laboratoire." : D ? "Glissez des fichiers ici depuis l'ordinateur, ou glissez des vignettes de la médiathèque sur ce dossier dans le chemin en haut." : "Glissez vos photos et vidéos, ou touchez pour les choisir." })]); }
+
+    // ------------------------------------------------ fichiers et sélection
+    function choisis() { return Object.keys(SEL.ids).filter(function (id) { return SEL.ids[id] && St.media(id); }); }
+    function majSel() {
+      var ch = choisis(), n = ch.length;
+      page.classList.toggle("fx-en-selection", n > 0);
+      Array.prototype.forEach.call(page.querySelectorAll(".fx-fichier"), function (t) { var on = !!SEL.ids[t.dataset.id]; t.classList.toggle("choisi", on); t.setAttribute("aria-selected", on ? "true" : "false"); });
+      barreSel.hidden = !n; barreSel.textContent = "";
+      if (!n) return;
+      barreSel.appendChild(el("b", {}, [String(n), el("span", { class: "fx-long", text: " sélectionné" + (n > 1 ? "s" : "") })]));
+      var tousPris = liste.every(function (m) { return SEL.ids[m.id]; });
+      barreSel.appendChild(el("button", { type: "button", class: "btn-texte" }, tousPris ? ["Aucun"] : ["Tout", el("span", { class: "fx-long", text: " sélectionner (" + liste.length + ")" })]));
+      barreSel.lastChild.addEventListener("click", function () { var t = liste.every(function (m) { return SEL.ids[m.id]; }); liste.forEach(function (m) { SEL.ids[m.id] = !t; }); majSel(); });
+      barreSel.appendChild(el("button", { type: "button", class: "btn-plein" }, [St.icone("dossier"), "Ranger dans…"])).addEventListener("click", function () { D.fenetreRanger(choisis(), eId, function () { SEL.ids = {}; St.dessiner(false); }); });
+      barreSel.appendChild(el("button", { type: "button", class: "btn-icone", "aria-label": "Désélectionner", title: "Désélectionner (Échap)", onclick: function () { SEL.ids = {}; majSel(); } }, [St.icone("fermer")]));
+    }
+    function basculer(m) { SEL.ids[m.id] = !SEL.ids[m.id]; majSel(); }
+    function tuile(m) {
+      var e = St.espace(m.espace_id) || {}, utilise = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).length, doc = m.type === "document" && !estSon(m);
+      var nom = String(m.nom_fichier || "Fichier");
+      var t = el("div", { class: "fx-fichier" + (SEL.ids[m.id] ? " choisi" : ""), "data-id": m.id, role: "button", tabindex: "0", "aria-label": nom, "aria-selected": D ? (SEL.ids[m.id] ? "true" : "false") : null, draggable: "false" }, [
+        el("div", { class: "fx-vignette" + (doc ? " doc" : ""), style: { "--c": e.couleur } }, [
+          estSon(m) ? el("div", { class: "doc-vignette son-vignette" }, [St.icone("musique"), el("b", { text: m.dossier === "Bruitages" ? "BRUITAGE" : "MUSIQUE" })]) : St.vignette(m, { sansNom: true }),
+          m.type === "video" ? el("span", { class: "fx-lecture", "aria-hidden": "true" }, [St.icone("lecture")]) : null,
+          m.visibilite === "interne" && lili ? el("span", { class: "fx-prive", title: "Lili seule : la cliente ne le voit pas" }, [St.icone("cadenas")]) : null,
+          D ? el("button", { type: "button", class: "fx-coche", "aria-label": "Sélectionner " + nom, onclick: function (ev) { ev.stopPropagation(); basculer(m); } }, [St.icone("valider")]) : null]),
+        el("span", { class: "fx-nom-fichier", text: nom }),
+        el("small", { class: "fx-detail" }, [!eId ? el("i", { class: "pastille-client", style: { "--c": e.couleur } }) : null, el("span", { text: (!eId ? e.nom : "") || (utilise ? utilise + " publication" + (utilise > 1 ? "s" : "") : m.cree_le ? new Date(m.cree_le).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "") })])]);
+      var ouvrir = function () { if (doc && St.apercuFichier) return St.apercuFichier(m, { liste: liste.filter(function (x) { return x.type === "document" && !estSon(x); }) }); ouvrirMedia(m); };
+      t.addEventListener("click", function (ev) {
+        if (Date.now() - GL.fin < 350) { ev.preventDefault(); return; }
+        if (D && (ev.metaKey || ev.ctrlKey || ev.shiftKey || choisis().length)) { ev.preventDefault(); basculer(m); return; }
+        ouvrir();
+      });
+      t.addEventListener("keydown", function (ev) { if (ev.key === "Enter") ouvrir(); else if (ev.key === " " && D) { ev.preventDefault(); basculer(m); } });
+      if (D) {
+        prendre(t, m);
+        t.addEventListener("contextmenu", function (ev) {
+          ev.preventDefault();
+          var ids = SEL.ids[m.id] ? choisis() : [m.id];
+          menuCtx(ev.clientX, ev.clientY, [["Ouvrir", ouvrir], [SEL.ids[m.id] ? "Désélectionner" : "Sélectionner", function () { basculer(m); }],
+            ["Ranger " + (ids.length > 1 ? "les " + ids.length + " fichiers" : "ce fichier") + " dans…", function () { D.fenetreRanger(ids, eId, function () { SEL.ids = {}; St.dessiner(false); }); }],
+            m.dossier ? ["Sortir du dossier", function () { rangerDans(ids, ""); }] : null]);
+        });
+      }
       return t;
     }
+    // Menu du clic droit (comme sur Mac)
+    function menuCtx(x, y, items) {
+      var vieux = document.querySelector(".fx-menu"); if (vieux) vieux.remove();
+      var m = el("div", { class: "fx-menu", role: "menu" }, items.filter(Boolean).map(function (it) { return el("button", { type: "button", role: "menuitem", text: it[0], onclick: function () { fermer(); it[1](); } }); }));
+      document.body.appendChild(m);
+      var w = m.offsetWidth, h = m.offsetHeight;
+      m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+      function fermer() { m.remove(); document.removeEventListener("pointerdown", dehors, true); document.removeEventListener("keydown", echap, true); }
+      function dehors(ev) { if (!m.contains(ev.target)) fermer(); }
+      function echap(ev) { if (ev.key === "Escape") { ev.stopPropagation(); fermer(); } }
+      setTimeout(function () { document.addEventListener("pointerdown", dehors, true); document.addEventListener("keydown", echap, true); }, 0);
+      var b = m.querySelector("button"); if (b) b.focus();
+    }
+
+    // ------------------------------------------------ glisser à la souris, comme dans le Finder du Mac
+    // Bouton gardé appuyé sur un fichier : les fichiers suivent la souris (pile + nombre), on les lâche sur un dossier,
+    // une étape du chemin ou la barre « Ranger dans » qui apparaît en bas. Sur le vide : rectangle de sélection.
+    function defileur() {
+      for (var n = page.parentElement; n && n !== document.body; n = n.parentElement) {
+        var o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
+      }
+      return document.scrollingElement || document.documentElement;
+    }
+    function bordDefile(sc, y) {
+      var h = sc === document.scrollingElement || sc === document.documentElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+      var marge = 60, v = 0;
+      if (y < h.top + marge) v = -Math.ceil((h.top + marge - y) / 4); else if (y > h.bottom - marge) v = Math.ceil((y - h.bottom + marge) / 4);
+      if (v) sc.scrollTop += Math.max(-24, Math.min(24, v));
+      return v;
+    }
+    function plateau(ids) {
+      var p = el("div", { class: "fx-plateau", role: "group", "aria-label": "Ranger dans" }, [el("span", { class: "fx-plateau-titre", text: "Lâcher sur un dossier :" })]);
+      var dest = noms.filter(function (d) { return d !== dossier; });
+      if (dossier && dossier !== "Sans dossier") dest.unshift("");
+      dest.forEach(function (d) {
+        var b = el("span", { class: "fx-plateau-dos" + (d ? "" : " hors"), "data-cible": d }, [el("span", { class: "fx-mini", html: DOSSIER_SVG }), el("span", { text: d || "Hors dossier" })]);
+        p.appendChild(b);
+      });
+      p.appendChild(el("span", { class: "fx-plateau-dos nouveau", "data-nouveau": "1" }, [St.icone("plus"), el("span", { text: "Nouveau dossier…" })]));
+      return p;
+    }
+    function prendre(t, m) {
+      if (!e0) return;
+      t.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
+      t.addEventListener("pointerdown", function (ev) {
+        if (ev.pointerType !== "mouse" || ev.button !== 0 || ev.target.closest(".fx-coche")) return;
+        var x0 = ev.clientX, y0 = ev.clientY, g = null, ids, fantome, pl, survol = null, sc = defileur(), raf = 0, px = x0, py = y0;
+        function viser() {
+          fantome.style.transform = "translate(" + (px + 14) + "px," + (py + 10) + "px)";
+          fantome.style.display = "none"; pl.style.pointerEvents = "auto";
+          var sous = document.elementFromPoint(px, py); fantome.style.display = "";
+          var c = sous && sous.closest("[data-cible], [data-nouveau]");
+          if (c && c.hasAttribute("data-cible") && c.getAttribute("data-cible") === (dossier === "Sans dossier" ? "" : dossier)) c = null;
+          if (c !== survol) { if (survol) survol.classList.remove("fx-survol"); survol = c; if (c) c.classList.add("fx-survol"); }
+          fantome.classList.toggle("vise", !!c);
+        }
+        function boucle() { raf = 0; if (!g) return; if (bordDefile(sc, py)) { viser(); raf = requestAnimationFrame(boucle); } }
+        function bouge(e) {
+          px = e.clientX; py = e.clientY;
+          if (!g) {
+            if (Math.abs(px - x0) + Math.abs(py - y0) < 6) return;
+            g = true; GL.actif = true;
+            if (!SEL.ids[m.id]) { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) SEL.ids = {}; SEL.ids[m.id] = true; majSel(); }
+            ids = choisis();
+            var vues = ids.slice(0, 3).map(function (id) { var n = page.querySelector('.fx-fichier[data-id="' + id + '"] .fx-vignette'); return n ? n.cloneNode(true) : null; });
+            fantome = el("div", { class: "fx-fantome", "aria-hidden": "true" }, vues.map(function (v, i) { var c = el("span", { class: "fx-fantome-carte c" + i }); if (v) { Array.prototype.forEach.call(v.querySelectorAll(".fx-coche, .fx-prive"), function (x) { x.remove(); }); c.appendChild(v); } return c; }).reverse());
+            fantome.appendChild(el("b", { class: "fx-fantome-n", text: String(ids.length) }));
+            pl = plateau(ids);
+            document.body.appendChild(fantome); document.body.appendChild(pl);
+            document.documentElement.classList.add("fx-glisse");
+          }
+          e.preventDefault(); viser();
+          if (!raf) raf = requestAnimationFrame(boucle);
+        }
+        function fin(e) {
+          document.removeEventListener("pointermove", bouge, true); document.removeEventListener("pointerup", fin, true); document.removeEventListener("keydown", echap, true);
+          if (!g) return;
+          GL.fin = Date.now(); GL.actif = false; cancelAnimationFrame(raf);
+          document.documentElement.classList.remove("fx-glisse"); fantome.remove(); pl.remove();
+          var c = survol; if (c) c.classList.remove("fx-survol"); g = null;
+          if (!e || !c) return;
+          if (c.hasAttribute("data-nouveau")) D.fenetreRanger(ids, eId, function () { SEL.ids = {}; St.dessiner(false); });
+          else rangerDans(ids, c.getAttribute("data-cible"));
+        }
+        function echap(e) { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); fin(null); } }
+        document.addEventListener("pointermove", bouge, true); document.addEventListener("pointerup", fin, true); document.addEventListener("keydown", echap, true);
+      });
+    }
+    // Rectangle de sélection : bouton gardé appuyé sur le vide de la zone
+    if (D) zone.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType !== "mouse" || ev.button !== 0 || ev.target.closest(".fx-fichier, .fx-dossier, a, button, input, select, label, .fx-encore")) return;
+      var sc = defileur(), s0 = sc.scrollTop, x0 = ev.clientX, y0 = ev.clientY, px = x0, py = y0, cadre = null, avant = Object.assign({}, SEL.ids), ajout = ev.metaKey || ev.ctrlKey || ev.shiftKey, raf = 0, tuiles = null;
+      function tracer() {
+        var ya = y0 - (sc.scrollTop - s0), l = Math.min(x0, px), h = Math.min(ya, py), w = Math.abs(px - x0), ht = Math.abs(py - ya);
+        cadre.style.left = l + "px"; cadre.style.top = h + "px"; cadre.style.width = w + "px"; cadre.style.height = ht + "px";
+        var nv = ajout ? Object.assign({}, avant) : {};
+        tuiles.forEach(function (t) { var b = t.getBoundingClientRect(); if (b.right > l && b.left < l + w && b.bottom > h && b.top < h + ht) nv[t.dataset.id] = ajout ? !avant[t.dataset.id] : true; });
+        SEL.ids = nv; majSel();
+      }
+      function boucle() { raf = 0; if (!cadre) return; if (bordDefile(sc, py)) { tracer(); raf = requestAnimationFrame(boucle); } }
+      function bouge(e) {
+        px = e.clientX; py = e.clientY;
+        if (!cadre) { if (Math.abs(px - x0) + Math.abs(py - y0) < 5) return; cadre = el("div", { class: "fx-lasso", "aria-hidden": "true" }); document.body.appendChild(cadre); document.documentElement.classList.add("fx-glisse"); tuiles = Array.prototype.slice.call(page.querySelectorAll(".fx-fichier")); }
+        e.preventDefault(); tracer(); if (!raf) raf = requestAnimationFrame(boucle);
+      }
+      function fin() {
+        document.removeEventListener("pointermove", bouge, true); document.removeEventListener("pointerup", fin, true);
+        if (cadre) { cadre.remove(); cadre = null; cancelAnimationFrame(raf); document.documentElement.classList.remove("fx-glisse"); GL.fin = Date.now(); }
+        else if (!ajout && choisis().length) { SEL.ids = {}; majSel(); }
+      }
+      document.addEventListener("pointermove", bouge, true); document.addEventListener("pointerup", fin, true);
+    });
+    page.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && choisis().length && !ev.target.closest("dialog")) { ev.stopPropagation(); SEL.ids = {}; majSel(); } });
+    page.appendChild(zone); page.appendChild(barreSel); montrer(); majSel();
+    return page;
   };
   St.ouvrirMedia = function (m, o) { return ouvrirMedia(m, o); };
   // Vidéo de la fiche : un vrai lecteur (lecture, pause, son, plein écran), pas la vignette muette de la grille

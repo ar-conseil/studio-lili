@@ -9,9 +9,11 @@
   var AGENTS = [
     { id: "legendes", nom: "Les légendes", quand: "Chaque nuit, vers 3 h", fait: "Prépare la légende de chaque étiquette (publication, story, événement Facebook, photo de couverture) des 10 prochains jours qui n'en a pas encore, dans le ton de chaque cliente, et choisit dans sa médiathèque la photo qui convient quand il n'y a pas encore de visuel.", icone: "plume", lancer: function () { return St.appel("legendes", { action: "passage" }); }, reglage: ["agents", "legendes"] },
     { id: "calendrier", nom: "Le calendrier", quand: "Chaque lundi, tôt le matin", fait: "Regarde le rythme habituel de chaque cliente et ce qui est déjà prévu sur les 3 semaines suivantes, puis propose les publications qui manquent : date, heure, format, légende et photo de sa médiathèque. Elles arrivent en idées, invisibles pour la cliente.", icone: "calendrier", lancer: function () { return St.appel("legendes", { action: "planifier" }); }, reglage: ["agents", "calendrier"] },
-    { id: "veille", nom: "La veille", quand: "Toutes les deux semaines, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
+    { id: "veille", nom: "La veille", quand: "Toutes les deux semaines, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux, l'actualité du Super Daily) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
+    { id: "actus", nom: "Les actus des réseaux", quand: "Chaque semaine, la nuit", fait: "Lit les derniers épisodes du Super Daily (l'actualité des réseaux sociaux) et cherche les tendances du moment sur Instagram, TikTok et les autres réseaux : nouveautés des plateformes, formats, sons, sujets qui marchent. Pour chacune, ce que vous pouvez en faire et les clientes à qui elle irait. À relire dans Idées de l'IA, puis gardées dans Actualités.", icone: "etincelle", lancer: function () { return St.appel("veille", { action: "actus" }); }, reglage: ["agents", "actus"], lien: "#actualites", passages: "veille" },
     { id: "reponses", nom: "Les réponses", quand: "Toutes les 15 minutes", fait: "Relève les commentaires et messages privés reçus sur Instagram et Facebook par chaque cliente, et prépare une réponse dans le ton de sa marque. Vous relisez et envoyez d'un clic ; rien ne part sans vous.", icone: "commentaire", lancer: function () { return St.appel("reponses", { action: "passage" }); }, reglage: ["agents", "reponses"], lien: "#reponses" },
     { id: "laboratoire", nom: "Le Laboratoire", quand: "À votre demande", fait: "Monte vos réels et retouche vos photos à partir de votre consigne et de la médiathèque de la cliente : choix des plans, rythme, accroche, textes à l'écran, lumière, cadrage par réseau, légende. Vous corrigez puis vous exportez ; rien n'est publié sans vous.", icone: "fiole", lien: "#laboratoire", reglage: ["agents", "laboratoire"] },
+    { id: "retouche", nom: "La retouche ChatGPT", quand: "À votre demande", fait: "Dans l'atelier photo du Laboratoire, outil « ChatGPT » : vous écrivez ce qu'il faut changer (retirer un objet, changer le fond, éclairer un visage) et ChatGPT redessine la photo. Le résultat est rangé dans la médiathèque, l'original ne bouge pas. Environ 0,06 $ la retouche, 4 $ par mois au plus, dans le budget IA du studio. La photo part chez OpenAI le temps de la retouche.", icone: "mediatheque", lien: "#laboratoire", reglage: ["agents", "retouche"] },
     { id: "semaine", nom: "Les semaines programmées", quand: "À votre demande", fait: "Dans le Laboratoire, vous donnez un thème : il prépare une semaine complète pour une cliente (stories chaque jour, publications du fil) avec légendes, contenu et photos de sa médiathèque, ou un plan de campagne d'un thème par semaine. Tout arrive en idées, invisibles pour la cliente, jusqu'à ce que vous gardiez la semaine.", icone: "calendrier", lien: "#laboratoire", reglage: ["agents", "laboratoire"] },
     { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
     { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
@@ -31,7 +33,9 @@
     return St.enregistrer("reglages", { cle: a.reglage[0], valeur: v, modifie_le: new Date().toISOString() })
       .then(function () { St.signaler(on ? a.nom + " : en route" : a.nom + " : coupé"); St.dessiner(false); });
   }
-  function passagesDe(id) { return (S.passages || []).filter(function (x) { return x.agent === id; }).sort(function (a, b) { return String(b.debut).localeCompare(String(a.debut)); }); }
+  // Les actus des réseaux sont notées sous l'agent « veille » avec details.actus
+  function estActus(x) { return x.agent === "veille" && !!(x.details && x.details.actus) && !(x.details.clientes > 0); }
+  function passagesDe(id) { return (S.passages || []).filter(function (x) { return id === "actus" ? estActus(x) : x.agent === id && !(id === "veille" && estActus(x)); }).sort(function (a, b) { return String(b.debut).localeCompare(String(a.debut)); }); }
   // Une proposition sert encore si elle apporte une légende à une étiquette qui n'en a pas, ou des visuels à une étiquette sans visuel
   function utile(x) {
     var p = St.publication(x.publication_id);
@@ -273,9 +277,11 @@
   St.blocAgents = function () {
     var cal = proposeesCalendrier(), props = aRelire(), lignes = AGENTS.map(function (a) { var d = passagesDe(a.id)[0]; return d ? { a: a, d: d } : null; }).filter(Boolean)
       .sort(function (u, v) { return String(v.d.debut).localeCompare(String(u.d.debut)); }).slice(0, 4);
-    var vl = St.veilleProposee ? St.veilleProposee() : [];
-    if (!props.length && !lignes.length && !cal.length && !vl.length) return null;
+    var vl = St.veilleProposee ? St.veilleProposee() : [], na = St.actusProposees ? St.actusProposees().length : 0;
+    if (!props.length && !lignes.length && !cal.length && !vl.length && !na) return null;
     return St.bloc("Vos agents", null, el("div", {}, [
+      na ? el("a", { class: "agents-relire", href: "#idees" }, [St.icone("etincelle"), el("span", {}, [el("b", { text: na + " actu" + (na > 1 ? "s" : "") + " des réseaux à relire" }),
+        el("small", { text: "Le Super Daily et les tendances du moment" })]), St.icone("fleche", "prio-fleche")]) : null,
       vl.length ? el("a", { class: "agents-relire", href: "#idees" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
         el("small", { text: Array.from(new Set(vl.map(function (v) { return (St.espace(v.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       cal.length ? el("a", { class: "agents-relire", href: "#idees" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
@@ -293,7 +299,7 @@
   // Dépenses d'IA du mois (table ia_depenses, écrite par les fonctions à chaque appel à Claude) et plafond du mois :
   // au-delà, les agents s'arrêtent jusqu'au 1er (audit du 07/12/2026). Lu à l'ouverture de la page, sans temps réel.
   var NOMS_IA = { reformuler: "Consignes reformulées", "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
-    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire" };
+    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire", retouche: "Retouches ChatGPT" };
   var budgetIa = null, budgetLu = 0;
   function lireBudget() {
     if (St.X.demo) { budgetIa = { total: 3.42, parAgent: { legendes: 0.61, veille: 1.12, reponses: 0.18, laboratoire: 1.31, "tri-mails": 0.03, "brief-du-jour": 0.02, assistant: 0.15 } }; return; }
@@ -378,7 +384,7 @@
 
   // Page « Idées de l'IA » (#idees, 09/12/2026, demande d'Antonin : les propositions et la veille à relire ne sont pas
   // des réglages). Lien du menu de gauche avec le nombre à relire (St.ideesARelire) ; Réglages garde interrupteurs et dépenses.
-  St.ideesARelire = function () { return aRelire().length + proposeesCalendrier().length + (St.veilleProposee ? St.veilleProposee().length : 0); };
+  St.ideesARelire = function () { return aRelire().length + proposeesCalendrier().length + (St.veilleProposee ? St.veilleProposee().length : 0) + (St.actusProposees ? St.actusProposees().length : 0); };
   V.idees = function () {
     var page = el("div", { class: "vue-agents pile" });
     page.appendChild(el("p", { class: "phrase" }, ["Ce que vos agents ont préparé : légendes, publications pour le calendrier, liens de veille. Rien n'est envoyé, validé ni publié sans vous. Pour couper un agent : ",
@@ -403,6 +409,11 @@
             el("span", {}, [el("b", { text: e.nom + " : " + l.length + " lien" + (l.length > 1 ? "s" : "") }), el("small", { text: l.slice(0, 2).map(function (v) { return v.titre || v.compte; }).join(" · ") })]), St.icone("fleche", "prio-fleche")]);
         }))]), { classe: "bloc-props" }));
     }
+
+    var na = St.actusProposees ? St.actusProposees().length : 0;
+    if (na) page.appendChild(St.bloc("Actus des réseaux", na, el("div", {}, [
+      el("p", { class: "aside" }, ["Nouveautés des plateformes et tendances du moment, tirées du Super Daily et du web, avec ce que vous pouvez en faire. Ce que vous gardez rejoint ", el("a", { href: "#actualites", text: "Actualités" }), "."]),
+      St.listeActusProposees()]), { classe: "bloc-props" }));
 
     return page;
   };
@@ -432,7 +443,7 @@
 
     var journal = (S.passages || []).slice().sort(function (a, b) { return String(b.debut).localeCompare(String(a.debut)); }).slice(0, 30);
     page.appendChild(St.bloc("Journal des agents", journal.length, journal.length ? el("ul", { class: "agents-journal" }, journal.map(function (x) {
-      var a = AGENTS.filter(function (y) { return y.id === x.agent; })[0] || { nom: x.agent, icone: "etincelle" };
+      var a = AGENTS.filter(function (y) { return y.id === (estActus(x) ? "actus" : x.agent); })[0] || { nom: x.agent, icone: "etincelle" };
       return el("li", { class: x.erreur ? "erreur" : "" }, [el("time", { text: St.fmt(x.debut, { weekday: "short", day: "numeric", month: "short" }) + " " + St.hm(x.debut) }), el("b", { text: a.nom }),
         el("span", {}, [x.resume || "", x.erreur ? el("small", { text: " · " + x.erreur }) : null])]);
     })) : St.vide("Le journal se remplit au premier passage des agents.")));

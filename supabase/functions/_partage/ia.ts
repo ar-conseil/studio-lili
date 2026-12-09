@@ -3,8 +3,8 @@
 //  · le modèle de chaque agent : le moins cher qui suffit (Haiku pour trier et résumer, Sonnet pour écrire et
 //    chercher). Un secret Supabase MODELE_<AGENT> (ex. MODELE_LEGENDES=claude-opus-5-5) le change sans toucher au code ;
 //  · chaque appel est noté dans la table ia_depenses (jetons, recherches web, coût estimé en dollars) ;
-//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 20 $ par défaut, voulu par Antonin le
-//    07/12/2026) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
+//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 20 $ par défaut : choix d'Antonin
+//    du 09/12/2026, après un essai à 14 $) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
 //    dans la page Agents ;
 //  · une réserve pour le quotidien : les agents « confort » (légendes, calendrier, veille, rapport, Laboratoire,
 //    semaines) s'arrêtent à 80 % du plafond, et ceux de la nuit ne peuvent pas dépenser plus vite que le mois
@@ -22,9 +22,10 @@ const MODELES: Record<string, string> = {
   "brief-du-jour": HAIKU,    // résumé du matin en 3 à 5 phrases
   "reponses": HAIKU,         // brouillon de réponse, toujours relu par Lili
   "legendes": HAIKU,         // légendes et contenus proposés la nuit, relus par Lili
-  "calendrier": SONNET,      // plan de 3 semaines de publications
-  "statistiques": SONNET,    // mot du rapport du mois envoyé aux clientes (une fois par mois)
-  "veille": SONNET,          // recherche web et tri des liens
+  // Passés de Sonnet à Haiku le 07/12/2026 (20 fois moins cher ; MODELE_<AGENT>=claude-sonnet-5-5 pour revenir) :
+  "calendrier": HAIKU,       // plan de 3 semaines de publications, relu par Lili (Garder / Écarter)
+  "statistiques": HAIKU,     // mot du rapport du mois, relu par Lili avant l'envoi
+  "veille": HAIKU,           // recherche web et tri des liens, relus par Lili
   "semaine": SONNET,         // semaine programmée par thème
   "reformuler": HAIKU,       // consigne d'une campagne reformulée avant les semaines programmées (bouton de Lili)
   "assistant": SONNET,       // assistant de la recherche (touche /)
@@ -77,7 +78,7 @@ export function limiteAgent(agent: string, plafond: number, maintenant = new Dat
 }
 
 // Refuse l'appel si le plafond du mois (ou la part de cet agent) est atteint
-async function verifierBudget(db: any, agent: string) {
+export async function verifierBudget(db: any, agent: string) {
   const b = await budgetIa(db);
   if (b.depense >= b.plafond) throw new BudgetAtteint(b.depense, b.plafond);
   const lim = limiteAgent(agent, b.plafond);
@@ -103,7 +104,7 @@ export async function claude(db: any, agent: string, params: any, o: { flux?: bo
   return r;
 }
 
-async function noterDepense(db: any, agent: string, vrai: string, u: any, cout: number, differe = false) {
+export async function noterDepense(db: any, agent: string, vrai: string, u: any, cout: number, differe = false) {
   try {
     await db.from("ia_depenses").insert({ agent, modele: vrai, differe, entree: +u.input_tokens || 0, sortie: +u.output_tokens || 0,
       cache_ecriture: +u.cache_creation_input_tokens || 0, cache_lecture: +u.cache_read_input_tokens || 0,

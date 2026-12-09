@@ -407,9 +407,29 @@
   St.veilleProposee = function (espaceId) {
     return S.veille.filter(function (v) { return v.statut === "proposee" && v.espace_id && (!espaceId || v.espace_id === espaceId) && St.espace(v.espace_id); });
   };
+  // Actus des réseaux (09/12/2026) : liens SANS cliente proposés chaque semaine par l'agent de veille (Le Super Daily et
+  // tendances des réseaux). À relire dans Idées de l'IA et en tête d'Actualités ; gardés, ils rejoignent Actualités.
+  St.actusProposees = function () {
+    return S.veille.filter(function (v) { return v.statut === "proposee" && !v.espace_id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
+  };
+  St.listeActusProposees = function () {
+    var LIB = { secteur: "Nouveauté des réseaux", tendance: "Tendance", evenement: "À venir" };
+    return el("ul", { class: "veille-props" }, St.actusProposees().map(function (v) {
+      return el("li", { class: "veille-prop" }, [
+        el("div", { class: "veille-prop-haut" }, [v.categorie ? el("span", { class: "veille-cat cat-" + v.categorie, text: LIB[v.categorie] || CATEGORIES_VEILLE[v.categorie] || v.categorie }) : null,
+          el("small", { text: (v.compte || "") + " · trouvé " + St.ilya(v.cree_le) })]),
+        el("b", { class: "veille-titre", text: v.titre || v.compte || "Lien" }),
+        v.resume ? el("p", { class: "veille-resume", text: v.resume }) : null,
+        v.idee ? el("p", { class: "veille-idee" }, [el("b", { text: "L'idée : " }), v.idee]) : null,
+        lienVeille(v, 70),
+        el("div", { class: "actions-ligne" }, [
+          el("button", { type: "button", class: "btn-plein petit", onclick: function () { traiterVeille(v, "gardee"); } }, [St.icone("valider"), "Garder"]),
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { traiterVeille(v, "ecartee"); } }, ["Écarter"])])]);
+    }));
+  };
   function traiterVeille(v, statut) {
     return St.maj("veille", v.id, { statut: statut, traitee_le: new Date().toISOString() }).then(function () {
-      St.signaler(statut === "gardee" ? "Gardé dans la veille" : "Écarté : l'agent ne le proposera plus"); St.dessiner(false); });
+      St.signaler(statut === "gardee" ? (v.espace_id ? "Gardé dans la veille" : "Gardé dans Actualités") : "Écarté : l'agent ne le proposera plus"); St.dessiner(false); });
   }
   function lienVeille(v, n) {
     return v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, n || 60) }) : null;
@@ -495,8 +515,13 @@
       champ("Lien", lien), el("div", { class: "deux-colonnes" }, [champ("Note", note), champ("Pour", pour)]), el("div", {}, [garder])]);
     var filtres = el("div", { class: "filtres-actus" }, [["", "Tout"], ["general", "Pour moi"]].concat(clientes.filter(function (e) { return tous.some(function (v) { return v.espace_id === e.id; }); }).map(function (e) { return [e.id, e.nom]; }))
       .map(function (f) { return el("a", { class: "puce" + (filtre === f[0] ? " active" : ""), href: "#actualites" + (f[0] ? "?client=" + f[0] : ""), text: f[1] }); }));
+    var actus = (!filtre || filtre === "general") && St.actusProposees().length ? el("section", { class: "bloc veille-agent" }, [
+      el("header", { class: "veille-agent-tete" }, [el("span", { class: "agent-icone" }, [St.icone("oeil")]),
+        el("div", {}, [el("b", { text: "Les actus des réseaux à relire" }),
+          el("small", { text: "Chaque semaine, votre agent lit Le Super Daily et cherche les tendances du moment sur Instagram, TikTok et les autres réseaux. Gardez ce qui vous sert : il rejoint la liste ci-dessous." })])]),
+      St.listeActusProposees()]) : null;
     return el("div", { class: "vue-actualites pile" }, [St.entete(null, "Actualités", "Les liens à garder : tendances, actualités du métier, idées pour vos clientes."),
-      el("div", { class: "rubrique-etroite pile" }, [ajout, filtres, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
+      el("div", { class: "rubrique-etroite pile" }, [actus, ajout, filtres, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
         var e = v.espace_id && St.espace(v.espace_id), p = v.publication_id && St.publication(v.publication_id);
         return el("li", { class: "bloc" }, [
           el("div", {}, [v.titre ? el("b", { class: "veille-titre", text: v.titre }) : null, el(v.titre ? "small" : "b", { text: v.compte || "Lien" }), el("small", { text: " · " + (e ? e.nom : "pour moi") + " · " + St.ilya(v.cree_le) }),
@@ -793,7 +818,7 @@
     var statut = choix([["actif", "Actif"], ["pause", "En pause"], ["archive", "Archivé (masqué du studio)"]], e.statut || "actif", { nom: "État" });
     // Ordre des onglets du menu de la cliente (elle peut aussi les glisser elle-même dans son espace)
     var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
-      ["rapports", "Rapports"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
+      ["rapports", "Rapports"], ["statistiques", "Statistiques (si ouvertes)"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
     var ordreMenu = ONGLETS.map(function (x) { return x[0]; }), rangM = function (k) { var i = (e.menu_client || []).indexOf(k); return i < 0 ? 100 + ONGLETS.map(function (x) { return x[0]; }).indexOf(k) : i; };
     ordreMenu.sort(function (a, b) { return rangM(a) - rangM(b); });
     var listeMenu = "menu_client" in e || St.X.demo ? el("ol", { class: "ordre-menu" }) : null;
@@ -1049,14 +1074,21 @@
     St.enregistrer("reglages", { cle: "taches", valeur: val, modifie_le: new Date().toISOString() }).then(fin, function () { St.dessiner(false); });
   }
   V.taches = function (r) {
-    var cl = (r.query && r.query.client) || "", il14 = St.iso(St.ajouterJours(new Date(), -14)), auj = St.iso(new Date());
-    var ts = S.taches.filter(function (t) { return (!cl || t.espace_id === cl) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14); })
-      .sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")); });
-    var filtre = el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller("taches" + (ev.target.value ? "?client=" + ev.target.value : "")); } },
+    // Les tâches dont l'échéance est passée sont cachées (rien n'est effacé) ; « Voir les anciennes tâches » les remontre.
+    var q = r.query || {}, cl = q.client || "", anciennes = q.anciennes === "1", il14 = St.iso(St.ajouterJours(new Date(), -14)), auj = St.iso(new Date());
+    var passee = function (t) { return !!(t.echeance && t.echeance < auj); };
+    var duClient = S.taches.filter(function (t) { return (!cl || t.espace_id === cl) && (t.statut !== "fait" || !t.fait_le || t.fait_le.slice(0, 10) >= il14 || passee(t)); });
+    var nbAnciennes = duClient.filter(passee).length;
+    var ts = duClient.filter(function (t) { return anciennes ? passee(t) : !passee(t); })
+      .sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")) * (anciennes ? -1 : 1); });
+    var adresse = function (c, a) { var p = []; if (c) p.push("client=" + c); if (a) p.push("anciennes=1"); return "taches" + (p.length ? "?" + p.join("&") : ""); };
+    var filtre = el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller(adresse(ev.target.value, anciennes)); } },
       [el("option", { value: "", text: "Tous les clients" })].concat(St.espacesActifs().map(function (e) { return el("option", { value: e.id, selected: e.id === cl, text: e.nom }); })));
+    var bascule = (anciennes || nbAnciennes) ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.aller(adresse(cl, !anciennes)); } },
+      [anciennes ? "Revenir aux tâches à venir" : "Voir les anciennes tâches (" + nbAnciennes + ")"]) : null;
     return el("div", { class: "vue-taches" }, [
-      St.entete(null, "Tâches", ts.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance < auj; }).length + " en retard. Glissez une carte pour changer son étape. Cliquez sur le titre d'une colonne pour le renommer.",
-        [filtre, el("button", { type: "button", class: "btn-plein", onclick: function () { editerTache({ espace_id: cl || null }); } }, [St.icone("plus"), "Nouvelle tâche"])]),
+      St.entete(null, anciennes ? "Anciennes tâches" : "Tâches", anciennes ? "Tâches dont l'échéance est passée, de la plus récente à la plus ancienne. Elles ne sont pas effacées." : "Glissez une carte pour changer son étape. Cliquez sur le titre d'une colonne pour le renommer.",
+        [bascule, filtre, el("button", { type: "button", class: "btn-plein", onclick: function () { editerTache({ espace_id: cl || null }); } }, [St.icone("plus"), "Nouvelle tâche"])].filter(Boolean)),
       colonnes(etapesTache(), ts, "statut", function (t) {
         var e = t.espace_id && St.espace(t.espace_id);
         return el("button", { type: "button", class: "carte-colonne p-" + t.priorite + (t.statut !== "fait" && t.echeance && t.echeance < auj ? " retard" : ""), onclick: function () { editerTache(t); } }, [

@@ -20,7 +20,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   montants en Geist Mono ; cartes blanches bordées d'un filet (rayon 16 px), images arrondies 10 px ; citations et
   commentaires des clients en Bodoni italique. Référence : `maquettes/maquette.html?piste=papier`. Les pistes Galerie
   et Atelier sont écartées.
+- Adresse : **https://studio.lilirouzier.com/** (09/12/2026, demande d'Antonin : le domaine déjà payé ; fichier `CNAME`, ligne CNAME `studio` -> `ar-conseil.github.io.` chez Scaleway). L'ancienne adresse ar-conseil.github.io/studio-lili/ renvoie vers la nouvelle (GitHub) ; elle reste dans la liste des retours de connexion de Supabase (`ANCIEN_SITE`, deployer.sh). Changer de domaine = nouvelle origine : appareil de confiance, réglages de l'appareil et notifications à refaire une fois. Meta, Google et Notion n'utilisent que les adresses de Supabase : rien à changer.
 - Cache GitHub Pages (10 min) : à chaque modification de `app.js` ou `style.css`, changer `?v=AAAAMMJJx` dans `index.html`.
+  `sw.js` (07/12/2026) sert les fichiers `?v=` (js, css), les polices et supabase-js depuis l'appareil, puis les relit
+  en arrière-plan : changer le `?v=` reste obligatoire pour qu'une modification soit vue dès l'ouverture suivante.
 
 ## Différence majeure avec le cockpit d'Antonin : plusieurs personnes
 | Rôle | Qui | Voit |
@@ -42,12 +45,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 
 ## Coûts d'IA (audit du 07/12/2026) : à lire avant de toucher un agent
 - Tous les appels à Claude passent par `supabase/functions/_partage/ia.ts` (`claude(db, agent, params, {flux})`) :
-  modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes ; Sonnet 5.5 pour calendrier,
-  rapport du mois, veille, semaines, assistant ; Opus 5.5 pour le Laboratoire depuis le 07/12/2026 ; secret `MODELE_<AGENT>` pour changer sans code),
+  modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes, et depuis le 07/12/2026 au soir
+  calendrier, mot du rapport du mois et veille ; Sonnet 5.5 pour assistant et semaines ; Opus 5.5 pour le Laboratoire
+  depuis le 07/12/2026 ; secret `MODELE_<AGENT>` pour changer sans code),
   dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
-  studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
+  studio `reglages.agents.ia.plafond` (**20 $ par défaut** : choix d'Antonin le 09/12/2026, après un essai à 14 $ ; une valeur enregistrée dans la page Agents l'emporte ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
   de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
-- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
+  Mesure avant l'audit (console Anthropic, espace « Studio Lili ») : 22 $ du 1er au 7 décembre 2026, presque tout en
+  Opus 5.5, jusqu'à 8 $ par jour les 4 et 5 décembre.
+- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen ; actus des réseaux (09/12/2026) : 4 et 2, chaque semaine, en différé. Légendes : effort bas. Laboratoire : 48 images
   au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
 - **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
   veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
@@ -95,7 +101,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
-  le point garde le statut exact. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
+  plus de point de statut ni de légende des statuts (même jour) : titre sans l'heure (heure dans l'infobulle), ligne du bas : réseaux, format en gras (Story, Post, Reel, Événement…) et cliente. À l'ouverture d'une période, la page défile jusqu'au jour J (`allerAujourdhui`, une fois par adresse) ; le jour J est encadré de rouge (#C0392B). Le « + n » d'une case du mois ouvre toutes les publications du jour dans une fenêtre posée sur la case (`ouvrirJour`, classe `.cal-jour-ouvert`), sans quitter le calendrier. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
 - Étape 5, en direct et notifications : `assets/vues/direct.js` (présence Realtime sur `#p/<id>` : avatars de qui
   regarde, « … écrit » diffusé sans rien enregistrer ; cloche des notifications et abonnement de l'appareil au Web Push).
   Base : `supabase/migrations/20261121120000_mails_notifications.sql` (table `comptes_mail` : jetons Gmail jamais
@@ -124,7 +130,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Cloud), les rendez-vous du studio, messages des clientes, rappels URSSAF/TVA, factures, propositions des agents et
   veille ; 3 à 5 phrases. `briefs_jour.donnees.sources` = {gmail, agenda_google} (texte des mails non gardé).
   Affiché en tête d'Aujourd'hui en mode simple (« Votre journée en bref »), avec « Le relier » si l'agenda manque ;
-  « À faire en priorité » montre 3 lignes puis « Afficher le reste » (`listePriorites`, lili.js). `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
+  `_partage/envoi.ts` : envoi depuis le Gmail de Lili.
   Migration `20261121130000_etape7.sql` : `reglages`, `briefs_jour`, `assistant_journal`, numérotation des devis.
   Clé `ANTHROPIC_API_KEY` dans `~/.lili/anthropic.env` (posée le 21/11/2026), envoyée en secret Supabase par le déploiement.
 - Page Mails (`#mails`, touche E, Lili seule) : `assets/vues/mails.js`, une vraie messagerie : conversations (fils
@@ -182,6 +188,21 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   vérifier). Par défaut seulement les fichiers sans dossier ou dans un dossier fourre-tout (`GENERIQUES` : Notion, Reçu
   par mail…) ; jamais Musiques, Bruitages, Laboratoire, Portraits. Aperçu à cocher et renommer avant « Ranger » ;
   « Annuler le classement » remet le dernier rangement (mémoire de la page). Écriture en base par paquets de 200.
+  **Façon Finder du Mac** (09/12/2026, retour d'Antonin : « un peu le bordel », « des dossiers beaux, comme un Mac ») :
+  `V.mediatheque` (client.js, classes `fx-*`) n'a plus de rangées de puces (années, dossiers) ni de bouton
+  « Sélectionner ». Barre collante `.fx-barre` : retour, fil d'Ariane (Médiathèque › cliente › dossier ; on peut y lâcher
+  des fichiers), « Nouveau dossier », menu « ••• » (Classer par sujet, Annuler le classement, Renommer, Tout
+  sélectionner), recherche ; dessous genre en segments et tri. Racine de Lili : un dossier par cliente puis « Ajoutés
+  récemment » (`?vue=tout` = tous les fichiers). Chez une cliente : dossiers en icônes bleues façon macOS (3 photos qui
+  dépassent, sections par année au-delà de 12 dossiers), puis « Fichiers sans dossier ». Fichiers : vignette carrée, nom
+  dessous ; sélection par le rond au survol, Cmd / Ctrl / Maj + clic, ou clic quand une sélection existe ; barre `.fx-sel`
+  fixe seulement s'il y a une sélection ; clic droit (`menuCtx`) sur un dossier ou un fichier. Cocher ne redessine
+  jamais la page (la page remontait en haut à chaque clic) ; sélection vidée quand on change de dossier.
+  **Glisser à la souris** (09/12/2026, demande d'Antonin : « déplacer comme sur un Mac en gardant le clic ») : glisser HTML5
+  remplacé par des événements souris (`prendre`, client.js ; souris seulement) : pile des vignettes et nombre en rouge
+  (`.fx-fantome`), cibles `[data-cible]` (icônes de dossier, étapes du chemin) et barre « Lâcher sur un dossier » en bas
+  (`.fx-plateau` : dossiers de la cliente, Hors dossier, Nouveau dossier…), défilement près des bords, Échap annule.
+  Bouton gardé appuyé sur le vide = rectangle de sélection (`.fx-lasso`, Cmd / Maj pour ajouter). Pas encore au doigt.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
@@ -298,6 +319,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Depuis le 05/12/2026, la remontée a son propre passage
   (pg_cron « statistiques-historique » à la 40e minute, {action: historique}, 120 s partagées entre les comptes, ordre
   tournant) : le relevé du jour de 7 comptes prenait déjà 77 s et ne laissait plus rien au passé. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215110000_stats_clientes.sql`,
+  testée) : interrupteur par cliente `espaces.stats_cliente` (éteint par défaut), Réglages › Espace des clientes
+  (`ongletClientes`, reglages.js). Allumé : lien « Statistiques » dans le menu de la cliente, page `#statistiques` =
+  `V.rub_statistiques` sans Actualiser, Rapport PDF, Rapport du mois ni concurrents. Politiques `client_lit` sur
+  `stats_jours`, `stats_medias`, `stats_audience` (`stats_compte_ouvert`, rôle « client » seulement) ; comptes lus par
+  `mes_comptes_stats()` (ni jetons ni erreurs de Meta ; `meta_comptes` reste fermé). Invités : rien.
   **Fiche d'une publication** (04/12/2026, demande d'Antonin) : clic sur une carte (meilleures publications, stories)
   -> `ouvrirMedia` (`St.ouvrirStatMedia`) : tous les chiffres de Meta comparés à la moyenne du compte (90 jours, stories
   entre elles), rang, portée / abonnés du jour, répartition des interactions, navigation des stories, légende entière
@@ -314,7 +341,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   jamais écrite dans la publication sans son clic). Réglages `reglages.agents.legendes {actif, jours}`.
   `agents_passages` : trace de chaque passage (légendes, tri des mails, statistiques, brief du jour, rappels compta ;
   `noterPassage` dans `_partage/commun.ts`, `rappels_compta_passage()`). Interface : `assets/vues/agents.js`,
-  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (budget, cartes des agents avec interrupteur et « Lancer maintenant », journal). **Ce qui est à relire n'est plus dans les Réglages** (09/12/2026, demande d'Antonin) : page `#idees` « Idées de l'IA » (`V.idees`, agents.js ; lien du menu de gauche avec le nombre, `St.ideesARelire`, visible seulement s'il y a quelque chose) = propositions de légendes et visuels, publications proposées pour le calendrier, veille à relire ; priorités, bloc d'Aujourd'hui et notification `agent.legendes` y mènent. Encadré
+  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (budget, cartes des agents avec interrupteur et « Lancer maintenant », journal). **Ce qui est à relire n'est plus dans les Réglages** (09/12/2026, demande d'Antonin) : page `#idees` « Idées de l'IA » (`V.idees`, agents.js ; plus dans le menu de gauche depuis le 09/12/2026, demande d'Antonin : « ça ne sert à rien » ; page ouverte par son adresse, Réglages › Agents et notifications) = propositions de légendes et visuels, publications proposées pour le calendrier, veille à relire ; priorités, bloc d'Aujourd'hui et notification `agent.legendes` y mènent. Encadré
   « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
   d'Aujourd'hui (`St.blocAgents`).
   **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,
@@ -345,6 +372,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   refuse qu'une proposition ou un lien écarté soit partagé. Rubrique Veille : bloc « Votre agent de veille »
   (« Chercher maintenant » = {action: cliente}), Garder / En faire une publication / Écarter ; Actualités et résumés
   ne montrent que ce qui est gardé. Page Agents : carte « La veille », bloc « Veille à relire » ; bloc d'Aujourd'hui.
+- **Actus des réseaux** (09/12/2026, demande d'Antonin : « Le Super Daily, indispensable à la réussite d'un bon CM », et
+  « les trends Insta, TikTok et autres ») : même fonction `veille`, veille MÉTIER pour Lili, une fois par semaine
+  (`reglages.agents.actus {actif, jours: 7, liens: 6, fait}`), dans le même lot différé de la nuit ({action: actus} =
+  tout de suite, bouton de la carte « Les actus des réseaux »). Le serveur lit le flux RSS des épisodes
+  (`https://lesuperdaily.com/feed/?post_type=episode` ; `/feed/` est vide), 10 derniers jours, 8 épisodes, 2 500 signes
+  chacun (`superDaily`, regex, sans bibliothèque) ; Claude (Sonnet, `CONSIGNES_ACTUS`) en tire les nouveautés des
+  plateformes et fait 4 recherches (2 lectures) sur les tendances (formats, sons, sujets) Instagram, TikTok et autres.
+  Liens `veille` SANS cliente (espace_id nul : Lili seule), proposés, internes ; résumé précédé du réseau, idée suivie de
+  « Pour : <clientes> ». Les liens du flux comptent comme trouvés (autorisés). Écrans : `St.actusProposees`,
+  `St.listeActusProposees` (rubriques.js), bloc « Actus des réseaux » d'Idées de l'IA, en tête d'Actualités, ligne du bloc
+  d'Aujourd'hui ; passages notés sous `veille` avec `details.actus` (`estActus`, agents.js). Les épisodes (titre, début
+  du résumé) sont aussi donnés à la veille de chaque cliente (`actus_reseaux`), qui doit proposer au moins une tendance
+  des réseaux. Pas de migration. Coût estimé (non mesuré) : 0,10 $ la semaine, environ 0,50 $ par mois.
 - **Agent des réponses** (04/12/2026, demande d'Antonin ; migration `20261206100000_reponses.sql`, testée) : fonction
   `reponses` (pg_cron « reponses » toutes les 15 min) : pour chaque compte de `meta_comptes` associé à une cliente,
   commentaires des 7 derniers jours sans réponse du compte (Instagram `/{ig}/media` puis `/comments` ; Facebook
@@ -382,6 +422,27 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `St.laboActif()` (studio.js). Éteint : ni lien du menu, ni touche L, ni recherche, ni thème des tutoriels, page
   `#laboratoire` = « Le Laboratoire est éteint » ; ses fonctions (`laboratoire`, `semaine`) ne sont appelées que depuis
   ces pages, donc plus aucun appel. Rien n'est effacé. L'éditeur des visuels de la fiche reste (il emprunte du code au Laboratoire).
+- **Retouche par ChatGPT** (09/12/2026, demande d'Antonin : « ChatGPT est bien meilleur que Claude » pour les retouches) :
+  fonction `retouche` (Lili avec code ; {action: retoucher | etat}) -> API Images d'OpenAI (`POST /v1/images/edits`, JSON,
+  `images: [{image_url: data:…}]`, modèle `gpt-image-2.6-sunburst`, secret `MODELE_RETOUCHE` pour changer, `input_fidelity`
+  high, sortie JPEG 1024x1536 / 1536x1024 / 1024x1024 selon la photo). Clé `OPENAI_API_KEY` : `~/.lili/openai.env`, posée en
+  secret par deployer.sh, jamais dans le dépôt. Seul appel à une IA hors de `ia.ts`, mais il en reprend `verifierBudget`
+  (plafond IA du studio, réserve à 80 %) et `noterDepense` (`ia_depenses`, agent `retouche`, coût calculé sur les jetons :
+  5 $ texte, 8 $ image en entrée, 30 $ image en sortie par million) ; plafond propre `reglages.agents.retouche.plafond`
+  (4 $ par défaut), interrupteur `reglages.agents.retouche.actif` (carte « La retouche ChatGPT » de Réglages › Agents).
+  Atelier photo (labo-photo.js) : outil « ChatGPT » (`retoucherIa`) : la photo d'origine réduite à 1 536 px part, le
+  résultat est rangé dans la médiathèque (dossier Laboratoire, interne) et devient la photo de la retouche
+  (`ph.original` garde l'ancienne : « Revenir à l'original », Cmd+Z). L'outil « Agent » (Claude : réglages, cadrage,
+  textes) reste. Passages `agents_passages` agent `retouche` (migration `20261219100000_retouche_chatgpt.sql`, testée).
+  Données : OpenAI n'entraîne pas ses modèles sur l'API par défaut, garde 30 jours pour les abus ; à inscrire au registre.
+  **Laboratoire = retouche des photos seulement** (09/12/2026, demande d'Antonin : « Lili ne se servira pas du reste », retouches
+  « aussi bien que dans l'application ChatGPT ») : `photoSeule()` (laboratoire.js) masque les onglets réel, série et semaines
+  (code gardé ; `reglages.agents.laboratoire.tout = true` les rend) et ne liste que les projets photo. ChatGPT allumé :
+  « Retoucher avec ChatGPT » crée le projet sans passer par Claude (`retoucherProjet` : chaque photo envoyée à la suite,
+  recette neutre au format « original », `ph.original` gardé) puis ouvre l'atelier ; plus de champ Format ; les exemples
+  d'inspiration partent comme images de style (`exemples`, 3 au plus) ; qualité « high » par défaut (environ 0,09 $ la
+  photo) ; budget des retouches affiché et modifiable sous le bouton (`budgetRetouche`). Dans l'atelier, l'outil « Agent »
+  (Claude) disparaît pour ces retouches ; on enchaîne les demandes dans l'outil ChatGPT, comme dans l'application.
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
@@ -535,6 +596,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   existants). Interface : `assets/vues/notion.js` (`St.ongletNotion`). Migration `20261213100000_notion.sql`, testée.
   Limite : une page partagée depuis l'espace Notion de quelqu'un d'autre (« CAROLINE X LEADERKIFF ») n'est pas lisible
   par l'intégration de Lili.
+  **Studio -> Notion** (09/12/2026, demande d'Antonin : « que les modifications du studio se mettent aussi à jour dans
+  Notion ») : second interrupteur `notion_liaison.vers_notion` (éteint par défaut ; `vers_notion_depuis` posé par la base
+  à l'allumage ; migration `20261218100000_vers_notion.sql`, testée). Chaque lien garde une photo du studio
+  (`notion_pages.valeurs.studio` : titre, date, légende, voix off, format, statut, corbeille, médias) ; ce qui a changé
+  depuis part dans la page Notion (`versNotionCalendrier` : statut vers l'option de la colonne STATUT trouvée par motif,
+  case « Done ! » ; date sans heure si la page Notion n'en a pas ; photos ajoutées par l'envoi de fichiers de Notion,
+  20 Mo au plus, celles déjà dans la page renvoyées telles quelles, jamais retirées ; corbeille du studio = corbeille de
+  Notion). Publications créées dans le studio après l'allumage (hors idées des agents) : page créée dans le calendrier
+  Notion de la cliente (`creerDansNotion`). Conflit (même champ changé des deux côtés entre deux passages) : le studio
+  gagne. Éteint, la photo suit le studio sans rien envoyer. L'intégration doit avoir « Modifier le contenu » et
+  « Insérer du contenu » ; sinon le passage le dit (`derniere_erreur`) et ne renvoie rien.
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
@@ -574,12 +646,24 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Vitesse de lecture** (05/12/2026, demande d'Antonin) : boutons x1, x1,25, x1,5, x2 sous la vidéo (`.tuto-vitesse`), choix gardé pour toutes les vidéos (`studio-tutos-vitesse`, sur cet appareil).
   Fichiers `assets/videos/<id>.mp4` et `<id>.jpg`, tournés en mode démonstration seulement (marques fictives : rien de
   privé dans le dépôt public). Voix off ElevenLabs, même voix que les vidéos Evoalys. Outils de tournage hors dépôt.
-- **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
-  dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
-  Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
-  Actualités). Aujourd'hui : une liste « À faire en priorité » (`priorites()` dans lili.js : modifications demandées,
-  retards, publications du jour pas prêtes, URSSAF/TVA, factures, rendez-vous, tâches, relances, commentaires), la
-  semaine, les publications du jour, les clients.
+- **Mode simple retiré** (09/12/2026, demande d'Antonin) : le menu simplifié du 03/12/2026 (avec « Plus ») et le choix
+  Simple / Complet de Réglages › Apparence n'existent plus ; un seul menu pour Lili, rangé en glissant les onglets.
+  `St.modeSimple()` renvoie toujours faux (gardé pour les anciens appels).
+- **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
+  « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
+  ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis « Avancement des publications » (`frise`, lili.js ; 09/12/2026, retour d'Antonin : « la même chose » que la
+  chronologie de son Notion « Mon espace CM », « en plus beau » ; remplace la frise par bandes et les points) : un mois,
+  une colonne par jour (initiale + numéro, week-ends grisés `.av-we`, jour J dans un rond rouge et trait rouge `.av-auj`),
+  « ‹ mois / mois › ». Une ligne par cliente (publications des 60 derniers jours au moins), triée de la plus en retard à la
+  plus en avance : une étiquette (`.av-carte`, nom en capitales, phrase « → 14 déc. » sur une ligne, « +n » = trous avant cette date, phrase entière au survol (étiquettes raccourcies le 09/12) ; ancien texte « programmé jusqu'au X » / « à programmer depuis
+  le X ») posée au jour du DERNIER contenu programmé ou en ligne (`jusquOu` ; précision d'Antonin du 09/12 : « si Aushopping
+  est programmé jusqu'au 10 décembre, l'icône au 10 décembre »), avec « · n à programmer avant » s'il reste des trous
+  à venir avant cette date ; sans rien de programmé : « rien de programmé », la veille du jour J. Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en
+  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance ». Clic = calendrier du mois de
+  la cliente. Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
+  seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
+  priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
 - Espace « Lili Rouzier » (`#lili-rouzier`, 22/11/2026) : sa propre marque ; ses portraits (dossier Portraits, internes). HTML des mails dans un iframe isolé,
   images distantes bloquées jusqu'au clic ; le HTML envoyé est nettoyé côté serveur (`nettoyerHtml`).
 - **Ma signature** (22/11/2026, comme Evoalys) : `assets/vues/signature.js`, en tête de Réglages › Signatures de mail.
@@ -644,12 +728,23 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   état, couleur, logo et couverture (retirables), réseaux et `heures_defaut` par réseau, comptes des aperçus (table
   `comptes` : ajout, modification, retrait, rang), facturation interne avec contrat et note. Droits testés.
 - Planning façon Notion (22/11/2026, pour les clients habitués à Notion comme Nhood / Aushopping Noyelles) :
-  `assets/vues/planning.js`, `V.planning` (`#planning?vue=tableau|kanban|calendrier|galerie&mois&statut&q&client&ouvrir`,
+  `assets/vues/planning.js`, `V.planning` (`#planning?vue=actualites|tableau|calendrier|galerie&act&mois&statut&q&client&ouvrir`,
   rubrique Lili `#<slug>/planning` = vue client exacte, sans rien d'interne), page latérale `St.ouvrirCote(p)`
   (propriétés, valider / demander une modification, visuels, légende, commentaires). `espaces.vue_client`
   (`classique` | `planning`, migration `20261122180000_vue_client.sql`, réglé dans la fiche) : `planning` = l'accueil
   du client est le planning. Aushopping Noyelles réglé sur `planning` le 22/11/2026.
-  Kanban : seules les colonnes non vides (plus « À valider ») ; galerie : à venir d'abord, puis passées, sans visuel =
+  **Frise des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste B de
+  `maquettes/planning-cliente.html`, la piste C codée d'abord par erreur a été remplacée) : vue par défaut à la place du
+  Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js` (`St.murActualites`, `St.editerActualite` ; classes `fr-*`
+  et `act-*`). En haut, la frise du mois (`mois=AAAA-MM`, « ‹ mois / mois › », au mois depuis le 09/12/2026 ; `sem` n'existe plus) : une bande
+  par actualité (`operations`, colonne « ACTUALITÉ » de Notion), pastille rouge = visuels attendus ; un clic choisit
+  l'actualité (`op`) : son texte (`operations.description`, écrit par Lili) et les colonnes filtrées. Puis trois colonnes
+  (cette semaine, la suivante, celle d'après) : cartes bordées de la couleur de l'actualité, visuel ou case « Déposer ».
+  À droite, « Vos dépôts » (photos déposées par la cliente, pas encore rattachées ; côté Lili « Déposés par la cliente ») :
+  on les glisse sur une carte ou on clique pour choisir. Dépôt = médiathèque (dossier = nom de l'actualité) puis
+  rattachement ; plusieurs fichiers = fenêtre « à quoi servent-ils ? ». Base : migration
+  `20261216100000_actualites_cliente.sql`, testée (politiques `client_joint_visuel` / `client_retire_visuel` : son fichier,
+  une publication qu'elle voit, ni programmée ni publiée ; journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
@@ -781,12 +876,12 @@ Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin
   propriétaire le plus ancien (Lili) : envois depuis sa boîte, vigie, notifier. Antonin (propriétaire
   secondaire) ne reçoit jamais d'e-mail de notification (cloche et appareil seulement) ; **Lili, oui depuis le 23/11/2026** ; la page Mails montre la boîte reliée
   par la personne connectée. Même jour : adresse de connexion de Lili alignée sur son compte Google
-  (lili.vergote@gmail.com, au lieu de lilivergote@gmail.com : Gmail ignore le point, Supabase non).
+  (adresse avec le point, comme dans son compte Google : Gmail ignore le point, Supabase non).
 - 21/11/2026 : **ce qui reste hors du compte de Lili, validé par Antonin** : la base Supabase (organisation « Lili Rouzier »
   du compte Supabase du club) et l'assistant (espace « Studio Lili » du compte Anthropic « Palomano Lille »). Seul le
   projet Google Cloud est à son nom.
 - 21/11/2026 : **assistant dans son propre espace de travail Anthropic** « Studio Lili » (organisation « Palomano Lille »),
-  limite de dépenses 15 $/mois : la clé de l'assistant est seule dans cet espace, la limite ne touche donc ni le
+  limite de dépenses 15 $/mois (constatée à 40 $/mois le 07/12/2026) : la clé de l'assistant est seule dans cet espace, la limite ne touche donc ni le
   cockpit d'Antonin ni les autres outils de l'espace « Default ». Clé « studio-lili assistant » (expire le 01/12/2027)
   dans `~/.lili/anthropic.env` et en secret Supabase ; l'ancienne clé (espace Default) est désactivée. Invitation de
   Lili envoyée le 21/11/2026 depuis la boîte d'Antonin ; ses infos légales (SIRET, adresse, e-mail) sont demandées.
@@ -795,14 +890,14 @@ Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin
   Webhooks, secret `~/.lili/crochet-email`), qui envoie « mot de passe oublié », « lien de connexion » et changement
   d'adresse depuis la boîte Gmail reliée de Lili, à ses couleurs. Tant que la boîte n'est pas reliée, ces envois
   échouent proprement (« demandez un lien à Lili ») ; « Renvoyer un lien » (Équipe) reste la solution de secours.
-  **Boîte reliée le 21/11/2026** (lili.vergote@gmail.com, à la demande d'Antonin, par la même autorisation Google
+  **Boîte reliée le 21/11/2026** (boîte Gmail de Lili, à la demande d'Antonin, par la même autorisation Google
   que le bouton de la page Mails) ; l'API Gmail a été activée dans le projet Google Cloud `studio-lili-515417` (désormais au compte de Lili)
   (elle ne l'était pas : erreur SERVICE_DISABLED). L'application Google n'est pas validée par Google : écran
   « application non validée » à chaque nouvelle autorisation, à passer par « Paramètres avancés ».
   Mentions légales et Réglages remplis le 21/11/2026 (SIRET, adresse de Hem, e-mail ; TVA FR16519399273 calculée
   depuis le SIREN, à vérifier par Lili).
 - 21/11/2026 : **connexion Google** : projet Google Cloud « Studio Lili » (`studio-lili-515417`) ; **transféré le
-  21/11/2026 au compte Google de Lili** (lili.vergote@gmail.com, seule propriétaire, contact d'assistance et développeur ;
+  21/11/2026 au compte Google de Lili** (seule propriétaire, contact d'assistance et développeur ;
   Antonin retiré). Créé à l'origine avec le compte d'Antonin,
   client OAuth web (retours : `…supabase.co/auth/v1/callback` et `…/functions/v1/connexion-google` pour Gmail), clés
   dans `~/.lili/oauth.env`, activée dans Supabase. Passage « en production » à confirmer par Antonin (bouton refusé

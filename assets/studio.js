@@ -173,7 +173,7 @@ window.Studio = (function () {
   // studio, reglages.agents.laboratoire.actif (allumé par défaut). Éteint : ni lien, ni raccourci, ni page, ni agents
   // du Laboratoire (montage, séries, semaines) ; projets et fichiers gardés tels quels.
   function laboActif() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (((r && r.valeur) || {}).laboratoire || {}).actif !== false; }
-  function modeSimple() { var m = null; try { m = localStorage.getItem("studio-mode"); } catch (x) { /* stockage indisponible */ } return estLili() && m !== "complet"; }
+  function modeSimple() { return false; }   // mode simple retiré le 09/12/2026 (gardé pour les anciens appels)
   // Côté client, la base ne renvoie déjà que ses publications ; le filtre sert aussi à la démonstration (« Voir comme »)
   function publicationsVisibles() {
     var ids = estLili() ? null : espacesClient().map(function (e) { return e.id; });
@@ -203,7 +203,7 @@ window.Studio = (function () {
     ["meta_liaison", "metaLiaison", "id, personne_id, meta_user_id, nom, expire_le, derniere_erreur, cree_le, modifie_le"],
     ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, modifie_le"],
     ["propositions_legende", "propositions"], ["agents_passages", "passages"], ["echanges", "echanges"], ["labo_projets", "laboProjets"],
-    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"]];
+    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, vers_notion, vers_notion_depuis, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"]];
   function charger(seules) {
     if (X.demo) {
       if (!X.donneesDemo) {
@@ -633,43 +633,24 @@ window.Studio = (function () {
     var tete = lili
       ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
-    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
+    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
-    // Idées de l'IA (09/12/2026) : ce que les agents proposent, à relire ; montré seulement s'il y a quelque chose
-    var lIdees = function () { var n = window.Studio.ideesARelire ? window.Studio.ideesARelire() : 0; return n || r.nom === "idees" ? lienCote("#idees", "Idées de l'IA", "etincelle", r.nom === "idees", n || null) : null; };
-    var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
-    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
-      lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
-      lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lReponses(),
-      lIdees(),
-      lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
-      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
-      lienSite("Mon site"),
-      el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
-        el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
-        el("div", { class: "cote-plus-liens" }, [
-          lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
-          lTaches(),
-          lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
-          lienCote("#actualites", "Actualités", "lien", r.nom === "actualites")])])
-    ] : lili ? [
+    // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
+    // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
+    // Menu simplifié (« mode simple » du 03/12/2026, avec « Plus ») retiré le 09/12/2026 à la demande d'Antonin :
+    // un seul menu pour Lili, que l'on range en glissant les onglets.
+    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
+      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
-      lIdees(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
@@ -683,6 +664,7 @@ window.Studio = (function () {
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque"),
       lienCote("#brief", "Brief", "brief", r.nom === "brief"),
       lienCote("#rapports", "Rapports", "rapports", r.nom === "rapports"),
+      (espacesClient()[0] || {}).stats_cliente ? lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques") : null,
       lienCote("#messages", "Messages", "commentaire", r.nom === "messages"),
       devisDuClient().length ? lienCote("#devis", "Devis", "euro", r.nom === "devis", devisDuClient().filter(function (d) { return d.statut === "envoye"; }).length || null) : null,
       window.Studio.facturesClient && window.Studio.facturesClient().length ? lienCote("#factures", "Factures", "brief", r.nom === "factures", window.Studio.facturesClient().filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < iso(new Date()); }).length || null) : null,
@@ -878,6 +860,9 @@ window.Studio = (function () {
     if (r.nom === "mediatheque") return V.mediatheque(r);
     if (r.nom === "mails") return estLili() ? V.mails(r) : introuvable();
     if (r.nom === "laboratoire" && estLili() && !laboActif()) return laboEteint();
+    // Statistiques de la cliente (09/12/2026) : seulement si Lili les a ouvertes pour elle (Réglages › Espace des
+    // clientes) ; la base ne lui donne de toute façon que les chiffres de ses propres comptes.
+    if (r.nom === "statistiques" && !estLili()) { var es = espacesClient()[0]; return es && es.stats_cliente && V.rub_statistiques ? V.rub_statistiques(r, es) : introuvable(); }
     if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
