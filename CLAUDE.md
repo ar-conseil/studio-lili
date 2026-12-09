@@ -626,10 +626,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Vitesse de lecture** (05/12/2026, demande d'Antonin) : boutons x1, x1,25, x1,5, x2 sous la vidéo (`.tuto-vitesse`), choix gardé pour toutes les vidéos (`studio-tutos-vitesse`, sur cet appareil).
   Fichiers `assets/videos/<id>.mp4` et `<id>.jpg`, tournés en mode démonstration seulement (marques fictives : rien de
   privé dans le dépôt public). Voix off ElevenLabs, même voix que les vidéos Evoalys. Outils de tournage hors dépôt.
-- **Mode simple** (03/12/2026, Lili trouvait la V1 trop chargée) : `St.modeSimple()` (Lili, par défaut ; « Complet »
-  dans Réglages › Apparence, `localStorage` « studio-mode », sur cet appareil). Barre latérale : Aujourd'hui,
-  Calendrier, Médiathèque, Mails, Statistiques, Comptabilité, puis « Plus » (`details.cote-plus` : Publications, Tâches, Prospects,
-  Actualités).
+- **Mode simple retiré** (09/12/2026, demande d'Antonin) : le menu simplifié du 03/12/2026 (avec « Plus ») et le choix
+  Simple / Complet de Réglages › Apparence n'existent plus ; un seul menu pour Lili, rangé en glissant les onglets.
+  `St.modeSimple()` renvoie toujours faux (gardé pour les anciens appels).
 - **Page Aujourd'hui** (refaite le 09/12/2026, demande d'Antonin ; même page en mode simple et complet, lili.js) :
   « Votre journée en bref », « Rappels importants » (`rappelsImportants` : URSSAF/TVA sous 15 jours, factures en retard
   ou du mois à envoyer, rendez-vous d'aujourd'hui et demain), puis « Avancement des publications » (`frise`, lili.js ; 09/12/2026, retour d'Antonin : « la même chose » que la

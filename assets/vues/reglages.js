@@ -278,7 +278,7 @@
     };
     return el("div", { class: "pile" }, [carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
       return el("button", { type: "button", class: "theme-carte t-" + t[0] + (actuel === t[0] ? " actif" : ""), "aria-pressed": actuel === t[0] ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("span", { class: "theme-apercu" }), el("b", { text: t[1] })]);
-    })), ligneMode()]), carteLabo()]);
+    }))]), carteLabo()]);
   }
   // ---------- Espace des clientes : ce que chaque cliente voit en plus (09/12/2026, demande d'Antonin) ----------
   // Statistiques : espaces.stats_cliente, cliente par cliente, éteint par défaut. Allumé, la cliente a une page
@@ -316,18 +316,6 @@
       el("label", { class: "case-option" }, [c, el("span", {}, [el("b", { text: "Utiliser le Laboratoire" }),
         el("small", { text: "Monter les réels, retoucher les photos, préparer des séries de stories et des semaines programmées avec l'IA. Éteint, il disparaît du menu, du raccourci L et de la recherche, et ses agents ne travaillent plus. Rien n'est effacé : vos projets, montages et fichiers restent là, et tout revient en le rallumant." })])])]);
   }
-  // Mode simple (par défaut) ou complet : menu et page Aujourd'hui, sur cet appareil
-  function ligneMode() {
-    var simple = St.modeSimple();
-    var choisir = function (m) { try { if (m === "simple") localStorage.removeItem("studio-mode"); else localStorage.setItem("studio-mode", m); } catch (x) { /* stockage indisponible */ } St.dessiner(false); };
-    return el("div", { class: "pile-serree", style: { "margin-top": "18px" } }, [el("b", { text: "Affichage" }),
-      el("p", { class: "aide", text: "Le mode simple garde l'essentiel dans le menu (le reste est sous « Plus ») et résume Aujourd'hui en une liste « À faire en priorité »." }),
-      el("div", { class: "choix-theme" }, [["simple", "Simple"], ["complet", "Complet"]].map(function (t) {
-        var actif = (t[0] === "simple") === simple;
-        return el("button", { type: "button", class: "theme-carte" + (actif ? " actif" : ""), "aria-pressed": actif ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("b", { text: t[1] })]);
-      }))]);
-  }
-
   // ======================================================================
   // Mon compte (clients et invités) : nom, mot de passe, double authentification facultative
   // ======================================================================
