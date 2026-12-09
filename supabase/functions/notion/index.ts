@@ -106,7 +106,7 @@ const idFichier = (url: string) => { try { const u = new URL(url); return u.host
 // ---------- Contexte d'un passage ----------
 type Ctx = { db: any; cle: string; ecrire: boolean; debut: number; lili: string | null; espaces: any[]; comptes: any[];
   changements: any[]; compte: Record<string, number>; empreintesPretes: Set<string>; arret: boolean;
-  versNotion?: boolean; versDepuis?: string | null; refus?: string | null; liesNotion?: Map<string, Set<string>> };
+  versNotion?: boolean; versDepuis?: string | null; refus?: string | null; liesNotion?: Map<string, Set<string>>; blocsVus?: Set<string> | null };
 const plus = (c: Ctx, k: string, n = 1) => { c.compte[k] = (c.compte[k] ?? 0) + n; };
 const note = (c: Ctx, quoi: string, client: string | null, titre: string, detail = "") => { if (c.changements.length < 600) c.changements.push({ quoi, client, titre, detail }); };
 const temps = (c: Ctx) => Date.now() - c.debut > LIMITE_MS;
@@ -689,6 +689,7 @@ async function synchroListe(c: Ctx, liens: Map<string, any>) {
   const blocs: any[] = [];
   const parcourir = async (id: string, prof: number) => { for (const b of await enfants(c.cle, id)) { blocs.push(b); if (b.has_children && prof < 2 && !["child_page", "child_database"].includes(b.type)) await parcourir(b.id, prof + 1); } };
   await parcourir(page.id, 0);
+  c.blocsVus = new Set(blocs.map((b) => b.id));
   const { data: taches } = await c.db.from("taches").select("id, titre, statut, categorie");
   let categorie = "Autre";
   for (const b of blocs) {
@@ -893,6 +894,24 @@ async function passageVerrouille(db: any, cle: string, ecrire: boolean) {
       if (!pub || pub.corbeille_le || pub.statut === "publie") continue;
       note(c, "Supprimée dans Notion", nomEsp(c, pub.espace_id), pub.titre, "mise à la corbeille du studio (30 jours pour la récupérer)"); plus(c, "publications mises à la corbeille");
       if (ecrire) { await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", l.cible_id); await db.from("notion_pages").delete().eq("page_id", l.page_id); }
+    }
+  }
+  // Tâches supprimées dans Notion (page de Deadlines ou case de NOTES & TO DO disparue) : marquées faites dans le studio
+  if (!c.arret && c.blocsVus) {
+    const suiviesT = new Set(bases.filter((x) => x.suivie && x.genre === "taches").map((x) => x.id));
+    const { data: lt } = await db.from("notion_pages").select("page_id, base_id, cible_id").eq("cible", "tache");
+    for (const l of lt ?? []) {
+      if (temps(c)) break;
+      if (l.base_id ? (vues.has(l.page_id) || !suiviesT.has(l.base_id)) : c.blocsVus.has(l.page_id)) continue;
+      let partie = false;
+      try { const o = await notion(cle, l.base_id ? `/pages/${l.page_id}` : `/blocks/${l.page_id}`); partie = !!(o.in_trash || o.archived); } catch (e) { partie = (e as any).statut === 404; }
+      if (!partie) continue;
+      const { data: t } = await db.from("taches").select("titre, statut, espace_id").eq("id", l.cible_id).maybeSingle();
+      if (t && t.statut !== "fait") {
+        note(c, "Tâche supprimée dans Notion", nomEsp(c, t.espace_id), t.titre, "marquée faite dans le studio"); plus(c, "tâches marquées faites");
+        if (ecrire) await db.from("taches").update({ statut: "fait", fait_le: new Date().toISOString() }).eq("id", l.cible_id);
+      }
+      if (ecrire) await db.from("notion_pages").delete().eq("page_id", l.page_id);
     }
   }
   // Ce qui était en file avant ce passage complet vient d'être vu
