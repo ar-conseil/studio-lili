@@ -209,6 +209,7 @@ insert into public.propositions_legende (id, publication_id, espace_id, texte, s
 insert into public.propositions_legende (id, publication_id, espace_id, texte, media_ids, media_raison) values ('70000000-0000-4000-a000-000000000002', '20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', null, array['30000000-0000-4000-a000-000000000001'::uuid], 'Photo de la vitrine');
 insert into public.agents_passages (agent, resume) values ('legendes', '1 légende proposée');
 insert into public.agents_passages (agent, resume) values ('calendrier', '2 publications proposées au calendrier');
+insert into public.agents_passages (agent, resume) values ('retouche', 'Photo retouchée par ChatGPT');
 insert into public.ia_depenses (agent, modele, entree, sortie, cout) values ('legendes', 'claude-haiku-5-5', 1000, 200, 0.0002);
 set local role authenticated;
 select essais.verifier(exists (select 1 from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') and exists (select 1 from public.agents_passages where resume = '1 légende proposée'), 'Lili lit les légendes proposées et les passages des agents');
