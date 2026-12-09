@@ -111,6 +111,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   fiche d'un client (bouton « Fiche » : couleur, logo, réseaux, facturation interne), assistant (touche /, micro),
   brief du jour (bloc d'Aujourd'hui). Côté client : `#brief`, `#rapports`, `#messages` (seulement ce qui est partagé).
   Factures : brouillon, puis « Émettre » (numéro donné par la base), PDF = page imprimable ; devis D<année>-<n°>.
+  Colonnes des Tâches renommables par Lili (09/12/2026) : `reglages` clé `taches`, `colonnes {statut: nom}` ; `St.etapesTache()`,
+  `colonnes(..., renommer)` ; seul le nom affiché change, jamais le statut.
   Fonctions : `inviter` (lien de connexion 24 h, envoyé depuis le Gmail de Lili ou rendu pour qu'elle le copie ;
   rôle posé côté serveur), `assistant` (Claude Opus 5.5, outils sur les données du studio, crée seulement des
   brouillons « idée » internes ; repli automatique de modèle activé, beta `server-side-fallback-2026-07-01`),
