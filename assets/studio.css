@@ -2460,6 +2460,26 @@ html.editeur-ouvert { overflow: hidden; }
 @media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
 @media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
 
+/* Idées de l'IA à modifier avant de les garder (09/12/2026) : fenêtre « Modifier l'idée », bandeau de la fiche */
+.idee-fenetre .fenetre-corps { display: grid; gap: 12px; }
+.idee-champ { display: grid; gap: 5px; min-width: 0; }
+.idee-champ > span, .idee-partie h4 { font-size: 12.5px; font-weight: 600; color: var(--encre-2); margin: 0; }
+.idee-champ input, .idee-champ select, .idee-champ textarea, .idee-partie textarea { width: 100%; font: 14.5px/1.5 var(--sans); padding: 8px 10px; border: 1px solid var(--filet); border-radius: 10px; background: var(--papier); color: var(--encre); }
+.idee-champ textarea, .idee-partie textarea { resize: vertical; }
+.idee-partie { display: grid; gap: 5px; }
+.idee-ligne { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 10px; }
+.idee-visuels { display: grid; gap: 6px; justify-items: start; }
+.idee-vignette { position: relative; }
+.idee-retirer { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(30, 26, 23, .75); color: #fff; cursor: pointer; }
+.idee-retirer svg { width: 12px; height: 12px; }
+.idee-bandeau { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--filet); border-left: 3px solid var(--terre); border-radius: 12px; background: var(--blanc); }
+.idee-bandeau p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.prop-tags-champ { width: 100%; font: 12.5px var(--mono); padding: 6px 10px; border: 1px solid var(--filet); border-radius: 8px; background: var(--papier); color: var(--encre-2); }
+.sem-jour li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: start; }
+.sem-modifier { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--filet); border-radius: 8px; background: var(--blanc); color: var(--encre-2); cursor: pointer; }
+.sem-modifier:hover { border-color: var(--c, var(--terre)); color: var(--encre); }
+.sem-modifier svg { width: 14px; height: 14px; }
+@media (max-width: 700px) { .idee-ligne { grid-template-columns: 1fr 1fr; } .idee-ligne > :last-child { grid-column: 1 / -1; } }
 /* Liens dans la phrase d'introduction des pages Idées de l'IA et Agents (09/12/2026) */
 .vue-agents > .phrase a { color: var(--terre, #A9553A); text-decoration: underline; text-underline-offset: 3px; }
 
