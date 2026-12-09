@@ -275,9 +275,23 @@
       if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
       St.dessiner(false);
     };
-    return carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
+    return el("div", { class: "pile" }, [carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
       return el("button", { type: "button", class: "theme-carte t-" + t[0] + (actuel === t[0] ? " actif" : ""), "aria-pressed": actuel === t[0] ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("span", { class: "theme-apercu" }), el("b", { text: t[1] })]);
-    })), ligneMode()]);
+    })), ligneMode()]), carteLabo()]);
+  }
+  // Laboratoire activable (09/12/2026, demande d'Antonin) : pour tout le studio, reglages.agents.laboratoire.actif.
+  // Éteint : plus de lien ni de raccourci, agents du Laboratoire arrêtés ; projets, montages et fichiers gardés.
+  function carteLabo() {
+    var on = St.laboActif();
+    var c = el("input", { type: "checkbox", checked: on, onchange: function () {
+      var r = S.reglages.filter(function (x) { return x.cle === "agents"; })[0], v = Object.assign({}, (r && r.valeur) || {});
+      v.laboratoire = Object.assign({}, v.laboratoire || {}, { actif: c.checked });
+      St.enregistrer("reglages", { cle: "agents", valeur: v, modifie_le: new Date().toISOString() })
+        .then(function () { St.signaler(c.checked ? "Laboratoire allumé" : "Laboratoire éteint : vos montages et fichiers sont gardés"); St.dessiner(false); });
+    } });
+    return carte("fiole", "Laboratoire de montage", "Pour tout le studio, sur tous les appareils.", [
+      el("label", { class: "case-option" }, [c, el("span", {}, [el("b", { text: "Utiliser le Laboratoire" }),
+        el("small", { text: "Monter les réels, retoucher les photos, préparer des séries de stories et des semaines programmées avec l'IA. Éteint, il disparaît du menu, du raccourci L et de la recherche, et ses agents ne travaillent plus. Rien n'est effacé : vos projets, montages et fichiers restent là, et tout revient en le rallumant." })])])]);
   }
   // Mode simple (par défaut) ou complet : menu et page Aujourd'hui, sur cet appareil
   function ligneMode() {

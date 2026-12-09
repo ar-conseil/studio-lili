@@ -343,6 +343,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **Laboratoire activable** (09/12/2026, demande d'Antonin : certaines personnes ne s'en serviront pas) : Réglages ›
+  Apparence, carte « Laboratoire de montage » (`carteLabo`, reglages.js), et interrupteur des cartes Laboratoire et
+  Semaines de l'onglet Agents ; `reglages.agents.laboratoire.actif` (vrai par défaut, pour tout le studio), lu par
+  `St.laboActif()` (studio.js). Éteint : ni lien du menu, ni touche L, ni recherche, ni thème des tutoriels, page
+  `#laboratoire` = « Le Laboratoire est éteint » ; ses fonctions (`laboratoire`, `semaine`) ne sont appelées que depuis
+  ces pages, donc plus aucun appel. Rien n'est effacé. L'éditeur des visuels de la fiche reste (il emprunte du code au Laboratoire).
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
