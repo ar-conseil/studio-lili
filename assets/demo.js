@@ -70,9 +70,17 @@ window.DEMO_DONNEES = function () {
     ongles: media(E.ecrin, "ongles", "Poses"), serum: media(E.ecrin, "serum", "Soins"), cheveux: media(E.ecrin, "cheveux", "Ambiance"),
     portants: media(E.ecrin, "portants", "Ambiance")
   };
+  // Photos déposées par la cliente de Café Lumière, pas encore rattachées (« Vos dépôts » du planning)
+  ["latte", "cafes", "cafe"].forEach(function (ph, i) { var id = media(E.lumiere, ph, "Déposé par le client"); var m = medias[medias.length - 1]; m.id = "a1000000-0000-4000-a000-00000000000" + (i + 1); m.chemin = E.lumiere + "/" + m.id + ".jpg"; m.depose_par = P.claire; m.nom_fichier = ["atelier-samedi", "comptoir-noel", "salle-decoree"][i] + ".jpg"; m.cree_le = jour(-i); });
   var operations = [
     { id: "o1", espace_id: E.ondine, libelle: "Couronnes de l'Avent", debut: jour(2).slice(0, 10), fin: jour(20).slice(0, 10), couleur: "#3E5B4A", visibilite: "partage" },
-    { id: "o2", espace_id: E.lumiere, libelle: "Carte cadeau de Noël", debut: jour(-5).slice(0, 10), fin: jour(30).slice(0, 10), couleur: "#8A5A3C", visibilite: "partage" }
+    { id: "o2", espace_id: E.lumiere, libelle: "Carte cadeau de Noël", debut: jour(-5).slice(0, 10), fin: jour(30).slice(0, 10), couleur: "#8A5A3C", visibilite: "partage",
+      description: "La carte cadeau en vente au comptoir et en ligne, dès 15 €. Un chocolat chaud offert pour toute carte de 30 € ou plus, jusqu'au 31 décembre." },
+    { id: "o3", espace_id: E.lumiere, libelle: "Ateliers latte art", debut: jour(2).slice(0, 10), fin: jour(16).slice(0, 10), couleur: "#4F6B5C", visibilite: "partage",
+      description: "Trois samedis matin, 9 h - 10 h 30 : huit places par atelier, inscription au comptoir. Les photos des ateliers servent aux stories du jour." },
+    { id: "o4", espace_id: E.lumiere, libelle: "Brunch du Nouvel An", debut: jour(24).slice(0, 10), fin: jour(26).slice(0, 10), couleur: "#A0573E", visibilite: "partage",
+      description: "Brunch sur réservation le 1er janvier, de 11 h à 15 h. Menu dévoilé le 26 décembre." },
+    { id: "o5", espace_id: E.lumiere, libelle: "Anniversaire du café", debut: jour(-40).slice(0, 10), fin: jour(-33).slice(0, 10), couleur: "#7A6A4F", visibilite: "partage" }
   ];
   var tempsForts = [
     { id: "t1", espace_id: E.lumiere, libelle: "Fermeture annuelle", debut: jour(33).slice(0, 10), fin: jour(40).slice(0, 10), type: "absence", visibilite: "partage" }
@@ -107,6 +115,16 @@ window.DEMO_DONNEES = function () {
   pub({ espace_id: E.lumiere, titre: "La carte cadeau", format: "post", date_prevue: jour(7, 12, 30), statut: "valide", operation_id: "o2", legende: "Offrez une pause : la carte cadeau Café Lumière, dès 15 €." }, [M.cafe]);
   pub({ espace_id: E.lumiere, titre: "Nouvelle salle", format: "post", date_prevue: jour(-9, 12, 30), statut: "publie", legende: "Plus de place, même lumière." }, [M.cafe]);
   pub({ espace_id: E.lumiere, titre: "Brunch du dimanche", format: "story", date_prevue: jour(5, 9), statut: "programme", legende: "Réservez avant samedi midi." }, [M.cafes]);
+  pub({ espace_id: E.lumiere, titre: "Offrez une pause", format: "story", date_prevue: jour(2, 9), statut: "en-creation", visibilite: "partage", operation_id: "o2", legende: "La carte cadeau, au comptoir et en ligne." }, []);
+  pub({ espace_id: E.lumiere, titre: "Dernière ligne droite", format: "story", date_prevue: jour(12, 9), statut: "en-creation", visibilite: "partage", operation_id: "o2" }, []);
+  pub({ espace_id: E.lumiere, titre: "Premier atelier : on s'inscrit", format: "post", date_prevue: jour(1, 12, 30), statut: "valide", operation_id: "o3", legende: "Huit places, un samedi matin, une tasse parfaite." }, [M.latte]);
+  pub({ espace_id: E.lumiere, titre: "Atelier en direct", format: "story", date_prevue: jour(3, 9, 30), statut: "en-creation", visibilite: "partage", operation_id: "o3" }, []);
+  pub({ espace_id: E.lumiere, titre: "Les cœurs des participants", format: "carrousel", date_prevue: jour(4, 12, 30), statut: "en-creation", visibilite: "partage", operation_id: "o3" }, []);
+  pub({ espace_id: E.lumiere, titre: "Deuxième atelier", format: "story", date_prevue: jour(10, 9, 30), statut: "en-creation", visibilite: "partage", operation_id: "o3" }, []);
+  pub({ espace_id: E.lumiere, titre: "Le menu du brunch", format: "carrousel", date_prevue: jour(17, 12, 30), statut: "en-creation", visibilite: "partage", operation_id: "o4" }, []);
+  pub({ espace_id: E.lumiere, titre: "Réservez votre table", format: "post", date_prevue: jour(20, 12, 30), statut: "en-creation", visibilite: "partage", operation_id: "o4" }, []);
+  pub({ espace_id: E.lumiere, titre: "Un an déjà", format: "post", date_prevue: jour(-38, 12, 30), statut: "publie", operation_id: "o5", legende: "Merci pour cette première année." }, [M.cafe]);
+  pub({ espace_id: E.lumiere, titre: "Le gâteau d'anniversaire", format: "story", date_prevue: jour(-36, 9), statut: "publie", operation_id: "o5" }, [M.cafes]);
   // Atelier Sable
   pub({ espace_id: E.sable, titre: "Les mains dans la terre", format: "article", reseaux: ["linkedin"], compte_id: "c5", date_prevue: jour(0, 8, 30), statut: "en-creation", etapes: ["rediger"],
     legende: "Vingt ans de tournage : ce que la terre m'a appris sur la patience et sur le métier." }, [M.poterie]);

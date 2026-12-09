@@ -50,6 +50,7 @@ function phrase(j: any, acteur: string, titre: string, pourClient: boolean) {
     case "commentaire.ajoute": return `${acteur} a commenté ${t}${j.details?.extrait ? " : " + j.details.extrait : ""}`;
     case "message.envoye": return j.details?.extrait ? `${acteur} vous a écrit : ${j.details.extrait}` : `${acteur} vous a envoyé un fichier`;
     case "media.depose": return `${acteur} a déposé ${j.details?.nom ? "« " + j.details.nom + " »" : "un fichier"}`;
+    case "publication.visuel": return `${acteur} a ajouté ${j.details?.nom ? "« " + j.details.nom + " »" : "un visuel"} à ${t}`;
     case "publication.idee": return `${acteur} propose une idée : ${titre || ""}`;
     case "devis.envoye": return `Un devis vous attend${j.details?.objet ? " : " + j.details.objet : ""}, à signer en ligne`;
     case "devis.signe": return `${acteur} a signé le devis ${j.details?.numero || ""}${j.details?.objet ? " (" + j.details.objet + ")" : ""}`;

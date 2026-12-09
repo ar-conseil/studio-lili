@@ -77,6 +77,10 @@ insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, upda
 insert into public.securite_evenements (type, compte, ip) values ('piege', 'r•••@robot.invalid', '203.0.113.7');
 insert into public.securite_alertes (cle, niveau, titre) values ('essai', 'alerte', 'Alerte d''essai');
 
+-- Mur des actualités : un visuel rattaché par Lili, une actualité partagée avec son texte
+insert into public.publication_medias (publication_id, media_id) values ('20000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000001');
+insert into public.operations (id, espace_id, libelle, description) values ('61000000-0000-4000-a000-00000000000a', '10000000-0000-4000-a000-00000000000a', 'Noël d''essai', 'Texte de Lili');
+
 -- ---------- Personne non connectée : rien ----------
 set local role anon;
 select essais.doit_echouer('select 1 from public.publications', 'anon lit les publications');
@@ -348,7 +352,20 @@ insert into public.publications (id, espace_id, titre, statut, visibilite, auteu
 insert into public.medias (id, espace_id, chemin, type, depose_par, visibilite) values ('60000000-0000-4000-a000-0000000000a2', '10000000-0000-4000-a000-00000000000a', '10000000-0000-4000-a000-00000000000a/60000000-0000-4000-a000-0000000000a2.pdf', 'document', '00000000-0000-4000-a000-0000000000a1', 'partage');
 insert into public.publication_medias (publication_id, media_id) values ('60000000-0000-4000-a000-00000000000a', '60000000-0000-4000-a000-0000000000a2');
 select essais.verifier(exists (select 1 from public.publication_medias where publication_id = '60000000-0000-4000-a000-00000000000a'), 'A joint son fichier à son idée');
-select essais.doit_echouer($$insert into public.publication_medias (publication_id, media_id) values ('20000000-0000-4000-a000-000000000001', '60000000-0000-4000-a000-0000000000a2')$$, 'A joint un fichier à une publication de Lili');
+-- Mur des actualités : A rattache SON fichier à une publication partagée de son espace (pas programmée ni publiée),
+-- jamais à une publication interne, à celle de B, ni le fichier de Lili ; A retire seulement son propre rattachement
+insert into public.publication_medias (publication_id, media_id, rang) values ('20000000-0000-4000-a000-000000000001', '60000000-0000-4000-a000-0000000000a2', 5);
+select essais.verifier(exists (select 1 from public.publication_medias where publication_id = '20000000-0000-4000-a000-000000000001' and media_id = '60000000-0000-4000-a000-0000000000a2'), 'A rattache son visuel à une publication partagée de son espace');
+select essais.verifier(exists (select 1 from public.journal where action = 'publication.visuel' and objet_id = '20000000-0000-4000-a000-000000000001'), 'le rattachement par A est noté au journal (Lili prévenue)');
+select essais.doit_echouer($$insert into public.publication_medias (publication_id, media_id) values ('20000000-0000-4000-a000-000000000002', '60000000-0000-4000-a000-0000000000a2')$$, 'A rattache un visuel à une idée interne de Lili');
+select essais.doit_echouer($$insert into public.publication_medias (publication_id, media_id) values ('20000000-0000-4000-a000-000000000003', '60000000-0000-4000-a000-0000000000a2')$$, 'A rattache un visuel à une publication de B');
+select essais.doit_echouer($$insert into public.publication_medias (publication_id, media_id) values ('20000000-0000-4000-a000-000000000001', '30000000-0000-4000-a000-000000000001')$$, 'A rattache un fichier de Lili');
+delete from public.publication_medias where publication_id = '20000000-0000-4000-a000-000000000001' and media_id = '30000000-0000-4000-a000-000000000001';
+select essais.verifier(exists (select 1 from public.publication_medias where publication_id = '20000000-0000-4000-a000-000000000001' and media_id = '30000000-0000-4000-a000-000000000001'), 'A ne retire pas un visuel rattaché par Lili');
+delete from public.publication_medias where publication_id = '20000000-0000-4000-a000-000000000001' and media_id = '60000000-0000-4000-a000-0000000000a2';
+select essais.verifier(not exists (select 1 from public.publication_medias where publication_id = '20000000-0000-4000-a000-000000000001' and media_id = '60000000-0000-4000-a000-0000000000a2'), 'A retire son propre visuel');
+update public.operations set description = 'Texte changé par A';   -- sans effet : Lili seule écrit les actualités
+select essais.verifier(exists (select 1 from public.operations where description = 'Texte de Lili') and not exists (select 1 from public.operations where description = 'Texte changé par A'), 'A lit le texte d''une actualité et ne le modifie pas');
 select essais.doit_echouer($q$insert into public.signature_images (type, contenu) values ('image/png', 'iVBORw0KGgoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')$q$, 'A dépose une image de signature');
 select essais.verifier((select count(*) from public.briefs_jour) = 0, 'A ne voit pas le brief du jour de Lili');
 select essais.verifier((select count(*) from public.assistant_journal) = 0, 'A ne voit pas ce que Lili demande à son assistant');
