@@ -173,7 +173,7 @@ window.Studio = (function () {
   // studio, reglages.agents.laboratoire.actif (allumé par défaut). Éteint : ni lien, ni raccourci, ni page, ni agents
   // du Laboratoire (montage, séries, semaines) ; projets et fichiers gardés tels quels.
   function laboActif() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (((r && r.valeur) || {}).laboratoire || {}).actif !== false; }
-  function modeSimple() { var m = null; try { m = localStorage.getItem("studio-mode"); } catch (x) { /* stockage indisponible */ } return estLili() && m !== "complet"; }
+  function modeSimple() { return false; }   // mode simple retiré le 09/12/2026 (gardé pour les anciens appels)
   // Côté client, la base ne renvoie déjà que ses publications ; le filtre sert aussi à la démonstration (« Voir comme »)
   function publicationsVisibles() {
     var ids = estLili() ? null : espacesClient().map(function (e) { return e.id; });
@@ -638,26 +638,9 @@ window.Studio = (function () {
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
     // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
     // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
-    var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
-    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
-      lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
-      lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lReponses(),
-      lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
-      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
-      lienSite("Mon site"),
-      el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
-        el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
-        el("div", { class: "cote-plus-liens" }, [
-          lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
-          lTaches(),
-          lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
-          lienCote("#actualites", "Actualités", "lien", r.nom === "actualites")])])
-    ] : lili ? [
+    // Menu simplifié (« mode simple » du 03/12/2026, avec « Plus ») retiré le 09/12/2026 à la demande d'Antonin :
+    // un seul menu pour Lili, que l'on range en glissant les onglets.
+    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
