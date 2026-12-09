@@ -17,7 +17,8 @@
 //
 //  POST (Lili avec code) :
 //    { action: "retoucher", espace_id, image: "data:image/jpeg;base64,…", consigne, qualite?: "medium" | "high",
-//      largeur, hauteur }  -> { image: "data:image/jpeg;base64,…", cout, modele, mois: { depense, plafond } }
+//      largeur, hauteur, exemples?: ["data:image/jpeg;base64,…"] (3 au plus : style à reprendre, jamais retouchés) }
+//      -> { image: "data:image/jpeg;base64,…", cout, modele, mois: { depense, plafond } }
 //    { action: "etat" } -> { pret: bool (clé posée), depense, plafond }
 import { appelant, base, cors, estLili, json, noterPassage } from "../_partage/commun.ts";
 import { budgetIa, BudgetAtteint, noterDepense, verifierBudget } from "../_partage/ia.ts";
@@ -28,12 +29,11 @@ const PLAFOND = 4; // dollars par mois pour les retouches ChatGPT, dans le plafo
 // Dollars par million de jetons (tarifs publics d'OpenAI, décembre 2026, GPT Image 2.6) : texte, image en entrée, image en sortie
 const PRIX = { texte: 5, image: 8, sortie: 30 };
 // Repli si OpenAI ne rend pas les jetons : prix moyens constatés par image (portrait ou carré)
-const ESTIME: Record<string, number> = { low: 0.03, medium: 0.06, high: 0.08 };
+const ESTIME: Record<string, number> = { low: 0.03, medium: 0.06, high: 0.09 };
 
-const CONSIGNES = `Tu retouches une photo pour les réseaux sociaux d'une marque, à la demande de sa community manager.
-Garde la photo telle qu'elle est (cadrage, personnes, visages, produits, textes et logos existants, décor) et change
-SEULEMENT ce que demande la consigne. Rendu naturel et photographique, jamais d'effet d'illustration. Ne déforme ni les
-visages ni les mains ni les produits. N'ajoute aucun texte, aucun logo, aucun filigrane que la consigne ne demande pas.
+// Le moins de consignes possible autour de celle de Lili, pour un rendu aussi proche que dans l'application ChatGPT
+const CONSIGNES = `Retouche cette photo pour les réseaux sociaux d'une marque, selon la demande ci-dessous. Garde ce que la
+demande ne touche pas (personnes, visages, mains, produits, textes et logos existants) fidèle à l'original, sans le déformer.
 
 Consigne : `;
 
@@ -72,7 +72,9 @@ async function retoucher(db: any, b: any) {
   if (image.length > 12_000_000) return json({ erreur: "photo trop lourde" }, 413);
   const consigne = String(b.consigne ?? "").trim().slice(0, 2000);
   if (!consigne) return json({ erreur: "Écrivez ce qu'il faut changer sur la photo." }, 400);
-  const qualite = ["low", "medium", "high"].includes(b.qualite) ? b.qualite : "medium";
+  const qualite = ["low", "medium", "high"].includes(b.qualite) ? b.qualite : "high";
+  const exemples = (Array.isArray(b.exemples) ? b.exemples : []).map(String)
+    .filter((x: string) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 4_000_000).slice(0, 3);
 
   // Plafonds : celui de tout le studio (avec la réserve des agents du quotidien), puis celui des retouches
   await verifierBudget(db, AGENT);
@@ -81,7 +83,8 @@ async function retoucher(db: any, b: any) {
   if (e.depense >= e.plafond) throw new BudgetAtteint(e.depense, e.plafond, `Retouches ChatGPT : ${e.depense.toFixed(2)} $ dépensés sur ${e.plafond} $ ce mois-ci. Elles reprennent le 1er du mois, ou relevez leur plafond dans Réglages › Agents.`);
 
   const corps: any = {
-    model: MODELE, images: [{ image_url: image }], prompt: CONSIGNES + consigne,
+    model: MODELE, images: [image].concat(exemples).map((u) => ({ image_url: u })),
+    prompt: CONSIGNES + consigne + (exemples.length ? `\n\nLa première image est la photo à retoucher. Les ${exemples.length > 1 ? exemples.length + " suivantes sont des exemples" : "suivante est un exemple"} de style choisi${exemples.length > 1 ? "s" : ""} par la community manager : reprends-en l'ambiance, la lumière et les couleurs, sans en copier le contenu.` : ""),
     size: taille(+b.largeur, +b.hauteur), quality: qualite, output_format: "jpeg", output_compression: 92, n: 1,
     safety_identifier: "studio-lili",
   };
