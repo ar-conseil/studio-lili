@@ -407,9 +407,29 @@
   St.veilleProposee = function (espaceId) {
     return S.veille.filter(function (v) { return v.statut === "proposee" && v.espace_id && (!espaceId || v.espace_id === espaceId) && St.espace(v.espace_id); });
   };
+  // Actus des réseaux (09/12/2026) : liens SANS cliente proposés chaque semaine par l'agent de veille (Le Super Daily et
+  // tendances des réseaux). À relire dans Idées de l'IA et en tête d'Actualités ; gardés, ils rejoignent Actualités.
+  St.actusProposees = function () {
+    return S.veille.filter(function (v) { return v.statut === "proposee" && !v.espace_id; }).sort(function (a, b) { return String(b.cree_le).localeCompare(String(a.cree_le)); });
+  };
+  St.listeActusProposees = function () {
+    var LIB = { secteur: "Nouveauté des réseaux", tendance: "Tendance", evenement: "À venir" };
+    return el("ul", { class: "veille-props" }, St.actusProposees().map(function (v) {
+      return el("li", { class: "veille-prop" }, [
+        el("div", { class: "veille-prop-haut" }, [v.categorie ? el("span", { class: "veille-cat cat-" + v.categorie, text: LIB[v.categorie] || CATEGORIES_VEILLE[v.categorie] || v.categorie }) : null,
+          el("small", { text: (v.compte || "") + " · trouvé " + St.ilya(v.cree_le) })]),
+        el("b", { class: "veille-titre", text: v.titre || v.compte || "Lien" }),
+        v.resume ? el("p", { class: "veille-resume", text: v.resume }) : null,
+        v.idee ? el("p", { class: "veille-idee" }, [el("b", { text: "L'idée : " }), v.idee]) : null,
+        lienVeille(v, 70),
+        el("div", { class: "actions-ligne" }, [
+          el("button", { type: "button", class: "btn-plein petit", onclick: function () { traiterVeille(v, "gardee"); } }, [St.icone("valider"), "Garder"]),
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { traiterVeille(v, "ecartee"); } }, ["Écarter"])])]);
+    }));
+  };
   function traiterVeille(v, statut) {
     return St.maj("veille", v.id, { statut: statut, traitee_le: new Date().toISOString() }).then(function () {
-      St.signaler(statut === "gardee" ? "Gardé dans la veille" : "Écarté : l'agent ne le proposera plus"); St.dessiner(false); });
+      St.signaler(statut === "gardee" ? (v.espace_id ? "Gardé dans la veille" : "Gardé dans Actualités") : "Écarté : l'agent ne le proposera plus"); St.dessiner(false); });
   }
   function lienVeille(v, n) {
     return v.lien && /^https?:\/\//.test(v.lien) ? el("a", { class: "lien-externe", href: v.lien, target: "_blank", rel: "noopener noreferrer", text: v.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, n || 60) }) : null;
@@ -495,8 +515,13 @@
       champ("Lien", lien), el("div", { class: "deux-colonnes" }, [champ("Note", note), champ("Pour", pour)]), el("div", {}, [garder])]);
     var filtres = el("div", { class: "filtres-actus" }, [["", "Tout"], ["general", "Pour moi"]].concat(clientes.filter(function (e) { return tous.some(function (v) { return v.espace_id === e.id; }); }).map(function (e) { return [e.id, e.nom]; }))
       .map(function (f) { return el("a", { class: "puce" + (filtre === f[0] ? " active" : ""), href: "#actualites" + (f[0] ? "?client=" + f[0] : ""), text: f[1] }); }));
+    var actus = (!filtre || filtre === "general") && St.actusProposees().length ? el("section", { class: "bloc veille-agent" }, [
+      el("header", { class: "veille-agent-tete" }, [el("span", { class: "agent-icone" }, [St.icone("oeil")]),
+        el("div", {}, [el("b", { text: "Les actus des réseaux à relire" }),
+          el("small", { text: "Chaque semaine, votre agent lit Le Super Daily et cherche les tendances du moment sur Instagram, TikTok et les autres réseaux. Gardez ce qui vous sert : il rejoint la liste ci-dessous." })])]),
+      St.listeActusProposees()]) : null;
     return el("div", { class: "vue-actualites pile" }, [St.entete(null, "Actualités", "Les liens à garder : tendances, actualités du métier, idées pour vos clientes."),
-      el("div", { class: "rubrique-etroite pile" }, [ajout, filtres, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
+      el("div", { class: "rubrique-etroite pile" }, [actus, ajout, filtres, vs.length ? el("ul", { class: "liste-veille" }, vs.map(function (v) {
         var e = v.espace_id && St.espace(v.espace_id), p = v.publication_id && St.publication(v.publication_id);
         return el("li", { class: "bloc" }, [
           el("div", {}, [v.titre ? el("b", { class: "veille-titre", text: v.titre }) : null, el(v.titre ? "small" : "b", { text: v.compte || "Lien" }), el("small", { text: " · " + (e ? e.nom : "pour moi") + " · " + St.ilya(v.cree_le) }),

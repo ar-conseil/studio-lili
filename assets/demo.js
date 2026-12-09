@@ -205,6 +205,13 @@ window.DEMO_DONNEES = function () {
     { id: "v1", espace_id: E.ondine, compte: "@atelier_floral (fictif)", lien: "https://www.instagram.com/", note: "Format « avant / après » d'un bouquet en vidéo de 7 s : à tester pour les mariages.", visibilite: "interne", cree_le: jour(-3) },
     { id: "v2", espace_id: E.lumiere, compte: "@cafe_du_port (fictif)", lien: null, note: "Série « une tasse, une histoire » avec les clients habitués.", visibilite: "interne", cree_le: jour(-9) },
     // Proposés par l'agent de veille (liens et sources fictifs, adresses qui ne mènent nulle part)
+    // Actus des réseaux (sans cliente, pour Lili) : fictives
+    { id: "v-actus-1", espace_id: null, source: "agent", statut: "proposee", categorie: "secteur", compte: "Podcast des réseaux (fictif)", lien: "https://exemple.invalid/instagram-nouveaute",
+      titre: "Instagram teste un nouvel ordre du fil pour les comptes professionnels", resume: "Instagram · Le test donne plus de place aux carrousels enregistrés : la portée vers les non-abonnés dépend davantage des enregistrements.",
+      idee: "Finir les carrousels par un visuel « Enregistrez ce post » et suivre les enregistrements dans les statistiques pendant un mois. Pour : Maison Ondine, Café Lumière.", visibilite: "interne", cree_le: jour(-2, 4, 20) },
+    { id: "v-actus-2", espace_id: null, source: "agent", statut: "proposee", categorie: "tendance", compte: "Magazine des créateurs (fictif)", lien: "https://exemple.invalid/tendance-tiktok",
+      titre: "Le format « une journée en 10 plans » revient sur TikTok et en reels", resume: "TikTok · Des vidéos de 10 plans très courts, sur un son doux, racontent une journée de travail du matin au soir.",
+      idee: "Le proposer aux commerces : la journée vue de derrière le comptoir, sans parler, texte à l'écran. Pour : Café Lumière.", visibilite: "interne", cree_le: jour(-2, 4, 20) },
     { id: "v3", espace_id: E.ondine, source: "agent", statut: "proposee", categorie: "tendance", compte: "Magazine des fleuristes (fictif)", lien: "https://exemple.invalid/fleurs-sechees-hiver",
       titre: "Les fleurs séchées reviennent pour les tables d'hiver", resume: "L'article note un retour des bouquets secs et des tons chauds pour les fêtes : pile la gamme d'hiver de l'atelier.",
       idee: "Un reel de 15 s : un bouquet sec composé en accéléré, avec « Il dure tout l'hiver » à l'écran.", visibilite: "interne", cree_le: jour(-1, 4, 20) },
