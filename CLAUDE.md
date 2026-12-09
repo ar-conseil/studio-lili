@@ -655,16 +655,18 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (propriétés, valider / demander une modification, visuels, légende, commentaires). `espaces.vue_client`
   (`classique` | `planning`, migration `20261122180000_vue_client.sql`, réglé dans la fiche) : `planning` = l'accueil
   du client est le planning. Aushopping Noyelles réglé sur `planning` le 22/11/2026.
-  **Mur des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste C de
-  `maquettes/planning-cliente.html`) : vue par défaut à la place du Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js`
-  (`St.murActualites`, `St.editerActualite`, classes `act-*`). Une rangée par actualité (`operations`, colonne
-  « ACTUALITÉ » de Notion ; `operations.description` = « ce qui se passe », écrit par Lili) puis « Autres publications » ;
-  filtres `act=en-cours` (en cours ou commence dans 14 jours) | `a-venir` | `terminees` | `manque` (sans visuel, ni
-  programmée ni publiée). Case vide = dépôt direct (clic ou glisser) dans la médiathèque, dossier = nom de l'actualité,
-  puis rattachement ; « Déposer des fichiers » / glisser sur une rangée = fenêtre « à quoi servent-ils ? » (publication
-  la plus proche proposée). Base : migration `20261216100000_actualites_cliente.sql`, testée (politiques
-  `client_joint_visuel` / `client_retire_visuel` : son fichier, une publication qu'elle voit, ni programmée ni publiée ;
-  journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
+  **Frise des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste B de
+  `maquettes/planning-cliente.html`, la piste C codée d'abord par erreur a été remplacée) : vue par défaut à la place du
+  Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js` (`St.murActualites`, `St.editerActualite` ; classes `fr-*`
+  et `act-*`). En haut, la frise de 9 semaines (`sem` = décalage en semaines, « ‹ Avant » / « Après › » de 3) : une bande
+  par actualité (`operations`, colonne « ACTUALITÉ » de Notion), pastille rouge = visuels attendus ; un clic choisit
+  l'actualité (`op`) : son texte (`operations.description`, écrit par Lili) et les colonnes filtrées. Puis trois colonnes
+  (cette semaine, la suivante, celle d'après) : cartes bordées de la couleur de l'actualité, visuel ou case « Déposer ».
+  À droite, « Vos dépôts » (photos déposées par la cliente, pas encore rattachées ; côté Lili « Déposés par la cliente ») :
+  on les glisse sur une carte ou on clique pour choisir. Dépôt = médiathèque (dossier = nom de l'actualité) puis
+  rattachement ; plusieurs fichiers = fenêtre « à quoi servent-ils ? ». Base : migration
+  `20261216100000_actualites_cliente.sql`, testée (politiques `client_joint_visuel` / `client_retire_visuel` : son fichier,
+  une publication qu'elle voit, ni programmée ni publiée ; journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).

@@ -1,9 +1,9 @@
-/* Mur des actualités (09/12/2026, demande d'Antonin, piste C de maquettes/planning-cliente.html) : la vue par défaut du
-   planning de la cliente, à la place du Kanban. Une rangée par actualité (table `operations`, reprise de la colonne
-   « ACTUALITÉ » de Notion) : son texte, ses dates, puis ses publications dans l'ordre de sortie, chacune avec son visuel
-   ou une case « Déposer le visuel ». La cliente dépose ses fichiers (médiathèque, dossier de l'actualité) et choisit à
-   quelle publication chacun sert ; Lili est prévenue (journal « publication.visuel »). Lili écrit le texte des actualités.
-   Filtres : #planning?vue=actualites&act=en-cours|a-venir|terminees|manque */
+/* Planning de la cliente, vue « Actualités » (09/12/2026, demande d'Antonin, piste B de maquettes/planning-cliente.html) :
+   à la place du Kanban. Une frise des actualités de la galerie (table `operations`, colonne « ACTUALITÉ » de Notion) sur
+   9 semaines, puis trois semaines en colonnes, chaque publication avec son visuel ou une case « Déposer », et « Vos
+   dépôts » (photos de la cliente pas encore rattachées) à glisser sur une publication. Les fichiers vont dans la
+   médiathèque (dossier de l'actualité) ; Lili est prévenue (journal « publication.visuel ») et écrit le texte des
+   actualités. Adresse : #planning?vue=actualites&sem=<décalage en semaines>&op=<actualité choisie> */
 (function (St) {
   "use strict";
   var el = St.el, S = St.S;
@@ -23,18 +23,6 @@
     var ds = ps.map(function (p) { return jourDe(p.date_prevue); }).filter(Boolean).sort();
     return { du: o && o.debut || ds[0] || "", au: o && (o.fin || o.debut) || ds[ds.length - 1] || "" };
   }
-  // « En ce moment » : en cours, ou qui commence dans les 14 jours (on prépare ses visuels avant le jour J)
-  function moment(per) {
-    var a = aujourdhui(), bientot = St.iso(new Date(Date.now() + 14 * JOUR)).slice(0, 10);
-    if (per.au && per.au < a) return "terminees";
-    if (per.du && per.du > bientot) return "a-venir";
-    return "en-cours";
-  }
-  var dansNJours = function (d) {
-    var n = Math.round((new Date(d + "T12:00:00") - new Date(aujourdhui() + "T12:00:00")) / JOUR);
-    return n <= 0 ? "" : n === 1 ? "demain" : "dans " + n + " jours";
-  };
-
   // ---------- Dépôt : fichiers -> médiathèque -> publication choisie ----------
   function choisirFichiers(multiple, suite) {
     var i = el("input", { type: "file", multiple: multiple, accept: "image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip", style: "display:none" });
@@ -136,113 +124,124 @@
     });
   };
 
-  // ---------- Le mur ----------
+  // ---------- La frise et les semaines (piste B, choisie par Antonin le 09/12/2026) ----------
+  // Paramètres d'adresse : sem = décalage en semaines (0 = cette semaine), op = une actualité choisie sur la frise
+  var ajoute = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  var cleJour = function (d) { return St.iso(d).slice(0, 10); };
   St.murActualites = function (ctx) {
-    var e = ctx.e, lili = ctx.lili, q = ctx.q || {}, filtre = q.act || "en-cours";
+    var e = ctx.e, lili = ctx.lili, q = ctx.q || {};
+    var sem = parseInt(q.sem, 10) || 0, opChoisie = q.op || "";
     var ouvrir = function (p) { return function (ev) { if (ev && (ev.metaKey || ev.ctrlKey)) return; if (ev) ev.preventDefault(); St.ouvrirCote(p); }; };
-    var ops = S.operations.filter(function (o) { return (!e || o.espace_id === e.id) && (!lili || !ctx.commeClient || o.visibilite !== "interne"); });
-    // Rangées : une par actualité, plus « Autres publications » (sans actualité)
-    var rangs = ops.map(function (o) { return { op: o, ps: ctx.pubs.filter(function (p) { return p.operation_id === o.id; }) }; });
-    var connues = {}; ops.forEach(function (o) { connues[o.id] = true; });
-    var orphelines = ctx.pubs.filter(function (p) { return !p.operation_id || !connues[p.operation_id]; });
-    if (orphelines.length) rangs.push({ op: null, ps: orphelines });
-    rangs.forEach(function (r) {
-      r.ps.sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
-      r.per = periode(r.op, r.ps); r.moment = moment(r.per); r.manque = r.ps.filter(manque).length;
-    });
-    // « Autres publications » : seulement les à venir dans « En ce moment », les passées dans « Terminées »
-    var aVenir = function (p) { return !p.date_prevue || new Date(p.date_prevue).getTime() >= Date.now() - JOUR; };
-    var visibles = rangs.map(function (r) {
-      if (filtre === "manque") return Object.assign({}, r, { ps: r.ps.filter(manque) });
-      if (!r.op) return Object.assign({}, r, { ps: r.ps.filter(function (p) { return filtre === "terminees" ? !aVenir(p) : filtre === "en-cours" ? aVenir(p) : false; }) });
-      return r.moment === filtre || (filtre === "en-cours" && !r.op) ? r : null;
-    }).filter(function (r) { return r && (r.op ? (filtre !== "manque" || r.ps.length) : r.ps.length); });
-    visibles.sort(function (a, b) {
-      if (!a.op !== !b.op) return a.op ? -1 : 1;
-      var k = filtre === "terminees" ? String(b.per.au).localeCompare(String(a.per.au)) : String(a.per.du || "9999").localeCompare(String(b.per.du || "9999"));
-      return k;
-    });
-    var nb = { "en-cours": 0, "a-venir": 0, terminees: 0 }, totalManque = 0;
-    rangs.forEach(function (r) { if (r.op) nb[r.moment]++; totalManque += r.manque; });
+    var ops = S.operations.filter(function (o) { return (!e || o.espace_id === e.id) && (!ctx.commeClient || o.visibilite !== "interne"); });
+    var parId = {}; ops.forEach(function (o) { parId[o.id] = o; });
+    var couleurOp = function (o) { return o && o.couleur || "#8C8276"; };
     var espaceDepot = e ? e.id : null;
 
-    var puce = function (id, texte, n, classe) {
-      return el("a", { href: ctx.lien({ act: id === "en-cours" ? "" : id }), class: "act-puce" + (filtre === id ? " actif" : "") + (classe ? " " + classe : ""), "aria-current": filtre === id ? "true" : null },
-        [classe ? el("i") : null, texte, n != null ? el("small", { text: String(n) }) : null].filter(Boolean));
-    };
-    var outils = el("div", { class: "act-outils" }, [
-      el("nav", { class: "act-puces", "aria-label": "Quelles actualités" }, [puce("en-cours", "En ce moment", nb["en-cours"]), puce("a-venir", "À venir", nb["a-venir"]), puce("terminees", "Terminées", nb.terminees),
-        totalManque ? puce("manque", "Visuels attendus", totalManque, "act-puce-manque") : null].filter(Boolean)),
+    // Fenêtre de la frise : 9 semaines, de la semaine d'avant jusqu'à 7 semaines après
+    var lun0 = ajoute(St.lundi(new Date()), sem * 7), debutF = ajoute(lun0, -7), finF = ajoute(lun0, 9 * 7 - 7);
+    var jours = Math.round((finF - debutF) / JOUR);
+    var pos = function (d) { return Math.max(0, Math.min(1, (new Date(d + "T12:00:00") - debutF) / JOUR / jours)); };
+    var bandes = ops.map(function (o) {
+      var ps = ctx.pubs.filter(function (p) { return p.operation_id === o.id; });
+      var per = periode(o, ps); if (!per.du) return null;
+      if (per.au < cleJour(debutF) || per.du >= cleJour(finF)) return null;
+      return { o: o, per: per, ps: ps, manque: ps.filter(manque).length };
+    }).filter(Boolean).sort(function (a, b) { return a.per.du.localeCompare(b.per.du) || b.per.au.localeCompare(a.per.au); });
+
+    var lienSem = function (n) { return ctx.lien({ sem: n ? String(n) : "", op: opChoisie }); };
+    var nav = el("div", { class: "fr-nav" }, [
+      el("a", { class: "btn-texte petit", href: lienSem(sem - 3), "aria-label": "Semaines précédentes" }, ["‹ Avant"]),
+      sem ? el("a", { class: "btn-texte petit", href: lienSem(0) }, ["Aujourd'hui"]) : null,
+      el("a", { class: "btn-texte petit", href: lienSem(sem + 3), "aria-label": "Semaines suivantes" }, ["Après ›"])].filter(Boolean));
+    var outils = el("div", { class: "act-outils" }, [nav,
       el("div", { class: "act-actions" }, [
         lili && e ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.editerActualite(null, e.id); } }, [St.icone("plus"), "Nouvelle actualité"]) : null,
-        espaceDepot ? el("button", { type: "button", class: "btn-plein petit", onclick: function () { choisirFichiers(true, function (l) { deposerEnVrac(l, espaceDepot, ctx, null); }); } }, [St.icone("deposer"), "Déposer des fichiers"]) : null
+        espaceDepot ? el("button", { type: "button", class: "btn-plein petit", onclick: function () { choisirFichiers(true, function (l) { deposerEnVrac(l, espaceDepot, ctx, parId[opChoisie] || null); }); } }, [St.icone("deposer"), "Déposer des fichiers"]) : null
       ].filter(Boolean))]);
 
-    var tuile = function (p, op) {
-      var ms = St.mediasDe(p.id), m = ms[0], et = etat(p), fmt = St.FORMATS[p.format] || p.format || "";
-      var haut;
-      if (m) {
-        haut = el("a", { href: "#p/" + p.id, class: "act-vis", onclick: ouvrir(p), title: "Ouvrir « " + (p.titre || "la publication") + " »" }, [St.image(m, { classe: "act-img" }),
-          el("span", { class: "act-etat act-" + et[1], text: et[0] }), fmt ? el("span", { class: "act-fmt", text: fmt }) : null,
-          ms.length > 1 ? el("span", { class: "act-nb", text: "+" + (ms.length - 1) }) : null].filter(Boolean));
-      } else if (!fini(p)) {
-        haut = el("button", { type: "button", class: "act-vide" + (manque(p) ? " attendu" : ""), title: "Déposer le visuel de « " + (p.titre || "cette publication") + " »",
-          onclick: function () { choisirFichiers(p.format === "carrousel", function (l) { deposerSur(p, l, op); }); } },
-          [el("span", { class: "act-plus" }, [St.icone("plus")]), el("b", { text: p.format === "carrousel" ? "Déposer les visuels" : "Déposer le visuel" }), el("small", { text: fmt })]);
-      } else {
-        haut = el("a", { href: "#p/" + p.id, class: "act-vide act-texte", onclick: ouvrir(p) }, [el("p", { text: String(p.legende || p.titre || "").slice(0, 160) || "Sans visuel" }), el("span", { class: "act-etat act-" + et[1], text: et[0] })]);
+    // ---- La frise ----
+    var graduations = el("div", { class: "fr-mois" }, Array.apply(null, Array(9)).map(function (x, i) {
+      var d = ajoute(debutF, i * 7);
+      return el("span", { style: "left:" + (i / 9 * 100) + "%", text: d.getDate() === 1 || i === 0 || d.getDate() <= 7 ? St.fmt(d, { day: "numeric", month: "short" }) : String(d.getDate()) });
+    }));
+    var aujPos = pos(aujourdhui());
+    var rangs = el("div", { class: "fr-rangs" }, bandes.map(function (b) {
+      var g = pos(b.per.du), dr = pos(cleJour(ajoute(new Date(b.per.au + "T12:00:00"), 1))), l = Math.max(dr - g, .012);
+      var esp = !e ? St.espace(b.o.espace_id) : null, court = l < .16;
+      var dates = fmtJour(b.per.du) + (b.per.au !== b.per.du ? " – " + fmtJour(b.per.au) : "");
+      var choisie = opChoisie === b.o.id;
+      return el("a", { href: ctx.lien({ sem: sem ? String(sem) : "", op: choisie ? "" : b.o.id }), class: "fr-bande" + (court ? " court" : "") + (choisie ? " choisie" : "") + (opChoisie && !choisie ? " estompee" : ""),
+        style: "--c:" + couleurOp(b.o) + ";--g:" + (g * 100) + "%;--l:" + (l * 100) + "%", title: (b.o.description || b.o.libelle) + (b.manque ? "\n" + b.manque + " visuel(s) attendu(s)" : "") },
+        [el("span", { class: "fr-barre" }, court ? [] : [el("b", { text: b.o.libelle }), el("small", { text: dates })]),
+          court ? el("span", { class: "fr-hors" }, [el("b", { text: b.o.libelle }), el("small", { text: dates })]) : null,
+          b.manque ? el("span", { class: "fr-alerte", title: b.manque + " visuel(s) attendu(s)", text: String(b.manque) }) : null,
+          esp ? el("span", { class: "fr-esp", text: esp.nom }) : null].filter(Boolean));
+    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune actualité sur ces semaines." + (lili && e ? " « Nouvelle actualité » pour en ajouter une." : "") })]));
+    var frise = el("div", { class: "fr-frise" }, [graduations, el("div", { class: "fr-corps" }, [
+      aujPos > 0 && aujPos < 1 ? el("i", { class: "fr-auj", style: "left:" + (aujPos * 100) + "%" }, [el("span", { text: "Aujourd'hui" })]) : null, rangs].filter(Boolean))]);
+    // Actualité choisie : ce qui se passe, en clair
+    var oc = parId[opChoisie];
+    var detail = oc ? el("div", { class: "fr-detail", style: "--c:" + couleurOp(oc) }, [
+      el("div", {}, [el("h2", { text: oc.libelle }), el("p", { class: "act-desc", text: oc.description || (lili ? "" : "") })]
+        .concat(!oc.description && lili && !ctx.commeClient ? [el("button", { type: "button", class: "act-desc-vide", onclick: function () { St.editerActualite(oc); }, text: "Ajouter ce qui se passe en galerie (lu par la cliente)" })] : [])),
+      el("div", { class: "fr-detail-fin" }, [lili ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.editerActualite(oc); } }, [St.icone("crayon"), "Modifier"]) : null,
+        el("a", { class: "btn-texte petit", href: ctx.lien({ sem: sem ? String(sem) : "", op: "" }) }, [St.icone("fermer"), "Toutes les actualités"])].filter(Boolean))]) : null;
+
+    // ---- Les trois semaines ----
+    var carte = function (p) {
+      var o = parId[p.operation_id], ms = St.mediasDe(p.id), m = ms[0], et = etat(p), fmt = St.FORMATS[p.format] || p.format || "";
+      var vis = m ? el("a", { href: "#p/" + p.id, class: "fr-vis", onclick: ouvrir(p) }, [St.image(m, { classe: "act-img" }), ms.length > 1 ? el("span", { class: "act-nb", text: "+" + (ms.length - 1) }) : null].filter(Boolean))
+        : !fini(p) ? el("button", { type: "button", class: "fr-vis fr-vide" + (manque(p) ? " attendu" : ""), title: "Déposer le visuel", onclick: function () { choisirFichiers(p.format === "carrousel", function (l) { deposerSur(p, l, o); }); } },
+            [St.icone("plus"), el("small", { text: p.format === "carrousel" ? "Visuels" : "Déposer" })])
+        : el("span", { class: "fr-vis fr-vide" }, [St.icone("publications")]);
+      var c = el("div", { class: "fr-carte" + (p.date_prevue && new Date(p.date_prevue).getTime() < Date.now() - 3600e3 ? " passee" : ""), style: "--c:" + couleurOp(o) }, [vis,
+        el("a", { href: "#p/" + p.id, class: "fr-texte", onclick: ouvrir(p) }, [el("b", { text: p.titre || "Sans titre" }),
+          el("small", { text: St.fmt(p.date_prevue, { weekday: "short", day: "numeric" }) + " · " + St.hm(p.date_prevue) + (o ? " · " + o.libelle : "") }),
+          el("span", { class: "fr-puces" }, [fmt ? el("span", { class: "fr-fmt", text: fmt }) : null, el("span", { class: "fr-etat act-" + et[1] }, [el("i"), et[0]]),
+            !m && manque(p) ? el("span", { class: "fr-etat act-manque" }, [el("i"), "Visuel attendu"]) : null].filter(Boolean))])]);
+      if (!fini(p)) {
+        zoneDepot(c, function (l) { deposerSur(p, l, o); });
+        // Une photo glissée depuis « Vos dépôts »
+        c.addEventListener("dragover", function (ev) { if (Array.prototype.indexOf.call(ev.dataTransfer.types || [], "text/x-studio-media") >= 0) { ev.preventDefault(); c.classList.add("act-survol"); } });
+        c.addEventListener("dragleave", function () { c.classList.remove("act-survol"); });
+        c.addEventListener("drop", function (ev) {
+          var id = ev.dataTransfer.getData("text/x-studio-media"); c.classList.remove("act-survol"); if (!id) return; ev.preventDefault();
+          var md = St.media(id); if (!md) return;
+          rattacher(p, md).then(function () { St.signaler("Visuel ajouté à « " + (p.titre || "la publication") + " »"); St.dessiner(false); });
+        });
       }
-      var t = el("div", { class: "act-tuile" + (p.date_prevue && !aVenir(p) ? " passee" : "") }, [haut,
-        el("a", { href: "#p/" + p.id, class: "act-legende", onclick: ouvrir(p) }, [el("b", { text: p.titre || "Sans titre" }), el("small", { text: dateTuile(p) + (p.date_prevue ? " · " + St.hm(p.date_prevue) : "") })])]);
-      if (!fini(p)) zoneDepot(t, function (l) { deposerSur(p, l, op); });
-      t.dataset.avenir = aVenir(p) ? "1" : "";
-      return t;
+      return c;
     };
+    var titreSemaine = function (n, l) { return n === 0 ? "Cette semaine" : n === 1 ? "Semaine prochaine" : n === 2 ? "Dans deux semaines" : n === -1 ? "Semaine dernière" : "Semaine du " + St.fmt(l, { day: "numeric", month: "long" }); };
+    var colonnes = el("div", { class: "fr-colonnes" }, [0, 1, 2].map(function (k) {
+      var l = ajoute(lun0, k * 7), d = cleJour(l), f = cleJour(ajoute(l, 7));
+      var ps = ctx.pubs.filter(function (p) { var j = jourDe(p.date_prevue && St.iso(p.date_prevue)); return j && j >= d && j < f && (!opChoisie || p.operation_id === opChoisie); })
+        .sort(function (a, b) { return String(a.date_prevue).localeCompare(String(b.date_prevue)); });
+      var nm = ps.filter(manque).length;
+      return el("section", { class: "fr-col" }, [el("header", {}, [el("b", { text: titreSemaine(sem + k, l) }),
+        el("small", { text: St.fmt(l, { day: "numeric" }) + " – " + St.fmt(ajoute(l, 6), { day: "numeric", month: "short" }) })]),
+        nm ? el("p", { class: "fr-col-manque", text: nm + " visuel" + (nm > 1 ? "s" : "") + " attendu" + (nm > 1 ? "s" : "") }) : null]
+        .concat(ps.length ? ps.map(carte) : [el("p", { class: "act-rien", text: "Rien de prévu." })]).filter(Boolean));
+    }));
 
-    var deplie = {};
-    try { deplie = JSON.parse(sessionStorage.getItem("studio-act-deplie") || "{}"); } catch (x) { deplie = {}; }
-    var rangee = function (r) {
-      var o = r.op, cle = o ? o.id : "autres", ouvert = !!deplie[cle];
-      var couleur = o && o.couleur || (e && e.couleur) || "#A9553A";
-      var esp = !e && o ? St.espace(o.espace_id) : null;
-      var defile = el("div", { class: "act-defile" + (ouvert ? " deplie" : "") }, r.ps.length ? r.ps.map(function (p) { return tuile(p, o); })
-        : [el("p", { class: "act-rien", text: "Pas encore de publication prévue pour cette actualité." })]);
-      var basculer = el("button", { type: "button", class: "act-tout", onclick: function () {
-        deplie[cle] = !deplie[cle]; try { sessionStorage.setItem("studio-act-deplie", JSON.stringify(deplie)); } catch (x) { /* rien */ }
-        defile.classList.toggle("deplie", !!deplie[cle]); basculer.textContent = deplie[cle] ? "Sur une ligne" : "Tout voir";
-      }, text: ouvert ? "Sur une ligne" : "Tout voir" });
-      var dates = o && r.per.du ? fmtJour(r.per.du) + (r.per.au && r.per.au !== r.per.du ? " – " + fmtJour(r.per.au) : "") : "";
-      var compte = r.ps.length + " publication" + (r.ps.length > 1 ? "s" : "");
-      var sec = el("section", { class: "act-rang", style: "--act:" + couleur }, [
-        el("header", { class: "act-tete" }, [
-          el("span", { class: "act-pastille", "aria-hidden": "true" }),
-          el("h2", { text: o ? o.libelle : "Autres publications" }),
-          dates ? el("span", { class: "act-dates-txt", text: dates }) : null,
-          o && r.per.du && dansNJours(r.per.du) ? el("span", { class: "act-bientot", text: "Commence " + dansNJours(r.per.du) }) : null,
-          el("span", { class: "act-compte" }, [compte, r.manque ? el("span", { class: "act-manque", text: " · " + r.manque + " visuel" + (r.manque > 1 ? "s" : "") + " attendu" + (r.manque > 1 ? "s" : "") }) : null].filter(Boolean)),
-          esp ? el("span", { class: "act-espace", text: esp.nom }) : null,
-          el("span", { class: "act-tete-fin" }, [
-            lili && o ? el("button", { type: "button", class: "btn-texte petit", title: "Modifier l'actualité", onclick: function () { St.editerActualite(o); } }, [St.icone("crayon"), "Modifier"]) : null,
-            r.ps.length > 3 ? basculer : null].filter(Boolean))].filter(Boolean)),
-        o && o.description ? el("p", { class: "act-desc", text: o.description }) : (lili && o && !ctx.commeClient ? el("button", { type: "button", class: "act-desc-vide", onclick: function () { St.editerActualite(o); }, text: "Ajouter ce qui se passe en galerie (lu par la cliente)" }) : null),
-        defile].filter(Boolean));
-      // Glisser des fichiers sur la rangée : rangés dans le dossier de l'actualité, puis choix des publications
-      var cible = o ? o.espace_id : espaceDepot;
-      if (cible) zoneDepot(sec, function (l) { deposerEnVrac(l, cible, ctx, o); });
-      // La rangée s'ouvre sur la prochaine publication (les passées restent à gauche)
-      setTimeout(function () {
-        if (r.ps.length > 3 && defile.scrollWidth <= defile.clientWidth + 4 && !defile.classList.contains("deplie")) basculer.hidden = true;   // tout tient déjà sur la ligne
-        if (defile.classList.contains("deplie")) return;
-        var prochaine = defile.querySelector('.act-tuile[data-avenir="1"]');
-        if (prochaine && prochaine.previousElementSibling) defile.scrollLeft = prochaine.offsetLeft - defile.offsetLeft - 8;
-      }, 0);
-      return sec;
-    };
+    // ---- Vos dépôts : fichiers déposés, pas encore rattachés à une publication ----
+    var lies = {}; S.pubMedias.forEach(function (x) { lies[x.media_id] = true; });
+    var deposes = espaceDepot ? S.medias.filter(function (m) {
+      if (m.espace_id !== espaceDepot || m.corbeille_le || lies[m.id] || (m.type !== "image" && m.type !== "video")) return false;
+      if (!lili) return m.depose_par === S.moi.id;
+      var pers = St.personne(m.depose_par); return pers && pers.role === "client";
+    }).sort(function (a, b) { return String(b.cree_le || "").localeCompare(String(a.cree_le || "")); }).slice(0, 12) : [];
+    var plateau = espaceDepot ? el("aside", { class: "fr-plateau" }, [el("h2", { text: lili ? "Déposés par la cliente" : "Vos dépôts" }),
+      el("p", { class: "aide", text: deposes.length ? "Glissez une photo sur une publication pour la lui donner, ou cliquez-la pour choisir." : "Les photos déposées sans publication attendent ici." }),
+      el("div", { class: "fr-depots" }, deposes.map(function (m) {
+        var b = el("button", { type: "button", class: "fr-depot", draggable: "true", title: (m.nom_fichier || "Photo") + " : choisir sa publication", onclick: function () { fenetreRattacher([m], espaceDepot, ctx, parId[opChoisie] || null); } }, [St.image(m, { classe: "act-img" })]);
+        b.addEventListener("dragstart", function (ev) { ev.dataTransfer.setData("text/x-studio-media", m.id); ev.dataTransfer.effectAllowed = "copy"; b.classList.add("glisse"); });
+        b.addEventListener("dragend", function () { b.classList.remove("glisse"); });
+        return b;
+      })),
+      zoneDepot(el("button", { type: "button", class: "fr-zone", onclick: function () { choisirFichiers(true, function (l) { deposerEnVrac(l, espaceDepot, ctx, parId[opChoisie] || null); }); } }, [St.icone("deposer"), el("span", { text: "Déposer des fichiers" })]),
+        function (l) { deposerEnVrac(l, espaceDepot, ctx, parId[opChoisie] || null); })]) : null;
 
-    var vide = {
-      "en-cours": "Aucune actualité en ce moment.", "a-venir": "Aucune actualité prévue pour l'instant.",
-      terminees: "Aucune actualité terminée.", manque: "Tous les visuels sont là. Merci !"
-    }[filtre];
-    return el("div", { class: "act-mur" }, [outils].concat(visibles.length ? visibles.map(rangee) : [el("p", { class: "act-rien grand", text: vide })]));
+    return el("div", { class: "act-mur fr" }, [outils, frise, detail, el("div", { class: "fr-bas" + (plateau ? "" : " sans-plateau") }, [colonnes, plateau].filter(Boolean))].filter(Boolean));
   };
 })(window.Studio);

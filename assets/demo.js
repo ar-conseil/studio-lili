@@ -70,6 +70,8 @@ window.DEMO_DONNEES = function () {
     ongles: media(E.ecrin, "ongles", "Poses"), serum: media(E.ecrin, "serum", "Soins"), cheveux: media(E.ecrin, "cheveux", "Ambiance"),
     portants: media(E.ecrin, "portants", "Ambiance")
   };
+  // Photos déposées par la cliente de Café Lumière, pas encore rattachées (« Vos dépôts » du planning)
+  ["latte", "cafes", "cafe"].forEach(function (ph, i) { var id = media(E.lumiere, ph, "Déposé par le client"); var m = medias[medias.length - 1]; m.id = "a1000000-0000-4000-a000-00000000000" + (i + 1); m.chemin = E.lumiere + "/" + m.id + ".jpg"; m.depose_par = P.claire; m.nom_fichier = ["atelier-samedi", "comptoir-noel", "salle-decoree"][i] + ".jpg"; m.cree_le = jour(-i); });
   var operations = [
     { id: "o1", espace_id: E.ondine, libelle: "Couronnes de l'Avent", debut: jour(2).slice(0, 10), fin: jour(20).slice(0, 10), couleur: "#3E5B4A", visibilite: "partage" },
     { id: "o2", espace_id: E.lumiere, libelle: "Carte cadeau de Noël", debut: jour(-5).slice(0, 10), fin: jour(30).slice(0, 10), couleur: "#8A5A3C", visibilite: "partage",
