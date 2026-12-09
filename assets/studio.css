@@ -376,6 +376,15 @@ button.som-une { font: inherit; text-align: left; cursor: pointer; width: 100%; 
 .puce-cal-texte .res { min-width: 16px; height: 14px; font-size: 8px; border-radius: 4px; }
 .puce-cal-statut { width: 8px; height: 8px; border-radius: 50%; background: var(--st); margin-right: 3px; }
 .puce-cal.glissee, .carte-pub.glissee { opacity: .35; }
+/* Étiquette entière colorée (09/12/2026) : vert = programmée ou publiée, rouge = pas encore programmée ; le point garde le statut exact. */
+.cal-ok { --etat: #2E7D4F; } .cal-ko { --etat: #C0392B; }
+.puce-cal.cal-ok, .puce-cal.cal-ko, .cj-pub.cal-ok, .cj-pub.cal-ko, .carte-pub.cal-ok, .carte-pub.cal-ko { background: color-mix(in srgb, var(--etat) 15%, var(--blanc)); border-color: color-mix(in srgb, var(--etat) 55%, var(--filet)); box-shadow: inset 3px 0 0 var(--etat); }
+.puce-cal.cal-ok:hover, .puce-cal.cal-ko:hover { box-shadow: inset 3px 0 0 var(--etat), 0 6px 14px -10px rgb(30 26 23 / .5); }
+.carte-pub.cal-ok, .carte-pub.cal-ko { box-shadow: inset 0 -3px 0 var(--etat); }
+.puce-cal.cal-ok .puce-cal-texte small, .puce-cal.cal-ko .puce-cal-texte small { color: var(--encre-2); }
+.cal-legende .cal-ok i, .cal-legende .cal-ko i { width: 22px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--etat) 15%, var(--blanc)); border: 1px solid var(--etat); }
+.cal-legende .cal-ok, .cal-legende .cal-ko { font-weight: 600; } .cal-legende-sep { width: 1px; height: 14px; background: var(--filet-fort); margin: 0 4px; }
+.cal-legende i.cal-pt { border-radius: 50%; }
 .fantome { position: fixed; z-index: 90; left: 0; top: 0; pointer-events: none; box-shadow: 0 20px 40px -16px rgb(0 0 0 / .45); opacity: .96; }
 html.en-glisse, html.en-glisse * { cursor: grabbing !important; user-select: none; }
 .cal-plus { font-size: 12px; color: var(--encre-2); padding: 2px 6px; text-decoration: none; font-weight: 600; }
@@ -1885,7 +1894,7 @@ html.page-mails .page > .bandeau-vacances { display: none; }
   .mx-exp > small:first-of-type, .mx-exp > .puce-client { display: none; }
 }
 @media (min-width: 901px) { .mx-sujet .mx-extrait:not(:empty)::before { content: "– "; } }
-.cal-legende { margin: 0; font-size: 14px; line-height: 1.5; color: var(--encre-2); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.agent-legende { margin: 0; font-size: 14px; line-height: 1.5; color: var(--encre-2); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---------- Cadrage des visuels selon le réseau (cadrage.js) ---------- */
 .fenetre-cadrage { width: min(96vw, 920px); }
@@ -2460,6 +2469,16 @@ html.editeur-ouvert { overflow: hidden; }
 @media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
 @media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
 
+/* Réglages › Notion (09/12/2026) */
+.liste-notion-bases { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.liste-notion-bases li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--filet); }
+.liste-notion-bases li:first-child { border-top: 0; }
+.notion-base-nom { display: grid; flex: 1 1 260px; min-width: 0; } .notion-base-nom small { color: var(--encre-douce, #6b625a); }
+.liste-notion-bases select { width: auto; max-width: 220px; }
+.notion-changements { max-height: 420px; overflow: auto; border: 1px solid var(--filet); border-radius: 12px; }
+.notion-changements table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.notion-changements th, .notion-changements td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--filet); vertical-align: top; }
+.notion-changements th { position: sticky; top: 0; background: var(--papier, #FBF8F3); font-weight: 600; }
 /* Idées de l'IA à modifier avant de les garder (09/12/2026) : fenêtre « Modifier l'idée », bandeau de la fiche */
 .idee-fenetre .fenetre-corps { display: grid; gap: 12px; }
 .idee-champ { display: grid; gap: 5px; min-width: 0; }

@@ -89,6 +89,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261122170000_rendez_vous.sql`, testée), `St.editerRdv`, `St.rdvDu`, bloc « Agenda » d'Aujourd'hui, calendrier.
   Clavier : / assistant, N nouvelle publication, 0 accueil, C calendrier, P publications, M médiathèque, 1-9 clients, Échap retour,
   ← → rubriques ou période du calendrier, T aujourd'hui.
+- **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
+  verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
+  le point garde le statut exact. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
 - Étape 5, en direct et notifications : `assets/vues/direct.js` (présence Realtime sur `#p/<id>` : avatars de qui
   regarde, « … écrit » diffusé sans rien enregistrer ; cloche des notifications et abonnement de l'appareil au Web Push).
   Base : `supabase/migrations/20261121120000_mails_notifications.sql` (table `comptes_mail` : jetons Gmail jamais
@@ -492,6 +495,22 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   photo, `entier: true` ; `St.peindreCadre` pour l'image publiée et l'éditeur ; classe `.fond-flou` dans les aperçus) ;
   bouton « Photo entière (fond flou) » / « Remplir le cadre » du cadrage (`formats[k] = {entier: true}`). Sans
   visage, le sujet estimé ne décale le cadre que de moitié. Signature : même détecteur (`St.trouverVisage`).
+- **Synchronisation Notion -> studio** (09/12/2026, demande d'Antonin : Lili travaille encore dans Notion ; « une option
+  dans les réglages pour l'arrêter » ; « je ne veux pas de doublon de photo »). Fonction `notion` (API Notion version
+  2025-09-03, clé d'intégration interne en LECTURE SEULE créée depuis le compte Notion de Lili, collée dans Réglages ›
+  Notion, gardée dans `notion_liaison.cle` jamais lisible du navigateur) ; pg_cron « notion » toutes les 15 min si
+  `notion_liaison.actif`. {action: relier | apercu (rien n'est écrit) | synchro | delier}. Bases trouvées par la
+  recherche (`notion_bases` : genre calendrier, factures, clients, taches, absences ; cliente devinée par le chemin,
+  corrigée par Lili ; `regles` = colonne CLIENT de Voice In, à poser depuis `~/.lili/import-espaces.json`). Chaque page
+  reliée à sa ligne (`notion_pages`, valeurs Notion déjà reprises) : seul ce qui CHANGE dans Notion remplace le studio ;
+  au premier rapprochement Notion fait foi pour une publication, la facturation d'une cliente n'est que complétée ;
+  statut jamais ramené en arrière d'une publication publiée ; réseaux, étiquettes et visuels seulement ajoutés ; page
+  supprimée dans Notion = corbeille du studio. Visuels : `medias.empreinte` (SHA-256 du contenu ; « taille:<octets> »
+  au-delà de 60 Mo) et `medias.notion_fichier` ; un fichier déjà présent chez la cliente est seulement rattaché.
+  `outils/empreintes-medias.mjs --ecrire` calcule toutes les empreintes d'un coup (`--doublons` liste les doublons
+  existants). Interface : `assets/vues/notion.js` (`St.ongletNotion`). Migration `20261213100000_notion.sql`, testée.
+  Limite : une page partagée depuis l'espace Notion de quelqu'un d'autre (« CAROLINE X LEADERKIFF ») n'est pas lisible
+  par l'intégration de Lili.
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis

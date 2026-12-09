@@ -104,9 +104,12 @@
   document.addEventListener("touchmove", function (e) { if (St.X.glisse) e.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", function (e) { if (St.X.glisse) e.preventDefault(); });
 
+  // Couleur de toute l'étiquette (09/12/2026, demande d'Antonin) : vert si programmée ou publiée, rouge sinon.
+  function etatCal(p) { return p.statut === "programme" || p.statut === "publie" ? " cal-ok" : " cal-ko"; }
+
   function puceCal(p, avecClient) {
     var e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0];
-    var a = el("a", { class: "puce-cal s-" + p.statut, href: "#p/" + p.id, style: { "--c": e.couleur }, title: (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
+    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
       m ? St.image(m, { classe: "puce-cal-img" }) : el("span", { class: "puce-cal-img vide" }),
       el("span", { class: "puce-cal-texte" }, [el("b", { text: (p.date_prevue ? St.hm(p.date_prevue) + " " : "") + (p.titre || "Sans titre") }),
         el("small", {}, [St.pastillesReseaux(p.reseaux), avecClient ? " " + (e.nom || "") : " " + (St.FORMATS[p.format] || "")])]),
@@ -168,7 +171,7 @@
             })) : null,
             pubsH.length ? el("div", { class: "cj-pubs" }, pubsH.map(function (p) {
               var ep = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0];
-              var carteP = el("a", { class: "cj-pub", href: "#p/" + p.id, style: { "--c": ep.couleur }, draggable: "false" }, [
+              var carteP = el("a", { class: "cj-pub" + etatCal(p), href: "#p/" + p.id, style: { "--c": ep.couleur }, draggable: "false" }, [
                 m ? St.image(m, { classe: "cj-pub-img" }) : el("span", { class: "cj-pub-img vide" }, [St.icone("publications")]),
                 el("span", { class: "cj-pub-texte" }, [el("small", {}, [el("b", { text: St.hm(p.date_prevue) }), !eId && ep.nom ? " · " + ep.nom : ""]),
                   el("b", { text: p.titre || "Sans titre" }), el("small", {}, [St.pastillesReseaux(p.reseaux), " " + (St.FORMATS[p.format] || "")])]),
@@ -207,7 +210,7 @@
             x[2].ferie ? el("span", { class: "ferie", text: x[2].ferie }) : null, x[2].forts.length ? el("span", { class: "temps-fort", text: x[2].forts.join(" · ") }) : null,
             St.estLili() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication ce jour", onclick: function () { St.nouvellePublication(eId || null, x[0]); } }, [St.icone("plus")]) : null]),
           x[3] && x[3].length ? el("div", { class: "cal-rdv-liste" }, x[3]) : null,
-          x[1].length ? el("div", { class: "grille-cartes compacte" }, x[1].map(function (p) { var c = St.cartePublication(p, { compacte: true, sansClient: !!eId }); activerGlisser(c, p); return c; })) : (x[3] && x[3].length ? null : el("p", { class: "vide", text: "Rien de prévu." }))
+          x[1].length ? el("div", { class: "grille-cartes compacte" }, x[1].map(function (p) { var c = St.cartePublication(p, { compacte: true, sansClient: !!eId }); c.className += etatCal(p); activerGlisser(c, p); return c; })) : (x[3] && x[3].length ? null : el("p", { class: "vide", text: "Rien de prévu." }))
         ]);
       }));
     }
@@ -229,7 +232,8 @@
         }))
       ])
     ]);
-    var legende = el("p", { class: "cal-legende" }, St.ORDRE_STATUTS.map(function (s) { return el("span", { class: "s-" + s }, [el("i"), St.STATUTS[s]]); }));
+    var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), el("span", { class: "cal-legende-sep", "aria-hidden": "true" })]
+      .concat(St.ORDRE_STATUTS.map(function (s) { return el("span", { class: "s-" + s }, [el("i", { class: "cal-pt" }), St.STATUTS[s]]); })));
     return el("div", { class: "vue-calendrier" }, [
       eForce ? null : St.entete(null, "Calendrier", St.estLili() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
       outils, legende, corps,

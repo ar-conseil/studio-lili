@@ -66,7 +66,7 @@
       el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
         el("small", { text: [e.nom, St.FORMATS[p.format] || p.format, (p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", "), p.date_prevue ? St.quand(p.date_prevue) + " à " + St.hm(p.date_prevue) : null].filter(Boolean).join(" · ") })])]),
       ms.length ? el("div", { class: "prop-vignettes" }, ms.slice(0, 4).map(function (m) { return el("span", { class: "prop-vignette" }, [St.image(m, {})]); })) : null,
-      p.legende ? el("p", { class: "cal-legende", text: p.legende }) : null,
+      p.legende ? el("p", { class: "agent-legende", text: p.legende }) : null,
       el("footer", { class: "prop-actions" }, [
         el("button", { type: "button", class: "btn-plein petit", onclick: function () { garderPub(p); } }, [St.icone("valider"), "Garder"]),
         el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.modifierIdee(p); } }, [St.icone("crayon"), "Modifier"]),
