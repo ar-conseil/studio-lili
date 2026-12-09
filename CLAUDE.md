@@ -166,6 +166,18 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (puces des dossiers et cartes « Par client » masquées pendant la recherche, classe `med-cherche`). Fiche d'une vidéo :
   vrai lecteur avec le son (`lecteurVideo`, client.js). Cartes « Par client » : pistes de grille en `minmax(0, …)` (une
   image très large faisait déborder la carte).
+  **Dossiers** (09/12/2026, demande d'Antonin : dossiers par sujet et dossiers faits à la main) : `assets/vues/dossiers.js`
+  (`St.medDossiers`, Lili seule ; classes `dos-*`). Un dossier reste le texte `medias.dossier` : ranger ne copie, ne
+  déplace dans le stockage ni n'efface rien. Dossier vide créé à la main gardé dans `reglages` « mediatheque ».dossiers
+  {espace_id: [noms]} (pas de migration). Barre `.dos-outils` : « Nouveau dossier », « Sélectionner » (tuiles à cocher,
+  barre `.dos-barre` : Tout sélectionner, « Ranger dans… »), glisser des tuiles sur la puce d'un dossier, « Renommer »
+  (change le dossier de tous ses fichiers), « Retirer ce dossier vide ». « Classer par sujet » (`proposer`) : règles
+  dans le navigateur, SANS IA (`SUJETS` : Noël, jeu concours, salon du mariage, Saint-Valentin, soldes… ; mots pondérés
+  des étiquettes, du nom du fichier, du dossier, des titres, hashtags et légendes des publications liées ; année tirée de
+  la date de la publication ou du nom), puis un mot qui revient dans les titres d'au moins 3 fichiers (décoché, à
+  vérifier). Par défaut seulement les fichiers sans dossier ou dans un dossier fourre-tout (`GENERIQUES` : Notion, Reçu
+  par mail…) ; jamais Musiques, Bruitages, Laboratoire, Portraits. Aperçu à cocher et renommer avant « Ranger » ;
+  « Annuler le classement » remet le dernier rangement (mémoire de la page). Écriture en base par paquets de 200.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
