@@ -1,7 +1,7 @@
 /* Réglages de Lili, en onglets comme Evoalys : Entreprise (fiche et complétude), Signatures de mail, Réponses types,
    Mails et vacances, Devis et signature, Assistant IA, Sécurité, Apparence. Et la fenêtre « En vacances ».
    L'onglet Signatures commence par « Ma signature » façon Evoalys (assets/vues/signature.js).
-   Adresse : #reglages?onglet=entreprise|signatures|modeles|mails|reseaux|devis|ia|agents|securite|apparence
+   Adresse : #reglages?onglet=entreprise|signatures|modeles|mails|reseaux|notion|devis|ia|agents|securite|apparence
    Tout est rangé dans la table « reglages » (Lili seule, jamais lisible par un client). */
 (function (St) {
   "use strict";
@@ -11,13 +11,14 @@
   function sauver(cle, valeur, message) {
     return St.enregistrer("reglages", { cle: cle, valeur: valeur, modifie_le: maintenant() }).then(function () { if (message !== false) St.signaler(message || "Réglages enregistrés"); });
   }
-  var ONGLETS = [["entreprise", "Entreprise"], ["signatures", "Signatures de mail"], ["modeles", "Réponses types"], ["mails", "Mails et vacances"], ["reseaux", "Réseaux sociaux"],
+  var ONGLETS = [["entreprise", "Entreprise"], ["signatures", "Signatures de mail"], ["modeles", "Réponses types"], ["mails", "Mails et vacances"], ["reseaux", "Réseaux sociaux"], ["notion", "Notion"],
     ["devis", "Devis et signature"], ["ia", "Assistant IA"], ["agents", "Agents et dépenses IA"], ["securite", "Sécurité"], ["apparence", "Apparence"]];
 
   V.reglages = function (r) {
     var o = (r.query && r.query.onglet) || "entreprise"; if (!ONGLETS.some(function (x) { return x[0] === o; })) o = "entreprise";
     var corps = { entreprise: ongletEntreprise, signatures: ongletSignatures, modeles: ongletModeles, mails: ongletMails, devis: ongletDevis, ia: ongletIa, securite: ongletSecurite, apparence: ongletApparence,
       agents: function () { return V.agents ? V.agents(r) : el("p", { text: "Chargement…" }); },
+      notion: function () { return St.ongletNotion ? St.ongletNotion(r.query) : el("p", { text: "Chargement…" }); },
       reseaux: function () { return St.ongletReseaux ? St.ongletReseaux(r.query) : el("p", { text: "Chargement…" }); } }[o]();
     return el("div", { class: "vue-reglages" }, [
       St.entete("Réglages", reglage("entreprise").nom || MARQUE.proprietaire || "Mon studio"),

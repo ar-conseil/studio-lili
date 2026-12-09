@@ -206,6 +206,12 @@ select cron.schedule('meta', '*/5 * * * *', \$\$ select net.http_post(url := 'ht
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{"action": "file"}'::jsonb, timeout_milliseconds := 150000) \$\$);
+-- Notion de Lili (lecture seule) : ce qui a changé repris toutes les 15 minutes, si Lili a allumé la synchronisation
+select cron.unschedule('notion') where exists (select 1 from cron.job where jobname = 'notion');
+select cron.schedule('notion', '5,20,35,50 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/notion',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
 -- Compte pro (Revolut, lecture seule) : relu toutes les heures
 select cron.unschedule('banque') where exists (select 1 from cron.job where jobname = 'banque');
 select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/banque',
@@ -213,7 +219,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « rappels-publications » (5 min), « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), leurs réponses différées (15 min), « tri-mails » (15 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « meta » (5 min), « corbeille » (chaque nuit) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « rappels-publications » (5 min), « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), leurs réponses différées (15 min), « tri-mails » (15 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « notion » (15 min), « meta » (5 min), « corbeille » (chaque nuit) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"

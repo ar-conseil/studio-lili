@@ -3,7 +3,7 @@
 //   node outils/import-notion.mjs            aperçu : lit tout, n'écrit rien, résume (détail dans ~/.lili/import-apercu.json)
 //   node outils/import-notion.mjs --ecrire   écrit en base et envoie les visuels, logos et factures PDF dans Storage
 // Rejouable : chaque ligne garde son identifiant Notion (notion_id) ; un fichier garde le même chemin.
-// Lit : ~/.lili/notion-export (export Markdown & CSV), ~/.lili/logos-clients, ~/.lili/supabase.env.
+// Lit : ~/.lili/notion-export (export Markdown & CSV ; autre dossier : NOTION_EXPORT=…, aperçu ailleurs : NOTION_APERCU=…), ~/.lili/logos-clients, ~/.lili/supabase.env.
 // La clé service_role est demandée à l'API d'administration au lancement et ne quitte jamais la mémoire.
 // Aucune donnée client n'est écrite dans le dépôt : la correspondance des clients est dans ~/.lili/import-espaces.json.
 import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 
 const ECRIRE = process.argv.includes("--ecrire");
-const LILI = join(homedir(), ".lili"), EXPORT = join(LILI, "notion-export"), LOGOS = join(LILI, "logos-clients");
+const LILI = join(homedir(), ".lili"), EXPORT = process.env.NOTION_EXPORT || join(LILI, "notion-export"), LOGOS = join(LILI, "logos-clients");
 const AUJ = new Date(); AUJ.setHours(0, 0, 0, 0);
 const empreinte = (t) => createHash("sha1").update(t).digest("hex").slice(0, 16);
 const uuidDe = (t) => { const h = createHash("sha1").update("studio-lili:" + t).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
@@ -246,7 +246,7 @@ console.log(`Visuels : ${plan.medias.length} (${(plan.medias.reduce((t, m) => t 
 console.log(`Tâches : ${plan.taches.length}`, compte(plan.taches, "statut"), `· factures : ${plan.factures.length} (n° ${Math.min(...plan.factures.map((f) => f.numero))} à ${Math.max(...plan.factures.map((f) => f.numero))}, PDF : ${plan.factures.filter((f) => f._pdf).length})`);
 console.log("Opérations :", plan.operations.map((o) => `${nomEsp(o.espace_id)} · ${o.libelle} (${o.debut} → ${o.fin})`).join(" | "));
 if (plan.alertes.length) console.log("À noter :\n  " + plan.alertes.join("\n  "));
-writeFileSync(join(LILI, "import-apercu.json"), JSON.stringify(plan, (k, v) => k === "source" || k === "_pdf" ? undefined : v, 2), { mode: 0o600 });
+writeFileSync(process.env.NOTION_APERCU || join(LILI, "import-apercu.json"), JSON.stringify(plan, (k, v) => k === "source" || k === "_pdf" ? undefined : v, 2), { mode: 0o600 });
 if (!ECRIRE) { console.log("Aperçu seulement (rien n'est écrit). Détail : ~/.lili/import-apercu.json. Pour importer : --ecrire"); process.exit(0); }
 
 // ======================================================================
