@@ -486,11 +486,13 @@ window.Studio = (function () {
   // ======================================================================
   // Glisser un client dans la barre latérale pour changer l'ordre (souris : dès qu'on bouge de 6 px ; doigt : appui
   // de 0,35 s). L'ordre est renuméroté pour tous les clients non archivés, comme les flèches de la page Clients.
-  function glisserClients(nav) {
+  // o (facultatif) : {sel, cle, enregistrer(ordre)} pour ranger autre chose que les clients (onglets du menu d'une cliente)
+  function glisserClients(nav, o) {
+    o = o || { sel: ".cote-clients > a.cote-lien", cle: "espace" };
     // L'étiquette prise suit le pointeur ; les autres s'écartent en douceur pour lui faire place. Le vrai
     // déplacement dans la liste ne se fait qu'au lâcher (puis l'ordre est enregistré).
     var etat = null;
-    var liens = function () { return Array.prototype.slice.call(nav.children); };
+    var liens = function () { return Array.prototype.slice.call(nav.children).filter(function (a) { return a.matches(o.sel); }); };
     var nettoyer = function (items) { items.forEach(function (a) { a.style.transition = ""; a.style.transform = ""; }); };
     var decalages = function (e) {
       // Place visée : nombre d'autres étiquettes dont le milieu est au-dessus du milieu de l'étiquette prise
@@ -521,9 +523,10 @@ window.Studio = (function () {
       setTimeout(function () {
         nav.classList.remove("en-glisse");
         var reste = e.items.filter(function (a) { return a !== e.lien; });
-        nav.insertBefore(e.lien, reste[e.cible] || null);
+        nav.insertBefore(e.lien, reste[e.cible] || (reste.length ? reste[reste.length - 1].nextSibling : null));
         nettoyer(e.items);
-        var ordre = liens().map(function (a) { return a.dataset.espace; });
+        var ordre = liens().map(function (a) { return a.dataset[o.cle]; });
+        if (o.enregistrer) { o.enregistrer(ordre); return; }
         if (ordre.join() === espacesActifs().map(function (x) { return x.id; }).join()) return;
         Promise.all(ordre.map(function (id, n) { var x = espace(id); return !x || x.ordre === n + 1 ? null : maj("espaces", id, { ordre: n + 1 }); }))
           .then(function () { dessiner(false); signaler("Ordre des clients enregistré"); }, function () { dessiner(false); });
@@ -552,7 +555,7 @@ window.Studio = (function () {
       decalages(etat);
     };
     nav.addEventListener("pointerdown", function (ev) {
-      var a = ev.target.closest(".cote-clients > a.cote-lien");
+      var a = ev.target.closest(o.sel);
       if (!a || ev.button > 0 || ev.target.closest(".cote-sous")) return;
       etat = { lien: a, y: ev.clientY, x: ev.clientX, dy: 0, actif: false, tactile: ev.pointerType !== "mouse" };
       if (etat.tactile) etat.minuteur = setTimeout(function () { if (etat) { demarrer(); etat.lien.style.transform = "scale(1.02)"; } }, 350);
@@ -582,6 +585,23 @@ window.Studio = (function () {
     var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
     if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
     return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
+  }
+  // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
+  // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
+  function rangerMenuClient(nav) {
+    var e = espace(S.voirCommeEspace) || espacesClient()[0]; if (!e) return;
+    var items = Array.prototype.slice.call(nav.children).filter(function (a) { var h = a.getAttribute("href"); return a.matches("a.cote-lien") && h && h.charAt(0) === "#"; });
+    if (!items.length) return;
+    items.forEach(function (a) { a.dataset.onglet = a.getAttribute("href").slice(1).split("?")[0] || "accueil"; a.title = (a.title ? a.title + " · " : "") + "Glissez pour changer l'ordre"; });
+    var ordre = e.menu_client || [], rang = function (a) { var i = ordre.indexOf(a.dataset.onglet); return i < 0 ? 1000 + items.indexOf(a) : i; };
+    var apres = items[items.length - 1].nextSibling;
+    items.slice().sort(function (x, y) { return rang(x) - rang(y); }).forEach(function (a) { nav.insertBefore(a, apres); });
+    glisserClients(nav, { sel: "a.cote-lien[data-onglet]", cle: "onglet", enregistrer: function (l) {
+      if (l.join() === (e.menu_client || []).join()) return;
+      var fin = function () { e.menu_client = l; dessiner(false); signaler("Ordre du menu enregistré"); };
+      if (X.demo) return fin();
+      X.db.rpc("ranger_menu", { p_espace: e.id, p_ordre: l }).then(function (rep) { if (rep.error) { signaler("Ordre non enregistré : " + rep.error.message, true); dessiner(false); } else fin(); });
+    } });
   }
   function dessinerCoquille() {
     appliquerCote();
@@ -668,6 +688,7 @@ window.Studio = (function () {
       return a;
     }))] : [];
     if (lili && clients[1]) glisserClients(clients[1]);
+    if (!lili) rangerMenuClient(nav);
     var nonLues = S.notifications.filter(function (n) { return !n.lue_le && (!S.moi || n.personne_id === S.moi.id); }).length;
     var bas = el("div", { class: "cote-bas" }, [
       X.demo ? voirComme() : null,
@@ -749,7 +770,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
