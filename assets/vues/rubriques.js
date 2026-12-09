@@ -1007,6 +1007,22 @@
   // Page Clients (#clients) : tous les clients, actifs, en pause ou archivés ; recherche, ordre de la barre latérale,
   // accès direct à chaque fiche et à chaque espace. ?etat=actif|pause|archive|tous
   // ======================================================================
+  // Idées d'une cliente archivée (09/12/2026, demande d'Antonin : « supprime les idées du camp Maréchal ») : à la corbeille
+  // d'un clic, après confirmation (30 jours pour revenir en arrière). Ses bases Notion ne sont plus suivies : rien ne part vers Notion.
+  function boutonIdeesArchivees(e) {
+    var idees = ((S.archives || {}).publications || []).concat(S.publications).filter(function (p) { return p.espace_id === e.id && p.statut === "idee" && !p.corbeille_le; });
+    if (!idees.length) return null;
+    return el("button", { type: "button", class: "btn-texte", onclick: function () {
+      if (!confirm("Mettre à la corbeille les " + idees.length + " idée" + (idees.length > 1 ? "s" : "") + " de « " + e.nom + " » ? Elles restent 30 jours dans la corbeille.")) return;
+      var quand = new Date().toISOString(), ids = idees.map(function (p) { return p.id; });
+      var poser = function () { idees.forEach(function (p) { p.corbeille_le = quand; }); St.signaler(ids.length + " idée" + (ids.length > 1 ? "s" : "") + " à la corbeille (30 jours)"); St.dessiner(false); };
+      if (St.X.demo) return poser();
+      var paquets = []; for (var i = 0; i < ids.length; i += 200) paquets.push(ids.slice(i, i + 200));
+      Promise.all(paquets.map(function (l) { return St.X.db.from("publications").update({ corbeille_le: quand }).in("id", l).select("id"); }))
+        .then(function (rs) { var err = rs.filter(function (r) { return r.error; })[0]; if (err) throw err.error; poser(); })
+        .catch(function (er) { St.signaler("Corbeille refusée : " + (er.message || er)); });
+    } }, [St.icone("corbeille"), "Idées à la corbeille (" + idees.length + ")"]);
+  }
   var ETATS_CLIENT = [["en-cours", "En cours"], ["actif", "Actifs"], ["pause", "En pause"], ["archive", "Archivés"], ["tous", "Tous"]];
   V.clients = function (r) {
     var etat = (r.query && r.query.etat) || "en-cours";
@@ -1035,6 +1051,7 @@
         el("div", { class: "ligne-client-actions" }, [
           i >= 0 ? el("button", { type: "button", class: "btn-icone", "aria-label": "Monter " + e.nom, title: "Monter dans la barre latérale", disabled: i === 0, onclick: function () { deplacer(e, -1); } }, [St.icone("haut")]) : null,
           i >= 0 ? el("button", { type: "button", class: "btn-icone", "aria-label": "Descendre " + e.nom, title: "Descendre dans la barre latérale", disabled: i === actifs.length - 1, onclick: function () { deplacer(e, 1); } }, [St.icone("bas")]) : null,
+          e.statut === "archive" ? boutonIdeesArchivees(e) : null,
           el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerEspace(e); } }, [St.icone("reglages"), "Fiche"]),
           el("a", { class: "btn-texte", href: "#" + e.slug + "/equipe" }, [St.icone("personnes"), "Équipe"])])
       ]);

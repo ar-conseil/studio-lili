@@ -227,7 +227,7 @@ window.Studio = (function () {
         var vc = (new URLSearchParams(location.search).get("demo") || "").trim(), ev = vc && S.espaces.filter(function (e) { return e.slug === vc; })[0];
         if (ev) S.voirCommeEspace = ev.id;
       }
-      appliquerRoleDemo();
+      appliquerRoleDemo(); rangerArchives();
       return Promise.resolve();
     }
     var liste = TABLES.concat(estLili() ? TABLES_LILI : []);
@@ -247,11 +247,28 @@ window.Studio = (function () {
       return q.then(function (r) {
         // Table pas encore créée dans la base (nouveau code mis en ligne avant sa migration) : le studio s'ouvre quand même
         if (r.error && (r.error.code === "PGRST205" || /could not find the table/i.test(r.error.message || ""))) { console.warn("Table absente : " + t[0]); r = { data: [] }; }
-        if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || [];
+        if (r.error) throw r.error; if (n === generations[t[0]]) { S[t[1]] = r.data || []; if (S.archives) S.archives[t[1]] = []; }
       });
-    }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
+    }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(function () { rangerArchives(); return signerMedias(); });
   }
   var generations = {};
+  // Cliente archivée = archivée partout (09/12/2026, demande d'Antonin : « quand tu archives un client, tout est archivé de
+  // partout en même temps »). Côté Lili, ses lignes sortent des listes de travail et attendent dans S.archives ; elles
+  // reviennent seules si la cliente est désarchivée. Factures, devis, fiche (espaces_prive) et comptes Meta restent
+  // (comptabilité, URSSAF, réglages). Rien n'est effacé dans la base.
+  var ARCHIVABLES = ["publications", "medias", "taches", "rdv", "echanges", "propositions", "veille", "operations", "laboProjets",
+    "messages", "briefs", "rapports", "rapportsMois", "notes", "partenaires", "journal"];
+  S.archives = {};
+  function rangerArchives() {
+    if (!estLili() || !S.espaces) return;
+    var arch = {}; S.espaces.forEach(function (e) { if (e.statut === "archive") arch[e.id] = true; });
+    ARCHIVABLES.forEach(function (k) {
+      if (!S[k]) return;
+      var mis = S.archives[k] || [], tout = S[k].concat(mis);
+      S[k] = tout.filter(function (x) { return !x.espace_id || !arch[x.espace_id]; });
+      S.archives[k] = tout.filter(function (x) { return x.espace_id && arch[x.espace_id]; });
+    });
+  }
   // La base ne renvoie que 1 000 lignes par demande (05/12/2026 : 4 174 médias importés du Drive d'une cliente, seuls
   // ~830 s'affichaient). Ces tables sont lues par pages de 1 000, dans un ordre stable, jusqu'à la dernière.
   var PAGINEES = { medias: ["id"], publications: ["id"], publication_medias: ["publication_id", "media_id"], commentaires: ["id"], versions: ["id"] };
@@ -893,6 +910,7 @@ window.Studio = (function () {
   function laboEteint() { return el("section", { class: "vide-page" }, [el("h1", { class: "titre-page", text: "Le Laboratoire est éteint" }), el("p", { text: "Vos montages et vos fichiers sont gardés. Pour le rallumer : Réglages, onglet Apparence et menu." }), el("a", { class: "btn-plein", href: "#reglages?onglet=apparence", text: "Ouvrir les réglages" })]); }
   function dessiner(transition) {
     if (!X.demarre) return;
+    rangerArchives();   // une cliente archivée (ou désarchivée) à l'instant change les listes tout de suite
     var defil = window.scrollY, faire = function () {
       dessinerCoquille();
       document.documentElement.classList.toggle("page-mails", S.route.nom === "mails" && estLili());
@@ -1029,7 +1047,7 @@ window.Studio = (function () {
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
-    espacesActifs: espacesActifs, archivee: archivee, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
+    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };
