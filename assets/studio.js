@@ -125,7 +125,7 @@ window.Studio = (function () {
     gauche: '<path d="M10 3.5 5.5 8l4.5 4.5"/>', droite: '<path d="M6 3.5 10.5 8 6 12.5"/>',
     alerte: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.8v3.6M8 10.9v.1"/>',
     fiole: '<path d="M6 1.8h4M6.6 1.8v4.3L3 12.4a1.2 1.2 0 0 0 1 1.8h8a1.2 1.2 0 0 0 1-1.8L9.4 6.1V1.8M4.9 10h6.2"/>',
-    pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', musique: '<path d="M6 12V3.6l6.5-1.4v8.3"/><circle cx="4.4" cy="12" r="1.7"/><circle cx="10.9" cy="10.5" r="1.7"/>',
+    pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', dossier: '<path d="M1.8 4.3c0-.7.5-1.3 1.2-1.3h3l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/>', musique: '<path d="M6 12V3.6l6.5-1.4v8.3"/><circle cx="4.4" cy="12" r="1.7"/><circle cx="10.9" cy="10.5" r="1.7"/>',
     ciseaux: '<circle cx="4" cy="4.4" r="1.8"/><circle cx="4" cy="11.6" r="1.8"/><path d="M5.5 5.5 14 12M5.5 10.5 14 4"/>', son: '<path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5zM10.4 5.8a3 3 0 0 1 0 4.4M12.2 4a5.6 5.6 0 0 1 0 8"/>',
     crayon: '<path d="M2.6 13.4l.6-3L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L5.6 12.8z"/>', sticker: '<path d="M8.6 14H4.4A2.4 2.4 0 0 1 2 11.6V4.4A2.4 2.4 0 0 1 4.4 2h7.2A2.4 2.4 0 0 1 14 4.4v4.2zM14 8.6h-3a2.4 2.4 0 0 0-2.4 2.4v3"/>',
     filtres: '<circle cx="6" cy="6.2" r="3.7"/><circle cx="10" cy="9.8" r="3.7"/>', points: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>', telecharger: '<path d="M8 2.2v8M4.8 7.2 8 10.4l3.2-3.2M2.8 13.2h10.4"/>',
@@ -486,11 +486,13 @@ window.Studio = (function () {
   // ======================================================================
   // Glisser un client dans la barre latérale pour changer l'ordre (souris : dès qu'on bouge de 6 px ; doigt : appui
   // de 0,35 s). L'ordre est renuméroté pour tous les clients non archivés, comme les flèches de la page Clients.
-  function glisserClients(nav) {
+  // o (facultatif) : {sel, cle, enregistrer(ordre)} pour ranger autre chose que les clients (onglets du menu d'une cliente)
+  function glisserClients(nav, o) {
+    o = o || { sel: ".cote-clients > a.cote-lien", cle: "espace" };
     // L'étiquette prise suit le pointeur ; les autres s'écartent en douceur pour lui faire place. Le vrai
     // déplacement dans la liste ne se fait qu'au lâcher (puis l'ordre est enregistré).
     var etat = null;
-    var liens = function () { return Array.prototype.slice.call(nav.children); };
+    var liens = function () { return Array.prototype.slice.call(nav.children).filter(function (a) { return a.matches(o.sel); }); };
     var nettoyer = function (items) { items.forEach(function (a) { a.style.transition = ""; a.style.transform = ""; }); };
     var decalages = function (e) {
       // Place visée : nombre d'autres étiquettes dont le milieu est au-dessus du milieu de l'étiquette prise
@@ -521,9 +523,10 @@ window.Studio = (function () {
       setTimeout(function () {
         nav.classList.remove("en-glisse");
         var reste = e.items.filter(function (a) { return a !== e.lien; });
-        nav.insertBefore(e.lien, reste[e.cible] || null);
+        nav.insertBefore(e.lien, reste[e.cible] || (reste.length ? reste[reste.length - 1].nextSibling : null));
         nettoyer(e.items);
-        var ordre = liens().map(function (a) { return a.dataset.espace; });
+        var ordre = liens().map(function (a) { return a.dataset[o.cle]; });
+        if (o.enregistrer) { o.enregistrer(ordre); return; }
         if (ordre.join() === espacesActifs().map(function (x) { return x.id; }).join()) return;
         Promise.all(ordre.map(function (id, n) { var x = espace(id); return !x || x.ordre === n + 1 ? null : maj("espaces", id, { ordre: n + 1 }); }))
           .then(function () { dessiner(false); signaler("Ordre des clients enregistré"); }, function () { dessiner(false); });
@@ -552,7 +555,7 @@ window.Studio = (function () {
       decalages(etat);
     };
     nav.addEventListener("pointerdown", function (ev) {
-      var a = ev.target.closest(".cote-clients > a.cote-lien");
+      var a = ev.target.closest(o.sel);
       if (!a || ev.button > 0 || ev.target.closest(".cote-sous")) return;
       etat = { lien: a, y: ev.clientY, x: ev.clientX, dy: 0, actif: false, tactile: ev.pointerType !== "mouse" };
       if (etat.tactile) etat.minuteur = setTimeout(function () { if (etat) { demarrer(); etat.lien.style.transform = "scale(1.02)"; } }, 350);
@@ -574,9 +577,36 @@ window.Studio = (function () {
     return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
+  // Validation par la cliente (09/12/2026) : plus aucune cliente ne valide, sauf exception cochée dans sa fiche
+  // (reglages « validation ».avec, que la cliente ne peut pas lire). En ligne, côté cliente, on ne montre donc la
+  // validation que si Lili lui a vraiment envoyé quelque chose à valider. En démonstration ou vu par Lili : le réglage.
+  function validationCliente() {
+    if (estLili()) return true;
+    var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
+    if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
+    return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
+  }
+  // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
+  // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
+  function rangerMenuClient(nav) {
+    var e = espace(S.voirCommeEspace) || espacesClient()[0]; if (!e) return;
+    var items = Array.prototype.slice.call(nav.children).filter(function (a) { var h = a.getAttribute("href"); return a.matches("a.cote-lien") && h && h.charAt(0) === "#"; });
+    if (!items.length) return;
+    items.forEach(function (a) { a.dataset.onglet = a.getAttribute("href").slice(1).split("?")[0] || "accueil"; a.title = (a.title ? a.title + " · " : "") + "Glissez pour changer l'ordre"; });
+    var ordre = e.menu_client || [], rang = function (a) { var i = ordre.indexOf(a.dataset.onglet); return i < 0 ? 1000 + items.indexOf(a) : i; };
+    var apres = items[items.length - 1].nextSibling;
+    items.slice().sort(function (x, y) { return rang(x) - rang(y); }).forEach(function (a) { nav.insertBefore(a, apres); });
+    if (!X.demo && !("menu_client" in e)) return;   // base pas encore à jour : menu dans l'ordre du studio
+    glisserClients(nav, { sel: "a.cote-lien[data-onglet]", cle: "onglet", enregistrer: function (l) {
+      if (l.join() === (e.menu_client || []).join()) return;
+      var fin = function () { e.menu_client = l; dessiner(false); signaler("Ordre du menu enregistré"); };
+      if (X.demo) return fin();
+      X.db.rpc("ranger_menu", { p_espace: e.id, p_ordre: l }).then(function (rep) { if (rep.error) { signaler("Ordre non enregistré : " + rep.error.message, true); dessiner(false); } else fin(); });
+    } });
+  }
   function dessinerCoquille() {
     appliquerCote();
-    var c = X.coquille, r = S.route, lili = estLili(), aValider = publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
+    var c = X.coquille, r = S.route, lili = estLili(), aValider = !lili && !validationCliente() ? [] : publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
     // La barre latérale est redessinée à chaque page : on garde sa position de défilement (sinon elle remonte en haut)
     var ancienne = c.querySelector(".cote"); if (ancienne && ancienne.scrollTop) X.defilCote = ancienne.scrollTop;
     c.textContent = "";
@@ -626,7 +656,7 @@ window.Studio = (function () {
       lienSite("Mon site")
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
-      lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null),
+      validationCliente() ? lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null) : null,
       (espacesClient()[0] || {}).vue_client === "planning" ? null : lienCote("#planning", "Planning", "liste", r.nom === "planning"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications"),
@@ -659,6 +689,7 @@ window.Studio = (function () {
       return a;
     }))] : [];
     if (lili && clients[1]) glisserClients(clients[1]);
+    if (!lili) rangerMenuClient(nav);
     var nonLues = S.notifications.filter(function (n) { return !n.lue_le && (!S.moi || n.personne_id === S.moi.id); }).length;
     var bas = el("div", { class: "cote-bas" }, [
       X.demo ? voirComme() : null,
@@ -692,7 +723,7 @@ window.Studio = (function () {
       ["#", "aujourdhui", "Aujourd'hui", r.nom === ""], ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"],
       ["#publications", "publications", "Publications", r.nom === "publications"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
     ] : [
-      ["#", "aujourdhui", "Accueil", r.nom === ""], ["#valider", "valider", "À valider", r.nom === "valider"],
+      ["#", "aujourdhui", "Accueil", r.nom === ""], validationCliente() ? ["#valider", "valider", "À valider", r.nom === "valider"] : ["#publications", "publications", "Publications", r.nom === "publications"],
       ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
     ]).map(function (x) { return el("a", { href: x[0], "aria-current": x[3] ? "page" : null }, [icone(x[1]), el("span", { text: x[2] })]); })
       .concat([el("button", { type: "button", onclick: function () { menu(true); } }, [icone("menu"), el("span", { text: "Plus" })])]));
@@ -740,7 +771,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -989,7 +1020,7 @@ window.Studio = (function () {
     RESERVES: RESERVES, STATUTS: STATUTS, ORDRE_STATUTS: ORDRE_STATUTS, RESEAUX: RESEAUX, FORMATS: FORMATS, ETAPES: ETAPES, HEURES: HEURES,
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
-    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
+    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
     espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer

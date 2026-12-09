@@ -83,6 +83,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261122170000_rendez_vous.sql`, testée), `St.editerRdv`, `St.rdvDu`, bloc « Agenda » d'Aujourd'hui, calendrier.
   Clavier : / assistant, N nouvelle publication, 0 accueil, C calendrier, P publications, M médiathèque, 1-9 clients, Échap retour,
   ← → rubriques ou période du calendrier, T aujourd'hui.
+- **Espace des clientes, retouches du 09/12/2026** (demandes d'Antonin, PR 84) : l'onglet Calendrier du planning façon
+  Notion = le calendrier de Lili (`V.calendrier(r, e, {lien, filtre, commeClient, ouvrir})`, `liliCal()` dans calendrier.js :
+  vu par Lili dans « Planning (vue client) », rien d'interne, ni rendez-vous ni glisser). Sans validation, la cliente ne
+  voit plus « À valider » ni les boutons Valider (`St.validationCliente()`, studio.js : en ligne elle ne lit pas les
+  réglages, donc validation montrée seulement s'il existe une publication « à valider »). Ordre des onglets de son menu :
+  `espaces.menu_client` (migration `20261215100000_menu_client.sql`, testée), elle glisse ses onglets (`rangerMenuClient`,
+  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). « Faire un brief » (rubrique Brief, titre « Brief ») :
+  message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
   le point garde le statut exact. Le « + n » d'une case du mois ouvre toutes les publications du jour dans une fenêtre posée sur la case (`ouvrirJour`, classe `.cal-jour-ouvert`), sans quitter le calendrier. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
@@ -158,6 +166,18 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (puces des dossiers et cartes « Par client » masquées pendant la recherche, classe `med-cherche`). Fiche d'une vidéo :
   vrai lecteur avec le son (`lecteurVideo`, client.js). Cartes « Par client » : pistes de grille en `minmax(0, …)` (une
   image très large faisait déborder la carte).
+  **Dossiers** (09/12/2026, demande d'Antonin : dossiers par sujet et dossiers faits à la main) : `assets/vues/dossiers.js`
+  (`St.medDossiers`, Lili seule ; classes `dos-*`). Un dossier reste le texte `medias.dossier` : ranger ne copie, ne
+  déplace dans le stockage ni n'efface rien. Dossier vide créé à la main gardé dans `reglages` « mediatheque ».dossiers
+  {espace_id: [noms]} (pas de migration). Barre `.dos-outils` : « Nouveau dossier », « Sélectionner » (tuiles à cocher,
+  barre `.dos-barre` : Tout sélectionner, « Ranger dans… »), glisser des tuiles sur la puce d'un dossier, « Renommer »
+  (change le dossier de tous ses fichiers), « Retirer ce dossier vide ». « Classer par sujet » (`proposer`) : règles
+  dans le navigateur, SANS IA (`SUJETS` : Noël, jeu concours, salon du mariage, Saint-Valentin, soldes… ; mots pondérés
+  des étiquettes, du nom du fichier, du dossier, des titres, hashtags et légendes des publications liées ; année tirée de
+  la date de la publication ou du nom), puis un mot qui revient dans les titres d'au moins 3 fichiers (décoché, à
+  vérifier). Par défaut seulement les fichiers sans dossier ou dans un dossier fourre-tout (`GENERIQUES` : Notion, Reçu
+  par mail…) ; jamais Musiques, Bruitages, Laboratoire, Portraits. Aperçu à cocher et renommer avant « Ranger » ;
+  « Annuler le classement » remet le dernier rangement (mémoire de la page). Écriture en base par paquets de 200.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).

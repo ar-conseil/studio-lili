@@ -4,7 +4,7 @@
   "use strict";
   var el = St.el, S = St.S, V = St.V;
 
-  function aValider() { return St.publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; }).sort(function (a, b) { return String(a.date_prevue || "9").localeCompare(String(b.date_prevue || "9")); }); }
+  function aValider() { return !St.validationCliente() ? [] : St.publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; }).sort(function (a, b) { return String(a.date_prevue || "9").localeCompare(String(b.date_prevue || "9")); }); }
 
   // Valider : petite animation nette, puis la suivante
   var enCours = {};   // un double appui n'envoie qu'une validation
@@ -203,6 +203,8 @@
   // ======================================================================
   // Médiathèque : dossiers, étiquettes, dépôt par glisser-déposer ou depuis la pellicule du téléphone
   // ======================================================================
+  // Sélection de plusieurs fichiers pour les ranger d'un coup (gardée d'un affichage à l'autre de la page)
+  var SEL = { actif: false, ids: {} };
   V.mediatheque = function (r, eForce) {
     var q = r.query || {}, lili = St.estLili();
     var eId = eForce ? eForce.id : !lili ? (St.espacesClient()[0] || {}).id : q.client || "";
@@ -212,7 +214,8 @@
     var tousGenres = St.trierFichiers(S.medias.filter(function (m) { return !m.corbeille_le && (!eId || m.espace_id === eId) && (lili || m.visibilite === "partage"); }), tri);
     var estSon = function (m) { return (m.mime || "").indexOf("audio/") === 0; };
     var tous = tousGenres.filter(function (m) { return !genre || (genre === "son" ? estSon(m) : m.type === genre && !estSon(m)); });
-    var dossiers = Array.from(new Set(tous.map(function (m) { return m.dossier || "Sans dossier"; }))).sort(function (a, b) { return a.localeCompare(b, "fr"); });
+    var D = lili && St.medDossiers;
+    var dossiers = Array.from(new Set(tous.map(function (m) { return m.dossier || "Sans dossier"; }).concat(D && genre !== "son" ? D.vides(eId) : []))).sort(function (a, b) { return a.localeCompare(b, "fr"); });
     var dossier = q.dossier || "";
     // Années (05/12/2026, demande d'Antonin après l'import d'un Drive de 184 dossiers) : l'année d'un dossier vient de
     // son nom (« Été 2024 ») ou, à défaut, des dates dans les noms de ses fichiers (IMG_20240712…) ; sinon « Autres ».
@@ -315,9 +318,33 @@
       page.appendChild(el("nav", { class: "puces-filtre med-annees", "aria-label": "Années" }, [el("a", { href: lien({ dossier: "", annee: "" }), class: "puce" + (!annee ? " active" : "") }, ["Tout", el("span", { text: String(tous.length) })])]
         .concat(annees.map(function (a) { return el("a", { href: lien({ dossier: "", annee: a }), class: "puce" + (a === annee ? " active" : "") }, [a, el("span", { text: nb(function (m) { return anneeDe[m.dossier || "Sans dossier"] === a; }) })]); }))));
     }
+    // Dossiers (09/12/2026, demande d'Antonin) : créer, ranger plusieurs fichiers, classer par sujet, renommer
+    if (D) {
+      var vers = function (n, e) { St.aller(lien({ dossier: n, annee: "", client: eForce ? "" : (e || eId) }).slice(1)); };
+      page.appendChild(el("div", { class: "dos-outils" }, [
+        el("button", { type: "button", class: "btn-texte", onclick: function () { D.nouveau(eId, vers); } }, [St.icone("dossier"), "Nouveau dossier"]),
+        el("button", { type: "button", class: "btn-texte" + (SEL.actif ? " actif" : ""), "aria-pressed": SEL.actif ? "true" : "false", onclick: function () { SEL.actif = !SEL.actif; SEL.ids = {}; St.dessiner(false); } }, [St.icone("valider"), SEL.actif ? "Sélection en cours" : "Sélectionner"]),
+        el("button", { type: "button", class: "btn-texte", title: "Propose des dossiers (Noël, jeu concours, salon du mariage…) d'après les noms, mots-clés et publications ; rien ne bouge avant votre accord", onclick: function () { D.fenetreProposer(tous, function () { St.dessiner(false); }); } }, [St.icone("etincelle"), "Classer par sujet"]),
+        dossier && dossier !== "Sans dossier" ? el("button", { type: "button", class: "btn-texte", onclick: function () { D.renommer(dossier, eId, function (n) { vers(n); }); } }, [St.icone("crayon"), "Renommer « " + dossier + " »"]) : null,
+        dossier && dossier !== "Sans dossier" && !liste.length && D.vides(eId).indexOf(dossier) >= 0 ? el("button", { type: "button", class: "btn-texte", onclick: function () { D.oublier(eId, dossier).then(function () { St.signaler("Dossier vide retiré"); vers(""); }); } }, [St.icone("corbeille"), "Retirer ce dossier vide"]) : null,
+        D.peutAnnuler() ? el("button", { type: "button", class: "btn-texte", onclick: function () { D.annuler().then(function (n) { St.signaler(n + " fichier" + (n > 1 ? "s remis" : " remis") + " dans leur dossier d'avant"); St.dessiner(false); }, function () {}); } }, [St.icone("retour"), "Annuler le classement"]) : null
+      ]));
+    }
     var visibles = parAnnee ? (annee ? dossiers.filter(function (d) { return anneeDe[d] === annee; }) : []) : dossiers;
     if (visibles.length) page.appendChild(el("nav", { class: "puces-filtre" + (parAnnee ? " med-dossiers" : ""), "aria-label": "Dossiers" }, [el("a", { href: lien({ dossier: "" }), class: "puce" + (!dossier ? " active" : "") }, [parAnnee ? "Tout " + annee : "Tout", el("span", { text: String(parAnnee ? nb(function (m) { return anneeDe[m.dossier || "Sans dossier"] === annee; }) : tous.length) })])]
-      .concat(visibles.map(function (d) { return el("a", { href: lien({ dossier: d }), class: "puce" + (d === dossier ? " active" : "") }, [d, el("span", { text: nb(function (m) { return (m.dossier || "Sans dossier") === d; }) })]); }))));
+      .concat(visibles.map(function (d) { return cible(el("a", { href: lien({ dossier: d }), class: "puce" + (d === dossier ? " active" : "") }, [d, el("span", { text: nb(function (m) { return (m.dossier || "Sans dossier") === d; }) })]), d); }))));
+    // Glisser des fichiers de la grille sur la puce d'un dossier = les y ranger
+    function cible(a, d) {
+      if (!D) return a;
+      a.addEventListener("dragover", function (ev) { if (ev.dataTransfer.types.indexOf("text/x-medias") >= 0) { ev.preventDefault(); a.classList.add("dos-survol"); } });
+      a.addEventListener("dragleave", function () { a.classList.remove("dos-survol"); });
+      a.addEventListener("drop", function (ev) {
+        var ids = (ev.dataTransfer.getData("text/x-medias") || "").split(",").filter(Boolean); a.classList.remove("dos-survol"); if (!ids.length) return;
+        ev.preventDefault(); ev.stopPropagation();
+        D.ranger(ids, d === "Sans dossier" ? "" : d).then(function (n) { SEL.ids = {}; St.signaler(n ? n + " fichier" + (n > 1 ? "s rangés" : " rangé") + " dans « " + d + " »" : "Déjà dans ce dossier"); St.dessiner(false); }, function () {});
+      });
+      return a;
+    }
     // Grille par paquets de 120 : des milliers de vignettes d'un coup rendaient la page lourde
     var PAQUET = 120, montres = 0, grille = el("div", { class: "grille-medias" }), plus = el("button", { type: "button", class: "btn-texte med-plus", onclick: function () { suite(); } });
     var parDossier = liste, resume = el("p", { class: "med-resultats", "aria-live": "polite" }), zone = el("div", { class: "med-zone" });
@@ -338,18 +365,36 @@
       else if (!trouves) zone.appendChild(vide());
     }
     page.appendChild(resume); page.appendChild(zone); montrer();
+    if (D && SEL.actif) page.appendChild(barreSel());
     return page;
+    function choisis() { return Object.keys(SEL.ids).filter(function (id) { return SEL.ids[id] && St.media(id); }); }
+    function barreSel() {
+      var n = choisis().length, b = el("div", { class: "dos-barre", role: "toolbar", "aria-label": "Fichiers sélectionnés" }, [
+        el("b", { class: "dos-compte", text: n ? n + " sélectionné" + (n > 1 ? "s" : "") : "Touchez les fichiers à ranger" }),
+        el("button", { type: "button", class: "btn-texte", onclick: function () { var tousCoches = liste.every(function (m) { return SEL.ids[m.id]; }); liste.forEach(function (m) { SEL.ids[m.id] = !tousCoches; }); St.dessiner(false); } }, [liste.length && liste.every(function (m) { return SEL.ids[m.id]; }) ? "Tout désélectionner" : "Tout sélectionner (" + liste.length + ")"]),
+        el("button", { type: "button", class: "btn-plein", disabled: !n, onclick: function () { D.fenetreRanger(choisis(), eId, function () { SEL.ids = {}; SEL.actif = false; St.dessiner(false); }); } }, [St.icone("dossier"), "Ranger dans…"]),
+        el("button", { type: "button", class: "btn-icone", "aria-label": "Terminer la sélection", title: "Terminer la sélection", onclick: function () { SEL.actif = false; SEL.ids = {}; St.dessiner(false); } }, [St.icone("fermer")])]);
+      return b;
+    }
     function vide() { return el("div", { class: "depot-vide", onclick: function () { fichier.click(); } }, [St.icone("deposer"), el("p", { text: genre === "son" ? "Aucun son pour l'instant." : "Aucun fichier ici pour l'instant." }), el("small", { text: genre === "son" ? "Glissez ici vos musiques et bruitages (mp3, wav, m4a), plusieurs à la fois. Ils restent privés et servent dans le Laboratoire." : "Glissez vos photos et vidéos, ou touchez pour les choisir." })]); }
     function tuile(m) {
       var e = St.espace(m.espace_id) || {}, utilise = S.pubMedias.filter(function (x) { return x.media_id === m.id; }).length;
-      return el("button", { type: "button", class: "media-tuile" + (m.type === "document" && !estSon(m) ? " media-tuile-doc" : ""), style: { "--c": e.couleur }, onclick: function () {
+      var t = el("button", { type: "button", class: "media-tuile" + (m.type === "document" && !estSon(m) ? " media-tuile-doc" : "") + (D && SEL.actif ? " dos-choix" + (SEL.ids[m.id] ? " choisie" : "") : ""), style: { "--c": e.couleur },
+        "aria-pressed": D && SEL.actif ? (SEL.ids[m.id] ? "true" : "false") : null, draggable: D ? "true" : null, onclick: function () {
+        if (D && SEL.actif) { SEL.ids[m.id] = !SEL.ids[m.id]; t.classList.toggle("choisie", !!SEL.ids[m.id]); t.setAttribute("aria-pressed", SEL.ids[m.id] ? "true" : "false"); var c = page.querySelector(".dos-barre"); if (c) c.replaceWith(barreSel()); return; }
         // Un document s'ouvre en aperçu (flèches : documents voisins) ; « Détails » y mène à la fiche
         if (m.type === "document" && !estSon(m) && St.apercuFichier) return St.apercuFichier(m, { liste: liste.filter(function (x) { return x.type === "document" && !estSon(x); }) });
         ouvrirMedia(m); } }, [
         estSon(m) ? el("div", { class: "doc-vignette son-vignette" }, [St.icone("musique"), el("b", { text: m.dossier === "Bruitages" ? "BRUITAGE" : "MUSIQUE" }), el("small", { text: m.nom_fichier || "Son" })]) : St.vignette(m), m.type === "video" ? el("span", { class: "media-type", text: "Vidéo" }) : null,
         m.visibilite === "interne" ? el("span", { class: "etiquette-interne", text: "Lili seule" }) : null,
-        el("span", { class: "media-legende" }, [!eId ? el("i", { class: "pastille-client", style: { "--c": e.couleur } }) : null, el("span", { text: m.dossier || "Sans dossier" }), utilise ? el("small", { text: " · " + utilise + " publi." }) : null])
+        el("span", { class: "media-legende" }, [!eId ? el("i", { class: "pastille-client", style: { "--c": e.couleur } }) : null, el("span", { text: m.dossier || "Sans dossier" }), utilise ? el("small", { text: " · " + utilise + " publi." }) : null]),
+        D && SEL.actif ? el("span", { class: "dos-coche", "aria-hidden": "true" }, [St.icone("valider")]) : null
       ]);
+      if (D) t.addEventListener("dragstart", function (ev) {
+        var ids = SEL.actif && SEL.ids[m.id] ? choisis() : [m.id];
+        ev.dataTransfer.setData("text/x-medias", ids.join(",")); ev.dataTransfer.effectAllowed = "move";
+      });
+      return t;
     }
   };
   St.ouvrirMedia = function (m, o) { return ouvrirMedia(m, o); };
@@ -381,7 +426,7 @@
       doc && St.telechargerFichier ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.telechargerFichier(m); } }, [St.icone("telecharger"), "Télécharger"]) : null,
       lili && St.envoyerParMail ? el("button", { type: "button", class: "btn-texte", onclick: function () { var d = document.querySelector("dialog[open]"); if (d) d.close(); St.envoyerParMail(m); } }, [St.icone("mail"), "Envoyer par mail"]) : null].filter(Boolean);
     if (liens.length) corps.push(el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, liens));
-    if (peutModifier) corps.push(el("div", { class: "pile-serree" }, [dossier, etiquettes]));
+    if (peutModifier) corps.push(el("div", { class: "pile-serree" }, [dossier, etiquettes, St.medDossiers ? St.medDossiers.liste("liste-dossiers", m.espace_id) : null]));
     if (pubs.length) corps.push(el("p", { class: "aside" }, ["Utilisé dans : "].concat(pubs.map(function (p, i) { return el("a", { href: "#p/" + p.id, text: (i ? ", " : "") + (p.titre || "Sans titre") }); }))));
     var actions = [{ texte: "Fermer" }];
     if (peutModifier) {

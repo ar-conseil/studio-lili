@@ -114,13 +114,57 @@
     ["objectifs", "Objectifs", "Ce que l'on cherche ce trimestre : notoriété, réservations, recrutement…"]];
   function briefDe(e) { return S.briefs.filter(function (b) { return b.espace_id === e.id; })[0] || null; }
   function liste(v) { return Array.isArray(v) ? v.map(function (x) { return typeof x === "string" ? x : (x && (x.nom || x.libelle)) || ""; }).filter(Boolean) : []; }
+  function prenomLili() { return ((window.MARQUE || {}).proprietaire || "Lili").split(" ")[0]; }
+  // Brief de la cliente : un message « Brief : … » dans la conversation de son espace (fichiers dans sa médiathèque,
+  // dossier « Briefs ») ; Lili est prévenue comme pour tout message (cloche, appareil, e-mail).
+  function faireBrief(e) {
+    var objet = el("input", { type: "text", maxlength: 140, placeholder: "Ex. : soirée de Noël du 19 décembre" });
+    var detail = el("textarea", { rows: 6, placeholder: "Ce que vous voulez mettre en avant, le message, les infos pratiques (horaires, prix, lien)…" });
+    var du = el("input", { type: "date" }), au = el("input", { type: "date" });
+    var reseaux = el("input", { type: "text", maxlength: 140, placeholder: "Instagram, Facebook, stories… (facultatif)" });
+    var pieces = [], liste = el("div", { class: "pieces-idee" });
+    var fichier = el("input", { type: "file", multiple: true, hidden: true, accept: "image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip", onchange: function () {
+      Array.prototype.slice.call(fichier.files || []).forEach(function (f) { if (pieces.length < 10) pieces.push(f); }); fichier.value = ""; peindre(); } });
+    function peindre() {
+      liste.textContent = "";
+      pieces.forEach(function (f, i) { liste.appendChild(el("span", { class: "puce" }, [St.icone(/^image\//.test(f.type) ? "publications" : "trombone"), f.name,
+        el("button", { type: "button", class: "btn-icone petit", "aria-label": "Retirer " + f.name, onclick: function () { pieces.splice(i, 1); peindre(); } }, [St.icone("fermer")])])); });
+      liste.appendChild(el("button", { type: "button", class: "btn-texte", onclick: function () { fichier.click(); } }, [St.icone("trombone"), pieces.length ? "Ajouter un fichier" : "Joindre des photos ou des fichiers"]));
+    }
+    peindre();
+    var jour = function (v) { return v ? St.fmt(new Date(v + "T12:00:00"), { weekday: "long", day: "numeric", month: "long" }) : ""; };
+    St.fenetre({ titre: "Faire un brief", sous: prenomLili() + " le reçoit tout de suite et vous répond dans vos messages.", classe: "large", corps: [
+      champ("Le sujet", objet), champ("Ce que vous voulez", detail),
+      el("div", { class: "deux-colonnes" }, [champ("À partir du", du), champ("Jusqu'au", au, "Facultatif")]),
+      champ("Où le publier", reseaux), liste, fichier
+    ], actions: [{ texte: "Annuler" }, { texte: "Envoyer le brief", principal: true, action: function (fermer) {
+      if (!objet.value.trim()) { objet.focus(); return; }
+      if (!detail.value.trim()) { detail.focus(); return; }
+      var dates = du.value ? (au.value && au.value !== du.value ? "Du " + jour(du.value) + " au " + jour(au.value) : "Le " + jour(du.value)) : "";
+      var texteBrief = ["Brief : " + objet.value.trim(), dates ? "Dates : " + dates : "", reseaux.value.trim() ? "Où : " + reseaux.value.trim() : "", "", detail.value.trim()]
+        .filter(function (x, i) { return x || i === 3; }).join("\n");
+      St.signaler(pieces.length ? "Envoi du brief et de " + pieces.length + " fichier" + (pieces.length > 1 ? "s" : "") + "…" : "Envoi du brief…");
+      Promise.all(pieces.map(function (f) { return St.televerser(f, e.id, "Briefs"); }))
+        .then(function (medias) { return St.creer("messages", { espace_id: e.id, auteur_id: S.moi.id, contenu: texteBrief, pieces: medias.filter(Boolean).map(function (m) { return { media_id: m.id }; }) }); })
+        .then(function () { fermer(); St.signaler("Brief envoyé à " + prenomLili()); St.dessiner(false); }, function (x) { St.signaler("Envoi impossible : " + x.message, true); });
+    } }] });
+    setTimeout(function () { objet.focus(); }, 50);
+  }
   V.rub_brief = function (r, e) {
     var b = briefDe(e);
     if (!St.estLili()) {
-      if (!b || (St.X.demo && b.visibilite !== "partage")) return el("div", {}, [enteteClient("Brief et ligne éditoriale"), St.vide("Lili n'a pas encore partagé le brief de " + e.nom + ".")]);
+      // La cliente fait un brief (09/12/2026, demande d'Antonin) : il part dans la conversation, Lili est prévenue
+      var faire = el("button", { type: "button", class: "btn-plein", onclick: function () { faireBrief(e); } }, [St.icone("plus"), "Faire un brief"]);
+      var envoyes = S.messages.filter(function (m) { return m.espace_id === e.id && /^Brief : /.test(m.contenu || ""); })
+        .sort(function (x, y) { return String(y.cree_le).localeCompare(String(x.cree_le)); });
+      var blocEnvoyes = envoyes.length ? el("section", { class: "bloc brief-lu" }, [el("h2", { text: "Vos briefs envoyés" }),
+        el("ul", { class: "briefs-envoyes" }, envoyes.slice(0, 10).map(function (m) {
+          return el("li", {}, [el("a", { href: "#messages", text: (m.contenu || "").split("\n")[0].replace(/^Brief : /, "") }), el("small", { text: " · " + St.ilya(m.cree_le) })]); }))]) : null;
+      var tete = el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: "Une opération, un événement, une envie ? Écrivez-le ici, " + prenomLili() + " le reçoit tout de suite." }), faire]);
+      if (!b || (St.X.demo && b.visibilite !== "partage")) return el("div", { class: "rubrique-etroite" }, [enteteClient("Brief"), tete, blocEnvoyes].filter(Boolean));
       var sec = function (t, contenu) { return contenu ? el("section", { class: "bloc brief-lu" }, [el("h2", { text: t }), contenu]) : null; };
       var puces = function (l, cls) { return l.length ? el("ul", { class: "puces-mots " + (cls || "") }, l.map(function (x) { return el("li", { text: x }); })) : null; };
-      return el("div", { class: "rubrique-etroite" }, [enteteClient("Brief et ligne éditoriale", "Ce qui guide chaque publication de " + e.nom + "."),
+      return el("div", { class: "rubrique-etroite" }, [enteteClient("Brief", "Ce qui guide chaque publication de " + e.nom + "."), tete, blocEnvoyes,
         el("div", { class: "pile" }, [sec("Cible", b.cible && el("p", { text: b.cible })), sec("Ton", b.ton && el("p", { text: b.ton })),
           sec("Piliers éditoriaux", puces(liste(b.piliers))), sec("Mots à utiliser", puces(b.mots_oui || [], "oui")), sec("Mots à éviter", puces(b.mots_non || [], "non")),
           sec("Objectifs", b.objectifs && el("p", { text: b.objectifs }))])]);
@@ -729,6 +773,23 @@
     var nom = texte(e.nom), metier = texte(e.metier || "", { aide: "Fleuriste, café, cabinet d'avocats…" });
     var couleur = el("input", { type: "color", value: e.couleur || "#1E1A17", "aria-label": "Couleur" });
     var statut = choix([["actif", "Actif"], ["pause", "En pause"], ["archive", "Archivé (masqué du studio)"]], e.statut || "actif", { nom: "État" });
+    // Ordre des onglets du menu de la cliente (elle peut aussi les glisser elle-même dans son espace)
+    var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
+      ["rapports", "Rapports"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
+    var ordreMenu = ONGLETS.map(function (x) { return x[0]; }), rangM = function (k) { var i = (e.menu_client || []).indexOf(k); return i < 0 ? 100 + ONGLETS.map(function (x) { return x[0]; }).indexOf(k) : i; };
+    ordreMenu.sort(function (a, b) { return rangM(a) - rangM(b); });
+    var listeMenu = "menu_client" in e || St.X.demo ? el("ol", { class: "ordre-menu" }) : null;
+    var peindreMenu = function () {
+      listeMenu.textContent = "";
+      ordreMenu.forEach(function (k, i) {
+        var nomO = (ONGLETS.filter(function (x) { return x[0] === k; })[0] || [k, k])[1];
+        var bouger = function (d) { return function () { var j = i + d; if (j < 0 || j >= ordreMenu.length) return; ordreMenu.splice(i, 1); ordreMenu.splice(j, 0, k); peindreMenu(); }; };
+        listeMenu.appendChild(el("li", {}, [el("span", { text: nomO }),
+          el("button", { type: "button", class: "btn-icone petit", "aria-label": "Monter " + nomO, disabled: i === 0, onclick: bouger(-1) }, ["↑"]),
+          el("button", { type: "button", class: "btn-icone petit", "aria-label": "Descendre " + nomO, disabled: i === ordreMenu.length - 1, onclick: bouger(1) }, ["↓"])]));
+      });
+    };
+    if (listeMenu) peindreMenu();
     var vueClient = choix([["classique", "Accueil classique (validation, calendrier)"], ["planning", "Planning façon Notion (tableau, Kanban, galerie)"]], e.vue_client || "classique", { nom: "Espace du client" });
     var logo = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", "aria-label": "Logo" });
     var couv = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": "Photo de couverture" });
@@ -781,6 +842,7 @@
       el("div", { class: "deux-colonnes" }, [champ("Nom", nom), champ("Métier", metier)]),
       el("div", { class: "deux-colonnes" }, [champ("État", statut, "« Archivé » le retire du studio ; il reste dans la page Clients"), champ("Couleur de la marque", couleur)]),
       champ("Ce que le client voit en arrivant", vueClient, "« Planning façon Notion » : pour les clients habitués à Notion. Aperçu : rubrique « Planning (vue client) »."),
+      listeMenu ? el("div", { class: "champ" }, [el("span", { text: "Ordre du menu de son espace" }), listeMenu, el("small", { text: "La cliente peut aussi glisser ses onglets dans son menu ; devis et factures n'apparaissent que s'il y en a." })]) : null,
       St.reglerValidation ? el("label", { class: "case" }, [sansValid, el("span", { text: "Pas de validation par le client : Lili marque elle-même les publications « validées », rien ne lui est envoyé à valider ni relancé" })]) : null,
       el("div", { class: "deux-colonnes" }, [champ("Logo", zoneLogo, "PNG ou JPG carré"), champ("Photo de couverture", zoneCouv, "Paysage, sur les cartes et en tête de son espace")]),
       el("h3", { class: "titre-fiche", text: "Réseaux et heures de publication" }),
@@ -802,6 +864,7 @@
         var h = {}; cochés.forEach(function (x) { if (x.heure.value) h[x.k] = x.heure.value; });
         var champs = { nom: nom.value.trim(), metier: metier.value.trim() || null, couleur: couleur.value, statut: statut.value, vue_client: vueClient.value,
           reseaux: cochés.map(function (x) { return x.k; }), heures_defaut: h, modifie_le: new Date().toISOString() };
+        if ("menu_client" in e || St.X.demo) champs.menu_client = ordreMenu.slice();   // colonne présente seulement après la migration du 15/12
         if (oterLogo) { champs.logo_path = null; e.logo_url = null; }
         if (oterCouv) { champs.couverture_path = null; e.couverture_url = null; }
         var prive = { espace_id: e.id }; Object.keys(p).forEach(function (k) { var v = String(p[k].value).trim(); prive[k] = v === "" ? null : (/forfait|heures/.test(k) ? +v : v); }); prive.facture_auto = factureAuto.checked; prive.facture_libelle = factureLibelle.value.trim() || null;

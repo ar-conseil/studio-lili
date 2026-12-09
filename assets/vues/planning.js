@@ -28,8 +28,9 @@
     ecrire(cle, vue);
     var base = eForce ? "#" + eForce.slug + "/planning" : "#planning";
     var lien = function (o) {
-      var x = Object.assign({ vue: vue, statut: q.statut || "", mois: q.mois || "", q: q.q || "", client: !eForce && lili && e ? e.id : "" }, o), s = [];
-      ["vue", "statut", "mois", "q", "client", "ouvrir"].forEach(function (k) { if (x[k]) s.push(k + "=" + encodeURIComponent(x[k])); });
+      var x = Object.assign({ vue: vue, statut: q.statut || "", mois: q.mois || "", cal: q.cal || "", jour: q.jour || "", q: q.q || "", client: !eForce && lili && e ? e.id : "" }, o), s = [];
+      if (x.vue !== "calendrier") { x.cal = ""; x.jour = ""; }
+      ["vue", "cal", "jour", "statut", "mois", "q", "client", "ouvrir"].forEach(function (k) { if (x[k]) s.push(k + "=" + encodeURIComponent(x[k])); });
       return base + (s.length ? "?" + s.join("&") : "");
     };
     var toutes = St.publicationsVisibles().filter(function (p) { return !e || p.espace_id === e.id; });
@@ -39,7 +40,7 @@
     var pubs = toutes.filter(function (p) {
       return (!q.statut || p.statut === q.statut) && (!recherche || norm([p.titre, p.legende, p.format].join(" ")).indexOf(recherche) >= 0);
     }).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
-    var aValider = toutes.filter(function (p) { return p.statut === "a-valider"; });
+    var valid = lili || St.validationCliente(), aValider = valid ? toutes.filter(function (p) { return p.statut === "a-valider"; }) : [];
 
     // ---------- En-tête façon page Notion ----------
     var titre = e ? "Planning " + e.nom : "Planning de tous les clients";
@@ -90,7 +91,7 @@
       // jamais « En création ». Les colonnes terminées montrent le plus récent d'abord.
       var colonnes = (lili ? St.ORDRE_STATUTS : ["idee", "a-valider", "modifs-demandees", "valide", "programme", "publie"]).filter(function (s) {
         if (q.statut) return s === q.statut;
-        return s === "a-valider" || pubs.some(function (p) { return p.statut === s; });
+        return (s === "a-valider" && valid) || pubs.some(function (p) { return p.statut === s; });
       });
       var carte = function (p) {
         return el("a", { href: "#p/" + p.id, class: "pl-carte", onclick: ouvrir(p) }, [St.mediasDe(p.id)[0] ? vignette(p, "pl-carte-img") : null, el("b", { text: p.titre || "Sans titre" }),
@@ -120,24 +121,15 @@
         passees.length ? parPaquets(passees, 12, fiche, "pl-galerie") : null].filter(Boolean));
       if (!pubs.length) corps = St.vide("Aucune publication ne correspond.");
     } else if (vue === "calendrier") {
-      var ref = q.mois ? new Date(q.mois + "-01T12:00:00") : new Date(); ref.setDate(1);
-      var depart = St.lundi(ref), moisK = St.iso(ref).slice(0, 7), cases = [];
-      for (var i = 0; i < 42; i++) {
-        var j = St.ajouterJours(depart, i); if (i >= 35 && j.getMonth() !== ref.getMonth()) break;
-        var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, j); });
-        cases.push(el("div", { class: "pl-jour" + (j.getMonth() !== ref.getMonth() ? " hors" : "") + (St.memeJour(j, new Date()) ? " aujourdhui" : "") }, [
-          el("span", { class: "pl-num", text: String(j.getDate()) })].concat(duJour.map(function (p) {
-            return el("a", { href: "#p/" + p.id, class: "pl-evt s-" + p.statut, onclick: ouvrir(p), title: (p.titre || "") + " · " + (St.STATUTS[p.statut] || "") }, [el("i"), p.titre || "Sans titre"]);
-          }))));
-      }
-      var moisPrec = new Date(ref.getFullYear(), ref.getMonth() - 1, 1), moisSuiv = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
-      corps = el("div", { class: "pl-cal" }, [
-        el("div", { class: "pl-cal-nav" }, [el("b", { text: nomMois(moisK) }),
-          el("a", { class: "btn-icone", href: lien({ mois: St.iso(moisPrec).slice(0, 7) }), "aria-label": "Mois précédent" }, [St.icone("retour")]),
-          el("a", { class: "btn-texte petit", href: lien({ mois: "" }), text: "Aujourd'hui" }),
-          el("a", { class: "btn-icone", href: lien({ mois: St.iso(moisSuiv).slice(0, 7) }), "aria-label": "Mois suivant" }, [St.icone("fleche")])]),
-        el("div", { class: "pl-cal-tete" }, ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map(function (x) { return el("span", { text: x }); })),
-        el("div", { class: "pl-cal-grille" }, cases)]);
+      // Le même calendrier que Lili (mois, semaine, jour, liste ; vert si programmé ou publié, rouge sinon),
+      // limité aux publications du planning (recherche et statut compris) ; vu par Lili ici = comme la cliente.
+      var dansPlanning = {}; pubs.forEach(function (p) { dansPlanning[p.id] = true; });
+      corps = V.calendrier({ query: { vue: q.cal || "", jour: q.jour || "" } }, e || null, {
+        commeClient: lili && !!eForce,
+        filtre: function (p) { return !!dansPlanning[p.id]; },
+        lien: function (v, j) { return lien({ vue: "calendrier", cal: v, jour: j }).slice(1); },
+        ouvrir: function (p, ev) { ouvrir(p)(ev); }
+      });
     } else {
       // Tableau, groupé par mois (le mois en cours d'abord ouvert), comme un groupe Notion
       var groupes = {};
@@ -188,7 +180,7 @@
     ].filter(Boolean).reduce(function (a, x) { a.push(el("dt", { text: x[0] }), el("dd", {}, [x[1]])); return a; }, []));
     // Répondre (client) : valider ou demander une modification, sans quitter le planning
     var reponse = null;
-    if (!lili && p.statut === "a-valider") {
+    if (!lili && p.statut === "a-valider" && St.validationCliente()) {
       var motif = el("textarea", { rows: 3, placeholder: "Qu'aimeriez-vous changer ?", "aria-label": "Votre demande de modification" });
       var zoneModif = el("div", { class: "pl-modif", hidden: true }, [motif, el("div", { class: "pl-actions" }, [
         el("button", { type: "button", class: "btn-texte", text: "Annuler", onclick: function () { zoneModif.hidden = true; boutons.hidden = false; } }),

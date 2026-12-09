@@ -39,10 +39,12 @@
     r.periodes.forEach(function (p) { if (d >= St.debutJour(p[0]) && d <= p[1]) res.bandes.push({ libelle: p[2], type: "commercial" }); });
     S.tempsForts.forEach(function (t) {
       if (espaceId && t.espace_id && t.espace_id !== espaceId) return;
+      if (opts.commeClient && t.visibilite === "interne") return;   // vu « comme la cliente » : rien d'interne
       if (k >= t.debut && k <= (t.fin || t.debut)) res.bandes.push({ libelle: t.libelle + (t.espace_id && !espaceId ? " · " + ((St.espace(t.espace_id) || {}).nom || "") : ""), type: t.type, c: t.espace_id && (St.espace(t.espace_id) || {}).couleur });
     });
     S.operations.forEach(function (o) {
       if (espaceId && o.espace_id !== espaceId) return;
+      if (opts.commeClient && o.visibilite === "interne") return;
       if (o.debut && k >= o.debut && k <= (o.fin || o.debut)) res.bandes.push({ libelle: o.libelle, type: "operation", c: o.couleur || (St.espace(o.espace_id) || {}).couleur });
     });
     return res;
@@ -50,7 +52,7 @@
 
   // ---------- Glisser une publication d'un jour à l'autre ----------
   function activerGlisser(carte, p, deposer) {
-    if (!St.estLili()) return;
+    if (!liliCal()) return;
     carte.addEventListener("pointerdown", function (ev) {
       if (ev.pointerType === "mouse" && ev.button !== 0) return;
       var x0 = ev.clientX, y0 = ev.clientY, tactile = ev.pointerType !== "mouse", g = null, minuterie = null;
@@ -115,19 +117,24 @@
         el("small", {}, [St.pastillesReseaux(p.reseaux), avecClient ? " " + (e.nom || "") : " " + (St.FORMATS[p.format] || "")])]),
       el("i", { class: "puce-cal-statut", "aria-hidden": "true" })
     ]);
+    if (opts.ouvrir) a.addEventListener("click", function (ev) { opts.ouvrir(p, ev); });
     activerGlisser(a, p);
     return a;
   }
 
   // ---------- La page ----------
-  var etat = { ref: null }, lienJour = null;
-  V.calendrier = function (r, eForce) {
+  var etat = { ref: null }, lienJour = null, opts = {};
+  // Lili, sauf quand le calendrier est montré « comme la cliente » (rubrique Planning d'une cliente)
+  function liliCal() { return St.estLili() && !opts.commeClient; }
+  // o (facultatif, planning des clientes) : {lien(vue, jour), filtre(p), commeClient, ouvrir(p, ev)}
+  V.calendrier = function (r, eForce, o) {
+    opts = o || {};
     var q = r.query || {}, etroit = matchMedia("(max-width: 760px)").matches;
     var vue = q.vue || (etroit ? "liste" : "mois"), ref = q.jour ? new Date(q.jour + "T12:00:00") : new Date();
-    var eId = eForce ? eForce.id : (!St.estLili() ? (St.espacesClient()[0] || {}).id : q.client || "");
+    var eId = eForce ? eForce.id : (!liliCal() ? (St.espacesClient()[0] || {}).id : q.client || "");
     var base = eForce ? eForce.slug + "/calendrier" : "calendrier";
-    var lien = function (o) { var x = Object.assign({ vue: vue, jour: St.iso(ref), client: eForce ? "" : eId }, o); return base + "?vue=" + x.vue + "&jour=" + x.jour + (x.client && St.estLili() && !eForce ? "&client=" + x.client : ""); };
-    var pubs = St.publicationsVisibles().filter(function (p) { return p.date_prevue && (!eId || p.espace_id === eId); });
+    var lien = function (o) { var x = Object.assign({ vue: vue, jour: St.iso(ref), client: eForce ? "" : eId }, o); return opts.lien ? opts.lien(x.vue, x.jour) : base + "?vue=" + x.vue + "&jour=" + x.jour + (x.client && liliCal() && !eForce ? "&client=" + x.client : ""); };
+    var pubs = St.publicationsVisibles().filter(function (p) { return p.date_prevue && (!eId || p.espace_id === eId) && (!opts.filtre || opts.filtre(p)); });
     var parJour = {}; pubs.forEach(function (p) { var k = St.iso(p.date_prevue); (parJour[k] = parJour[k] || []).push(p); });
     Object.keys(parJour).forEach(function (k) { parJour[k].sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); }); });
     var sansDate = St.publicationsVisibles().filter(function (p) { return !p.date_prevue && (!eId || p.espace_id === eId) && p.statut !== "publie"; });
@@ -153,9 +160,9 @@
       var jr = St.debutJour(ref), kj = St.iso(jr), repJ = reperesJour(jr, eId), estAuj = St.memeJour(jr, new Date());
       titre = St.fmt(jr, etroit ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "long", day: "numeric", month: "long" }); titre = titre.charAt(0).toUpperCase() + titre.slice(1);
       precedent = St.ajouterJours(jr, -1); suivant = St.ajouterJours(jr, 1);
-      var psJ = parJour[kj] || [], rdvs = St.estLili() ? St.rdvDu(jr).filter(function (x) { return !eId || x.espace_id === eId; }) : [];
+      var psJ = parJour[kj] || [], rdvs = liliCal() ? St.rdvDu(jr).filter(function (x) { return !eId || x.espace_id === eId; }) : [];
       var heures = psJ.map(function (p) { return new Date(p.date_prevue).getHours(); }).concat(rdvs.map(function (x) { return new Date(x.debut).getHours(); }));
-      var hMin = Math.min.apply(null, [St.estLili() ? 7 : 8].concat(heures)), hMax = Math.max.apply(null, [St.estLili() ? 21 : 19].concat(heures)), mnt = new Date();
+      var hMin = Math.min.apply(null, [liliCal() ? 7 : 8].concat(heures)), hMax = Math.max.apply(null, [liliCal() ? 21 : 19].concat(heures)), mnt = new Date();
       var rangees = [];
       for (var hh = hMin; hh <= hMax; hh++) (function (h) {
         var pubsH = psJ.filter(function (p) { return new Date(p.date_prevue).getHours() === h; }), rdvH = rdvs.filter(function (x) { return new Date(x.debut).getHours() === h; });
@@ -192,7 +199,7 @@
           repJ.ferie ? el("span", { class: "ferie", text: repJ.ferie }) : null,
           repJ.forts.length ? el("span", { class: "temps-fort", text: repJ.forts.join(" · ") }) : null,
           repJ.bandes.length ? el("div", { class: "cal-bandes" }, repJ.bandes.map(function (b) { return el("span", { class: "bande b-" + b.type, style: b.c ? { "--c": b.c } : null, text: b.libelle, title: b.libelle }); })) : null,
-          St.estLili() ? el("div", { class: "cj-actions" }, [
+          liliCal() ? el("div", { class: "cj-actions" }, [
             el("button", { type: "button", class: "btn-plein petit", onclick: function () { St.nouvellePublication(eId || null, jr); } }, [St.icone("plus"), "Publication"]),
             el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerRdv({ espace_id: eId || null }, jr); } }, [St.icone("plus"), "Rendez-vous"])]) : null
         ]),
@@ -208,7 +215,7 @@
         return el("section", { class: "cal-liste-jour" + (aujour ? " aujourdhui" : ""), "data-jour": St.iso(x[0]) }, [
           el("header", {}, [el("b", { text: aujour ? "Aujourd'hui" : St.fmt(x[0], { weekday: "long", day: "numeric", month: "long" }) }),
             x[2].ferie ? el("span", { class: "ferie", text: x[2].ferie }) : null, x[2].forts.length ? el("span", { class: "temps-fort", text: x[2].forts.join(" · ") }) : null,
-            St.estLili() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication ce jour", onclick: function () { St.nouvellePublication(eId || null, x[0]); } }, [St.icone("plus")]) : null]),
+            liliCal() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication ce jour", onclick: function () { St.nouvellePublication(eId || null, x[0]); } }, [St.icone("plus")]) : null]),
           x[3] && x[3].length ? el("div", { class: "cal-rdv-liste" }, x[3]) : null,
           x[1].length ? el("div", { class: "grille-cartes compacte" }, x[1].map(function (p) { var c = St.cartePublication(p, { compacte: true, sansClient: !!eId }); c.className += etatCal(p); activerGlisser(c, p); return c; })) : (x[3] && x[3].length ? null : el("p", { class: "vide", text: "Rien de prévu." }))
         ]);
@@ -224,8 +231,8 @@
         el("h2", { class: "cal-titre", text: titre })
       ]),
       el("div", { class: "cal-choix" }, [
-        St.estLili() ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerRdv({ espace_id: eId || null }, ref); } }, [St.icone("plus"), "Rendez-vous"]) : null,
-        St.estLili() && !eForce ? el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller(lien({ client: ev.target.value })); } },
+        liliCal() ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerRdv({ espace_id: eId || null }, ref); } }, [St.icone("plus"), "Rendez-vous"]) : null,
+        liliCal() && !eForce && !opts.lien ? el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller(lien({ client: ev.target.value })); } },
           [el("option", { value: "", text: "Tous les clients" })].concat(St.espacesActifs().map(function (e) { return el("option", { value: e.id, selected: e.id === eId, text: e.nom }); }))) : null,
         el("nav", { class: "vues", "aria-label": "Affichage" }, [["mois", "Mois"], ["semaine", "Semaine"], ["jour", "Jour"], ["liste", "Liste"]].map(function (x) {
           return el("a", { href: "#" + lien({ vue: x[0] }), "aria-current": x[0] === vue ? "true" : null, text: x[1] });
@@ -235,9 +242,9 @@
     var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), el("span", { class: "cal-legende-sep", "aria-hidden": "true" })]
       .concat(St.ORDRE_STATUTS.map(function (s) { return el("span", { class: "s-" + s }, [el("i", { class: "cal-pt" }), St.STATUTS[s]]); })));
     return el("div", { class: "vue-calendrier" }, [
-      eForce ? null : St.entete(null, "Calendrier", St.estLili() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
+      eForce || opts.lien ? null : St.entete(null, "Calendrier", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
       outils, legende, corps,
-      sansDate.length && St.estLili() ? el("section", { class: "sans-date" }, [el("h2", { text: "Sans date" }), el("p", { class: "aside", text: "Glissez-les sur un jour pour les programmer." }),
+      sansDate.length && liliCal() ? el("section", { class: "sans-date" }, [el("h2", { text: "Sans date" }), el("p", { class: "aside", text: "Glissez-les sur un jour pour les programmer." }),
         el("div", { class: "sans-date-liste" }, sansDate.map(function (p) { return puceCal(p, !eId); }))]) : null
     ]);
   };
@@ -261,7 +268,7 @@
   }
   // Rendez-vous de Lili dans une case du calendrier (filtrés par client si un client est choisi)
   function rdvJour(j, eId) {
-    if (!St.estLili()) return [];
+    if (!liliCal()) return [];
     return St.rdvDu(j).filter(function (r) { return !eId || r.espace_id === eId; }).map(function (r) {
       var e = St.espace(r.espace_id);
       return glisserRdv(el("button", { type: "button", class: "cal-rdv", style: e ? { "--c": e.couleur } : null, title: [r.titre, St.libelleRdv(r), r.lieu, e && e.nom].filter(Boolean).join(" · "),
@@ -311,7 +318,7 @@
     return el("div", { class: "cal-jour" + (horsMois ? " hors" : "") + (aujour ? " aujourdhui" : "") + (rep.ferie ? " ferie" : "") + (week ? " weekend" : ""), "data-jour": k }, [
       el("header", {}, [el("a", { class: "cal-num", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), title: "Voir la journée", draggable: "false", text: grand ? St.fmt(j, { weekday: "short", day: "numeric" }) : String(j.getDate()) }),
         rep.ferie ? el("span", { class: "ferie", text: rep.ferie, title: rep.ferie }) : rep.forts.length ? el("span", { class: "temps-fort", text: rep.forts[0], title: rep.forts.join(" · ") }) : null,
-        St.estLili() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication le " + St.fmt(j, { day: "numeric", month: "long" }), onclick: function () { St.nouvellePublication(eId || null, j); } }, [St.icone("plus")]) : null]),
+        liliCal() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication le " + St.fmt(j, { day: "numeric", month: "long" }), onclick: function () { St.nouvellePublication(eId || null, j); } }, [St.icone("plus")]) : null]),
       rep.bandes.length ? el("div", { class: "cal-bandes" }, rep.bandes.slice(0, 2).map(function (b) { return el("span", { class: "bande b-" + b.type, style: b.c ? { "--c": b.c } : null, text: b.libelle, title: b.libelle }); })) : null,
       el("div", { class: "cal-pubs" }, rdvJour(j, eId).concat(visibles.map(function (p) { return puceCal(p, !eId); })).concat(reste > 0 ? [el("a", { class: "cal-plus", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), text: "+ " + reste,
         title: "Voir les " + ps.length + " publications du jour", "aria-haspopup": "dialog", onclick: function (ev) { ev.preventDefault(); ouvrirJour(this, j, ps, eId); } })] : []))
