@@ -89,7 +89,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   voit plus « À valider » ni les boutons Valider (`St.validationCliente()`, studio.js : en ligne elle ne lit pas les
   réglages, donc validation montrée seulement s'il existe une publication « à valider »). Ordre des onglets de son menu :
   `espaces.menu_client` (migration `20261215100000_menu_client.sql`, testée), elle glisse ses onglets (`rangerMenuClient`,
-  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). « Faire un brief » (rubrique Brief, titre « Brief ») :
+  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). Menu de Lili aussi (même jour) : onglets glissés à la souris (bouton
+  gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
+  (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
