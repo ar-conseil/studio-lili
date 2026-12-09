@@ -2459,3 +2459,6 @@ html.editeur-ouvert { overflow: hidden; }
 .ls-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 @media (hover: none) { .ls-lire:not(.joue) .ic { opacity: 1; } }
 @media (max-width: 700px) { .ls-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ls-style { position: static; } }
+
+/* Liens dans la phrase d'introduction des pages Idées de l'IA et Agents (09/12/2026) */
+.vue-agents > .phrase a { color: var(--terre, #A9553A); text-decoration: underline; text-underline-offset: 3px; }
