@@ -291,7 +291,8 @@
             var m = St.mediasDe(x.id)[0];
             return el("li", {}, [el("a", { href: "#p/" + x.id, class: "sem-pub" + (x.format === "story" ? " story" : "") }, [
               m ? el("img", { src: St.urlMedia(m, true) || "", alt: "", loading: "lazy" }) : el("span", { class: "sem-sans" }),
-              el("span", {}, [el("small", { text: St.hm(x.date_prevue) + " · " + (St.FORMATS[x.format] || x.format) }), el("span", { text: x.titre })])])]);
+              el("span", {}, [el("small", { text: St.hm(x.date_prevue) + " · " + (St.FORMATS[x.format] || x.format) }), el("span", { text: x.titre })])]),
+              St.modifierIdee ? el("button", { type: "button", class: "sem-modifier", "aria-label": "Modifier « " + (x.titre || "") + " »", title: "Modifier", onclick: function () { St.modifierIdee(x, rafraichir); } }, [St.icone("crayon")]) : null]);
           }))]);
         })),
         el("div", { class: "rangee" }, [
