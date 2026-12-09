@@ -1,6 +1,7 @@
 // Synchronisation du Notion de Lili vers le studio (09/12/2026, demande d'Antonin : « Lili utilise encore Notion, lie son
 // Notion », « avec une option dans les réglages pour l'arrêter », « je ne veux pas de doublon de photo »).
-// Sens unique, Notion -> studio : rien n'est jamais écrit dans Notion (la clé d'intégration est en lecture seule).
+// Notion -> studio toujours ; studio -> Notion seulement si Lili allume le renvoi (notion_liaison.vers_notion, 09/12/2026) :
+// l'intégration doit alors pouvoir modifier et insérer du contenu. En cas de conflit, le studio fait foi.
 //
 //  POST { action: "relier", cle }    (Lili avec son code) -> vérifie la clé auprès de Notion, la garde, relève les bases
 //  POST { action: "apercu" }         (Lili) -> ce que la synchronisation changerait, sans rien écrire ni télécharger
@@ -104,7 +105,8 @@ const idFichier = (url: string) => { try { const u = new URL(url); return u.host
 
 // ---------- Contexte d'un passage ----------
 type Ctx = { db: any; cle: string; ecrire: boolean; debut: number; lili: string | null; espaces: any[]; comptes: any[];
-  changements: any[]; compte: Record<string, number>; empreintesPretes: Set<string>; arret: boolean };
+  changements: any[]; compte: Record<string, number>; empreintesPretes: Set<string>; arret: boolean;
+  versNotion?: boolean; versDepuis?: string | null; refus?: string | null; liesNotion?: Map<string, Set<string>> };
 const plus = (c: Ctx, k: string, n = 1) => { c.compte[k] = (c.compte[k] ?? 0) + n; };
 const note = (c: Ctx, quoi: string, client: string | null, titre: string, detail = "") => { if (c.changements.length < 600) c.changements.push({ quoi, client, titre, detail }); };
 const temps = (c: Ctx) => Date.now() - c.debut > LIMITE_MS;
@@ -221,6 +223,7 @@ async function fichierVersMedia(c: Ctx, f: any, pub: any, rang: number): Promise
   }
   const { data: lien } = await c.db.from("publication_medias").select("media_id").eq("publication_id", pub.id).eq("media_id", m!.id).maybeSingle();
   if (!lien) await c.db.from("publication_medias").insert({ publication_id: pub.id, media_id: m!.id, rang });
+  if (c.liesNotion) { if (!c.liesNotion.has(pub.id)) c.liesNotion.set(pub.id, new Set()); c.liesNotion.get(pub.id)!.add(m!.id); }
   return "lie";
 }
 
@@ -290,12 +293,12 @@ async function operationDe(c: Ctx, espaceId: string, libelle: string, jour: stri
 }
 const CHAMPS_PUB = ["titre", "date_prevue", "fin", "legende", "lien_en_ligne", "format", "script", "lien"] as const;
 async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
-  if (!base.espace_id) { note(c, "Base sans cliente", null, base.chemin + " / " + base.titre, "à rattacher dans Réglages › Notion"); return; }
+  if (!base.espace_id) { note(c, "Base sans cliente", null, base.chemin + " / " + base.titre, "à rattacher dans Réglages › Notion"); return null; }
   const espace = c.espaces.find((e) => e.id === base.espace_id);
-  const { data: pubs } = await c.db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, lien, statut, etapes, etiquettes, reseaux, compte_id, operation_id, notion_id, corbeille_le, espace_id").eq("espace_id", base.espace_id);
+  const { data: pubs } = await c.db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, lien, statut, etapes, etiquettes, reseaux, compte_id, operation_id, notion_id, corbeille_le, espace_id, cree_le").eq("espace_id", base.espace_id);
   const liste: any[] = pubs ?? [];
   for (const page of pages) {
-    if (temps(c)) { c.arret = true; return; }
+    if (temps(c)) { c.arret = true; return liste; }
     const lien = liens.get(page.id);
     const n = lirePublication(c, base, page);
     const enAttente = (lien?.valeurs?.fichiers_restants ?? 0) > 0;
@@ -311,6 +314,9 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
       if (!pub && memes.length === 1 && norme(n.titre).length >= 6 && ![...liens.values()].some((l) => l.cible_id === memes[0].id)) pub = memes[0];
     }
     const avant = lien?.valeurs ?? null, maj: Record<string, unknown> = {}, quoi: string[] = [];
+    // Renvoi vers Notion allumé : un champ changé dans le studio depuis le dernier passage n'est pas écrasé (le studio fait foi)
+    const avS = avant?.studio ?? null;
+    const studioAChange = (k: string) => !!(c.versNotion && avS && pub && k in avS && !egal(studioDe(pub, [])[k as keyof ReturnType<typeof studioDe>], avS[k]));
     // Même publication dans deux calendriers (Instagram et Facebook) : la seconde page ne fait que compléter
     const seconde = !!pub && !avant && [...liens.values()].some((l) => l.cible_id === pub.id && l.page_id !== page.id);
     if (!pub) {
@@ -329,13 +335,14 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
         const nv = (n as any)[k], sv = k === "date_prevue" || k === "fin" ? isoOuNul((pub as any)[k]) : (pub as any)[k];
         const change = avant ? !egal(nv, avant[k]) : !vide(nv) && (!seconde || vide(sv));
         if (!change || egal(nv, sv)) continue;
+        if (studioAChange(k)) { note(c, "Conflit : le studio garde sa version", espace?.nom, n.titre, k); continue; }
         if (k === "date_prevue" && !avant && nv && sv && jourParis(nv) === jourParis(sv)) continue;   // même jour : l'heure du studio reste
         if (k === "titre" && !nv) continue;
         maj[k] = nv; quoi.push(k);
       }
       const rangN = RANG[n.statut] ?? 0, rangS = RANG[pub.statut] ?? 0;
       const statutChange = avant ? n.statut !== avant.statut : rangN > rangS && !seconde;
-      if (statutChange && n.statut !== pub.statut && !(pub.statut === "publie" && rangN < rangS)) { maj.statut = n.statut; maj.etapes = n.etapes; quoi.push("statut"); }
+      if (statutChange && n.statut !== pub.statut && !(pub.statut === "publie" && rangN < rangS) && !studioAChange("statut")) { maj.statut = n.statut; maj.etapes = n.etapes; quoi.push("statut"); }
       const reseaux = [...new Set([...(pub.reseaux ?? []), ...n.reseaux])]; if (reseaux.length !== (pub.reseaux ?? []).length) { maj.reseaux = reseaux; quoi.push("réseaux"); }
       const etiq = [...new Set([...(pub.etiquettes ?? []), ...n.etiquettes])]; if (etiq.length !== (pub.etiquettes ?? []).length) { maj.etiquettes = etiq; }
       if (n.operation && !pub.operation_id) { const op = await operationDe(c, base.espace_id, n.operation, n.date_prevue ? jourParis(n.date_prevue) : null); if (op) maj.operation_id = op; }
@@ -376,9 +383,244 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
         if (r === "attente") { restants++; continue; }
         faits.push(f.id); if (r === "lie") rang++;
       }
-      const valeurs = { ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, notes_texte: notes || null, fichiers_faits: faits, fichiers_restants: restants };
+      // Photo du studio : ce que Notion vient de changer n'est pas à renvoyer ; le reste attend le renvoi vers Notion
+      let studio = avS ? { ...avS } : null;
+      if (studio) {
+        const sNow = studioDe(pub, []) as Record<string, unknown>;
+        for (const k of Object.keys(maj)) if (k in sNow) studio[k] = sNow[k];
+        const lies = c.liesNotion?.get(pub.id); if (lies?.size) studio.medias = [...new Set([...(studio.medias ?? []), ...lies])].sort();
+      }
+      const valeurs = { ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, notes_texte: notes || null, fichiers_faits: faits, fichiers_restants: restants, studio };
       await c.db.from("notion_pages").upsert({ page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs }, { onConflict: "page_id" });
-      liens.set(page.id, { page_id: page.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs });
+      liens.set(page.id, { page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs });
+    }
+  }
+  return liste;
+}
+
+// ---------- 3 bis. Studio -> Notion (renvoi, interrupteur « vers_notion ») ----------
+// Chaque lien garde une « photo » du studio (valeurs.studio) prise au passage précédent : ce qui a changé depuis dans le
+// studio est renvoyé dans la page Notion, puis la photo est reprise. Interrupteur éteint : la photo suit le studio sans
+// rien renvoyer (en l'allumant, seules les retouches faites ensuite partent). Photos : seulement ajoutées dans Notion,
+// jamais retirées ; un média du studio venu de Notion (notion_fichier) n'y repart pas.
+const ETIQ_AGENTS = ["agent-calendrier", "agent-semaine", "laboratoire"];
+const NOTION_MAX = 20 * 1024 * 1024;        // envoi d'un fichier en une fois
+function studioDe(pub: any, medias: string[]) {
+  return { titre: pub.titre ?? "", date_prevue: isoOuNul(pub.date_prevue), legende: pub.legende ?? "", script: pub.script ?? null,
+    format: pub.format ?? null, statut: pub.statut, corbeille: !!pub.corbeille_le, medias: [...medias].sort() };
+}
+const riche = (t: string | null) => { const r: any[] = []; const x = t ?? ""; for (let i = 0; i < x.length && r.length < 100; i += 2000) r.push({ type: "text", text: { content: x.slice(i, i + 2000) } }); return r; };
+// Nom de la propriété Notion (sans accents ni émojis), du bon type
+function nomProp(props: Record<string, any>, types: string[], ...noms: string[]) {
+  for (const n of noms) for (const [k, v] of Object.entries(props)) if (norme(k) === norme(n) && types.includes(v?.type)) return k;
+  return null;
+}
+const schemas = new Map<string, Record<string, any>>();
+async function schemaDe(c: Ctx, baseId: string) {
+  if (!schemas.has(baseId)) schemas.set(baseId, (await notion(c.cle, `/data_sources/${baseId}`)).properties ?? {});
+  return schemas.get(baseId)!;
+}
+// Statut du studio -> option de la colonne STATUT de Notion (motifs sur le nom de l'option, sans accents)
+const MOTIFS_STATUT: Record<string, RegExp[]> = {
+  "publie": [/(^| )POSTEE?S?( |$)|EN LIGNE|(^| )PUBLIEE?S?( |$)/],
+  "programme": [/(^| )PROGRAMMEE?S?( |$)/],
+  "valide": [/A PROGRAMMER|A POSTER/, /(^| )VALIDEE?S?( |$)/],
+  "a-valider": [/A VALIDER|EN VALIDATION/],
+  "modifs-demandees": [/MODIF/, /EN COURS/, /A REDIGER/],
+  "en-creation": [/EN COURS/, /A REDIGER/],
+  "idee": [/IDEE/, /BROUILLON/, /A FAIRE/],
+};
+const ETAPE_MOTIF: Record<string, RegExp> = { rediger: /A REDIGER/, tourner: /A TOURNER/, monter: /A MONTER/, visuel: /VISUELS? A CREER/ };
+const estStatut = (nom: string) => Object.values(MOTIFS_STATUT).flat().concat(Object.values(ETAPE_MOTIF)).some((r) => r.test(norme(nom)));
+function optionStatut(options: string[], pub: any) {
+  const motifs = [...(["en-creation", "modifs-demandees"].includes(pub.statut) ? (pub.etapes ?? []).map((e: string) => ETAPE_MOTIF[e]).filter(Boolean) : []), ...(MOTIFS_STATUT[pub.statut] ?? [])];
+  for (const m of motifs) { const o = options.find((x) => m.test(norme(x))); if (o) return o; }
+  return null;
+}
+const FORMAT_MOTIF: Record<string, RegExp> = { reel: /REEL/, carrousel: /CARR?OUSS?EL/, story: /STORY/, couverture: /COUVERTURE/, article: /ARTICLE/, post: /(^| )POST( |$)/ };
+const heureParis = (iso: string) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).replace(" ", "T").slice(0, 19);
+const heureDefaut = (pub: any) => pub.format === "story" ? "09:00" : (pub.reseaux ?? [])[0] === "linkedin" ? "08:30" : "12:30";
+
+// Propriétés Notion à écrire pour les champs changés (schema = colonnes de la base ; page = valeurs actuelles, ou null)
+async function proprietesNotion(c: Ctx, baseId: string, page: any, pub: any, champs: string[]) {
+  const schema = await schemaDe(c, baseId), P = page?.properties ?? {}, out: Record<string, unknown> = {}, manque: string[] = [];
+  for (const k of champs) {
+    if (k === "titre") { const t = Object.entries(schema).find(([, v]) => v?.type === "title")?.[0]; if (t) out[t] = { title: riche(pub.titre || "Sans titre") }; }
+    else if (k === "legende") { const n = nomProp(schema, ["rich_text"], "LÉGENDE", "LEGENDE", "Texte"); if (n) out[n] = { rich_text: riche(pub.legende || (pub.lien_en_ligne ?? "")) }; else manque.push("légende"); }
+    else if (k === "script") { const n = nomProp(schema, ["rich_text"], "VOIX OFF"); if (n) out[n] = { rich_text: riche(pub.script) }; }
+    else if (k === "date_prevue") {
+      const n = nomProp(schema, ["date"], "DATES 📆", "DATES", "Date"); if (!n) { manque.push("date"); continue; }
+      if (!pub.date_prevue) { out[n] = { date: null }; continue; }
+      const ancien = P[n]?.date ?? null;
+      const seuleDate = ancien ? String(ancien.start ?? "").length <= 10 : heureParis(pub.date_prevue).slice(11, 16) === heureDefaut(pub);
+      const fin = pub.fin ? (seuleDate ? jourParis(pub.fin) : heureParis(pub.fin)) : null;
+      out[n] = { date: seuleDate ? { start: jourParis(pub.date_prevue), end: fin && fin > jourParis(pub.date_prevue) ? fin : null }
+        : { start: heureParis(pub.date_prevue), end: fin, time_zone: "Europe/Paris" } };
+    }
+    else if (k === "format") {
+      const n = nomProp(schema, ["select", "multi_select"], "FORMAT", "FORMAT "); const m = FORMAT_MOTIF[pub.format]; if (!n || !m) continue;
+      const opts: string[] = (schema[n][schema[n].type]?.options ?? []).map((o: any) => o.name); const o = opts.find((x) => m.test(norme(x))); if (!o) continue;
+      out[n] = schema[n].type === "select" ? { select: { name: o } } : { multi_select: [{ name: o }] };
+    }
+    else if (k === "statut") {
+      const n = nomProp(schema, ["select", "status", "multi_select"], "STATUT"), fait = nomProp(schema, ["checkbox"], "Done !", "Done!", "Done");
+      let ecrit = false;
+      if (n) {
+        const type = schema[n].type, opts: string[] = (schema[n][type]?.options ?? []).map((o: any) => o.name), o = optionStatut(opts, pub);
+        if (type === "multi_select") {   // les étiquettes qui ne sont pas des statuts restent ; sans option qui convienne, l'ancien statut part
+          const garde = (P[n]?.multi_select ?? []).map((x: any) => x.name).filter((x: string) => !estStatut(x));
+          out[n] = { multi_select: [...garde, ...(o ? [o] : [])].map((name) => ({ name })) }; ecrit = !!o;
+        } else if (o) { out[n] = { [type]: { name: o } }; ecrit = true; }
+      }
+      if (fait) { out[fait] = { checkbox: ["publie", "programme"].includes(pub.statut) }; ecrit = true; }
+      if (!ecrit) manque.push("statut");
+    }
+  }
+  return { proprietes: out, manque };
+}
+
+// Envoi d'un fichier du studio dans Notion (en une fois, 20 Mo au plus) -> identifiant de l'envoi
+async function envoyerFichier(c: Ctx, m: any): Promise<string | null> {
+  if ((m.taille ?? 0) > NOTION_MAX) { note(c, "Fichier trop lourd pour Notion", nomEsp(c, m.espace_id), m.nom_fichier ?? "", "plus de 20 Mo : à déposer à la main"); return null; }
+  const { data: blob } = await c.db.storage.from("medias").download(m.chemin); if (!blob) return null;
+  const nom = (m.nom_fichier || m.chemin.split("/").pop()).slice(0, 90);
+  const up = await notion(c.cle, "/file_uploads", { filename: nom, content_type: m.mime || blob.type || "application/octet-stream" });
+  const fd = new FormData(); fd.append("file", new File([blob], nom, { type: m.mime || blob.type || "application/octet-stream" }));
+  const att = 350 - (Date.now() - dernierAppel); if (att > 0) await attendre(att); dernierAppel = Date.now();
+  const r = await fetch(`${API}/file_uploads/${up.id}/send`, { method: "POST", headers: { Authorization: `Bearer ${c.cle}`, "Notion-Version": VERSION }, body: fd });
+  if (!r.ok) throw Object.assign(new Error(`Notion envoi de fichier : ${r.status} ${(await r.text()).slice(0, 200)}`), { statut: r.status });
+  return up.id;
+}
+// Notion refuse d'écrire (intégration en lecture seule) : on s'arrête et on le dit une fois
+function refus(c: Ctx, e: any) {
+  if (e?.statut === 403 || /insufficient|restricted|permission/i.test(String(e?.message))) {
+    c.refus = "Notion refuse d'écrire : dans Notion, Paramètres › Connexions › l'intégration du studio, cocher « Modifier le contenu » et « Insérer du contenu »";
+    note(c, "Renvoi vers Notion arrêté", null, "", c.refus); return true;
+  }
+  return false;
+}
+// Médias rattachés aux publications (hors corbeille)
+async function mediasDes(c: Ctx, ids: string[]) {
+  const par = new Map<string, any[]>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data } = await c.db.from("publication_medias").select("publication_id, rang, medias(id, espace_id, chemin, mime, type, taille, nom_fichier, notion_fichier, corbeille_le)").in("publication_id", ids.slice(i, i + 150));
+    for (const l of data ?? []) { if (!l.medias || l.medias.corbeille_le) continue; if (!par.has(l.publication_id)) par.set(l.publication_id, []); par.get(l.publication_id)!.push({ ...l.medias, rang: l.rang }); }
+  }
+  for (const l of par.values()) l.sort((a, b) => (a.rang ?? 0) - (b.rang ?? 0));
+  return par;
+}
+// Ajoute des photos du studio à la propriété fichiers d'une page (celles déjà là sont renvoyées telles quelles)
+async function proprieteFichiers(c: Ctx, schema: Record<string, any>, page: any, nouveaux: any[]) {
+  const n = nomProp(schema, ["files"], "VISUEL 📸", "VISUEL", "Fichiers et médias"); if (!n || !nouveaux.length) return null;
+  const deja = (page?.properties?.[n]?.files ?? []).map((f: any) => f.type === "external" ? { name: f.name, type: "external", external: { url: f.external.url } } : { name: f.name, type: "file", file: { url: f.file.url } });
+  const envois: { media: any; id: string }[] = [];
+  for (const m of nouveaux) { if (temps(c)) break; const id = await envoyerFichier(c, m); if (id) envois.push({ media: m, id }); }
+  if (!envois.length) return null;
+  return { nom: n, avant: deja.length, envois, valeur: { files: [...deja, ...envois.map((e) => ({ type: "file_upload", file_upload: { id: e.id }, name: (e.media.nom_fichier || "visuel").slice(0, 90) }))] } };
+}
+// Après l'écriture : les fichiers envoyés sont reconnus comme venus de Notion (ni repris, ni renvoyés)
+async function marquerFichiers(c: Ctx, f: any, rep: any, faits: string[]) {
+  const liste = rep?.properties?.[f.nom]?.files ?? [];
+  if (liste.length < f.avant + f.envois.length) note(c, "Attention : photos de Notion à vérifier", null, titreDe(rep?.properties ?? {}), "Notion a renvoyé moins de fichiers qu'attendu");
+  const neufs = liste.slice(-f.envois.length);
+  for (let i = 0; i < f.envois.length && i < neufs.length; i++) {
+    const url = neufs[i]?.file?.url; if (!url) continue;
+    const idf = idFichier(url); faits.push(idf);
+    await c.db.from("medias").update({ notion_fichier: idf }).eq("id", f.envois[i].media.id);
+  }
+}
+
+async function versNotionCalendrier(c: Ctx, base: any, pages: any[], liens: Map<string, any>, liste: any[]) {
+  const espace = nomEsp(c, base.espace_id);
+  const aVoir = pages.map((p) => ({ page: p, lien: liens.get(p.id) })).filter((x) => x.lien?.cible_id && liste.some((p) => p.id === x.lien.cible_id));
+  if (!aVoir.length) return;
+  const medias = await mediasDes(c, [...new Set(aVoir.map((x) => x.lien.cible_id as string))]);
+  const photos: any[] = [];   // photos du studio à reprendre sans rien renvoyer
+  for (const { page, lien } of aVoir) {
+    const pub = liste.find((p) => p.id === lien.cible_id);
+    const ms = medias.get(pub.id) ?? [];
+    const S = studioDe(pub, ms.map((m) => m.id)) as Record<string, any>, avS = lien.valeurs?.studio ?? null;
+    if (!avS || !c.versNotion || c.refus) {
+      if (!avS || (!c.versNotion && !egal(S, avS))) photos.push({ ...lien, page_id: page.id, base_id: base.id, valeurs: { ...lien.valeurs, studio: S } });
+      continue;
+    }
+    if (egal(S, avS)) continue;
+    if (temps(c)) { c.arret = true; break; }
+    // Mise à la corbeille dans le studio : la page part à la corbeille de Notion (30 jours pour la récupérer)
+    if (S.corbeille && !avS.corbeille) {
+      note(c, "Vers Notion : mise à la corbeille", espace, pub.titre); plus(c, "pages Notion mises à la corbeille");
+      if (!c.ecrire) continue;
+      try { await notion(c.cle, `/pages/${page.id}`, { in_trash: true }, "PATCH"); await c.db.from("notion_pages").delete().eq("page_id", page.id); liens.delete(page.id); }
+      catch (e) { if (refus(c, e)) continue; note(c, "Vers Notion en échec", espace, pub.titre, (e as Error).message); }
+      continue;
+    }
+    if (S.corbeille) continue;
+    const champs = ["titre", "date_prevue", "legende", "script", "format", "statut"].filter((k) => !egal(S[k], avS[k]));
+    const anciens = new Set(avS.medias ?? []);
+    const nouveaux = ms.filter((m) => !anciens.has(m.id) && !m.notion_fichier && ["image", "video"].includes(m.type));
+    if (!champs.length && !nouveaux.length) { photos.push({ ...lien, page_id: page.id, base_id: base.id, valeurs: { ...lien.valeurs, studio: S } }); continue; }
+    const LIB: Record<string, string> = { titre: "titre", date_prevue: "date", legende: "légende", script: "voix off", format: "format", statut: "statut" };
+    note(c, "Renvoyée vers Notion", espace, pub.titre, [...champs.map((k) => LIB[k]), ...(nouveaux.length ? [`${nouveaux.length} photo(s)`] : [])].join(", "));
+    plus(c, "pages Notion mises à jour");
+    if (!c.ecrire) continue;
+    try {
+      const { proprietes, manque } = await proprietesNotion(c, base.id, page, pub, champs);
+      if (manque.length) note(c, "Pas de colonne dans Notion", espace, pub.titre, manque.join(", "));
+      const fich = await proprieteFichiers(c, await schemaDe(c, base.id), page, nouveaux);
+      if (fich) proprietes[fich.nom] = fich.valeur;
+      let rep = page;
+      if (Object.keys(proprietes).length) rep = await notion(c.cle, `/pages/${page.id}`, { properties: proprietes }, "PATCH");
+      const faits: string[] = [...(lien.valeurs?.fichiers_faits ?? [])];
+      if (fich) await marquerFichiers(c, fich, rep, faits);
+      const n = lirePublication(c, base, rep);
+      const valeurs = { ...lien.valeurs, ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, fichiers_faits: [...new Set([...faits, ...n.fichiers.map((f: any) => f.id)])], studio: S };
+      await c.db.from("notion_pages").upsert({ page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: rep.last_edited_time, valeurs }, { onConflict: "page_id" });
+      liens.set(page.id, { ...lien, edite_le: rep.last_edited_time, valeurs });
+    } catch (e) {
+      if (refus(c, e)) continue;
+      note(c, "Vers Notion en échec", espace, pub.titre, (e as Error).message);
+    }
+  }
+  if (c.ecrire && photos.length) {
+    for (let i = 0; i < photos.length; i += 200) {
+      const { error } = await c.db.from("notion_pages").upsert(photos.slice(i, i + 200).map((l) => ({ page_id: l.page_id, base_id: l.base_id, cible: "publication", cible_id: l.cible_id, edite_le: l.edite_le, valeurs: l.valeurs })), { onConflict: "page_id" });
+      if (error) throw new Error("liens Notion : " + error.message);
+    }
+    for (const l of photos) liens.set(l.page_id, l);
+  }
+}
+
+// Publications créées dans le studio après l'allumage du renvoi : une page dans le calendrier Notion de la cliente
+async function creerDansNotion(c: Ctx, bases: any[], liens: Map<string, any>) {
+  if (!c.versDepuis || c.refus) return;
+  const cal = bases.filter((b) => b.suivie && b.genre === "calendrier" && b.espace_id);
+  if (!cal.length) return;
+  const { data: pubs } = await c.db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, statut, etapes, etiquettes, reseaux, corbeille_le, espace_id, cree_le")
+    .gte("cree_le", c.versDepuis).is("corbeille_le", null).in("espace_id", [...new Set(cal.map((b) => b.espace_id))]);
+  const relies = new Set([...liens.values()].map((l) => l.cible_id));
+  const neuves = (pubs ?? []).filter((p: any) => !relies.has(p.id) && !(p.etiquettes ?? []).some((e: string) => ETIQ_AGENTS.includes(e)));
+  if (!neuves.length) return;
+  const medias = await mediasDes(c, neuves.map((p: any) => p.id));
+  for (const pub of neuves) {
+    if (temps(c) || c.refus) { c.arret = true; return; }
+    const siennes = cal.filter((b) => b.espace_id === pub.espace_id);
+    const base = siennes.length === 1 ? siennes[0] : siennes.find((b) => b.reseau && b.reseau === (pub.reseaux ?? [])[0]) ?? siennes.find((b) => !b.reseau) ?? siennes[0];
+    note(c, "Créée dans Notion", nomEsp(c, pub.espace_id), pub.titre, base.titre); plus(c, "pages Notion créées");
+    if (!c.ecrire) continue;
+    try {
+      const ms = medias.get(pub.id) ?? [];
+      const { proprietes } = await proprietesNotion(c, base.id, null, pub, ["titre", "date_prevue", "legende", "script", "format", "statut"]);
+      const fich = await proprieteFichiers(c, await schemaDe(c, base.id), null, ms.filter((m) => !m.notion_fichier && ["image", "video"].includes(m.type)));
+      if (fich) proprietes[fich.nom] = fich.valeur;
+      const rep = await notion(c.cle, "/pages", { parent: { type: "data_source_id", data_source_id: base.id }, properties: proprietes });
+      const faits: string[] = []; if (fich) await marquerFichiers(c, fich, rep, faits);
+      const n = lirePublication(c, base, rep);
+      const valeurs = { ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, notes_texte: null, fichiers_faits: [...new Set([...faits, ...n.fichiers.map((f: any) => f.id)])], fichiers_restants: 0, studio: studioDe(pub, ms.map((m) => m.id)) };
+      await c.db.from("notion_pages").upsert({ page_id: rep.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: rep.last_edited_time, valeurs }, { onConflict: "page_id" });
+      liens.set(rep.id, { page_id: rep.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: rep.last_edited_time, valeurs });
+    } catch (e) {
+      if (refus(c, e)) return;
+      note(c, "Création dans Notion en échec", nomEsp(c, pub.espace_id), pub.titre, (e as Error).message);
     }
   }
 }
@@ -531,7 +773,9 @@ async function synchroAbsences(c: Ctx, base: any, pages: any[], liens: Map<strin
 
 // ---------- 5. Un passage complet ----------
 async function passage(db: any, cle: string, ecrire: boolean) {
-  const c: Ctx = { db, cle, ecrire, debut: Date.now(), lili: null, espaces: [], comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false };
+  const c: Ctx = { db, cle, ecrire, debut: Date.now(), lili: null, espaces: [], comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false, liesNotion: new Map() };
+  const { data: li } = await db.from("notion_liaison").select("vers_notion, vers_notion_depuis").maybeSingle();
+  c.versNotion = !!li?.vers_notion; c.versDepuis = li?.vers_notion_depuis ?? null;
   const { data: lili } = await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle();
   c.lili = lili?.id ?? null;
   c.espaces = ((await db.from("espaces").select("id, slug, nom, reseaux, statut")).data ?? []).sort((a: any, b: any) => (a.statut === "archive" ? 1 : 0) - (b.statut === "archive" ? 1 : 0));
@@ -546,12 +790,16 @@ async function passage(db: any, cle: string, ecrire: boolean) {
     const pages = (await tout(cle, `/data_sources/${b.id}/query`)).filter((p) => !p.in_trash && !p.archived);
     pages.forEach((p) => vues.add(p.id));
     if (ecrire) await db.from("notion_bases").update({ lignes: pages.length }).eq("id", b.id);
-    if (b.genre === "calendrier") await synchroCalendrier(c, b, pages, liens);
+    if (b.genre === "calendrier") {
+      const liste = await synchroCalendrier(c, b, pages, liens);
+      if (liste && !temps(c)) await versNotionCalendrier(c, b, pages, liens, liste);
+    }
     else if (b.genre === "taches") await synchroTaches(c, b, pages, liens);
     else if (b.genre === "factures") await synchroFactures(c, b, pages, liens);
     else if (b.genre === "clients") await synchroClients(c, b, pages, liens);
     else if (b.genre === "absences") await synchroAbsences(c, b, pages, liens);
   }
+  if (!c.arret && !temps(c) && c.versNotion) await creerDansNotion(c, bases, liens).catch((e) => note(c, "Création dans Notion en échec", null, "", (e as Error).message));
   if (!c.arret && !temps(c)) await synchroListe(c, liens).catch((e) => note(c, "Liste NOTES & TO DO non lue", null, "", (e as Error).message));
   // Pages de calendrier disparues (corbeille de Notion) : la publication va à la corbeille du studio, si le passage a tout vu
   if (!c.arret) {
@@ -568,7 +816,7 @@ async function passage(db: any, cle: string, ecrire: boolean) {
       if (ecrire) { await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", l.cible_id); await db.from("notion_pages").delete().eq("page_id", l.page_id); }
     }
   }
-  return { changements: c.changements, compte: c.compte, bases: bases.length, inacheve: c.arret };
+  return { changements: c.changements, compte: c.compte, bases: bases.length, inacheve: c.arret, refus: c.refus ?? null };
 }
 
 Deno.serve(async (req) => {
@@ -582,7 +830,7 @@ Deno.serve(async (req) => {
     try {
       const r = await passage(db, li!.cle, true);
       const resume = { ...r.compte, bases: r.bases, inacheve: r.inacheve, lignes: r.changements.slice(0, 200) };
-      await db.from("notion_liaison").update({ derniere_synchro: new Date().toISOString(), derniere_erreur: null, resume }).eq("id", true);
+      await db.from("notion_liaison").update({ derniere_synchro: new Date().toISOString(), derniere_erreur: r.refus ?? null, resume }).eq("id", true);
       const total = Object.entries(r.compte).filter(([k]) => !/vérifier/.test(k)).reduce((s, [, v]) => s + v, 0);
       await noterPassage(db, "notion", debut, total ? `${total} changement(s) repris de Notion${r.inacheve ? " (suite au prochain passage)" : ""}` : "Rien de nouveau dans Notion", r.compte);
       return r;

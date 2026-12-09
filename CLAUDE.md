@@ -554,6 +554,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   existants). Interface : `assets/vues/notion.js` (`St.ongletNotion`). Migration `20261213100000_notion.sql`, testée.
   Limite : une page partagée depuis l'espace Notion de quelqu'un d'autre (« CAROLINE X LEADERKIFF ») n'est pas lisible
   par l'intégration de Lili.
+  **Studio -> Notion** (09/12/2026, demande d'Antonin : « que les modifications du studio se mettent aussi à jour dans
+  Notion ») : second interrupteur `notion_liaison.vers_notion` (éteint par défaut ; `vers_notion_depuis` posé par la base
+  à l'allumage ; migration `20261218100000_vers_notion.sql`, testée). Chaque lien garde une photo du studio
+  (`notion_pages.valeurs.studio` : titre, date, légende, voix off, format, statut, corbeille, médias) ; ce qui a changé
+  depuis part dans la page Notion (`versNotionCalendrier` : statut vers l'option de la colonne STATUT trouvée par motif,
+  case « Done ! » ; date sans heure si la page Notion n'en a pas ; photos ajoutées par l'envoi de fichiers de Notion,
+  20 Mo au plus, celles déjà dans la page renvoyées telles quelles, jamais retirées ; corbeille du studio = corbeille de
+  Notion). Publications créées dans le studio après l'allumage (hors idées des agents) : page créée dans le calendrier
+  Notion de la cliente (`creerDansNotion`). Conflit (même champ changé des deux côtés entre deux passages) : le studio
+  gagne. Éteint, la photo suit le studio sans rien envoyer. L'intégration doit avoir « Modifier le contenu » et
+  « Insérer du contenu » ; sinon le passage le dit (`derniere_erreur`) et ne renvoie rien.
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis

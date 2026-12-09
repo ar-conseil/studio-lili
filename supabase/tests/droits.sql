@@ -643,6 +643,10 @@ update public.notion_liaison set actif = true;
 select essais.verifier((select actif from public.notion_liaison), 'Lili allume la synchronisation Notion');
 update public.notion_liaison set actif = false;
 select essais.verifier(not (select actif from public.notion_liaison), 'Lili coupe la synchronisation Notion');
+update public.notion_liaison set vers_notion = true;
+select essais.verifier((select vers_notion and vers_notion_depuis is not null from public.notion_liaison), 'Lili allume le renvoi du studio vers Notion');
+update public.notion_liaison set vers_notion = false;
+select essais.doit_echouer($q$update public.notion_liaison set vers_notion_depuis = now()$q$, 'le navigateur change la date d''allumage du renvoi vers Notion');
 select essais.doit_echouer($q$update public.notion_liaison set cle = 'autre'$q$, 'le navigateur change la clé Notion');
 update public.notion_bases set espace_id = '10000000-0000-4000-a000-00000000000b' where id = 'base-essai';
 select essais.verifier((select espace_id from public.notion_bases where id = 'base-essai') = '10000000-0000-4000-a000-00000000000b', 'Lili rattache une base Notion à une cliente');
@@ -660,6 +664,11 @@ select essais.verifier((select count(*) from public.notion_liaison) = 0 and (sel
 update public.notion_liaison set actif = true;
 reset role;
 select essais.verifier(not (select actif from public.notion_liaison), 'une cliente allume la synchronisation Notion');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+update public.notion_liaison set vers_notion = true;
+reset role;
+select essais.verifier(not (select vers_notion from public.notion_liaison), 'une cliente allume le renvoi vers Notion');
 
 -- ---------- Statistiques ouvertes à une cliente (interrupteur de Lili, 09/12/2026) ----------
 -- Un compte Instagram pour B, avec ses chiffres ; A et B fermés au départ
