@@ -492,9 +492,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (cochées si visuel ou légende), passées « à valider » d'un clic ; notifier regroupe en un e-mail par cliente.
   `St.relancer(espace)` : message prérempli et modifiable dans la conversation de la cliente (rubrique Messages,
   donc e-mail), pour ce qui attend depuis 3 jours ; plus proposée si Lili a écrit à la cliente depuis 3 jours.
-  Cliente sans validation (05/12/2026, demande pour une cliente) : case de la fiche, `reglages.validation.sans` = liste
-  d'espaces (`St.sansValidation`, `St.reglerValidation`) : ni envoi à valider ni relance, bouton « Marquer prête (sans
-  validation) » dans la fiche d'une publication.
+  **Sans validation pour toutes les clientes** (09/12/2026, demande d'Antonin : « Lili sera autonome ») : `St.sansValidation`
+  vrai par défaut, nouvelles clientes comprises ; exception par la case de la fiche, `reglages.validation.avec` = liste
+  d'espaces qui valident (l'ancienne liste `sans` du 05/12 n'est plus lue). Ni envoi à valider ni relance, bouton
+  « Marquer prête (sans validation) » dans la fiche ; « Envoyer à valider » de Programmation caché si aucune exception.
+  Commentaires et messages avec les clientes inchangés.
   Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
   (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
   `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).
