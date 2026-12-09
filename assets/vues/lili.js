@@ -268,14 +268,20 @@
     var filtre = (r.query && r.query.statut) || "actives", eId = eForce ? eForce.id : (r.query && r.query.client) || "";
     var pubs = St.publicationsVisibles().filter(function (p) { return !eId || p.espace_id === eId; });
     var compte = function (f) { return pubs.filter(f).length; };
-    var groupes = St.estLili()
-      ? [["actives", "En cours", function (p) { return p.statut !== "publie"; }], ["idee", "Idées"], ["en-creation", "En création"], ["a-valider", "À valider"], ["modifs-demandees", "À reprendre"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"]]
-      : [["actives", "En cours", function (p) { return p.statut !== "publie"; }], ["a-valider", "À valider"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]];
-    var g = groupes.filter(function (x) { return x[0] === filtre; })[0] || groupes[0], test = g[2] || function (p) { return p.statut === g[0]; };
-    var liste = pubs.filter(test).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
+    // Une publication non publiée dont le jour est passé (souvent reprise de Notion sans la case « Done ») ne reste pas
+    // dans « En cours » ni dans les statuts : elle va dans « Date passée ». Rien n'est effacé ni modifié, rien ne part vers Notion.
+    var debut = St.debutJour(new Date());
+    var passee = function (p) { return p.statut !== "publie" && !!p.date_prevue && new Date(p.date_prevue) < debut; };
+    var groupes = (St.estLili()
+      ? [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["idee", "Idées"], ["en-creation", "En création"], ["a-valider", "À valider"], ["modifs-demandees", "À reprendre"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"]]
+      : [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["a-valider", "À valider"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]])
+      .map(function (x) { return x[2] ? x : [x[0], x[1], function (p) { return p.statut === x[0] && !passee(p); }]; });
+    if (St.estLili() && (filtre === "passees" || compte(passee))) groupes.push(["passees", "Date passée", passee]);
+    var g = groupes.filter(function (x) { return x[0] === filtre; })[0] || groupes[0], test = g[2];
+    var liste = pubs.filter(test).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")) * (g[0] === "passees" ? -1 : 1); });
     var base = eForce ? "#" + eForce.slug + "/publications" : "#publications";
     var chips = el("nav", { class: "puces-filtre", "aria-label": "Filtrer par statut" }, groupes.map(function (x) {
-      var n = compte(x[2] || function (p) { return p.statut === x[0]; });
+      var n = compte(x[2]);
       return el("a", { href: base + "?statut=" + x[0] + (eId && !eForce ? "&client=" + eId : ""), class: "puce" + (x[0] === g[0] ? " active" : ""), "aria-current": x[0] === g[0] ? "true" : null }, [x[1], el("span", { text: String(n) })]);
     }));
     var choixClient = !eForce && St.estLili() ? el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller("publications?statut=" + g[0] + (ev.target.value ? "&client=" + ev.target.value : "")); } },
@@ -286,6 +292,7 @@
       eForce ? null : St.entete(null, "Publications", null, actions),
       eForce ? el("div", { class: "barre-outils" }, actions) : null,
       chips,
+      g[0] === "passees" ? el("p", { class: "phrase", text: "Publications dont la date est passée sans être marquées « Publiée », de la plus récente à la plus ancienne. Elles ne sont ni effacées ni modifiées." }) : null,
       liste.length ? el("div", { class: "grille-cartes" }, liste.map(function (p) { return St.cartePublication(p, { sansClient: !!eForce || !St.estLili() }); }))
         : St.vide(g[0] === "a-valider" ? "Aucune publication n'attend de validation." : "Aucune publication ici.")
     ]);

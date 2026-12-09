@@ -99,6 +99,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
+  (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
+  et va dans la puce « Date passée » (`?statut=passees`, Lili seule, plus récente d'abord). Affichage seulement : statut
+  inchangé, rien n'est envoyé vers Notion. Cause : pages Notion importées le 09/12 sans « Done » ni « POSTÉ ».
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
   plus de point de statut ni de légende des statuts (même jour) : titre sans l'heure (heure dans l'infobulle), ligne du bas : réseaux, format en gras (Story, Post, Reel, Événement…) et cliente. À l'ouverture d'une période, la page défile jusqu'au jour J (`allerAujourdhui`, une fois par adresse) ; le jour J est encadré de rouge (#C0392B). Le « + n » d'une case du mois ouvre toutes les publications du jour dans une fenêtre posée sur la case (`ouvrirJour`, classe `.cal-jour-ouvert`), sans quitter le calendrier. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
