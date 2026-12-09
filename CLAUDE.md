@@ -152,6 +152,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Beaucoup de dossiers (plus de 12, au moins 2 années) : puces des années d'abord (`?annee=`, année tirée du nom du
   dossier, sinon des dates dans les noms de fichiers, sinon « Autres »), puis les dossiers de l'année ; grille par
   paquets de 120 (« Afficher 120 de plus ») (05/12/2026). `St.televerser(f, espace, dossier, {visibilite})`.
+  **Recherche par mots-clés** (09/12/2026, demande d'Antonin) : champ `.med-recherche` (`?q=`, adresse mise à jour sans
+  redessiner) : nom du fichier, dossier, étiquettes, cliente, genre, mois et année d'ajout, titre, légende et hashtags des
+  publications où le fichier sert ; tous les mots requis, sans accents ; porte sur tous les dossiers du genre choisi
+  (puces des dossiers et cartes « Par client » masquées pendant la recherche, classe `med-cherche`). Fiche d'une vidéo :
+  vrai lecteur avec le son (`lecteurVideo`, client.js). Cartes « Par client » : pistes de grille en `minmax(0, …)` (une
+  image très large faisait déborder la carte).
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
@@ -515,6 +521,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
+  Retirée du menu de gauche le 09/12/2026 (demande d'Antonin : « j'en ai pas besoin ») ; la page reste ouverte par son adresse.
 - **Rapport du mois par un agent** (04/12/2026, demande d'Antonin ; migration `20261205100000_rapports_mois.sql`,
   testée) : table `rapports_mois` (une ligne par cliente et par mois : `mot`, `mot_agent`, `donnees` figées à l'envoi,
   `visibilite`, `envoye_le` posé par la base ; journal `rapport.envoye` -> e-mail aux clientes). La fonction
