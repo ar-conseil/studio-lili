@@ -77,6 +77,10 @@ C'est la page d'ouverture (touche **0**). De haut en bas :
 3. **Avancer le statut** avec le bouton en haut de la fiche :
    Idée › « Commencer la création » › En création › **« Envoyer au client »** › À valider.
    Tant qu'une publication est une idée ou en création, le client ne la voit pas.
+   **Depuis le 9 décembre, tes clientes ne valident plus** : tu es autonome. Le bouton devient « Marquer prête (sans
+   validation) » et passe la publication en Validée, rien n'est envoyé ni relancé. Tes clientes peuvent toujours
+   commenter et t'écrire. Pour remettre la validation chez une cliente précise : case de sa fiche (les points 4 à 6
+   ci-dessous s'appliquent alors à elle seule).
 4. **Envoyer au client** fige une version : c'est elle que le client valide. Il est prévenu par une notification, et
    par un e-mail groupé si ta boîte Gmail est reliée (voir 10).
    **Tout envoyer d'un coup** : « Envoyer à valider » (page du client, page Programmation, ou la ligne « Envoyer à … »
@@ -263,8 +267,10 @@ Le résultat s'ouvre dans la **table de montage**, sur fond sombre, comme dans C
   plus les boucles du studio. **Ma bibliothèque** : « Ajouter mes sons » pour déposer, plusieurs à la fois, les
   musiques et les bruitages que tu télécharges (Pixabay, par exemple). Ils restent privés, servent pour toutes tes
   clientes et l'agent peut les choisir. Un son court (moins de 16 secondes) est rangé en bruitage. Tu peux aussi
-  les déposer dans la Médiathèque, comme une photo, ou dans « Mes sons » sur la page du Laboratoire : ils arrivent
-  au même endroit (Lili Rouzier, dossiers Musiques et Bruitages). Les coupes se
+  les déposer dans la Médiathèque, comme une photo (onglet Sons) : ils arrivent
+  au même endroit (Lili Rouzier, dossiers Musiques et Bruitages). Avant de lancer un montage, la ligne
+  « Musique de ce montage » te laisse choisir le son de cette vidéo (un de tes sons, une musique du studio, ou
+  un fichier que tu déposes à ce moment-là) ; sans choix, l'agent décide. Les coupes se
   calent toutes seules sur le rythme ; « Caler sur le rythme » le refait après tes retouches.
 - **Texte** : treize styles (accroche, impact, néon, contour, rétro, étiquette, carton plein écran…) et seize
   animations (mot à mot, karaoké, machine à écrire, vague…). Un mot entre étoiles, comme `*secret*`, prend la
@@ -276,6 +282,18 @@ Le résultat s'ouvre dans la **table de montage**, sur fond sombre, comme dans C
 - **« Exporter »** fabrique le fichier sur ton Mac, musique comprise (cela dure le temps de la vidéo, garde l'onglet
   ouvert). Ensuite : la télécharger, la ranger dans la médiathèque (dossier Laboratoire, visible de toi seule) ou
   « En faire une publication » (une idée interne, avec la légende).
+
+**Série de stories** (onglet à côté de « Monter un réel ») : pour une série du genre « 5 raisons de venir ». Tu
+déposes tes vidéos (une story sera faite pour chacune, dans l'ordre), tu colles le lien de la page qui annonce
+l'actualité (l'agent y lit les vraies dates et heures) et tu écris ta consigne. Tu reçois toutes les stories côte à
+côte : tu corriges le titre et le texte sous chaque story, tu changes la couleur, la place ou la taille de toute la
+série d'un geste, puis « Exporter les stories » fabrique une vidéo par story. « Table de montage » ouvre une story
+pour la découper ou lui ajouter une musique.
+
+**Exemples d'inspiration** (réel, série, photos) : une capture d'une story ou d'un réel dont tu aimes le style se
+dépose dans cette zone à part (ou se colle avec Cmd+V), trois au plus. L'agent la regarde pour reprendre les
+couleurs, la place du texte et le ton. Elle n'entre jamais dans le montage, ni dans la médiathèque, ni dans une
+publication. Ne la mets pas avec les vidéos à monter.
 
 **Photos** : l'atelier ressemble à l'écran des stories d'Instagram. La photo en grand, et à droite les outils :
 Texte (quatre styles, couleurs, taille, rotation), Stickers (lieu, mention, hashtag, date, « Nouveau », offre,
@@ -294,6 +312,8 @@ vraies informations (dates, prix, lieu).
   « Créer toutes les semaines restantes »).
 - Ensuite : « Tout garder » (les étiquettes passent en création), « Refaire » ou « Écarter ». Pour une cliente sans
   validation, « Marquer prêtes », puis la page Programmation pour les programmer.
+- « Reformuler avec l'IA », à côté de « Dicter » : l'IA réécrit ton idée plus claire et plus détaillée, sans rien inventer
+  (ce qui manque est marqué « à préciser »). Relis et corrige ; « Annuler » remet ton texte.
 - Pour changer d'idée : « Modifier la consigne » en haut de la campagne. Tu réécris ton texte (ou tu le dictes) ; les
   idées pas encore gardées partent à la corbeille et l'agent recommence. Ce que tu as déjà gardé reste dans le calendrier.
 

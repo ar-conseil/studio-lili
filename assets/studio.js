@@ -125,7 +125,7 @@ window.Studio = (function () {
     gauche: '<path d="M10 3.5 5.5 8l4.5 4.5"/>', droite: '<path d="M6 3.5 10.5 8 6 12.5"/>',
     alerte: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.8v3.6M8 10.9v.1"/>',
     fiole: '<path d="M6 1.8h4M6.6 1.8v4.3L3 12.4a1.2 1.2 0 0 0 1 1.8h8a1.2 1.2 0 0 0 1-1.8L9.4 6.1V1.8M4.9 10h6.2"/>',
-    pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', musique: '<path d="M6 12V3.6l6.5-1.4v8.3"/><circle cx="4.4" cy="12" r="1.7"/><circle cx="10.9" cy="10.5" r="1.7"/>',
+    pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', dossier: '<path d="M1.8 4.3c0-.7.5-1.3 1.2-1.3h3l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v6.3c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/>', musique: '<path d="M6 12V3.6l6.5-1.4v8.3"/><circle cx="4.4" cy="12" r="1.7"/><circle cx="10.9" cy="10.5" r="1.7"/>',
     ciseaux: '<circle cx="4" cy="4.4" r="1.8"/><circle cx="4" cy="11.6" r="1.8"/><path d="M5.5 5.5 14 12M5.5 10.5 14 4"/>', son: '<path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5zM10.4 5.8a3 3 0 0 1 0 4.4M12.2 4a5.6 5.6 0 0 1 0 8"/>',
     crayon: '<path d="M2.6 13.4l.6-3L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L5.6 12.8z"/>', sticker: '<path d="M8.6 14H4.4A2.4 2.4 0 0 1 2 11.6V4.4A2.4 2.4 0 0 1 4.4 2h7.2A2.4 2.4 0 0 1 14 4.4v4.2zM14 8.6h-3a2.4 2.4 0 0 0-2.4 2.4v3"/>',
     filtres: '<circle cx="6" cy="6.2" r="3.7"/><circle cx="10" cy="9.8" r="3.7"/>', points: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>', telecharger: '<path d="M8 2.2v8M4.8 7.2 8 10.4l3.2-3.2M2.8 13.2h10.4"/>',
@@ -169,6 +169,10 @@ window.Studio = (function () {
   // Mode simple (03/12/2026, Lili trouvait la première version trop chargée) : menu court, le reste sous « Plus »,
   // Aujourd'hui = une seule liste « À faire en priorité ». Par défaut ; « Mode complet » dans Réglages › Apparence
   // (sur cet appareil).
+  // Laboratoire activable (09/12/2026, demande d'Antonin : certaines personnes ne s'en serviront pas) : réglage de tout le
+  // studio, reglages.agents.laboratoire.actif (allumé par défaut). Éteint : ni lien, ni raccourci, ni page, ni agents
+  // du Laboratoire (montage, séries, semaines) ; projets et fichiers gardés tels quels.
+  function laboActif() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (((r && r.valeur) || {}).laboratoire || {}).actif !== false; }
   function modeSimple() { var m = null; try { m = localStorage.getItem("studio-mode"); } catch (x) { /* stockage indisponible */ } return estLili() && m !== "complet"; }
   // Côté client, la base ne renvoie déjà que ses publications ; le filtre sert aussi à la démonstration (« Voir comme »)
   function publicationsVisibles() {
@@ -198,7 +202,8 @@ window.Studio = (function () {
     ["banque_liaisons", "banqueLiaisons", "id, fournisseur, nom, derniere_synchro, derniere_erreur, cree_le"], ["banque_operations", "banqueOps"],
     ["meta_liaison", "metaLiaison", "id, personne_id, meta_user_id, nom, expire_le, derniere_erreur, cree_le, modifie_le"],
     ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, modifie_le"],
-    ["propositions_legende", "propositions"], ["agents_passages", "passages"], ["echanges", "echanges"], ["labo_projets", "laboProjets"]];
+    ["propositions_legende", "propositions"], ["agents_passages", "passages"], ["echanges", "echanges"], ["labo_projets", "laboProjets"],
+    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"]];
   function charger(seules) {
     if (X.demo) {
       if (!X.donneesDemo) {
@@ -310,7 +315,7 @@ window.Studio = (function () {
   var LOCALE = { publications: "publications", medias: "medias", commentaires: "commentaires", taches: "taches", espaces: "espaces", espaces_prive: "prives",
     notes_internes: "notes", operations: "operations", temps_forts: "tempsForts", comptes: "comptes", publication_medias: "pubMedias", versions: "versions",
     briefs: "briefs", messages: "messages", rapports: "rapports", rapports_mois: "rapportsMois", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
-    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets" };
+    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases" };
   // Tables sans colonne « cree_le » (la base refuserait une colonne inconnue)
   var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "rapports_mois", "temps", "reglages"];
   function maj(table, id, champs) {
@@ -481,11 +486,13 @@ window.Studio = (function () {
   // ======================================================================
   // Glisser un client dans la barre latérale pour changer l'ordre (souris : dès qu'on bouge de 6 px ; doigt : appui
   // de 0,35 s). L'ordre est renuméroté pour tous les clients non archivés, comme les flèches de la page Clients.
-  function glisserClients(nav) {
+  // o (facultatif) : {sel, cle, enregistrer(ordre)} pour ranger autre chose que les clients (onglets du menu d'une cliente)
+  function glisserClients(nav, o) {
+    o = o || { sel: ".cote-clients > a.cote-lien", cle: "espace" };
     // L'étiquette prise suit le pointeur ; les autres s'écartent en douceur pour lui faire place. Le vrai
     // déplacement dans la liste ne se fait qu'au lâcher (puis l'ordre est enregistré).
     var etat = null;
-    var liens = function () { return Array.prototype.slice.call(nav.children); };
+    var liens = function () { return Array.prototype.slice.call(nav.children).filter(function (a) { return a.matches(o.sel); }); };
     var nettoyer = function (items) { items.forEach(function (a) { a.style.transition = ""; a.style.transform = ""; }); };
     var decalages = function (e) {
       // Place visée : nombre d'autres étiquettes dont le milieu est au-dessus du milieu de l'étiquette prise
@@ -516,9 +523,10 @@ window.Studio = (function () {
       setTimeout(function () {
         nav.classList.remove("en-glisse");
         var reste = e.items.filter(function (a) { return a !== e.lien; });
-        nav.insertBefore(e.lien, reste[e.cible] || null);
+        nav.insertBefore(e.lien, reste[e.cible] || (reste.length ? reste[reste.length - 1].nextSibling : null));
         nettoyer(e.items);
-        var ordre = liens().map(function (a) { return a.dataset.espace; });
+        var ordre = liens().map(function (a) { return a.dataset[o.cle]; });
+        if (o.enregistrer) { o.enregistrer(ordre); return; }
         if (ordre.join() === espacesActifs().map(function (x) { return x.id; }).join()) return;
         Promise.all(ordre.map(function (id, n) { var x = espace(id); return !x || x.ordre === n + 1 ? null : maj("espaces", id, { ordre: n + 1 }); }))
           .then(function () { dessiner(false); signaler("Ordre des clients enregistré"); }, function () { dessiner(false); });
@@ -547,7 +555,7 @@ window.Studio = (function () {
       decalages(etat);
     };
     nav.addEventListener("pointerdown", function (ev) {
-      var a = ev.target.closest(".cote-clients > a.cote-lien");
+      var a = ev.target.closest(o.sel);
       if (!a || ev.button > 0 || ev.target.closest(".cote-sous")) return;
       etat = { lien: a, y: ev.clientY, x: ev.clientX, dy: 0, actif: false, tactile: ev.pointerType !== "mouse" };
       if (etat.tactile) etat.minuteur = setTimeout(function () { if (etat) { demarrer(); etat.lien.style.transform = "scale(1.02)"; } }, 350);
@@ -569,29 +577,57 @@ window.Studio = (function () {
     return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
+  // Validation par la cliente (09/12/2026) : plus aucune cliente ne valide, sauf exception cochée dans sa fiche
+  // (reglages « validation ».avec, que la cliente ne peut pas lire). En ligne, côté cliente, on ne montre donc la
+  // validation que si Lili lui a vraiment envoyé quelque chose à valider. En démonstration ou vu par Lili : le réglage.
+  function validationCliente() {
+    if (estLili()) return true;
+    var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
+    if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
+    return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
+  }
+  // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
+  // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
+  function rangerMenuClient(nav) {
+    var e = espace(S.voirCommeEspace) || espacesClient()[0]; if (!e) return;
+    var items = Array.prototype.slice.call(nav.children).filter(function (a) { var h = a.getAttribute("href"); return a.matches("a.cote-lien") && h && h.charAt(0) === "#"; });
+    if (!items.length) return;
+    items.forEach(function (a) { a.dataset.onglet = a.getAttribute("href").slice(1).split("?")[0] || "accueil"; a.title = (a.title ? a.title + " · " : "") + "Glissez pour changer l'ordre"; });
+    var ordre = e.menu_client || [], rang = function (a) { var i = ordre.indexOf(a.dataset.onglet); return i < 0 ? 1000 + items.indexOf(a) : i; };
+    var apres = items[items.length - 1].nextSibling;
+    items.slice().sort(function (x, y) { return rang(x) - rang(y); }).forEach(function (a) { nav.insertBefore(a, apres); });
+    if (!X.demo && !("menu_client" in e)) return;   // base pas encore à jour : menu dans l'ordre du studio
+    glisserClients(nav, { sel: "a.cote-lien[data-onglet]", cle: "onglet", enregistrer: function (l) {
+      if (l.join() === (e.menu_client || []).join()) return;
+      var fin = function () { e.menu_client = l; dessiner(false); signaler("Ordre du menu enregistré"); };
+      if (X.demo) return fin();
+      X.db.rpc("ranger_menu", { p_espace: e.id, p_ordre: l }).then(function (rep) { if (rep.error) { signaler("Ordre non enregistré : " + rep.error.message, true); dessiner(false); } else fin(); });
+    } });
+  }
   function dessinerCoquille() {
     appliquerCote();
-    var c = X.coquille, r = S.route, lili = estLili(), aValider = publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
+    var c = X.coquille, r = S.route, lili = estLili(), aValider = !lili && !validationCliente() ? [] : publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; });
     // La barre latérale est redessinée à chaque page : on garde sa position de défilement (sinon elle remonte en haut)
     var ancienne = c.querySelector(".cote"); if (ancienne && ancienne.scrollTop) X.defilCote = ancienne.scrollTop;
     c.textContent = "";
     var tete = lili
-      ? el("a", { class: "cote-tete", href: "#" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
-      : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
+      ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
+      : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
-    var lienProg = function () { return lienCote("#programmation", "Programmation", "horloge", r.nom === "programmation"); };
+    // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
+    // Idées de l'IA (09/12/2026) : ce que les agents proposent, à relire ; montré seulement s'il y a quelque chose
+    var lIdees = function () { var n = window.Studio.ideesARelire ? window.Studio.ideesARelire() : 0; return n || r.nom === "idees" ? lienCote("#idees", "Idées de l'IA", "etincelle", r.nom === "idees", n || null) : null; };
     var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienProg(),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L"),
+      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lReponses(),
+      lIdees(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
       lienSite("Mon site"),
@@ -606,22 +642,21 @@ window.Studio = (function () {
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
-      lienProg(),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L"),
+      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
+      lIdees(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#agents", "Agents", "etincelle", r.nom === "agents"),
       lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
       lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
       lienSite("Mon site")
     ] : [
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
-      lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null),
+      validationCliente() ? lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null) : null,
       (espacesClient()[0] || {}).vue_client === "planning" ? null : lienCote("#planning", "Planning", "liste", r.nom === "planning"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications"),
@@ -654,6 +689,7 @@ window.Studio = (function () {
       return a;
     }))] : [];
     if (lili && clients[1]) glisserClients(clients[1]);
+    if (!lili) rangerMenuClient(nav);
     var nonLues = S.notifications.filter(function (n) { return !n.lue_le && (!S.moi || n.personne_id === S.moi.id); }).length;
     var bas = el("div", { class: "cote-bas" }, [
       X.demo ? voirComme() : null,
@@ -671,22 +707,23 @@ window.Studio = (function () {
         el("button", { type: "button", class: "btn-icone petit replier-menu", "aria-label": coteReplie() ? "Déplier le menu" : "Replier le menu", "aria-expanded": coteReplie() ? "false" : "true",
           title: (coteReplie() ? "Déplier le menu" : "Replier le menu") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘\\)" : " (Ctrl+\\)"), onclick: basculerCote }, [icone("panneau")]),
         el("button", { type: "button", class: "btn-icone fermer-menu", "aria-label": "Fermer le menu", onclick: function () { menu(false); } }, [icone("fermer")])]),
-      lili ? el("button", { type: "button", class: "cote-nouveau", title: "Nouvelle publication (touche N)", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
+      lili ? el("button", { type: "button", class: "cote-nouveau", "aria-label": "Nouvelle publication", "aria-keyshortcuts": "N", onclick: function () { nouvellePublication(); } }, [icone("plus"), el("span", { text: "Nouvelle publication" }), el("kbd", { text: "N" })]) : null,
       nav
     ].concat(clients).concat([bas]));
     var fil = el("nav", { class: "fil", "aria-label": "Fil d'Ariane" }, filAriane());
     var barre = el("header", { class: "barre" }, [
       el("button", { type: "button", class: "btn-icone ouvrir-menu", "aria-label": "Ouvrir le menu", onclick: function () { menu(true); } }, [icone("menu")]),
       fil,
-      el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio (⌘K)", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
+      el("button", { type: "button", class: "barre-recherche", "aria-label": "Rechercher dans le studio", "aria-keyshortcuts": "Meta+K Control+K", onclick: function () { if (window.Studio.rechercher) window.Studio.rechercher(); } },
         [icone("recherche"), el("span", { class: "barre-recherche-texte", text: "Rechercher" }), el("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K" })]),
+      lili && window.Studio.boutonIa ? window.Studio.boutonIa() : null,
       el("span", { class: "barre-heure", id: "barre-heure", text: fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }) + " · " + hm(new Date()) })
     ]);
     var basTel = el("nav", { class: "nav-bas", "aria-label": "Navigation principale" }, (lili ? [
       ["#", "aujourdhui", "Aujourd'hui", r.nom === ""], ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"],
       ["#publications", "publications", "Publications", r.nom === "publications"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
     ] : [
-      ["#", "aujourdhui", "Accueil", r.nom === ""], ["#valider", "valider", "À valider", r.nom === "valider"],
+      ["#", "aujourdhui", "Accueil", r.nom === ""], validationCliente() ? ["#valider", "valider", "À valider", r.nom === "valider"] : ["#publications", "publications", "Publications", r.nom === "publications"],
       ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
     ]).map(function (x) { return el("a", { href: x[0], "aria-current": x[3] ? "page" : null }, [icone(x[1]), el("span", { text: x[2] })]); })
       .concat([el("button", { type: "button", onclick: function () { menu(true); } }, [icone("menu"), el("span", { text: "Plus" })])]));
@@ -734,7 +771,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief et ligne éditoriale", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -769,7 +806,7 @@ window.Studio = (function () {
 
   // En démonstration : voir le studio comme Lili, ou comme la cliente d'une des marques
   function voirComme() {
-    var sel = el("select", { class: "voir-comme", "aria-label": "Voir comme", onchange: function (ev) { S.voirCommeEspace = ev.target.value || null; appliquerRoleDemo(); location.hash = ""; dessiner(true); } },
+    var sel = el("select", { class: "voir-comme", "aria-label": "Voir comme", onchange: function (ev) { S.voirCommeEspace = ev.target.value || null; appliquerRoleDemo(); location.hash = ""; Promise.resolve(chargerLili()).then(function () { dessiner(true); }); } },
       [el("option", { value: "", text: "Voir comme : Lili" })].concat(S.espaces.map(function (e) { return el("option", { value: e.id, selected: S.voirCommeEspace === e.id, text: "Voir comme : " + e.nom }); })));
     return el("label", { class: "voir-comme-zone" }, [el("span", { text: "Démonstration" }), sel]);
   }
@@ -794,12 +831,14 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
     var m = h.split("/");
     if (m[0] === "p") return { nom: "p", param: m[1] || "", rubrique: "", query: q };
+    // Ancienne adresse #agents (notifications, favoris) : la page est rangée dans Réglages depuis le 07/12/2026.
+    if (m[0] === "agents") { history.replaceState(null, "", "#reglages?onglet=agents"); return { nom: "reglages", param: "", rubrique: "", query: { onglet: "agents" } }; }
     if (RESERVES.indexOf(m[0]) >= 0) return { nom: m[0], param: "", rubrique: "", query: q };
     return { nom: "client", param: m[0], rubrique: m[1] || "", query: q };
   }
@@ -818,7 +857,8 @@ window.Studio = (function () {
     if (r.nom === "publications") return V.publications(r);
     if (r.nom === "mediatheque") return V.mediatheque(r);
     if (r.nom === "mails") return estLili() ? V.mails(r) : introuvable();
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
+    if (r.nom === "laboratoire" && estLili() && !laboActif()) return laboEteint();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }
@@ -842,6 +882,7 @@ window.Studio = (function () {
       ". Vos messages l'attendent ; elle vous répond à son retour, le " + fmt(retour, { weekday: "long", day: "numeric", month: "long" }) + "." })]);
   }
   function introuvable() { return el("section", { class: "vide-page" }, [el("h1", { class: "titre-page", text: "Page introuvable" }), el("p", { text: "Cette page n'existe pas ou ne vous est pas ouverte." }), el("a", { class: "btn-plein", href: "#", text: "Revenir à l'accueil" })]); }
+  function laboEteint() { return el("section", { class: "vide-page" }, [el("h1", { class: "titre-page", text: "Le Laboratoire est éteint" }), el("p", { text: "Vos montages et vos fichiers sont gardés. Pour le rallumer : Réglages, onglet Apparence et menu." }), el("a", { class: "btn-plein", href: "#reglages?onglet=apparence", text: "Ouvrir les réglages" })]); }
   function dessiner(transition) {
     if (!X.demarre) return;
     var defil = window.scrollY, faire = function () {
@@ -890,7 +931,7 @@ window.Studio = (function () {
     else if (k === "p" || k === "P") aller("publications");
     else if (k === "m" || k === "M") aller("mediatheque");
     else if (estLili() && (k === "e" || k === "E")) aller("mails");
-    else if (estLili() && (k === "l" || k === "L")) aller("laboratoire");
+    else if (estLili() && laboActif() && (k === "l" || k === "L")) aller("laboratoire");
     else if (estLili() && k === "/") { ev.preventDefault(); if (V.assistant) V.assistant(); }
     else if (estLili() && /^[1-9]$/.test(k)) { var e = espacesActifs()[+k - 1]; if (e) aller(e.slug); }
     else if (k === "Escape" && r.nom === "client" && r.rubrique) aller(r.param);
@@ -956,8 +997,20 @@ window.Studio = (function () {
         S.moi = p.data || { id: u.id, nom: u.email, role: S.role }; S.role = S.moi.role || S.role;
       });
     }).then(charger);
-    return pret.then(function () { X.demarre = true; S.route = lireRoute(); dessiner(false); abonner(); })
+    return pret.then(chargerLili).then(function () { X.demarre = true; S.route = lireRoute(); dessiner(false); abonner(); })
       .catch(function (e) { X.coquille.textContent = ""; X.coquille.appendChild(el("p", { class: "erreur-page", text: "Le studio n'a pas pu se charger : " + e.message })); });
+  }
+  // Pages de Lili seule (Mails, semaines programmées) : téléchargées une fois sa session ouverte, jamais par une cliente.
+  // Liste dans index.html (<meta name="studio-lili-seule">, avec les numéros de version). Un fichier qui ne vient pas
+  // n'empêche pas le studio de s'ouvrir : la page concernée dira « introuvable ».
+  var liliCharge = null;
+  function chargerLili() {
+    if (!estLili()) return null;
+    var m = document.querySelector('meta[name="studio-lili-seule"]'), liste = m ? m.content.split(/\s+/).filter(Boolean) : [];
+    if (!liliCharge) liliCharge = Promise.all(liste.map(function (src) {
+      return new Promise(function (ok) { var s = document.createElement("script"); s.src = src; s.async = false; s.onload = ok; s.onerror = ok; document.body.appendChild(s); });
+    }));
+    return liliCharge;
   }
   function fermer() { X.demarre = false; if (X.canal && X.db) { X.db.removeChannel(X.canal); X.canal = null; } if (V.quitterPresence) V.quitterPresence(); }
 
@@ -967,7 +1020,7 @@ window.Studio = (function () {
     RESERVES: RESERVES, STATUTS: STATUTS, ORDRE_STATUTS: ORDRE_STATUTS, RESEAUX: RESEAUX, FORMATS: FORMATS, ETAPES: ETAPES, HEURES: HEURES,
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
-    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, modeSimple: modeSimple, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
+    commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
     espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
     image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer

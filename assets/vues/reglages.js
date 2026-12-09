@@ -1,7 +1,7 @@
 /* Réglages de Lili, en onglets comme Evoalys : Entreprise (fiche et complétude), Signatures de mail, Réponses types,
    Mails et vacances, Devis et signature, Assistant IA, Sécurité, Apparence. Et la fenêtre « En vacances ».
    L'onglet Signatures commence par « Ma signature » façon Evoalys (assets/vues/signature.js).
-   Adresse : #reglages?onglet=entreprise|signatures|modeles|mails|devis|ia|securite|apparence
+   Adresse : #reglages?onglet=entreprise|signatures|modeles|mails|reseaux|notion|devis|ia|agents|securite|apparence
    Tout est rangé dans la table « reglages » (Lili seule, jamais lisible par un client). */
 (function (St) {
   "use strict";
@@ -11,12 +11,14 @@
   function sauver(cle, valeur, message) {
     return St.enregistrer("reglages", { cle: cle, valeur: valeur, modifie_le: maintenant() }).then(function () { if (message !== false) St.signaler(message || "Réglages enregistrés"); });
   }
-  var ONGLETS = [["entreprise", "Entreprise"], ["signatures", "Signatures de mail"], ["modeles", "Réponses types"], ["mails", "Mails et vacances"], ["reseaux", "Réseaux sociaux"],
-    ["devis", "Devis et signature"], ["ia", "Assistant IA"], ["securite", "Sécurité"], ["apparence", "Apparence"]];
+  var ONGLETS = [["entreprise", "Entreprise"], ["signatures", "Signatures de mail"], ["modeles", "Réponses types"], ["mails", "Mails et vacances"], ["reseaux", "Réseaux sociaux"], ["notion", "Notion"],
+    ["devis", "Devis et signature"], ["ia", "Assistant IA"], ["agents", "Agents et dépenses IA"], ["securite", "Sécurité"], ["apparence", "Apparence"]];
 
   V.reglages = function (r) {
     var o = (r.query && r.query.onglet) || "entreprise"; if (!ONGLETS.some(function (x) { return x[0] === o; })) o = "entreprise";
     var corps = { entreprise: ongletEntreprise, signatures: ongletSignatures, modeles: ongletModeles, mails: ongletMails, devis: ongletDevis, ia: ongletIa, securite: ongletSecurite, apparence: ongletApparence,
+      agents: function () { return V.agents ? V.agents(r) : el("p", { text: "Chargement…" }); },
+      notion: function () { return St.ongletNotion ? St.ongletNotion(r.query) : el("p", { text: "Chargement…" }); },
       reseaux: function () { return St.ongletReseaux ? St.ongletReseaux(r.query) : el("p", { text: "Chargement…" }); } }[o]();
     return el("div", { class: "vue-reglages" }, [
       St.entete("Réglages", reglage("entreprise").nom || MARQUE.proprietaire || "Mon studio"),
@@ -179,13 +181,13 @@
       St.X.db.from("briefs_jour").select("jour", { count: "exact", head: true }).eq("par_ia", true).gte("jour", debut)
     ]).then(function (r) {
       zone.textContent = "";
-      [["Ce mois", r[0].count || 0, "demandes à l'assistant"], ["Ce mois", r[1].count || 0, "briefs du jour rédigés par l'IA"], ["Plafond", "15 $", "par mois, puis pause jusqu'au mois suivant"]].forEach(function (c) {
+      [["Ce mois", r[0].count || 0, "demandes à l'assistant"], ["Ce mois", r[1].count || 0, "briefs du jour rédigés par l'IA"], ["Plafond du studio", ((reglage("agents").ia || {}).plafond != null ? reglage("agents").ia.plafond : 20) + " $", "par mois, réglé dans « Agents et dépenses IA »"]].forEach(function (c) {
         zone.appendChild(el("div", { class: "chiffre" }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]));
       });
     });
-    else { zone.textContent = ""; [["Ce mois", 12, "demandes à l'assistant"], ["Ce mois", 21, "briefs du jour par l'IA"], ["Plafond", "15 $", "par mois"]].forEach(function (c) { zone.appendChild(el("div", { class: "chiffre" }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })])); }); }
+    else { zone.textContent = ""; [["Ce mois", 12, "demandes à l'assistant"], ["Ce mois", 21, "briefs du jour par l'IA"], ["Plafond du studio", ((reglage("agents").ia || {}).plafond != null ? reglage("agents").ia.plafond : 20) + " $", "par mois, réglé dans « Agents et dépenses IA »"]].forEach(function (c) { zone.appendChild(el("div", { class: "chiffre" }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })])); }); }
     return el("div", { class: "pile" }, [carte("etincelle", "Assistant IA", (MARQUE.assistant || "L'assistant") + " (Claude, d'Anthropic) lit vos briefs, publications et rapports, et crée des brouillons invisibles des clients. Il ne valide, ne programme et n'envoie jamais rien.", [zone,
-      el("p", { class: "aide", text: "Le brief du jour est préparé chaque matin à 6 h. Le plafond de dépenses se règle dans la console Anthropic (espace de travail « Studio Lili »)." })])]);
+      el("p", { class: "aide", text: "Le brief du jour est préparé chaque matin à 6 h. Le plafond du mois de tout le studio et la dépense de chaque agent sont dans l'onglet « Agents et dépenses IA »." })])]);
   }
 
   // ---------- Appareil de confiance (cet appareil seulement) ----------
@@ -274,9 +276,23 @@
       if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
       St.dessiner(false);
     };
-    return carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
+    return el("div", { class: "pile" }, [carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
       return el("button", { type: "button", class: "theme-carte t-" + t[0] + (actuel === t[0] ? " actif" : ""), "aria-pressed": actuel === t[0] ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("span", { class: "theme-apercu" }), el("b", { text: t[1] })]);
-    })), ligneMode()]);
+    })), ligneMode()]), carteLabo()]);
+  }
+  // Laboratoire activable (09/12/2026, demande d'Antonin) : pour tout le studio, reglages.agents.laboratoire.actif.
+  // Éteint : plus de lien ni de raccourci, agents du Laboratoire arrêtés ; projets, montages et fichiers gardés.
+  function carteLabo() {
+    var on = St.laboActif();
+    var c = el("input", { type: "checkbox", checked: on, onchange: function () {
+      var r = S.reglages.filter(function (x) { return x.cle === "agents"; })[0], v = Object.assign({}, (r && r.valeur) || {});
+      v.laboratoire = Object.assign({}, v.laboratoire || {}, { actif: c.checked });
+      St.enregistrer("reglages", { cle: "agents", valeur: v, modifie_le: new Date().toISOString() })
+        .then(function () { St.signaler(c.checked ? "Laboratoire allumé" : "Laboratoire éteint : vos montages et fichiers sont gardés"); St.dessiner(false); });
+    } });
+    return carte("fiole", "Laboratoire de montage", "Pour tout le studio, sur tous les appareils.", [
+      el("label", { class: "case-option" }, [c, el("span", {}, [el("b", { text: "Utiliser le Laboratoire" }),
+        el("small", { text: "Monter les réels, retoucher les photos, préparer des séries de stories et des semaines programmées avec l'IA. Éteint, il disparaît du menu, du raccourci L et de la recherche, et ses agents ne travaillent plus. Rien n'est effacé : vos projets, montages et fichiers restent là, et tout revient en le rallumant." })])])]);
   }
   // Mode simple (par défaut) ou complet : menu et page Aujourd'hui, sur cet appareil
   function ligneMode() {
@@ -348,7 +364,7 @@
   // ======================================================================
   // En vacances : réponse automatique Gmail, bandeau chez les clients, pause des notifications
   // ======================================================================
-  V.vacancesActives = St.vacancesActives;
+  V.vacancesActives = function () { return St.vacancesActives ? St.vacancesActives() : null; };   // mails.js est chargé après coup (Lili seule)
   function appelMessagerie(corps) { return St.appel("messagerie", corps); }
   St.vacances = function () {
     var v = reglage("vacances"), actif = St.vacancesActives(), auj = St.iso(new Date());

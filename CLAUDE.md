@@ -40,6 +40,25 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 - `grant` explicites et `alter publication supabase_realtime add table` pour ce qui doit bouger en direct.
 - Journal d'activité par espace : base des notifications et de l'historique.
 
+## Coûts d'IA (audit du 07/12/2026) : à lire avant de toucher un agent
+- Tous les appels à Claude passent par `supabase/functions/_partage/ia.ts` (`claude(db, agent, params, {flux})`) :
+  modèle par agent (Haiku 5.5 pour tri des mails, résumé du matin, réponses, légendes ; Sonnet 5.5 pour calendrier,
+  rapport du mois, veille, semaines, assistant ; Opus 5.5 pour le Laboratoire depuis le 07/12/2026 ; secret `MODELE_<AGENT>` pour changer sans code),
+  dépense notée dans `ia_depenses` (migration `20261210100000_depenses_ia.sql`, testée), plafond du mois de tout le
+  studio `reglages.agents.ia.plafond` (20 $ par défaut, voulu par Antonin le 07/12/2026 ; erreur `BudgetAtteint` au-delà ; réserve : hors tri des mails, résumé, réponses et assistant, les agents s'arrêtent à 80 % et ceux de la nuit suivent le rythme du mois, `limiteAgent`). Bloc « Budget IA du mois »
+  de la page Agents ; bouton « IA · dépense / plafond $ » dans la barre du haut (Lili seule, `St.boutonIa`, agents.js, 07/12/2026) : un clic ouvre les montants 10 à 50 $, un clic enregistre. Les mentions « Claude Opus 5.5 » plus bas sont l'historique : le modèle réel est celui de `ia.ts`.
+- Veille : 5 recherches et 3 lectures (au lieu de 8 et 5), effort moyen. Légendes : effort bas. Laboratoire : 48 images
+  au plus, consigne de monteur en cache. Assistant : cache des consignes d'un tour à l'autre.
+- **Traitement différé** (07/12/2026, demande d'Antonin) : lancés par leur tâche planifiée, légendes, calendrier et
+  veille passent par les lots d'Anthropic (Message Batches, moitié prix, réponse en général en moins d'une heure) :
+  `differer(db, agent, [{params, contexte}])` envoie, table `ia_differes` (service seul, migration
+  `20261212100000_ia_differes.sql`, testée) garde le contexte et la réponse, `releverDifferes` note la dépense
+  (`ia_depenses.differe`), puis l'action `suite` de `legendes` et de `veille` finit le travail (tâches
+  « ia-differe-legendes » et « ia-differe-veille », toutes les 15 min). Une veille interrompue (pause_turn) repart en
+  différé, 3 fois au plus. Les demandes faites par Lili (boutons) restent immédiates. Rapport du mois : immédiat
+  (quelques centimes par mois).
+- Jamais de nouvel appel à Claude hors de `ia.ts`. Avant de monter un modèle ou un effort, mesurer dans `ia_depenses`.
+
 ## Où sont les choses
 - Le studio (étape 4) : `assets/studio.js` = noyau (état `Studio.S`, lecture et écriture Supabase ou démonstration,
   adresses signées des fichiers, coquille, routeur, raccourcis, temps réel). Pages dans `assets/vues/` :
@@ -64,6 +83,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261122170000_rendez_vous.sql`, testée), `St.editerRdv`, `St.rdvDu`, bloc « Agenda » d'Aujourd'hui, calendrier.
   Clavier : / assistant, N nouvelle publication, 0 accueil, C calendrier, P publications, M médiathèque, 1-9 clients, Échap retour,
   ← → rubriques ou période du calendrier, T aujourd'hui.
+- **Espace des clientes, retouches du 09/12/2026** (demandes d'Antonin, PR 84) : l'onglet Calendrier du planning façon
+  Notion = le calendrier de Lili (`V.calendrier(r, e, {lien, filtre, commeClient, ouvrir})`, `liliCal()` dans calendrier.js :
+  vu par Lili dans « Planning (vue client) », rien d'interne, ni rendez-vous ni glisser). Sans validation, la cliente ne
+  voit plus « À valider » ni les boutons Valider (`St.validationCliente()`, studio.js : en ligne elle ne lit pas les
+  réglages, donc validation montrée seulement s'il existe une publication « à valider »). Ordre des onglets de son menu :
+  `espaces.menu_client` (migration `20261215100000_menu_client.sql`, testée), elle glisse ses onglets (`rangerMenuClient`,
+  fonction `ranger_menu`), Lili le règle dans la fiche (flèches). « Faire un brief » (rubrique Brief, titre « Brief ») :
+  message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
+  verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
+  le point garde le statut exact. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
 - Étape 5, en direct et notifications : `assets/vues/direct.js` (présence Realtime sur `#p/<id>` : avatars de qui
   regarde, « … écrit » diffusé sans rien enregistrer ; cloche des notifications et abonnement de l'appareil au Web Push).
   Base : `supabase/migrations/20261121120000_mails_notifications.sql` (table `comptes_mail` : jetons Gmail jamais
@@ -130,9 +160,38 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Beaucoup de dossiers (plus de 12, au moins 2 années) : puces des années d'abord (`?annee=`, année tirée du nom du
   dossier, sinon des dates dans les noms de fichiers, sinon « Autres »), puis les dossiers de l'année ; grille par
   paquets de 120 (« Afficher 120 de plus ») (05/12/2026). `St.televerser(f, espace, dossier, {visibilite})`.
+  **Recherche par mots-clés** (09/12/2026, demande d'Antonin) : champ `.med-recherche` (`?q=`, adresse mise à jour sans
+  redessiner) : nom du fichier, dossier, étiquettes, cliente, genre, mois et année d'ajout, titre, légende et hashtags des
+  publications où le fichier sert ; tous les mots requis, sans accents ; porte sur tous les dossiers du genre choisi
+  (puces des dossiers et cartes « Par client » masquées pendant la recherche, classe `med-cherche`). Fiche d'une vidéo :
+  vrai lecteur avec le son (`lecteurVideo`, client.js). Cartes « Par client » : pistes de grille en `minmax(0, …)` (une
+  image très large faisait déborder la carte).
+  **Dossiers** (09/12/2026, demande d'Antonin : dossiers par sujet et dossiers faits à la main) : `assets/vues/dossiers.js`
+  (`St.medDossiers`, Lili seule ; classes `dos-*`). Un dossier reste le texte `medias.dossier` : ranger ne copie, ne
+  déplace dans le stockage ni n'efface rien. Dossier vide créé à la main gardé dans `reglages` « mediatheque ».dossiers
+  {espace_id: [noms]} (pas de migration). Barre `.dos-outils` : « Nouveau dossier », « Sélectionner » (tuiles à cocher,
+  barre `.dos-barre` : Tout sélectionner, « Ranger dans… »), glisser des tuiles sur la puce d'un dossier, « Renommer »
+  (change le dossier de tous ses fichiers), « Retirer ce dossier vide ». « Classer par sujet » (`proposer`) : règles
+  dans le navigateur, SANS IA (`SUJETS` : Noël, jeu concours, salon du mariage, Saint-Valentin, soldes… ; mots pondérés
+  des étiquettes, du nom du fichier, du dossier, des titres, hashtags et légendes des publications liées ; année tirée de
+  la date de la publication ou du nom), puis un mot qui revient dans les titres d'au moins 3 fichiers (décoché, à
+  vérifier). Par défaut seulement les fichiers sans dossier ou dans un dossier fourre-tout (`GENERIQUES` : Notion, Reçu
+  par mail…) ; jamais Musiques, Bruitages, Laboratoire, Portraits. Aperçu à cocher et renommer avant « Ranger » ;
+  « Annuler le classement » remet le dernier rangement (mémoire de la page). Écriture en base par paquets de 200.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
+- **Aperçu des documents** (09/12/2026, demande d'Antonin : « pour les PDF, Word, Excel ») : `assets/vues/apercu.js`,
+  sans bibliothèque ni site tiers. `St.apercuFichier(m, {liste, details})` = fenêtre en grand (flèches ← → entre les
+  fichiers voisins, Ouvrir dans un onglet, Télécharger, Envoyer par mail, Détails) ; `St.ouvrirFichier` y mène
+  désormais (Documents, médiathèque, messages). PDF : lecteur du navigateur dans un cadre (`navigator.pdfViewerEnabled`,
+  sinon bouton « Ouvrir le PDF ») ; docx, xlsx (feuilles en onglets, dates et nombres à la française, 1 000 lignes et
+  60 colonnes au plus), pptx, odt, csv, texte lus dans le navigateur (zip + `DecompressionStream`) ; Pages, Numbers,
+  Keynote, ods, odp : image d'aperçu enregistrée dans le fichier ; .doc / .xls / .ppt anciens : pas d'aperçu, télécharger.
+  `St.apercuZone(m)` (posée dans la fiche d'un document, `ouvrirMedia`) ; `St.vignetteDocument` : carte colorée par
+  genre (`data-famille`) remplie d'un extrait quand elle devient visible (fichiers de moins de 8 Mo, 3 à la fois).
+  Rubrique Documents : affichage « Aperçus » (cartes, par défaut) ou « Liste » (`?affichage=liste`). Classes `apf-*`
+  (le préfixe `ap-` est pris par les aperçus des réseaux).
 - **PDF des devis et factures** (22/11/2026) : `assets/vues/pdf.js`, fabriqués dans le navigateur sans bibliothèque
   (Helvetica et Times des lecteurs PDF, WinAnsi, largeurs mesurées sur Arial et Times New Roman, logo et signature en
   JPEG). `St.pdfPiece(table, f)` -> Blob ; `St.ouvrirPdfPiece`, `St.nomPdfPiece`, `St.envoyerPieceParMail` (documents.js).
@@ -251,7 +310,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   jamais écrite dans la publication sans son clic). Réglages `reglages.agents.legendes {actif, jours}`.
   `agents_passages` : trace de chaque passage (légendes, tri des mails, statistiques, brief du jour, rappels compta ;
   `noterPassage` dans `_partage/commun.ts`, `rappels_compta_passage()`). Interface : `assets/vues/agents.js`,
-  page `#agents` (légendes à relire, cartes des agents avec interrupteur et « Lancer maintenant », journal), encadré
+  onglet « Agents et dépenses IA » de Réglages (`#reglages?onglet=agents`, `V.agents` appelé par reglages.js ; plus dans le menu depuis le 07/12/2026, demande d'Antonin ; l'ancienne adresse `#agents` y renvoie) (budget, cartes des agents avec interrupteur et « Lancer maintenant », journal). **Ce qui est à relire n'est plus dans les Réglages** (09/12/2026, demande d'Antonin) : page `#idees` « Idées de l'IA » (`V.idees`, agents.js ; lien du menu de gauche avec le nombre, `St.ideesARelire`, visible seulement s'il y a quelque chose) = propositions de légendes et visuels, publications proposées pour le calendrier, veille à relire ; priorités, bloc d'Aujourd'hui et notification `agent.legendes` y mènent. Encadré
   « Légende préparée par votre agent » dans la fiche (`St.blocProposition`), ligne dans les priorités, bloc
   d'Aujourd'hui (`St.blocAgents`).
   **Visuels** (04/12/2026, migration `20261204120000_agents_visuels.sql`, testée) : pour une étiquette sans visuel,
@@ -274,7 +333,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   pour le calendrier » (Garder = `en-creation` sans l'étiquette, Écarter = corbeille), ligne dans les priorités.
 - **Agent de veille** (04/12/2026, demande d'Antonin ; migration `20261205110000_veille_agent.sql`, testée) : fonction
   `veille` (pg_cron « veille » à 20 de chaque heure de 1 h à 5 h UTC ; clientes dont la veille a plus de `reglages.agents.veille.jours`
-  = 7 jours ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209` (8 recherches) et `web_fetch_20260209` (5 pages lues pour vérifier), effort high, note de 1 à 5 (sous 3 : écarté), date de parution dans le résumé,
+  = 14 jours (7 avant l'audit du 07/12/2026) ; Claude Opus 5.5 avec l'outil de recherche web d'Anthropic `web_search_20260209` (8 recherches) et `web_fetch_20260209` (5 pages lues pour vérifier), effort high, note de 1 à 5 (sous 3 : écarté), date de parution dans le résumé,
   position Lille). Pour chaque cliente : métier, brief, concurrents suivis, ce que Lili a gardé ou écarté ; liens
   récents (secteur, local, tendance, concurrent, inspiration, evenement) rangés dans `veille` avec `source = 'agent'`,
   `statut = 'proposee'`, `resume` (ce qui est intéressant), `idee` (l'idée à reprendre). Seules les adresses vraiment
@@ -313,6 +372,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **Laboratoire activable** (09/12/2026, demande d'Antonin : certaines personnes ne s'en serviront pas) : Réglages ›
+  Apparence, carte « Laboratoire de montage » (`carteLabo`, reglages.js), et interrupteur des cartes Laboratoire et
+  Semaines de l'onglet Agents ; `reglages.agents.laboratoire.actif` (vrai par défaut, pour tout le studio), lu par
+  `St.laboActif()` (studio.js). Éteint : ni lien du menu, ni touche L, ni recherche, ni thème des tutoriels, page
+  `#laboratoire` = « Le Laboratoire est éteint » ; ses fonctions (`laboratoire`, `semaine`) ne sont appelées que depuis
+  ces pages, donc plus aucun appel. Rien n'est effacé. L'éditeur des visuels de la fiche reste (il emprunte du code au Laboratoire).
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
@@ -361,11 +426,36 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   licence interdit de les redistribuer). Agent : consigne de monteur (`METIER`), réflexion adaptative, jusqu'à
   96 images vues et 12 à la relecture ; coût estimé 0,60 à 0,80 $ le montage (non mesuré).
   **Dépôt des sons** (05/12/2026, demande d'Antonin : « dans la médiathèque, plus simple pour Lili ») : un son
-  déposé par Lili dans la médiathèque (n'importe quelle vue), dans le bloc « Mes sons » de la page du Laboratoire ou
+  déposé par Lili dans la médiathèque (n'importe quelle vue) ou
   par « Ajouter mes sons » de la table de montage passe par `St.laboMusique.importer(fichiers, repli)` : espace
   `lili-rouzier`, dossier « Musiques » ou « Bruitages » selon la durée, interne.
   Médiathèque : onglet « Sons » (`?type=son`, médias dont `mime` commence par `audio/`, toujours affiché pour Lili ;
   sortis de l'onglet Documents), carte « Musique » ou « Bruitage », lecteur dans la fiche.
+  **Musique de ce montage** (06/12/2026, retour d'Antonin : pas de bouton de dépôt général en bas du Laboratoire,
+  la médiathèque est là pour ça ; il voulait le son de la publication en cours) : le bloc « Mes sons » est retiré.
+  Formulaire du réel : ligne « Musique de ce montage » (`.labo-musique` : au choix de l'agent, sans musique, sons de
+  Lili, morceaux du studio ; « Écouter » ; « Déposer un son depuis l'ordinateur » = `importer` puis choix de ce son),
+  gardé dans `labo_projets.options.musique` (`aucune`, identifiant ou `media:<id>`). Au premier montage, `demander`
+  n'envoie à l'agent que ce morceau (`musiqueVoulue`, tempo mesuré par `tempoVoulu`) et `imposerMusique` le pose
+  dans la recette quoi qu'il rende ; « Refaire avec l'agent » garde ensuite la musique de la table de montage.
+  Rien de changé dans la fonction `laboratoire`.
+  **Séries de stories et exemples d'inspiration** (07/12/2026, retour d'Antonin : Lili avait obtenu mieux en demandant
+  directement à Claude, et ses captures d'inspiration avaient été prises pour des médias à monter) : onglet « Série de
+  stories » du Laboratoire, `assets/vues/labo-serie.js` (`St.laboSerie` : `lancer`, `vue`, `versReel`, `groupes`).
+  Lili dépose ses vidéos ou photos, un **exemple d'inspiration** (zone à part du formulaire, aussi pour le réel et la
+  retouche : 3 captures au plus, déposées, glissées ou collées, réduites à 768 px, gardées dans
+  `labo_projets.options.inspirations` en base64, **jamais** dans la médiathèque ni dans `media_ids`) et le **lien de
+  l'actualité** (`options.lien`, page lue côté serveur par `_partage/site.ts` `texteSite`, partagé avec `semaine`).
+  Fonction `laboratoire`, type `serie` : l'agent voit les médias, les exemples (envoyés à part : `inspirations`) et le
+  texte de la page ; il rend `{ titre, charte {accent, fond, couleur_titre, taille}, stories [{media, debut, fin, titre,
+  texte, place, x, y, zoom}] }`. Le navigateur crée un projet `reel` par story (aucune migration), reliés par
+  `options.serie = {id, rang, total, nom, charte, notes}` : table de montage, export et médiathèque marchent tels
+  quels. Page `#laboratoire?serie=<id>` : toutes les stories côte à côte, titre et texte modifiés sur place, barre
+  « Style de toute la série » (couleur, place, taille), « Exporter les n stories » à la suite, « Tout télécharger »,
+  « Tout ranger ». Style de texte `liste` (« Étiquettes de story » : titre sur pastille de couleur, lignes sur bandes
+  blanches, Poppins 700 / 800 hébergée dans `assets/polices/`, `tracerListe`). Démonstration : `serieDemo`.
+  Le Laboratoire est revenu sur le grand modèle dans `ia.ts` (la PR 63 l'avait descendu ; la qualité du montage en
+  dépendait) ; coût estimé non mesuré : 0,25 $ la série, 0,70 $ le montage.
   **Semaines programmées par thème** (06/12/2026, demande d'Antonin : « tu donnes un thème à l'IA et elle crée une
   semaine de programmation complète », pour toutes les clientes ; Metricool abandonné pour la programmation) : onglet
   « Programmer des semaines » du Laboratoire, `assets/vues/labo-semaines.js` (`St.laboSemaines` : `compo`, `vue`).
@@ -381,6 +471,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   « Écarter ». « Modifier la consigne » (06/12/2026, `modifierConsigne`) : nouveau texte, idées pas encore gardées à la
   corbeille (case cochée par défaut), nouveaux thèmes pour les semaines sans étiquette (ou semaine refaite s'il n'y en a
   qu'une) ; ce qui est gardé reste.
+  « Reformuler avec l'IA » (07/12/2026, demande d'Antonin) : à côté de « Dicter », sur la consigne d'une nouvelle campagne
+  et dans « Modifier la consigne » (`boutonReformuler`) : {action: reformuler, texte, espace_id, du, au} de la fonction
+  `semaine`, Claude Haiku (agent `reformuler` dans `ia_depenses`), texte réécrit en rubriques sans rien inventer
+  (`[à préciser : …]`), rien d'enregistré ; « Annuler » remet le texte d'avant.
   « Écarter ». Budget : agent `semaine` dans `agents_passages` (`details.cout`), plafond
   `reglages.agents.semaine.plafond` (8 $ par défaut ; environ 0,30 $ la semaine, 0,03 $ le plan, estimations non mesurées).
 - **Éditeur des visuels façon Instagram** (06/12/2026, demande d'Antonin : « tout faire pour la publication, comme
@@ -404,6 +498,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   les fichiers + lien ou texte du sticker copié), stickers à poser avec image guide, « C'est publié ». Pour ces
   publications, Instagram n'est plus programmable par l'API (bloc « Publication en ligne », Programmation :
   « depuis le téléphone »). Pas d'automatisation non officielle de l'appli (règles d'Instagram, comptes des clientes).
+  **Édition directe** (06/12/2026, demande d'Antonin) : la barre d'outils de l'éditeur est posée à côté de l'aperçu de la
+  fiche (`St.outilsEditeur(p, index, apres)`, classe `.ev-barre` ; Lili seule) et un clic sur le visuel de l'aperçu ouvre
+  l'éditeur (hors mode « Commenter le visuel ») ; `St.editeurVisuel(p, i, {lancer})` ouvre directement un outil.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
@@ -412,10 +509,39 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   testée : le client lit, ne change pas). Aperçus cadrés (`St.cadrerImage` dans `zoneVisuel`), réglage à la main
   par format (`St.ouvrirCadrage`, bouton sur chaque vignette des Visuels : glisser, zoom, « Recadrer
   automatiquement »), et image publiée identique (`St.imageCadree` : diffusion.js prépare un jeu d'images par réseau
-  et appelle `meta` une fois par réseau). Signature : même détecteur (`St.trouverVisage`).
+  et appelle `meta` une fois par réseau).
+  **Photo entière** (06/12/2026, photos mal centrées en story) : format vertical (r < 0,7) et photo bien plus large
+  (rapport > 1,3) = photo entière centrée sur un fond flou, comme Instagram (`cadreEntier`, cadre qui déborde de la
+  photo, `entier: true` ; `St.peindreCadre` pour l'image publiée et l'éditeur ; classe `.fond-flou` dans les aperçus) ;
+  bouton « Photo entière (fond flou) » / « Remplir le cadre » du cadrage (`formats[k] = {entier: true}`). Sans
+  visage, le sujet estimé ne décale le cadre que de moitié. Signature : même détecteur (`St.trouverVisage`).
+- **Synchronisation Notion -> studio** (09/12/2026, demande d'Antonin : Lili travaille encore dans Notion ; « une option
+  dans les réglages pour l'arrêter » ; « je ne veux pas de doublon de photo »). Fonction `notion` (API Notion version
+  2025-09-03, clé d'intégration interne en LECTURE SEULE créée depuis le compte Notion de Lili, collée dans Réglages ›
+  Notion, gardée dans `notion_liaison.cle` jamais lisible du navigateur) ; pg_cron « notion » toutes les 15 min si
+  `notion_liaison.actif`. {action: relier | apercu (rien n'est écrit) | synchro | delier}. Bases trouvées par la
+  recherche (`notion_bases` : genre calendrier, factures, clients, taches, absences ; cliente devinée par le chemin,
+  corrigée par Lili ; `regles` = colonne CLIENT de Voice In, à poser depuis `~/.lili/import-espaces.json`). Chaque page
+  reliée à sa ligne (`notion_pages`, valeurs Notion déjà reprises) : seul ce qui CHANGE dans Notion remplace le studio ;
+  au premier rapprochement Notion fait foi pour une publication, la facturation d'une cliente n'est que complétée ;
+  statut jamais ramené en arrière d'une publication publiée ; réseaux, étiquettes et visuels seulement ajoutés ; page
+  supprimée dans Notion = corbeille du studio. Visuels : `medias.empreinte` (SHA-256 du contenu ; « taille:<octets> »
+  au-delà de 60 Mo) et `medias.notion_fichier` ; un fichier déjà présent chez la cliente est seulement rattaché.
+  `outils/empreintes-medias.mjs --ecrire` calcule toutes les empreintes d'un coup (`--doublons` liste les doublons
+  existants). Interface : `assets/vues/notion.js` (`St.ongletNotion`). Migration `20261213100000_notion.sql`, testée.
+  Limite : une page partagée depuis l'espace Notion de quelqu'un d'autre (« CAROLINE X LEADERKIFF ») n'est pas lisible
+  par l'intégration de Lili.
+- **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
+  fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
+  hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
+  les propositions de l'agent du calendrier (bouton « Modifier ») et chaque étiquette d'une semaine programmée (crayon).
+  Fiche d'une idée de l'IA (`St.ideeAgent` : statut idée + étiquette agent-calendrier, agent-semaine ou laboratoire) :
+  bandeau `St.bandeauIdee` avec Garder / Écarter. Légendes de la nuit : hashtags modifiables et « Choisir d'autres
+  photos ». Choix dans la médiathèque partagé : `St.choisirVisuels(espace, ids, valider, titre)` (publication.js).
 - **Programmation** (04/12/2026, étape 6) : `assets/vues/programmation.js`, `#programmation?jours=7|14|30&voir=a-faire|tout` :
   tout ce qui doit partir dans les prochains jours, toutes clientes, état par réseau (`St.etatDiffusion`, diffusion.js)
   et « Programmer » (`St.programmerDiffusion`, même confirmation que la fiche). Rien ne part sans le clic de Lili.
+  Retirée du menu de gauche le 09/12/2026 (demande d'Antonin : « j'en ai pas besoin ») ; la page reste ouverte par son adresse.
 - **Rapport du mois par un agent** (04/12/2026, demande d'Antonin ; migration `20261205100000_rapports_mois.sql`,
   testée) : table `rapports_mois` (une ligne par cliente et par mois : `mot`, `mot_agent`, `donnees` figées à l'envoi,
   `visibilite`, `envoye_le` posé par la base ; journal `rapport.envoye` -> e-mail aux clientes). La fonction
@@ -430,9 +556,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (cochées si visuel ou légende), passées « à valider » d'un clic ; notifier regroupe en un e-mail par cliente.
   `St.relancer(espace)` : message prérempli et modifiable dans la conversation de la cliente (rubrique Messages,
   donc e-mail), pour ce qui attend depuis 3 jours ; plus proposée si Lili a écrit à la cliente depuis 3 jours.
-  Cliente sans validation (05/12/2026, Camp Rouzier - Maréchal) : case de la fiche, `reglages.validation.sans` = liste
-  d'espaces (`St.sansValidation`, `St.reglerValidation`) : ni envoi à valider ni relance, bouton « Marquer prête (sans
-  validation) » dans la fiche d'une publication.
+  **Sans validation pour toutes les clientes** (09/12/2026, demande d'Antonin : « Lili sera autonome ») : `St.sansValidation`
+  vrai par défaut, nouvelles clientes comprises ; exception par la case de la fiche, `reglages.validation.avec` = liste
+  d'espaces qui valident (l'ancienne liste `sans` du 05/12 n'est plus lue). Ni envoi à valider ni relance, bouton
+  « Marquer prête (sans validation) » dans la fiche ; « Envoyer à valider » de Programmation caché si aucune exception.
+  Commentaires et messages avec les clientes inchangés.
   Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
   (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
   `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).
@@ -644,7 +772,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
 Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin (ce qui est fait, ce qu'il doit faire).
 
 ## Décisions
-- 22/11/2026 : **Antonin a un compte propriétaire** (arouzier@gmail.com, entrée avec Google, code à 6 chiffres à la
+- 22/11/2026 : **Antonin a un compte propriétaire** (son adresse Google personnelle, entrée avec Google, code à 6 chiffres à la
   première connexion), à sa demande, accès complet comme Lili. Les fonctions qui désignent « Lili » prennent le
   propriétaire le plus ancien (Lili) : envois depuis sa boîte, vigie, notifier. Antonin (propriétaire
   secondaire) ne reçoit jamais d'e-mail de notification (cloche et appareil seulement) ; **Lili, oui depuis le 23/11/2026** ; la page Mails montre la boîte reliée
@@ -677,7 +805,7 @@ Après chaque étape : commit clair, mise à jour de ce fichier, note à Antonin
   par la sécurité de l'agent) ; sinon seuls les utilisateurs test peuvent entrer avec Google. Microsoft : reporté
   (le bouton reste masqué tant que le fournisseur n'est pas actif, lu dans les réglages publics de Supabase).
 - 21/11/2026 : **projet Supabase `studio-lili`** (ref `jilxunfapbtqtrgkxdha`, Paris eu-west-3, instance Micro) dans
-  l'organisation « Lili Rouzier » du compte Supabase du club (antonin.rouzier@harnes-volleyball.fr), passée au **plan Pro**
+  l'organisation « Lili Rouzier » du compte Supabase du club (adresse du club, voir les notes privées), passée au **plan Pro**
   (25 $/mois, plafond de dépenses actif) : le compte avait déjà ses 2 projets gratuits. Clé d'accès « studio-lili
   deploiement » limitée à ce seul projet (vérifié : elle ne voit que lui), sans expiration, dans `~/.lili/supabase.env`.
   Schéma déployé et tests des droits passés en ligne le 21/11/2026. Même jour, à la demande d'Antonin, les projets

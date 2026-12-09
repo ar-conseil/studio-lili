@@ -17,17 +17,20 @@
     var d = new Date(p.date_prevue), debut = St.debutJour(new Date());
     return d >= debut && d < St.ajouterJours(debut, jours + 1);
   }
-  // Clientes sans validation (05/12/2026, Camp Rouzier - Maréchal : le client, c'est Antonin) : Lili passe elle-même
-  // ses publications en « validée » ; ni envoi à valider, ni relance. Liste d'espaces dans reglages « validation ».sans.
-  function listeSans() { return (((S.reglages || []).filter(function (r) { return r.cle === "validation"; })[0] || {}).valeur || {}).sans || []; }
-  St.sansValidation = function (espaceId) { return listeSans().indexOf(espaceId) >= 0; };
+  // Clientes sans validation (05/12/2026, Camp Rouzier - Maréchal) ; depuis le 09/12/2026 (demande d'Antonin : « pour
+  // chaque client pas besoin de validation, Lili sera autonome »), c'est la règle pour TOUTES les clientes, nouvelles
+  // comprises : Lili passe elle-même ses publications en « validée » ; ni envoi à valider, ni relance. Commentaires et
+  // messages avec les clientes restent. Exception possible par la case de la fiche : liste reglages « validation ».avec.
+  function reglage() { return ((S.reglages || []).filter(function (r) { return r.cle === "validation"; })[0] || {}).valeur || {}; }
+  St.sansValidation = function (espaceId) { return (reglage().avec || []).indexOf(espaceId) < 0; };
   St.reglerValidation = function (espaceId, sans) {
     if (St.sansValidation(espaceId) === !!sans) return Promise.resolve();
-    var l = listeSans().filter(function (x) { return x !== espaceId; }); if (sans) l.push(espaceId);
-    var r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0], v = Object.assign({}, r && r.valeur, { sans: l });
+    var l = (reglage().avec || []).filter(function (x) { return x !== espaceId; }); if (!sans) l.push(espaceId);
+    var r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0], v = Object.assign({}, r && r.valeur, { avec: l });
     if (St.X.demo) { if (r) r.valeur = v; else S.reglages.push({ cle: "validation", valeur: v }); return Promise.resolve(); }
     return St.enregistrer("reglages", { cle: "validation", valeur: v, modifie_le: new Date().toISOString() });
   };
+  St.validationQuelquePart = function () { return (reglage().avec || []).length > 0; };
   function candidates(espaceId, jours) {
     return S.publications.filter(function (p) {
       var e = St.espace(p.espace_id);

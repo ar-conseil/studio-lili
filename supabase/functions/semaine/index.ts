@@ -15,11 +15,11 @@
 //  Budget : chaque demande est notée dans agents_passages (agent « semaine », details.cout) ; au-delà de
 //  reglages.agents.semaine.plafond (8 $ par mois par défaut), la fonction refuse jusqu'au mois suivant.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage } from "../_partage/commun.ts";
+import { texteSite } from "../_partage/site.ts";
 
-const MODELE = "claude-opus-5-5", PLAFOND = 8, MAX_IMAGES = 24;
-const PRIX = { entree: 4, sortie: 20 };   // dollars par million de jetons (Claude Opus 5.5), pour estimer le coût
+const PLAFOND = 8, MAX_IMAGES = 24;   // modèle et prix : _partage/ia.ts
 const FORMATS_POST = ["reel", "carrousel", "video", "post"];
 const RESEAUX_OK = ["instagram", "facebook", "tiktok", "linkedin", "pinterest", "google"];
 
@@ -92,7 +92,6 @@ async function budget(db: any) {
   const depense = (ps ?? []).reduce((s: number, x: any) => s + (+x.details?.cout || 0), 0);
   return { depense: Math.round(depense * 100) / 100, plafond: Number.isFinite(p) && p >= 0 ? Math.min(p, 50) : PLAFOND, demandes: (ps ?? []).length };
 }
-const coutDe = (u: any) => (((+u?.input_tokens || 0) + (+u?.cache_creation_input_tokens || 0) * 1.25 + (+u?.cache_read_input_tokens || 0) * 0.1) * PRIX.entree + (+u?.output_tokens || 0) * PRIX.sortie) / 1e6;
 
 // ---------- Ce que l'agent sait de la cliente ----------
 async function contexte(db: any, espace_id: string) {
@@ -105,27 +104,6 @@ async function contexte(db: any, espace_id: string) {
   if (!e) return null;
   return { e, donnees: { cliente: e.nom, metier: e.metier ?? null, brief: brief ?? null, heures_defaut: e.heures_defaut ?? {},
     dernieres_legendes: (passees ?? []).map((p: any) => ({ format: p.format, legende: String(p.legende).slice(0, 700), hashtags: p.hashtags })) } };
-}
-
-// Texte d'une page publique du site de la cliente (adresse donnée par Lili) : https seulement, pas d'adresse locale,
-// 6 s, 800 Ko, balises retirées, 9 000 signes gardés. Le texte est une donnée pour l'agent, jamais une instruction.
-async function texteSite(adresse: unknown): Promise<string | null> {
-  if (typeof adresse !== "string" || !adresse.trim()) return null;
-  let u: URL;
-  try { u = new URL(/^https?:\/\//i.test(adresse.trim()) ? adresse.trim() : "https://" + adresse.trim()); } catch { return null; }
-  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-  u.protocol = "https:";
-  const h = u.hostname.toLowerCase();
-  if (!h.includes(".") || /^[\d.]+$/.test(h) || h.includes(":") || /(^|\.)(localhost|local|internal|supabase\.co)$/.test(h)) return null;
-  try {
-    const r = await fetch(u.toString(), { redirect: "follow", signal: AbortSignal.timeout(6000), headers: { "User-Agent": "Mozilla/5.0 (studio; lecture du site de la cliente)", "Accept": "text/html" } });
-    if (!r.ok || !/text\/html/i.test(r.headers.get("content-type") ?? "")) return null;
-    const html = (await r.text()).slice(0, 800_000);
-    const t = html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(p|h\d|li|div|section)>/gi, "\n")
-      .replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&rsquo;|&#8217;/g, "’").replace(/&eacute;/g, "é").replace(/&egrave;/g, "è").replace(/&agrave;/g, "à")
-      .replace(/&[a-z#0-9]+;/gi, " ").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
-    return t ? t.slice(0, 9000) : null;
-  } catch { return null; }
 }
 
 // Les photos et vidéos que l'agent regarde : jusqu'à 24 vignettes, d'abord celles dont le dossier ou le nom parle du
@@ -168,16 +146,15 @@ async function imagesPour(db: any, espace_id: string, mots: string[], exclure: S
   return sortie;
 }
 
-async function demander(systeme: string, donnees: any, images: any[], effort: string, max: number) {
-  const client = new Anthropic();
-  const r = await client.beta.messages.create({
-    model: MODELE, max_tokens: max, system: systeme, output_config: { effort },
+async function demander(db: any, systeme: string, donnees: any, images: any[], effort: string, max: number) {
+  const r = await claude(db, "semaine", {
+    max_tokens: max, system: systeme, output_config: { effort },
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(donnees) },
       ...(images.length ? [{ type: "text", text: "Images de la médiathèque de la cliente (fiche puis image) :" },
         ...images.flatMap((im) => [{ type: "text", text: JSON.stringify(im.fiche) }, { type: "image", source: { type: "base64", media_type: im.type, data: im.data } }])] : [])] }],
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
   } as any);
-  const cout = coutDe((r as any).usage);
+  const cout = (r as any)._cout ?? 0;
   if (r.stop_reason === "refusal") return { tab: [], cout };
   const t = r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   let tab: any[] = [];
@@ -204,11 +181,42 @@ async function themes(db: any, b: any) {
   ]);
   const donnees = { ...ctx.donnees, aujourd_hui: jourLisible(isoJour(debut)), consigne: String(b.consigne ?? "").slice(0, 3000),
     semaines: semaines.map((d) => ({ debut: d, du: jourLisible(d), au: jourLisible(finDe(d)) })), temps_forts: tf ?? [], operations: ops ?? [], site };
-  const { tab, cout } = await demander(CONSIGNES_THEMES, donnees, [], "low", Math.min(16000, 1200 + semaines.length * 220));
+  const { tab, cout } = await demander(db, CONSIGNES_THEMES, donnees, [], "low", Math.min(16000, 1200 + semaines.length * 220));
   const parDebut = new Map(tab.filter((x: any) => x && estJour(x.debut) && typeof x.theme === "string").map((x: any) => [x.debut, x]));
   const sortie = semaines.map((d) => { const x: any = parDebut.get(d); return { debut: d, theme: x ? String(x.theme).trim().slice(0, 120) : "", idee: x && typeof x.idee === "string" ? x.idee.trim().slice(0, 500) : "" }; });
   await noterPassage(db, "semaine", debut, `Plan de campagne : ${semaines.length} semaine${semaines.length > 1 ? "s" : ""} (${ctx.e.nom})`, { cout, espace_id: ctx.e.id, semaines: semaines.length, site: !!site });
   return json({ semaines: sortie, cout, site_lu: !!site });
+}
+
+// ---------- Consigne reformulée (bouton « Reformuler avec l'IA », Claude Haiku) ----------
+// Lili écrit ou dicte une idée de campagne en vrac ; l'agent la réécrit plus claire et plus détaillée, sans rien
+// inventer (offre, prix, dates : seulement ce qu'elle a dit, sinon [à préciser : …]). Rien n'est enregistré : le
+// navigateur remplace le texte du champ, qu'elle relit, corrige ou annule.
+const CONSIGNES_REFORMULER = `Tu aides une community manager à préparer la consigne d'une campagne sur les réseaux sociaux pour une de ses clientes. Elle a écrit ou dicté son idée en vrac. Réécris-la en français simple, claire et détaillée, pour qu'un agent puisse préparer les semaines de publications (stories, reels, carrousels, vidéos).
+
+Règles :
+- Garde tout ce qu'elle a dit (objectif, offre, réduction, dates, produits, formats, ton). N'invente aucun fait : ni prix, ni date, ni offre, ni chiffre. Si une information utile manque, écris [à préciser : ...].
+- Organise en courtes rubriques, une par ligne, sans titres en gras ni symboles : Objectif, Ce qu'on met en avant, Offre et dates, Public visé, Ton, Messages clés, Formats souhaités, À éviter. Ne garde que les rubriques utiles.
+- Tu peux t'aider du métier et du brief de la cliente pour préciser le public et le ton, sans les contredire.
+- Écris au « tu » ou à l'infinitif, sans émoticônes, sans tiret long, 120 à 220 mots.
+- Réponds uniquement avec le texte réécrit, sans phrase d'introduction.`;
+// deno-lint-ignore no-explicit-any
+async function reformuler(db: any, b: any) {
+  const texte = String(b.texte ?? "").trim().slice(0, 3000);
+  if (texte.length < 3) return json({ erreur: "écrivez d'abord quelques mots" }, 400);
+  const ctx = b.espace_id ? await contexte(db, String(b.espace_id)) : null;
+  const donnees = { cliente: ctx?.donnees.cliente ?? null, metier: ctx?.donnees.metier ?? null, brief: ctx?.donnees.brief ?? null,
+    periode: estJour(b.du) && estJour(b.au) ? { du: jourLisible(b.du), au: jourLisible(b.au) } : null, idee: texte };
+  // Haiku 5.5 réfléchit par défaut : avec 1 200 jetons, la réflexion mangeait tout et il ne restait aucun texte
+  // (constaté le 07/12/2026). Réflexion coupée (permise jusqu'à l'effort « high »), effort bas, marge de jetons.
+  const r = await claude(db, "reformuler", { max_tokens: 4000, thinking: { type: "disabled" }, output_config: { effort: "low" }, system: CONSIGNES_REFORMULER,
+    messages: [{ role: "user", content: JSON.stringify(donnees) }] });
+  const sortie = (r.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("").trim().replace(/\u2014/g, ",").slice(0, 3000);
+  if (!sortie) {
+    console.error("reformuler : réponse vide", r.stop_reason, JSON.stringify(r.usage ?? {}));
+    return json({ erreur: r.stop_reason === "refusal" ? "l'IA a refusé ce texte, reformulez-le à la main." : "L'agent n'a rien proposé, réessayez." }, 502);
+  }
+  return json({ texte: sortie, cout: r._cout });
 }
 
 // ---------- Une semaine complète ----------
@@ -253,9 +261,9 @@ async function semaine(db: any, b: any) {
   const appels: Promise<{ tab: any[]; cout: number; genre: string }>[] = [];
   if (parJour) {
     const paquets = jours.length * parJour > 8 ? [jours.slice(0, Math.ceil(jours.length / 2)), jours.slice(Math.ceil(jours.length / 2))] : [jours];
-    paquets.forEach((js) => appels.push(demander(CONSIGNES_STORIES, { ...commun, jours: js.map((d) => ({ date: d, jour: jourLisible(d) })), par_jour: parJour }, images, "low", 1500 + js.length * parJour * 450).then((x) => ({ ...x, genre: "story" }))));
+    paquets.forEach((js) => appels.push(demander(db, CONSIGNES_STORIES, { ...commun, jours: js.map((d) => ({ date: d, jour: jourLisible(d) })), par_jour: parJour }, images, "low", 1500 + js.length * parJour * 450).then((x) => ({ ...x, genre: "story" }))));
   }
-  if (nbPosts) appels.push(demander(CONSIGNES_POSTS, { ...commun, nombre: Math.min(nbPosts, jours.length), formats: formats.length ? formats : ["reel", "carrousel"], du: jours[0], au: jours[jours.length - 1] }, images, "medium", 2500 + nbPosts * 1600).then((x) => ({ ...x, genre: "post" })));
+  if (nbPosts) appels.push(demander(db, CONSIGNES_POSTS, { ...commun, nombre: Math.min(nbPosts, jours.length), formats: formats.length ? formats : ["reel", "carrousel"], du: jours[0], au: jours[jours.length - 1] }, images, "medium", 2500 + nbPosts * 1600).then((x) => ({ ...x, genre: "post" })));
   const res = await Promise.allSettled(appels);
   const connues = new Set(images.map((im) => im.id)), dansSemaine = new Set(jours), limite = Date.now() + 20 * 60000;
   let cout = 0; const erreurs: string[] = [], sortie: any[] = [];
@@ -292,6 +300,7 @@ Deno.serve(async (req) => {
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     if (b.action === "budget") return json(await budget(db));
     if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ erreur: "clé Anthropic absente" }, 503);
+    if (b.action === "reformuler") return await reformuler(db, b);
     if (b.action === "themes") return await themes(db, b);
     if (b.action === "semaine") return await semaine(db, b);
     return json({ erreur: "action inconnue" }, 400);

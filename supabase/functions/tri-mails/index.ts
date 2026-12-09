@@ -14,7 +14,7 @@
 //    { action: "vider_publicites" }         -> met à la corbeille les publicités encore archivées (ancien fonctionnement)
 // Réglage : reglages.tri_mails.actif = false coupe l'agent.
 // deno-lint-ignore-file no-explicit-any
-import Anthropic from "npm:@anthropic-ai/sdk@1.4.0";
+import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 import { jetonAcces } from "../_partage/google.ts";
 
@@ -42,11 +42,11 @@ export function regle(o: { adresse: string; objet: string; promo: boolean; desin
   return null;
 }
 
-async function classerParClaude(items: { i: number; de: string; objet: string; extrait: string; desinscription: boolean }[]) {
+async function classerParClaude(db: any, items: { i: number; de: string; objet: string; extrait: string; desinscription: boolean }[]) {
   if (!items.length || !Deno.env.get("ANTHROPIC_API_KEY")) return new Map<number, string>();
   try {
-    const r = await new Anthropic().messages.create({
-      model: "claude-haiku-5-5", max_tokens: 2000,
+    const r = await claude(db, "tri-mails", {
+      max_tokens: 2000, output_config: { effort: "low" },
       system: "Tu tries la boîte mail d'une community manager freelance. Pour chaque mail, choisis une catégorie : " +
         "clientes (une marque ou une personne avec qui elle travaille, un prospect qui la contacte), factures (facture, paiement, banque), " +
         "administratif (URSSAF, impôts, assurances, organismes), reseaux (notifications d'Instagram, Facebook, LinkedIn, TikTok, outils de réseaux sociaux), " +
@@ -127,7 +127,7 @@ async function passage(db: any) {
   }
   // Les cas douteux : Claude, sur l'expéditeur, l'objet et l'extrait seulement
   const douteux = lignes.map((x, i) => ({ x, i })).filter((y) => !y.x.categorie);
-  const avis = await classerParClaude(douteux.map((y) => ({ i: y.i, de: y.x.expediteur, objet: y.x.objet, extrait: y.x.extrait, desinscription: y.x.desinscription })));
+  const avis = await classerParClaude(db, douteux.map((y) => ({ i: y.i, de: y.x.expediteur, objet: y.x.objet, extrait: y.x.extrait, desinscription: y.x.desinscription })));
   for (const y of douteux) { const cat = avis.get(y.i); y.x.categorie = cat ?? "autre"; y.x.raison = cat ? "assistant" : "aucune règle"; }
 
   let n = 0;

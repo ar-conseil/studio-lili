@@ -95,6 +95,8 @@ select essais.verifier((select count(*) from public.meta_comptes) = 0 and (selec
 select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0, 'Lili sans code ne voit pas les statistiques');
 select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'Lili sans code ne voit ni les légendes proposées ni les passages des agents');
 select essais.verifier((select count(*) from public.rapports_mois) = 0, 'Lili sans code ne voit aucun rapport du mois');
+select essais.verifier((select count(*) from public.ia_depenses) = 0, 'Lili sans code ne voit pas les dépenses d''IA');
+select essais.doit_echouer('select count(*) from public.ia_differes', 'Lili sans code lit les appels d''IA en différé');
 select essais.doit_echouer($$insert into public.rapports_mois (espace_id, mois) values ('10000000-0000-4000-a000-00000000000a', '2026-08-01')$$, 'Lili sans code prépare un rapport');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'Lili sans code programme une publication');
 select essais.doit_echouer('select public.preparer_factures_du_mois()', 'Lili sans code prépare les factures du mois');
@@ -203,6 +205,7 @@ insert into public.propositions_legende (id, publication_id, espace_id, texte, s
 insert into public.propositions_legende (id, publication_id, espace_id, texte, media_ids, media_raison) values ('70000000-0000-4000-a000-000000000002', '20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', null, array['30000000-0000-4000-a000-000000000001'::uuid], 'Photo de la vitrine');
 insert into public.agents_passages (agent, resume) values ('legendes', '1 légende proposée');
 insert into public.agents_passages (agent, resume) values ('calendrier', '2 publications proposées au calendrier');
+insert into public.ia_depenses (agent, modele, entree, sortie, cout) values ('legendes', 'claude-haiku-5-5', 1000, 200, 0.0002);
 set local role authenticated;
 select essais.verifier(exists (select 1 from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') and exists (select 1 from public.agents_passages where resume = '1 légende proposée'), 'Lili lit les légendes proposées et les passages des agents');
 update public.propositions_legende set statut = 'retenue', traitee_le = now() where id = '70000000-0000-4000-a000-000000000001';
@@ -214,6 +217,11 @@ select essais.doit_echouer($$update public.propositions_legende set media_ids = 
 select essais.verifier((select script from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') = 'Visuel 1 : accroche', 'Lili lit le contenu proposé par l''agent');
 select essais.doit_echouer($$update public.propositions_legende set script = 'réécrit' where id = '70000000-0000-4000-a000-000000000001'$$, 'le navigateur réécrit le contenu proposé par l''agent');
 select essais.doit_echouer($$insert into public.agents_passages (agent, resume) values ('legendes', 'faux passage')$$, 'le navigateur invente un passage d''agent');
+select essais.verifier(exists (select 1 from public.ia_depenses where agent = 'legendes' and modele = 'claude-haiku-5-5'), 'Lili lit les dépenses d''IA');
+select essais.doit_echouer($$insert into public.ia_depenses (agent, modele, cout) values ('legendes', 'x', 0)$$, 'le navigateur invente une dépense d''IA');
+select essais.doit_echouer($$update public.ia_depenses set cout = 0 where agent = 'legendes'$$, 'le navigateur efface une dépense d''IA');
+select essais.doit_echouer('select count(*) from public.ia_differes', 'le navigateur lit les appels d''IA en différé');
+select essais.doit_echouer($$insert into public.ia_differes (agent, lot) values ('legendes', 'faux')$$, 'le navigateur invente un appel d''IA en différé');
 select essais.doit_echouer('select public.rappels_compta_passage()', 'le navigateur lance les rappels à la place de la tâche planifiée');
 -- Agent de veille : liens proposés par la fonction (service), toujours internes ; Lili les garde ou les écarte
 reset role;
@@ -317,6 +325,8 @@ select essais.verifier((select count(*) from public.meta_comptes) = 0 and (selec
 select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.stats_audience) = 0 and (select count(*) from public.stats_concurrents) = 0, 'A ne voit pas les statistiques (seulement le rapport que Lili partage)');
 select essais.doit_echouer($$insert into public.stats_concurrents (espace_id, identifiant) values ('10000000-0000-4000-a000-00000000000a', 'intrus')$$, 'A ajoute un concurrent');
 select essais.verifier((select count(*) from public.propositions_legende) = 0 and (select count(*) from public.agents_passages) = 0, 'A ne voit ni les légendes proposées par l''agent ni les passages des agents');
+select essais.verifier((select count(*) from public.ia_depenses) = 0, 'A ne voit pas les dépenses d''IA');
+select essais.doit_echouer('select count(*) from public.ia_differes', 'A lit les appels d''IA en différé');
 update public.propositions_legende set statut = 'ecartee' where id = '70000000-0000-4000-a000-000000000001';
 select essais.verifier((select count(*) from public.meta_application) = 0, 'A ne voit pas l''application Meta de Lili');
 select essais.doit_echouer($$insert into public.diffusions (publication_id, reseau) values ('20000000-0000-4000-a000-000000000001', 'instagram')$$, 'A programme une publication');
@@ -387,6 +397,13 @@ update public.medias set dossier = 'Shooting', etiquettes = array['noel'] where 
 select essais.verifier((select dossier from public.medias where id = '30000000-0000-4000-a000-00000000000d') = 'Shooting', 'A range son propre média');
 insert into public.messages (espace_id, auteur_id, contenu) values ('10000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-0000000000a1', 'Bonjour Lili');
 select essais.verifier(public.repondre_publication('20000000-0000-4000-a000-000000000001', 'valide') = 'valide', 'A valide sa publication');
+-- Ordre des onglets de son menu : seulement le sien, seulement cela
+select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['planning', 'messages', 'brief']);
+select essais.verifier((select menu_client from public.espaces where id = '10000000-0000-4000-a000-00000000000a') = array['planning', 'messages', 'brief'], 'A range les onglets de son menu');
+select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000b', array['brief'])$$, 'A range le menu de B');
+select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['<script>'])$$, 'A glisse autre chose qu''un onglet dans son menu');
+update public.espaces set nom = 'Piratée' where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet : aucune ligne modifiable
+select essais.verifier((select nom from public.espaces where id = '10000000-0000-4000-a000-00000000000a') = 'Marque A (essai)', 'A ne renomme pas son espace');
 reset role;
 
 select essais.verifier((select statut from public.publications where id = '20000000-0000-4000-a000-000000000001') = 'valide', 'la publication est validée (et pas publiée par A)');
@@ -440,6 +457,7 @@ set local role authenticated;
 select essais.verifier((select count(*) from public.publications) = 1, 'l''invité ne voit que la publication partagée avec lui');
 select essais.verifier((select count(*) from public.messages) = 0, 'l''invité ne lit pas les messages du client');
 select essais.verifier((select count(*) from public.briefs) = 0, 'l''invité ne lit pas le brief');
+select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['brief'])$$, 'l''invité range le menu de la cliente');
 select essais.verifier((select count(*) from public.medias) = 0, 'l''invité ne voit pas la médiathèque');
 select essais.verifier((select count(*) from public.rendez_vous) = 0, 'l''invité ne voit pas l''agenda de Lili');
 select essais.doit_echouer($q$insert into public.espaces (slug, nom) values ('essai-invite', 'Invité')$q$, 'un invité crée un espace');
@@ -593,6 +611,38 @@ set local role authenticated;
 delete from public.labo_projets where id in ('72000000-0000-4000-a000-000000000001', '72000000-0000-4000-a000-000000000002');
 select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 0, 'Lili efface un projet du Laboratoire');
 reset role;
+
+-- Notion (09/12/2026) : Lili voit l'état et coupe la synchronisation, jamais la clé ; une cliente ne voit rien
+reset role;
+insert into public.notion_liaison (cle, espace_notion) values ('ntn_secret_essai', 'Espace essai')
+  on conflict (id) do update set cle = excluded.cle;
+insert into public.notion_bases (id, titre, genre, espace_id) values ('base-essai', 'CALENDRIER', 'calendrier', '10000000-0000-4000-a000-00000000000a');
+insert into public.notion_pages (page_id, base_id, cible) values ('page-essai', 'base-essai', 'publication');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier((select espace_notion from public.notion_liaison) is not null, 'Lili voit la liaison Notion');
+select essais.doit_echouer('select cle from public.notion_liaison', 'le navigateur de Lili lit la clé Notion');
+update public.notion_liaison set actif = true;
+select essais.verifier((select actif from public.notion_liaison), 'Lili allume la synchronisation Notion');
+update public.notion_liaison set actif = false;
+select essais.verifier(not (select actif from public.notion_liaison), 'Lili coupe la synchronisation Notion');
+select essais.doit_echouer($q$update public.notion_liaison set cle = 'autre'$q$, 'le navigateur change la clé Notion');
+update public.notion_bases set espace_id = '10000000-0000-4000-a000-00000000000b' where id = 'base-essai';
+select essais.verifier((select espace_id from public.notion_bases where id = 'base-essai') = '10000000-0000-4000-a000-00000000000b', 'Lili rattache une base Notion à une cliente');
+select essais.doit_echouer($q$update public.notion_bases set genre = 'factures' where id = 'base-essai'$q$, 'le navigateur change le genre d''une base Notion');
+select essais.verifier((select count(*) from public.notion_pages) >= 1, 'Lili lit la correspondance des pages Notion');
+select essais.doit_echouer($q$insert into public.notion_pages (page_id, cible) values ('fausse', 'tache')$q$, 'le navigateur invente une correspondance Notion');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.notion_liaison) = 0 and (select count(*) from public.notion_bases) = 0, 'Lili sans son code ne voit pas la liaison Notion');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.notion_liaison) = 0 and (select count(*) from public.notion_bases) = 0 and (select count(*) from public.notion_pages) = 0, 'une cliente ne voit rien de Notion');
+update public.notion_liaison set actif = true;
+reset role;
+select essais.verifier(not (select actif from public.notion_liaison), 'une cliente allume la synchronisation Notion');
 
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;

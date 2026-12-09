@@ -87,7 +87,7 @@
       return el("label", { class: "sem-format" }, [c, FORMATS_P[k]]);
     }));
     var site = el("input", { type: "url", value: b.site || "", placeholder: "https://www.exemple.fr", "data-auto": "1", oninput: function () { b.site = site.value.trim(); } });
-    var theme = el("textarea", { rows: 3, "aria-label": "Thème", "data-auto": "1", placeholder: "Par exemple : les coulisses de la préparation, ou pour une campagne : faire connaître le stage et remplir les inscriptions avant l'été.",
+    var theme = el("textarea", { rows: 5, "aria-label": "Thème", "data-auto": "1", placeholder: "Par exemple : les coulisses de la préparation, ou pour une campagne : faire connaître le stage et remplir les inscriptions avant l'été.",
       oninput: function () { b.consigne = theme.value; } });
     theme.value = b.consigne || "";
     var lancer = el("button", { type: "button", class: "btn-plein grand", onclick: function () {
@@ -111,7 +111,8 @@
       el("div", { class: "labo-rangee" }, [champ("Du", du), champ("Au", au)]),
       el("div", { class: "puces-filtre sem-durees" }, [duree("Une semaine", function () { return plus(b.du, 6); }), duree("Un mois", function () { return finMois(0); }),
         duree("Trois mois", function () { return finMois(2); }), duree("Six mois", function () { return finMois(5); })]),
-      el("div", {}, [el("p", { class: "labo-etiquette" }, ["Thème de la semaine, ou idée de la campagne", micro ? micro(theme, function (v) { b.consigne = v; }) : null]), theme]),
+      el("div", {}, [el("p", { class: "labo-etiquette" }, ["Thème de la semaine, ou idée de la campagne", micro ? micro(theme, function (v) { b.consigne = v; }) : null,
+        boutonReformuler(theme, function (v) { b.consigne = v; }, function () { return { espace: b.espace, du: b.du, au: b.au }; })]), theme]),
       el("div", { class: "labo-rangee" }, [champ("Stories", stories), champ("Publications du fil", posts)]),
       el("div", {}, [el("p", { class: "labo-etiquette", text: "Formats des publications (l'agent les fait varier)" }), formats]),
       champ("Site de la cliente (facultatif)", site, "L'agent lit la page d'accueil pour reprendre les vraies informations : dates, lieu, prix, programme."),
@@ -119,6 +120,35 @@
       el("div", { class: "labo-lancer" }, [lancer, budget()])
     ];
   };
+
+  // « Reformuler avec l'IA » (Claude Haiku, quelques millièmes de dollar) : le texte du champ est réécrit plus clair et
+  // plus détaillé, sans rien inventer ; « Annuler » remet le texte d'avant. Rien n'est enregistré par la fonction.
+  function reformulerDemo(t) {
+    return "Objectif : " + t.split(/[.!?\n]/)[0].trim() + ".\nCe qu'on met en avant : [à préciser : le produit ou le service principal].\nOffre et dates : reprendre l'offre et les dates citées, sinon [à préciser : dates].\n" +
+      "Public visé : les clients habituels de la marque et leurs proches.\nTon : chaleureux, simple, qui donne envie.\nMessages clés : une idée forte par publication, un appel à réserver à la fin.\nFormats souhaités : stories chaque jour, reels et carrousels pour les temps forts.";
+  }
+  function boutonReformuler(champ, sur, ctx) {
+    var avant = null;
+    var annuler = el("button", { type: "button", class: "labo-micro", hidden: true, title: "Remettre mon texte d'avant", onclick: function () {
+      if (avant == null) return; champ.value = avant; sur(avant); avant = null; annuler.hidden = true; champ.focus();
+    } }, [St.icone("gauche"), el("span", { text: "Annuler" })]);
+    var b = el("button", { type: "button", class: "labo-micro", title: "L'IA réécrit votre texte plus clair et plus détaillé, sans rien inventer", onclick: function () {
+      var t = champ.value.trim();
+      if (t.length < 3) { St.signaler("Écrivez ou dictez d'abord votre idée.", true); champ.focus(); return; }
+      var c = typeof ctx === "function" ? ctx() : (ctx || {});
+      b.disabled = true; libelle.textContent = "Je reformule…"; champ.setAttribute("aria-busy", "true");
+      var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 700); }).then(function () { return { texte: reformulerDemo(t) }; })
+        : St.appel("semaine", { action: "reformuler", texte: t, espace_id: c.espace || null, du: c.du || null, au: c.au || null });
+      appel.then(function (r) {
+        if (!r || !r.texte) throw new Error("rien reçu");
+        avant = champ.value; champ.value = r.texte; sur(r.texte); annuler.hidden = false;
+        St.signaler("Texte reformulé : relisez-le et corrigez ce qui ne va pas.");
+      }).catch(function (x) { St.signaler("Reformulation impossible : " + x.message, true); })
+        .then(function () { b.disabled = false; libelle.textContent = "Reformuler avec l'IA"; champ.removeAttribute("aria-busy"); });
+    } }, [St.icone("etincelle"), (libelle = el("span", { text: "Reformuler avec l'IA" }))]);
+    var libelle;
+    return el("span", { class: "sem-reformuler" }, [b, annuler]);
+  }
 
   // ======================================================================
   // L'agent : le plan de campagne, puis chaque semaine
@@ -261,7 +291,8 @@
             var m = St.mediasDe(x.id)[0];
             return el("li", {}, [el("a", { href: "#p/" + x.id, class: "sem-pub" + (x.format === "story" ? " story" : "") }, [
               m ? el("img", { src: St.urlMedia(m, true) || "", alt: "", loading: "lazy" }) : el("span", { class: "sem-sans" }),
-              el("span", {}, [el("small", { text: St.hm(x.date_prevue) + " · " + (St.FORMATS[x.format] || x.format) }), el("span", { text: x.titre })])])]);
+              el("span", {}, [el("small", { text: St.hm(x.date_prevue) + " · " + (St.FORMATS[x.format] || x.format) }), el("span", { text: x.titre })])]),
+              St.modifierIdee ? el("button", { type: "button", class: "sem-modifier", "aria-label": "Modifier « " + (x.titre || "") + " »", title: "Modifier", onclick: function () { St.modifierIdee(x, rafraichir); } }, [St.icone("crayon")]) : null]);
           }))]);
         })),
         el("div", { class: "rangee" }, [
@@ -309,7 +340,7 @@
     var mic = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(champ, function (v) { champ.value = v; }) : null;
     var effacer = el("input", { type: "checkbox", checked: true });
     St.fenetre({ titre: "Modifier la consigne", sous: seule ? "L'agent refait la semaine avec votre nouveau texte." : "L'agent propose de nouveaux thèmes à partir de votre nouveau texte.",
-      corps: [el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", mic]), champ]),
+      corps: [el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", mic, boutonReformuler(champ, function () {}, { espace: p.espace_id, du: (p.options || {}).du, au: (p.options || {}).au })]), champ]),
         idees.length ? el("label", { class: "case" }, [effacer, " Mettre à la corbeille les " + idees.length + " idées déjà créées (pas encore gardées) et tout recommencer"]) : null,
         gardees ? el("p", { class: "aide", text: gardees + (gardees > 1 ? " étiquettes déjà gardées restent" : " étiquette déjà gardée reste") + " dans le calendrier, et leurs semaines aussi." }) : null],
       actions: [{ texte: "Annuler" }, { texte: "Enregistrer et recommencer", principal: true, action: function (fermer) {

@@ -1,5 +1,5 @@
 /* Les agents de Lili (04/12/2026, plan des besoins de Lili, étapes 3 et 4).
-   Page #agents : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
+   Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents ; ancienne adresse #agents redirigée) : les légendes préparées la nuit (à reprendre, refaire ou écarter), chaque agent (ce qu'il fait, quand,
    son dernier passage, le couper ou le lancer tout de suite) et le journal de leurs passages.
    Bloc « Vos agents » d'Aujourd'hui (St.blocAgents) et encadré de la fiche d'une étiquette (St.blocProposition).
    Règle : un agent prépare, Lili décide. Rien n'est envoyé, validé ni publié par un agent. Lili seule. */
@@ -9,14 +9,15 @@
   var AGENTS = [
     { id: "legendes", nom: "Les légendes", quand: "Chaque nuit, vers 3 h", fait: "Prépare la légende de chaque étiquette (publication, story, événement Facebook, photo de couverture) des 10 prochains jours qui n'en a pas encore, dans le ton de chaque cliente, et choisit dans sa médiathèque la photo qui convient quand il n'y a pas encore de visuel.", icone: "plume", lancer: function () { return St.appel("legendes", { action: "passage" }); }, reglage: ["agents", "legendes"] },
     { id: "calendrier", nom: "Le calendrier", quand: "Chaque lundi, tôt le matin", fait: "Regarde le rythme habituel de chaque cliente et ce qui est déjà prévu sur les 3 semaines suivantes, puis propose les publications qui manquent : date, heure, format, légende et photo de sa médiathèque. Elles arrivent en idées, invisibles pour la cliente.", icone: "calendrier", lancer: function () { return St.appel("legendes", { action: "planifier" }); }, reglage: ["agents", "calendrier"] },
-    { id: "veille", nom: "La veille", quand: "Chaque semaine, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
+    { id: "veille", nom: "La veille", quand: "Toutes les deux semaines, la nuit", fait: "Cherche sur le web, pour chaque cliente, des liens récents en rapport avec ses sujets (son métier, sa ville, ses concurrents, les tendances des réseaux) et note pour chacun l'idée à reprendre. Ils arrivent dans la rubrique Veille de la cliente, invisibles pour elle.", icone: "oeil", lancer: function () { return St.appel("veille", { action: "passage" }); }, reglage: ["agents", "veille"] },
     { id: "reponses", nom: "Les réponses", quand: "Toutes les 15 minutes", fait: "Relève les commentaires et messages privés reçus sur Instagram et Facebook par chaque cliente, et prépare une réponse dans le ton de sa marque. Vous relisez et envoyez d'un clic ; rien ne part sans vous.", icone: "commentaire", lancer: function () { return St.appel("reponses", { action: "passage" }); }, reglage: ["agents", "reponses"], lien: "#reponses" },
-    { id: "laboratoire", nom: "Le Laboratoire", quand: "À votre demande", fait: "Monte vos réels et retouche vos photos à partir de votre consigne et de la médiathèque de la cliente : choix des plans, rythme, accroche, textes à l'écran, lumière, cadrage par réseau, légende. Vous corrigez puis vous exportez ; rien n'est publié sans vous.", icone: "fiole", lien: "#laboratoire" },
-    { id: "semaine", nom: "Les semaines programmées", quand: "À votre demande", fait: "Dans le Laboratoire, vous donnez un thème : il prépare une semaine complète pour une cliente (stories chaque jour, publications du fil) avec légendes, contenu et photos de sa médiathèque, ou un plan de campagne d'un thème par semaine. Tout arrive en idées, invisibles pour la cliente, jusqu'à ce que vous gardiez la semaine.", icone: "calendrier", lien: "#laboratoire" },
+    { id: "laboratoire", nom: "Le Laboratoire", quand: "À votre demande", fait: "Monte vos réels et retouche vos photos à partir de votre consigne et de la médiathèque de la cliente : choix des plans, rythme, accroche, textes à l'écran, lumière, cadrage par réseau, légende. Vous corrigez puis vous exportez ; rien n'est publié sans vous.", icone: "fiole", lien: "#laboratoire", reglage: ["agents", "laboratoire"] },
+    { id: "semaine", nom: "Les semaines programmées", quand: "À votre demande", fait: "Dans le Laboratoire, vous donnez un thème : il prépare une semaine complète pour une cliente (stories chaque jour, publications du fil) avec légendes, contenu et photos de sa médiathèque, ou un plan de campagne d'un thème par semaine. Tout arrive en idées, invisibles pour la cliente, jusqu'à ce que vous gardiez la semaine.", icone: "calendrier", lien: "#laboratoire", reglage: ["agents", "laboratoire"] },
     { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
     { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
     { id: "brief-du-jour", nom: "Le brief du jour", quand: "Chaque matin, vers 6 h", fait: "Résume votre journée : publications, validations attendues, commentaires, tâches.", icone: "soleil", lancer: function () { return St.appel("brief-du-jour", {}); } },
-    { id: "rappels-compta", nom: "Les rappels URSSAF et TVA", quand: "Chaque matin, vers 7 h", fait: "Vous prévient 7 jours puis 1 jour avant chaque déclaration, avec le montant estimé.", icone: "euro", lien: "#compta" }
+    { id: "rappels-compta", nom: "Les rappels URSSAF et TVA", quand: "Chaque matin, vers 7 h", fait: "Vous prévient 7 jours puis 1 jour avant chaque déclaration, avec le montant estimé.", icone: "euro", lien: "#compta" },
+    { id: "corbeille", nom: "La corbeille", quand: "Chaque nuit, vers 4 h", fait: "Efface pour de bon les publications et les fichiers mis à la corbeille il y a plus de 30 jours, comme le promet la page de confidentialité. Un fichier encore utilisé par une publication est gardé.", icone: "corbeille" }
   ];
   function reglage(cle) { return ((S.reglages.filter(function (r) { return r.cle === cle; })[0] || {}).valeur) || {}; }
   function actif(a) {
@@ -65,23 +66,125 @@
       el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
         el("small", { text: [e.nom, St.FORMATS[p.format] || p.format, (p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", "), p.date_prevue ? St.quand(p.date_prevue) + " à " + St.hm(p.date_prevue) : null].filter(Boolean).join(" · ") })])]),
       ms.length ? el("div", { class: "prop-vignettes" }, ms.slice(0, 4).map(function (m) { return el("span", { class: "prop-vignette" }, [St.image(m, {})]); })) : null,
-      p.legende ? el("p", { class: "cal-legende", text: p.legende }) : null,
+      p.legende ? el("p", { class: "agent-legende", text: p.legende }) : null,
       el("footer", { class: "prop-actions" }, [
         el("button", { type: "button", class: "btn-plein petit", onclick: function () { garderPub(p); } }, [St.icone("valider"), "Garder"]),
-        el("a", { class: "btn-texte petit", href: "#p/" + p.id, text: "Ouvrir et modifier" }),
+        el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.modifierIdee(p); } }, [St.icone("crayon"), "Modifier"]),
+        el("a", { class: "btn-texte petit", href: "#p/" + p.id, text: "Fiche complète" }),
         el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () { ecarterPub(p); } })])]);
   }
+  // ---------- Idées proposées par l'IA : tout se modifie avant de les garder (09/12/2026, demande d'Antonin) ----------
+  // Idée de l'IA = publication encore en « idée » créée par l'agent du calendrier, une semaine programmée ou le Laboratoire.
+  var ORIGINES = { "agent-calendrier": "l'agent du calendrier", "agent-semaine": "une semaine programmée du Laboratoire", "laboratoire": "le Laboratoire" };
+  function origineIdee(p) { var t = (p.etiquettes || []).filter(function (x) { return ORIGINES[x]; })[0]; return p.statut === "idee" && !p.corbeille_le && t ? ORIGINES[t] : null; }
+  St.ideeAgent = origineIdee;
+  function garderIdee(p) {
+    return St.maj("publications", p.id, { statut: "en-creation", etiquettes: (p.etiquettes || []).filter(function (x) { return x !== "agent-calendrier" && x !== "agent-semaine"; }) })
+      .then(function () { St.signaler("Gardée : elle passe en création"); });
+  }
+  St.garderIdee = garderIdee;
+  // Fenêtre « Modifier » : titre, jour et heure, format, réseaux, visuels, légende, contenu, hashtags.
+  // Rien n'est enregistré avant « Enregistrer » ; « Enregistrer et garder » la passe aussi en création.
+  St.modifierIdee = function (p, apres) {
+    apres = apres || function () { St.dessiner(false); };
+    var e = St.espace(p.espace_id) || {};
+    var titre = el("input", { type: "text", value: p.titre || "", maxlength: 140, "aria-label": "Titre" });
+    var jour = el("input", { type: "date", value: p.date_prevue ? St.iso(p.date_prevue) : "", "aria-label": "Jour" });
+    var heure = el("input", { type: "time", step: 300, value: p.date_prevue ? St.hm(p.date_prevue) : "", "aria-label": "Heure" });
+    var format = el("select", { "aria-label": "Format" }, Object.keys(St.FORMATS).map(function (x) { return el("option", { value: x, selected: p.format === x, text: St.FORMATS[x] }); }));
+    var reseaux = (p.reseaux || []).slice();
+    var choixReseaux = el("div", { class: "choix-multiples", role: "group", "aria-label": "Réseaux" }, Object.keys(St.RESEAUX).map(function (x) {
+      var b = el("button", { type: "button", class: "choix r-" + x, "aria-pressed": reseaux.indexOf(x) >= 0 ? "true" : "false", onclick: function () {
+        var k = reseaux.indexOf(x); if (k >= 0) { if (reseaux.length === 1) return St.signaler("Gardez au moins un réseau.", true); reseaux.splice(k, 1); } else reseaux.push(x);
+        b.setAttribute("aria-pressed", reseaux.indexOf(x) >= 0 ? "true" : "false");
+      } }, [(St.RESEAUX[x] || {}).nom || x]);
+      return b;
+    }));
+    var legende = el("textarea", { rows: 6, "aria-label": "Légende", placeholder: "La légende, telle qu'elle sera publiée…" }); legende.value = p.legende || "";
+    var contenu = el("textarea", { rows: 4, "aria-label": "Contenu", placeholder: "Texte des visuels, déroulé, texte et sticker de la story…" }); contenu.value = p.script || "";
+    var titreContenu = el("h4", { text: libelleContenu(p.format) });
+    var blocContenu = el("div", { class: "idee-partie" }, [titreContenu, contenu]);
+    function majContenu() { titreContenu.textContent = libelleContenu(format.value); blocContenu.hidden = AVEC_CONTENU.indexOf(format.value) < 0 && !contenu.value.trim(); }
+    format.addEventListener("change", majContenu); majContenu();
+    var tags = el("input", { type: "text", "aria-label": "Hashtags", placeholder: "#lille #coulisses", value: (p.hashtags || []).map(function (h) { return "#" + h; }).join(" ") });
+    var visuels = St.mediasDe(p.id).map(function (m) { return m.id; }), avant = visuels.join(",");
+    var zoneVisuels = el("div", { class: "idee-visuels" });
+    function peindreVisuels() {
+      zoneVisuels.textContent = "";
+      zoneVisuels.appendChild(el("div", { class: "prop-vignettes" }, visuels.filter(St.media).map(function (id, i) {
+        return el("span", { class: "prop-vignette idee-vignette" }, [St.image(St.media(id), {}),
+          el("button", { type: "button", class: "idee-retirer", "aria-label": "Retirer ce visuel", title: "Retirer ce visuel", onclick: function () { visuels.splice(i, 1); peindreVisuels(); } }, [St.icone("fermer")])]);
+      })));
+      if (!visuels.length) zoneVisuels.appendChild(el("p", { class: "aide", text: "Pas de visuel pour l'instant." }));
+      zoneVisuels.appendChild(el("button", { type: "button", class: "btn-texte petit", onclick: function () {
+        St.choisirVisuels(p.espace_id, visuels, function (ids) { visuels = ids.slice(); peindreVisuels(); }, "Visuels de « " + (titre.value || "l'idée") + " »");
+      } }, [St.icone("mediatheque"), visuels.length ? "Changer les visuels" : "Choisir dans la médiathèque"]));
+    }
+    peindreVisuels();
+    function champs() {
+      var c = {}, t = titre.value.trim(), lg = legende.value, sc = contenu.value;
+      if (t !== (p.titre || "")) c.titre = t;
+      if (format.value !== p.format) c.format = format.value;
+      if (reseaux.join(",") !== (p.reseaux || []).join(",")) c.reseaux = reseaux.slice();
+      if (lg !== (p.legende || "")) c.legende = lg;
+      if (sc !== (p.script || "")) c.script = sc;
+      var h = tags.value.split(/[\s,]+/).map(function (x) { return x.replace(/^#/, ""); }).filter(Boolean);
+      if (h.join(" ") !== (p.hashtags || []).join(" ")) c.hashtags = h;
+      var d = null;
+      if (jour.value) { var hh = heure.value || ((e.heures_defaut || {})[reseaux[0]] || St.HEURES[format.value === "story" ? "story" : reseaux[0]] || "12:30"); d = new Date(jour.value + "T" + hh + ":00").toISOString(); }
+      if (d !== (p.date_prevue ? new Date(p.date_prevue).toISOString() : null)) c.date_prevue = d;
+      return c;
+    }
+    function enregistrer(f, garder) {
+      var c = champs();
+      return (Object.keys(c).length ? St.maj("publications", p.id, c) : Promise.resolve())
+        .then(function () { return visuels.join(",") !== avant ? St.lierMedias(p, visuels) : null; })
+        .then(function () { return garder ? garderIdee(p) : St.signaler("Modifications enregistrées"); })
+        .then(function () { f(); apres(); }, function (x) { St.signaler("Non enregistré : " + ((x && x.message) || x), true); });
+    }
+    var orig = origineIdee(p);
+    St.fenetre({ titre: "Modifier l'idée", classe: "large idee-fenetre", sous: (e.nom ? e.nom + ". " : "") + (orig ? "Proposée par " + orig + ". " : "") + "Changez tout ce qui ne vous plaît pas ; rien n'est visible par la cliente tant que vous ne la gardez pas.",
+      corps: [
+        el("label", { class: "idee-champ" }, [el("span", { text: "Titre" }), titre]),
+        el("div", { class: "idee-ligne" }, [
+          el("label", { class: "idee-champ" }, [el("span", { text: "Jour" }), jour]),
+          el("label", { class: "idee-champ" }, [el("span", { text: "Heure" }), heure]),
+          el("label", { class: "idee-champ" }, [el("span", { text: "Format" }), format])]),
+        el("div", { class: "idee-champ" }, [el("span", { text: "Réseaux" }), choixReseaux]),
+        el("div", { class: "idee-champ" }, [el("span", { text: "Visuels" }), zoneVisuels]),
+        el("label", { class: "idee-champ" }, [el("span", { text: "Légende" }), legende]),
+        blocContenu,
+        el("label", { class: "idee-champ" }, [el("span", { text: "Hashtags" }), tags]),
+        el("p", { class: "aide" }, ["Pour poser du texte ou des stickers sur les visuels, recadrer ou ajouter une note : ", el("a", { href: "#p/" + p.id, onclick: function () { var d = document.querySelector("dialog.idee-fenetre"); if (d) d.close(); }, text: "ouvrir la fiche complète" }), "."])],
+      actions: [{ texte: "Annuler" },
+        orig ? { texte: "Enregistrer", action: function (f) { enregistrer(f, false); } } : null,
+        { texte: orig ? "Enregistrer et garder" : "Enregistrer", principal: true, action: function (f) { enregistrer(f, !!orig); } }].filter(Boolean) });
+  };
+  // Bandeau en tête de la fiche d'une idée de l'IA (publication.js)
+  St.bandeauIdee = function (p, apres) {
+    var orig = St.estLili && St.estLili() ? origineIdee(p) : null; if (!orig) return null;
+    return el("div", { class: "idee-bandeau" }, [
+      el("p", {}, [el("b", { text: "Idée proposée par " + orig + "." }), " Tout se modifie ici : titre, date, réseaux, format, visuels, légende, contenu, hashtags. Rien n'est visible par la cliente tant que vous ne la gardez pas."]),
+      el("div", { class: "rangee" }, [
+        el("button", { type: "button", class: "btn-plein petit", onclick: function () { garderIdee(p).then(apres); } }, [St.icone("valider"), "Garder"]),
+        el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () {
+          if (!confirm("Mettre cette idée à la corbeille (30 jours) ?")) return;
+          St.maj("publications", p.id, { corbeille_le: new Date().toISOString() }).then(function () { St.signaler("Mise à la corbeille (30 jours)"); if (St.revenir) St.revenir(); else history.back(); });
+        } })])]);
+  };
+
   function propositionDe(pid) { return (S.propositions || []).filter(function (x) { return x.publication_id === pid && x.statut === "proposee"; })[0] || null; }
 
   // ---------- Gestes sur une proposition ----------
-  function utiliser(x, texte, visuels, apres, contenu) {
+  function utiliser(x, texte, visuels, apres, contenu, tags) {
     var p = St.publication(x.publication_id); if (!p) return;
     var t = x.texte ? String(texte != null ? texte : x.texte).trim() : "";
     var c = x.script ? String(contenu != null ? contenu : x.script).trim() : "";
     if (t && String(p.legende || "").trim() && !confirm("Cette étiquette a déjà une légende. La remplacer par celle de l'agent ?")) return;
     if (c && String(p.script || "").trim() && !confirm("Cette étiquette a déjà un contenu. Le remplacer par celui de l'agent ?")) return;
     if (visuels.length && St.mediasDe(p.id).length && !confirm("Cette étiquette a déjà des visuels. Les remplacer par ceux de l'agent ?")) return;
-    var champs = {}; if (t) { champs.legende = t; if (!(p.hashtags || []).length && (x.hashtags || []).length) champs.hashtags = x.hashtags.slice(); }
+    var h = tags != null ? String(tags).split(/[\s,]+/).map(function (y) { return y.replace(/^#/, ""); }).filter(Boolean) : (x.hashtags || []);
+    var champs = {}; if (t) { champs.legende = t; if (!(p.hashtags || []).length && h.length) champs.hashtags = h.slice(); }
     if (c) champs.script = c;
     return (Object.keys(champs).length ? St.maj("publications", p.id, champs) : Promise.resolve())
       .then(function () { return visuels.length && St.lierMedias ? St.lierMedias(p, visuels) : null; })
@@ -114,16 +217,26 @@
     var zone = x.texte ? el("textarea", { rows: Math.min(12, Math.max(4, Math.ceil(x.texte.length / 70) + x.texte.split("\n").length)), "aria-label": "Légende proposée" }) : null;
     if (zone) zone.value = x.texte;
     // Visuels proposés : un clic retire ou remet une photo dans le choix
+    // Un clic retire ou remet une photo ; « Choisir d'autres photos » ouvre la médiathèque de la cliente
     var choisis = (x.media_ids || []).filter(St.media), garde = choisis.slice();
-    var visuels = choisis.length && !St.mediasDe(p.id).length ? el("div", { class: "prop-visuels" }, [
-      el("div", { class: "prop-vignettes" }, choisis.map(function (id) {
-        var b = el("button", { type: "button", class: "prop-vignette", "aria-pressed": "true", title: "Retirer ou remettre cette photo", onclick: function () {
+    var vignettes = el("div", { class: "prop-vignettes" });
+    function peindreVignettes() {
+      vignettes.textContent = "";
+      choisis.forEach(function (id) {
+        var b = el("button", { type: "button", class: "prop-vignette", "aria-pressed": garde.indexOf(id) >= 0 ? "true" : "false", title: "Retirer ou remettre cette photo", onclick: function () {
           var i = garde.indexOf(id); if (i >= 0) garde.splice(i, 1); else garde.splice(choisis.indexOf(id), 0, id);
           b.setAttribute("aria-pressed", garde.indexOf(id) >= 0 ? "true" : "false");
         } }, [St.image(St.media(id), {})]);
-        return b;
-      })),
-      x.media_raison ? el("p", { class: "prop-raison", text: x.media_raison }) : null]) : null;
+        vignettes.appendChild(b);
+      });
+    }
+    peindreVignettes();
+    var visuels = choisis.length && !St.mediasDe(p.id).length ? el("div", { class: "prop-visuels" }, [vignettes,
+      x.media_raison ? el("p", { class: "prop-raison", text: x.media_raison }) : null,
+      St.choisirVisuels ? el("button", { type: "button", class: "btn-texte petit", onclick: function () {
+        St.choisirVisuels(p.espace_id, garde, function (ids) { garde = ids.slice(); choisis = ids.slice(); peindreVignettes(); }, "Visuels de « " + (p.titre || "l'étiquette") + " »");
+      } }, [St.icone("mediatheque"), "Choisir d'autres photos"]) : null]) : null;
+    var champTags = zone ? el("input", { type: "text", class: "prop-tags-champ", "aria-label": "Hashtags proposés", placeholder: "#hashtags (facultatif)", value: (x.hashtags || []).map(function (h) { return "#" + h; }).join(" ") }) : null;
     var zoneContenu = x.script && !String(p.script || "").trim() ? el("textarea", { rows: Math.min(12, Math.max(4, x.script.split("\n").length + 1)), "aria-label": libelleContenu(p.format) }) : null;
     if (zoneContenu) zoneContenu.value = x.script;
     var nbParts = [zone, zoneContenu, visuels].filter(Boolean).length;
@@ -136,9 +249,9 @@
       visuels,
       zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: libelleContenu(p.format) }), zoneContenu]) : null,
       zone ? (zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: "Légende" }), zone]) : zone) : null,
-      zone && (x.hashtags || []).length ? el("p", { class: "prop-tags", text: x.hashtags.map(function (h) { return "#" + h; }).join(" ") }) : null,
+      champTags,
       el("footer", { class: "prop-actions" }, [
-        el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null); } }, [St.icone("valider"), libelle]),
+        el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null, champTags ? champTags.value : null); } }, [St.icone("valider"), libelle]),
         refaireBtn,
         el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () { ecarter(x, o.apres); } }),
         el("small", { class: "aside", text: "Proposée " + St.ilya(x.cree_le) })])]);
@@ -163,23 +276,113 @@
     var vl = St.veilleProposee ? St.veilleProposee() : [];
     if (!props.length && !lignes.length && !cal.length && !vl.length) return null;
     return St.bloc("Vos agents", null, el("div", {}, [
-      vl.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
+      vl.length ? el("a", { class: "agents-relire", href: "#idees" }, [St.icone("oeil"), el("span", {}, [el("b", { text: vl.length + " lien" + (vl.length > 1 ? "s" : "") + " de veille à relire" }),
         el("small", { text: Array.from(new Set(vl.map(function (v) { return (St.espace(v.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
-      cal.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
+      cal.length ? el("a", { class: "agents-relire", href: "#idees" }, [St.icone("calendrier"), el("span", {}, [el("b", { text: cal.length + " publication" + (cal.length > 1 ? "s" : "") + " proposée" + (cal.length > 1 ? "s" : "") + " pour le calendrier" }),
         el("small", { text: Array.from(new Set(cal.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
-      props.length ? el("a", { class: "agents-relire", href: "#agents" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
+      props.length ? el("a", { class: "agents-relire", href: "#idees" }, [St.icone("plume"), el("span", {}, [el("b", { text: props.length + " proposition" + (props.length > 1 ? "s" : "") + " à relire" }),
         el("small", { text: Array.from(new Set(props.map(function (x) { return (St.espace(x.espace_id) || {}).nom; }))).filter(Boolean).join(", ") })]), St.icone("fleche", "prio-fleche")]) : null,
       lignes.length ? el("ul", { class: "agents-lignes" }, lignes.map(function (l) {
         return el("li", { class: l.d.erreur ? "erreur" : "" }, [St.icone(l.a.icone), el("span", {}, [el("b", { text: l.a.nom }), el("small", { text: (l.d.resume || "") + " · " + St.ilya(l.d.fin || l.d.debut) })])]);
-      })) : null]), { classe: "bloc-agents", lien: ["#agents", "Tout voir"] });
+      })) : null]), { classe: "bloc-agents", lien: [props.length || cal.length || vl.length ? "#idees" : "#reglages?onglet=agents", "Tout voir"] });
   };
 
   // ======================================================================
   // Page
   // ======================================================================
-  V.agents = function () {
+  // Dépenses d'IA du mois (table ia_depenses, écrite par les fonctions à chaque appel à Claude) et plafond du mois :
+  // au-delà, les agents s'arrêtent jusqu'au 1er (audit du 07/12/2026). Lu à l'ouverture de la page, sans temps réel.
+  var NOMS_IA = { reformuler: "Consignes reformulées", "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
+    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire" };
+  var budgetIa = null, budgetLu = 0;
+  function lireBudget() {
+    if (St.X.demo) { budgetIa = { total: 3.42, parAgent: { legendes: 0.61, veille: 1.12, reponses: 0.18, laboratoire: 1.31, "tri-mails": 0.03, "brief-du-jour": 0.02, assistant: 0.15 } }; return; }
+    if (Date.now() - budgetLu < 60000) return;
+    budgetLu = Date.now();
+    var d = new Date(), debut = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    St.X.db.from("ia_depenses").select("agent, cout").gte("cree_le", debut).limit(20000).then(function (r) {
+      if (r.error) { budgetIa = false; return; }   // table pas encore créée : bloc masqué
+      var t = 0, pa = {};
+      (r.data || []).forEach(function (x) { var c = +x.cout || 0; t += c; pa[x.agent] = (pa[x.agent] || 0) + c; });
+      budgetIa = { total: t, parAgent: pa };
+      if (location.hash.indexOf("#reglages?onglet=agents") === 0) St.dessiner(false);
+      majBoutonIa();
+    });
+  }
+  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
+  function reglerPlafond(v) {
+    v = Math.max(0, Math.min(200, Math.round(+v || 0)));
+    var r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });
+    return St.enregistrer("reglages", { cle: "agents", valeur: r, modifie_le: new Date().toISOString() }).then(function () { St.signaler("Plafond IA du mois : " + v + " $"); St.dessiner(false); });
+  }
+
+  // Bouton « IA » de la barre du haut (07/12/2026, demande d'Antonin : changer le plafond en un clic, de partout).
+  // Affiche la dépense du mois sur le plafond ; un clic ouvre un petit menu de montants, un clic dessus enregistre.
+  var MONTANTS_IA = [10, 15, 20, 25, 30, 40, 50];
+  function texteBoutonIa() {
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : null;
+    return t == null ? "IA · " + p + " $" : "IA · " + t.toFixed(2).replace(".", ",") + " / " + p + " $";
+  }
+  function etatBoutonIa(b) {
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : 0;
+    b.classList.toggle("haut", p > 0 && t >= p * 0.8 && t < p); b.classList.toggle("plein", !!budgetIa && t >= p);
+  }
+  function majBoutonIa() {
+    var b = document.getElementById("barre-ia"); if (!b) return;
+    b.querySelector(".barre-ia-texte").textContent = texteBoutonIa(); etatBoutonIa(b);
+  }
+  function fermerMenuIa() { var m = document.getElementById("menu-ia"); if (m) m.remove(); document.removeEventListener("pointerdown", dehorsIa, true); document.removeEventListener("keydown", echapIa, true); }
+  function dehorsIa(ev) { if (!ev.target.closest("#menu-ia, #barre-ia")) fermerMenuIa(); }
+  function echapIa(ev) { if (ev.key === "Escape") { ev.stopPropagation(); fermerMenuIa(); var b = document.getElementById("barre-ia"); if (b) b.focus(); } }
+  function ouvrirMenuIa(b) {
+    if (document.getElementById("menu-ia")) { fermerMenuIa(); return; }
+    lireBudget();
+    var p = plafondIa(), t = budgetIa ? budgetIa.total : null, part = t == null ? 0 : p > 0 ? Math.min(1, t / p) : 1;
+    var champ = el("input", { type: "number", min: "0", max: "200", step: "1", value: String(p), "aria-label": "Autre montant en dollars", class: "budget-champ" });
+    var m = el("div", { class: "menu-ia", id: "menu-ia", role: "dialog", "aria-label": "Plafond IA du mois" }, [
+      el("b", { class: "menu-ia-titre", text: "Plafond IA du mois" }),
+      el("p", { class: "menu-ia-phrase", text: t == null ? "Dépense du mois en cours de lecture…" : t.toFixed(2).replace(".", ",") + " $ dépensés sur " + p + " $" }),
+      el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), "aria-hidden": "true" }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      el("div", { class: "menu-ia-montants" }, MONTANTS_IA.map(function (v) {
+        return el("button", { type: "button", class: "menu-ia-montant" + (v === p ? " actif" : ""), "aria-pressed": v === p ? "true" : "false", text: v + " $", onclick: function () { fermerMenuIa(); reglerPlafond(v); } });
+      })),
+      el("form", { class: "menu-ia-autre", onsubmit: function (ev) { ev.preventDefault(); fermerMenuIa(); reglerPlafond(champ.value); } }, [el("span", { text: "Autre :" }), champ, el("span", { text: "$" }), el("button", { type: "submit", class: "btn-texte petit", text: "OK" })]),
+      el("a", { class: "btn-texte petit", href: "#reglages?onglet=agents", onclick: fermerMenuIa, text: "Détail par agent" })]);
+    document.body.appendChild(m);
+    var r = b.getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 8) + "px"; m.style.right = Math.max(8, Math.round(innerWidth - r.right)) + "px";
+    document.addEventListener("pointerdown", dehorsIa, true); document.addEventListener("keydown", echapIa, true);
+    var actif = m.querySelector(".menu-ia-montant.actif") || m.querySelector(".menu-ia-montant"); if (actif) actif.focus();
+  }
+  St.boutonIa = function () {
+    fermerMenuIa(); lireBudget();
+    var b = el("button", { type: "button", class: "barre-ia", id: "barre-ia", "aria-haspopup": "dialog", title: "Plafond IA du mois : un clic pour le changer",
+      onclick: function (ev) { ouvrirMenuIa(ev.currentTarget); } }, [St.icone("etincelle"), el("span", { class: "barre-ia-texte", text: texteBoutonIa() })]);
+    etatBoutonIa(b);
+    return b;
+  };
+
+  function blocBudget() {
+    lireBudget();
+    if (!budgetIa) return el("span");
+    var p = plafondIa(), t = budgetIa.total, part = p > 0 ? Math.min(1, t / p) : 1;
+    var lignes = Object.keys(budgetIa.parAgent).sort(function (a, b) { return budgetIa.parAgent[b] - budgetIa.parAgent[a]; }).filter(function (k) { return budgetIa.parAgent[k] >= 0.005; });
+    var champ = el("input", { type: "number", min: "0", max: "200", step: "1", value: String(p), "aria-label": "Plafond du mois en dollars", class: "budget-champ" });
+    return St.bloc("Budget IA du mois", null, el("div", { class: "budget-ia" }, [
+      el("p", {}, [el("b", { text: t.toFixed(2).replace(".", ",") + " $" }), " dépensés sur " + p + " $ ce mois-ci" + (t >= p ? " : plafond atteint, les agents reprennent le 1er du mois." : t >= p * 0.8 ? " : seuls le tri des mails, le résumé du matin, les réponses et l'assistant continuent, pour tenir jusqu'à la fin du mois." : ".")]),
+      el("div", { class: "budget-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p), "aria-valuenow": t.toFixed(2) }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      lignes.length ? el("ul", { class: "budget-detail" }, lignes.map(function (k) { return el("li", {}, [el("span", { text: NOMS_IA[k] || k }), el("b", { text: budgetIa.parAgent[k].toFixed(2).replace(".", ",") + " $" })]); })) : null,
+      el("p", { class: "aside" }, ["Montants estimés d'après les tarifs d'Anthropic. Les agents de la nuit (légendes, calendrier, veille) dépensent au rythme du mois, et tous les agents sauf le tri des mails, le résumé, les réponses et l'assistant s'arrêtent à 80 % : le quotidien a toujours de quoi tourner. Plafond du mois : ", champ, " $ ",
+        el("button", { type: "button", class: "btn-texte petit", text: "Enregistrer", onclick: function () { reglerPlafond(champ.value); } })])]), { classe: "bloc-budget" });
+  }
+
+  // Page « Idées de l'IA » (#idees, 09/12/2026, demande d'Antonin : les propositions et la veille à relire ne sont pas
+  // des réglages). Lien du menu de gauche avec le nombre à relire (St.ideesARelire) ; Réglages garde interrupteurs et dépenses.
+  St.ideesARelire = function () { return aRelire().length + proposeesCalendrier().length + (St.veilleProposee ? St.veilleProposee().length : 0); };
+  V.idees = function () {
     var page = el("div", { class: "vue-agents pile" });
-    page.appendChild(St.entete(null, "Vos agents", "Ils préparent le travail pendant que vous n'êtes pas là. Rien n'est envoyé, validé ni publié sans vous."));
+    page.appendChild(el("p", { class: "phrase" }, ["Ce que vos agents ont préparé : légendes, publications pour le calendrier, liens de veille. Rien n'est envoyé, validé ni publié sans vous. Pour couper un agent : ",
+      el("a", { href: "#reglages?onglet=agents", text: "Réglages › Agents et dépenses IA" }), "."]));
     var props = aRelire();
     page.appendChild(St.bloc("Propositions à relire", props.length, props.length ? el("div", { class: "prop-liste" }, props.map(function (x) { return carte(x); }))
       : St.vide("Rien à relire. Chaque nuit, l'agent prépare légendes et visuels pour les étiquettes des 10 prochains jours qui n'en ont pas."), { classe: "bloc-props" }));
@@ -200,6 +403,16 @@
             el("span", {}, [el("b", { text: e.nom + " : " + l.length + " lien" + (l.length > 1 ? "s" : "") }), el("small", { text: l.slice(0, 2).map(function (v) { return v.titre || v.compte; }).join(" · ") })]), St.icone("fleche", "prio-fleche")]);
         }))]), { classe: "bloc-props" }));
     }
+
+    return page;
+  };
+
+  // Onglet « Agents et dépenses IA » de Réglages (#reglages?onglet=agents, appelé par reglages.js) ; plus de lien dans
+  // le menu depuis le 07/12/2026 : c'est une page de réglage, pas du quotidien.
+  V.agents = function () {
+    var page = el("div", { class: "vue-agents pile" });
+    page.appendChild(el("p", { class: "phrase" }, ["Vos agents préparent le travail pendant que vous n'êtes pas là. Ici, vous les coupez ou les remettez en route et vous suivez leurs dépenses. Ce qu'ils proposent est à relire dans ", el("a", { href: "#idees", text: "Idées de l'IA" }), "."]));
+    page.appendChild(blocBudget());
 
     page.appendChild(el("section", { class: "agents-cartes" }, AGENTS.map(function (a) {
       var d = passagesDe(a.id)[0], on = actif(a);
