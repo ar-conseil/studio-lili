@@ -387,7 +387,16 @@ button.som-une { font: inherit; text-align: left; cursor: pointer; width: 100%; 
 .cal-legende i.cal-pt { border-radius: 50%; }
 .fantome { position: fixed; z-index: 90; left: 0; top: 0; pointer-events: none; box-shadow: 0 20px 40px -16px rgb(0 0 0 / .45); opacity: .96; }
 html.en-glisse, html.en-glisse * { cursor: grabbing !important; user-select: none; }
-.cal-plus { font-size: 12px; color: var(--encre-2); padding: 2px 6px; text-decoration: none; font-weight: 600; }
+.cal-plus { font-size: 12px; color: var(--encre-2); padding: 2px 8px; text-decoration: none; font-weight: 600; border-radius: 6px; justify-self: start; cursor: pointer; }
+.cal-plus:hover, .cal-plus:focus-visible { background: var(--survol); color: var(--encre); }
+.cal-jour-ouvert { position: absolute; z-index: 60; background: var(--blanc); border: 1px solid var(--filet-fort); border-radius: 14px; box-shadow: 0 24px 48px -20px rgb(30 26 23 / .45); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(78vh, 640px); }
+.cal-jour-ouvert > header { display: flex; align-items: baseline; gap: 8px; padding: 12px 10px 8px 14px; border-bottom: 1px solid var(--filet); }
+.cal-jour-ouvert > header b { font: 500 18px var(--titres); white-space: nowrap; } .cal-jour-ouvert > header b::first-letter { text-transform: uppercase; }
+.cal-jour-ouvert > header small { color: var(--encre-3); font-size: 12px; flex: 1; white-space: nowrap; }
+.cal-jour-ouvert > footer .btn-texte { white-space: nowrap; }
+.cal-jour-fermer { border: 0; background: none; color: var(--encre-3); width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; } .cal-jour-fermer:hover { background: var(--survol); color: var(--encre); }
+.cal-jour-liste { overflow-y: auto; display: grid; gap: 5px; padding: 10px; align-content: start; }
+.cal-jour-ouvert > footer { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--filet); }
 .cal-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .cal-semaine .cal-jour { min-height: 420px; border: 1px solid var(--filet); border-radius: 14px; background: var(--blanc); }
 .cal-semaine .puce-cal { grid-template-columns: 1fr; padding: 0 0 6px; overflow: hidden; }

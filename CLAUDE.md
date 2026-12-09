@@ -85,7 +85,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   ← → rubriques ou période du calendrier, T aujourd'hui.
 - **Étiquettes du calendrier colorées** (09/12/2026, demande d'Antonin) : dans les quatre vues, toute l'étiquette est
   verte si la publication est programmée ou publiée, rouge sinon (`etatCal`, calendrier.js ; classes `cal-ok` / `cal-ko`) ;
-  le point garde le statut exact. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
+  le point garde le statut exact. Le « + n » d'une case du mois ouvre toutes les publications du jour dans une fenêtre posée sur la case (`ouvrirJour`, classe `.cal-jour-ouvert`), sans quitter le calendrier. La légende d'une proposition de l'agent s'appelle `.agent-legende` (elle écrasait `.cal-legende`).
 - Étape 5, en direct et notifications : `assets/vues/direct.js` (présence Realtime sur `#p/<id>` : avatars de qui
   regarde, « … écrit » diffusé sans rien enregistrer ; cloche des notifications et abonnement de l'appareil au Web Push).
   Base : `supabase/migrations/20261121120000_mails_notifications.sql` (table `comptes_mail` : jetons Gmail jamais

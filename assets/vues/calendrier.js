@@ -268,6 +268,43 @@
         onclick: function () { St.editerRdv(r); } }, [el("b", { text: St.libelleRdv(r).split("–")[0] }), " " + r.titre]), r);
     });
   }
+  // « + n » d'une case (09/12/2026, demande d'Antonin) : toutes les publications du jour dans une fenêtre posée sur la
+  // case, sans quitter le calendrier. Échap, clic à côté ou changement de page la ferment.
+  var jourOuvert = null;
+  function fermerJour() {
+    if (!jourOuvert) return;
+    jourOuvert.el.remove(); document.removeEventListener("pointerdown", jourOuvert.dehors, true);
+    document.removeEventListener("keydown", jourOuvert.echap, true); window.removeEventListener("hashchange", fermerJour);
+    window.removeEventListener("resize", fermerJour); var b = jourOuvert.bouton; jourOuvert = null; if (b && b.isConnected) b.focus();
+  }
+  function ouvrirJour(bouton, j, ps, eId) {
+    fermerJour();
+    var k = St.iso(j), cellule = bouton.closest(".cal-jour") || bouton;
+    var boite = el("div", { class: "cal-jour-ouvert", role: "dialog", "aria-label": "Publications du " + St.fmt(j, { weekday: "long", day: "numeric", month: "long" }) }, [
+      el("header", {}, [
+        el("b", { text: St.fmt(j, { weekday: "long", day: "numeric", month: "long" }) }),
+        el("small", { text: ps.length + " publications" }),
+        el("button", { type: "button", class: "cal-jour-fermer", "aria-label": "Fermer", onclick: fermerJour }, [St.icone("fermer")])]),
+      el("div", { class: "cal-jour-liste" }, rdvJour(j, eId).concat(ps.map(function (p) { return puceCal(p, !eId); }))),
+      el("footer", {}, [
+        St.estLili() ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { fermerJour(); St.nouvellePublication(eId || null, j); } }, [St.icone("plus"), " Publication"]) : null,
+        el("a", { class: "btn-texte petit", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), onclick: fermerJour, text: "Voir la journée heure par heure" })])
+    ]);
+    document.body.appendChild(boite);
+    var r = cellule.getBoundingClientRect(), l = Math.max(cellule.offsetWidth + 60, 360), larg = Math.min(l, window.innerWidth - 16);
+    boite.style.width = larg + "px";
+    var x = Math.min(Math.max(8, r.left + r.width / 2 - larg / 2), window.innerWidth - larg - 8);
+    var h = boite.offsetHeight, y = r.top - 6;
+    if (y + h > window.innerHeight - 8) y = Math.max(8, window.innerHeight - 8 - h);
+    boite.style.left = Math.round(x + window.scrollX) + "px"; boite.style.top = Math.round(y + window.scrollY) + "px";
+    jourOuvert = { el: boite, bouton: bouton,
+      dehors: function (ev) { if (!boite.contains(ev.target) && !St.X.glisse) fermerJour(); },
+      echap: function (ev) { if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); fermerJour(); } } };
+    document.addEventListener("pointerdown", jourOuvert.dehors, true); document.addEventListener("keydown", jourOuvert.echap, true);
+    window.addEventListener("hashchange", fermerJour); window.addEventListener("resize", fermerJour);
+    var premier = boite.querySelector(".cal-jour-liste a, .cal-jour-liste button"); if (premier) premier.focus({ preventScroll: true });
+  }
+
   function caseJour(j, ps, horsMois, eId, max, grand) {
     var rep = reperesJour(j, eId), aujour = St.memeJour(j, new Date()), k = St.iso(j), week = j.getDay() === 0 || j.getDay() === 6;
     var visibles = ps.slice(0, max), reste = ps.length - visibles.length;
@@ -276,7 +313,8 @@
         rep.ferie ? el("span", { class: "ferie", text: rep.ferie, title: rep.ferie }) : rep.forts.length ? el("span", { class: "temps-fort", text: rep.forts[0], title: rep.forts.join(" · ") }) : null,
         St.estLili() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication le " + St.fmt(j, { day: "numeric", month: "long" }), onclick: function () { St.nouvellePublication(eId || null, j); } }, [St.icone("plus")]) : null]),
       rep.bandes.length ? el("div", { class: "cal-bandes" }, rep.bandes.slice(0, 2).map(function (b) { return el("span", { class: "bande b-" + b.type, style: b.c ? { "--c": b.c } : null, text: b.libelle, title: b.libelle }); })) : null,
-      el("div", { class: "cal-pubs" }, rdvJour(j, eId).concat(visibles.map(function (p) { return puceCal(p, !eId); })).concat(reste > 0 ? [el("a", { class: "cal-plus", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), text: "+ " + reste })] : []))
+      el("div", { class: "cal-pubs" }, rdvJour(j, eId).concat(visibles.map(function (p) { return puceCal(p, !eId); })).concat(reste > 0 ? [el("a", { class: "cal-plus", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), text: "+ " + reste,
+        title: "Voir les " + ps.length + " publications du jour", "aria-haspopup": "dialog", onclick: function (ev) { ev.preventDefault(); ouvrirJour(this, j, ps, eId); } })] : []))
     ]);
   }
   // ← → et T dans le calendrier
