@@ -1,7 +1,7 @@
 /* Réglages de Lili, en onglets comme Evoalys : Entreprise (fiche et complétude), Signatures de mail, Réponses types,
    Mails et vacances, Devis et signature, Assistant IA, Sécurité, Apparence. Et la fenêtre « En vacances ».
    L'onglet Signatures commence par « Ma signature » façon Evoalys (assets/vues/signature.js).
-   Adresse : #reglages?onglet=entreprise|signatures|modeles|mails|reseaux|notion|devis|ia|agents|securite|apparence
+   Adresse : #reglages?onglet=entreprise|signatures|modeles|mails|reseaux|clientes|notion|devis|ia|agents|securite|apparence
    Tout est rangé dans la table « reglages » (Lili seule, jamais lisible par un client). */
 (function (St) {
   "use strict";
@@ -11,12 +11,12 @@
   function sauver(cle, valeur, message) {
     return St.enregistrer("reglages", { cle: cle, valeur: valeur, modifie_le: maintenant() }).then(function () { if (message !== false) St.signaler(message || "Réglages enregistrés"); });
   }
-  var ONGLETS = [["entreprise", "Entreprise"], ["signatures", "Signatures de mail"], ["modeles", "Réponses types"], ["mails", "Mails et vacances"], ["reseaux", "Réseaux sociaux"], ["notion", "Notion"],
+  var ONGLETS = [["entreprise", "Entreprise"], ["signatures", "Signatures de mail"], ["modeles", "Réponses types"], ["mails", "Mails et vacances"], ["reseaux", "Réseaux sociaux"], ["clientes", "Espace des clientes"], ["notion", "Notion"],
     ["devis", "Devis et signature"], ["ia", "Assistant IA"], ["agents", "Agents et dépenses IA"], ["securite", "Sécurité"], ["apparence", "Apparence"]];
 
   V.reglages = function (r) {
     var o = (r.query && r.query.onglet) || "entreprise"; if (!ONGLETS.some(function (x) { return x[0] === o; })) o = "entreprise";
-    var corps = { entreprise: ongletEntreprise, signatures: ongletSignatures, modeles: ongletModeles, mails: ongletMails, devis: ongletDevis, ia: ongletIa, securite: ongletSecurite, apparence: ongletApparence,
+    var corps = { entreprise: ongletEntreprise, signatures: ongletSignatures, modeles: ongletModeles, mails: ongletMails, devis: ongletDevis, ia: ongletIa, securite: ongletSecurite, apparence: ongletApparence, clientes: ongletClientes,
       agents: function () { return V.agents ? V.agents(r) : el("p", { text: "Chargement…" }); },
       notion: function () { return St.ongletNotion ? St.ongletNotion(r.query) : el("p", { text: "Chargement…" }); },
       reseaux: function () { return St.ongletReseaux ? St.ongletReseaux(r.query) : el("p", { text: "Chargement…" }); } }[o]();
@@ -279,6 +279,28 @@
     return el("div", { class: "pile" }, [carte("soleil", "Apparence", "Sur cet appareil.", [el("div", { class: "choix-theme" }, [["auto", "Comme l'appareil"], ["light", "Clair"], ["dark", "Sombre"]].map(function (t) {
       return el("button", { type: "button", class: "theme-carte t-" + t[0] + (actuel === t[0] ? " actif" : ""), "aria-pressed": actuel === t[0] ? "true" : "false", onclick: function () { choisir(t[0]); } }, [el("span", { class: "theme-apercu" }), el("b", { text: t[1] })]);
     })), ligneMode()]), carteLabo()]);
+  }
+  // ---------- Espace des clientes : ce que chaque cliente voit en plus (09/12/2026, demande d'Antonin) ----------
+  // Statistiques : espaces.stats_cliente, cliente par cliente, éteint par défaut. Allumé, la cliente a une page
+  // « Statistiques » avec les mêmes chiffres que Lili pour SES comptes (la base filtre : ni autre cliente, ni
+  // concurrents, ni rien d'interne).
+  function ongletClientes() {
+    var clientes = St.espacesActifs();
+    var ligne = function (e) {
+      var comptes = (S.metaComptes || []).filter(function (c) { return c.espace_id === e.id; });
+      var c = el("input", { type: "checkbox", checked: !!e.stats_cliente, "aria-label": "Statistiques visibles par " + e.nom, onchange: function () {
+        var on = c.checked; c.disabled = true;
+        St.maj("espaces", e.id, { stats_cliente: on }).then(function () {
+          St.signaler(on ? "Statistiques visibles par " + e.nom : "Statistiques masquées pour " + e.nom);
+        }).catch(function (er) { c.checked = !on; St.signaler((er && er.message) || "Réglage non enregistré", true); }).then(function () { c.disabled = false; St.dessiner(false); });
+      } });
+      return el("label", { class: "case-option" }, [c, St.logoEspace ? St.logoEspace(e, "petit") : null, el("span", {}, [el("b", { text: e.nom }),
+        el("small", { text: comptes.length ? "Comptes : " + comptes.map(function (x) { return (x.reseau === "facebook" ? "Facebook " : "Instagram ") + (x.identifiant ? "@" + x.identifiant : x.nom || ""); }).join(", ")
+          : "Aucun compte Instagram ou Facebook associé pour l'instant (Réglages › Réseaux sociaux) : elle verrait « bientôt disponibles »." })])]);
+    };
+    return el("div", { class: "pile" }, [carte("rapports", "Statistiques Instagram et Facebook", "Cochez les clientes qui voient leurs statistiques dans leur espace.", [
+      el("p", { class: "aide", text: "Cochée, la cliente a une page « Statistiques » dans son menu : les mêmes chiffres que vous voyez pour elle (abonnés, portée, vues, interactions, meilleures publications, formats, stories, public, meilleurs moments), mis à jour toutes les heures. Seulement ses propres comptes : jamais les chiffres d'une autre cliente, ni les concurrents que vous suivez, ni vos notes, vos coûts ou vos factures. Elle ne peut rien modifier. Décochée, la page disparaît aussitôt." }),
+      clientes.length ? el("div", { class: "pile-serree" }, clientes.map(ligne)) : el("p", { class: "aide", text: "Aucune cliente active." })])]);
   }
   // Laboratoire activable (09/12/2026, demande d'Antonin) : pour tout le studio, reglages.agents.laboratoire.actif.
   // Éteint : plus de lien ni de raccourci, agents du Laboratoire arrêtés ; projets, montages et fichiers gardés.
