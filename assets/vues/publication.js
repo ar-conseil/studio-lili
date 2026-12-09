@@ -292,7 +292,7 @@
 
     // ---------- Côté client ----------
     function dessinerFicheClient() {
-      var attente = p.statut === "a-valider";
+      var attente = p.statut === "a-valider" && St.validationCliente();
       colFiche.appendChild(el("div", { class: "pub-fiche-corps client" }, [
         el("p", { class: "surtitre", text: (St.FORMATS[p.format] || "") + " · " + (p.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(", ") }),
         el("h1", { class: "titre-pub", text: p.titre || "Sans titre" }),

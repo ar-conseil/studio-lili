@@ -4,7 +4,7 @@
   "use strict";
   var el = St.el, S = St.S, V = St.V;
 
-  function aValider() { return St.publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; }).sort(function (a, b) { return String(a.date_prevue || "9").localeCompare(String(b.date_prevue || "9")); }); }
+  function aValider() { return !St.validationCliente() ? [] : St.publicationsVisibles().filter(function (p) { return p.statut === "a-valider"; }).sort(function (a, b) { return String(a.date_prevue || "9").localeCompare(String(b.date_prevue || "9")); }); }
 
   // Valider : petite animation nette, puis la suivante
   var enCours = {};   // un double appui n'envoie qu'une validation
