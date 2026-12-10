@@ -172,7 +172,12 @@
     var autres = ps.filter(function (p) { return !estStory(p); }), stories = ps.filter(estStory);
     var visibles = autres.slice(0, max), parEspace = {}, ordre = [];
     stories.forEach(function (p) { if (!parEspace[p.espace_id]) { parEspace[p.espace_id] = []; ordre.push(p.espace_id); } parEspace[p.espace_id].push(p); });
-    return { cartes: visibles.map(function (p) { return puceCal(p, avecClient); }), reste: autres.length - visibles.length,
+    // Même en-tête que les stories au-dessus des posts (10/12, demande d'Antonin) : « 3 posts · 2 à programmer »
+    var koPosts = autres.filter(function (p) { return p.statut !== "programme" && p.statut !== "publie"; }).length;
+    var tete = autres.length ? el("small", { class: "cal-stories-tete cal-posts-tete" + (koPosts ? " cal-ko" : " cal-ok") }, [
+      el("b", { text: autres.length + " post" + (autres.length > 1 ? "s" : "") }),
+      koPosts ? el("span", { class: "cal-stories-ko", text: koPosts + " à programmer" }) : null]) : null;
+    return { cartes: (tete ? [tete] : []).concat(visibles.map(function (p) { return puceCal(p, avecClient); })), reste: autres.length - visibles.length,
       groupes: ordre.map(function (id) { return groupeStories(parEspace[id], avecClient); }) };
   }
 

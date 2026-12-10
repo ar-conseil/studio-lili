@@ -3527,10 +3527,10 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
 .cal-onglets button:hover { color: var(--encre); }
 .cal-onglets button[aria-current="true"] { color: var(--encre); border-bottom-color: var(--terre); }
 .cal-stories { display: grid; gap: 3px; min-width: 0; padding-top: 2px; }
-.cal-stories-tete { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 10.5px; color: var(--encre-3); white-space: nowrap; overflow: hidden; }
-.cal-stories-tete b { color: var(--encre-2); font-weight: 600; flex: none; }
-.cal-stories-ko { color: var(--etat); font-weight: 600; flex: none; }
-.cal-stories-client { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal-stories-tete { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--encre-2); white-space: nowrap; overflow: hidden; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--etat) 12%, var(--blanc)); box-shadow: inset 3px 0 0 var(--etat); }
+.cal-stories-tete b { color: var(--encre); font-weight: 700; flex: none; }
+.cal-stories-ko { color: var(--etat); font-weight: 700; flex: none; }
+.cal-stories-client { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cal-stories-rang { display: flex; flex-wrap: wrap; gap: 4px; }
 .cal-story { --etat-b: var(--etat); display: block; width: 24px; height: 40px; border-radius: 5px; padding: 1px; border: 2px solid var(--etat); background: var(--blanc); text-decoration: none;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; transition: transform .12s var(--doux), box-shadow .12s; flex: none; }
@@ -3543,7 +3543,7 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
 .cal-jour .bande { font-size: 9.5px; font-weight: 600; line-height: 1.3; padding: 0 5px; border-radius: 3px; }
 .cal-jour .bande.b-operation, .cal-jour .bande.b-evenement { color: color-mix(in srgb, var(--c) 55%, var(--encre)); background: color-mix(in srgb, var(--c) 10%, var(--blanc)); box-shadow: inset 2px 0 0 var(--c); }
 @media (max-width: 640px) {
-  .cal-grille .cal-stories-ko, .cal-grille .cal-stories-client { display: none; } .cal-grille .cal-story { width: 16px; height: 27px; border-width: 1.5px; padding: 0; }
+  .cal-grille .cal-stories-ko, .cal-grille .cal-stories-client { display: none; } .cal-grille .cal-stories-tete { font-size: 10.5px; padding: 1px 4px; } .cal-grille .cal-story { width: 16px; height: 27px; border-width: 1.5px; padding: 0; }
   .cal-onglets button { padding: 8px 10px; }
 }
 /* Kanban par actualité (10/12/2026, demande d'Antonin) : une colonne par actualité, posts en cartes et stories en vignettes,
