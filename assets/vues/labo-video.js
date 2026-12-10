@@ -213,6 +213,7 @@
       estim,
       el("div", { class: "rv-actions" }, [bouton])
     ])));
+    page.appendChild(blocPrix());
     var liste = (R.projets || []).filter(function (p) { return St.espace(p.espace_id); });
     page.appendChild(St.bloc("Mes Reels", liste.length, liste.length ? el("div", { class: "rv-liste" }, liste.map(function (p) {
       return el("a", { class: "rv-carte", href: lien(p.id) }, [
@@ -223,6 +224,28 @@
       ]);
     })) : St.vide("Aucun Reel pour l'instant.")));
     return page;
+  }
+  // « Combien ça coûte ? » (10/12/2026, demande d'Antonin : avertir du prix dans le studio)
+  function blocPrix() {
+    var img = prixImage(), parSeconde = (prixClip({ mode: "final", brief: { son: true } }, { duree: 5 }) / 5) || 0.06;
+    var ligne = function (a, b) { return el("tr", {}, [el("td", { text: a }), el("td", { class: "rv-cout", text: b })]); };
+    return el("details", { class: "rv-prix", open: !localStorage.getItem("studio-reels-prix-vu"), ontoggle: function (ev) { if (!ev.currentTarget.open) try { localStorage.setItem("studio-reels-prix-vu", "1"); } catch (e) { /* stockage refusé */ } } }, [
+      el("summary", { text: "Combien ça coûte ? À lire avant de vous lancer" }),
+      el("div", { class: "pile" }, [
+        el("p", { text: "La vidéo faite par l'IA se paie à la seconde : c'est ce qu'il y a de plus cher dans le studio (une légende ou une retouche photo coûtent quelques centimes). Tous les prix sont des estimations, affichés avant chaque lancement." }),
+        el("table", { class: "rv-tarifs" }, [el("tbody", {}, [
+          ligne("Brouillon (une image fixe animée par plan)", "environ " + dollars(img * 5) + " pour 5 plans"),
+          ligne("Correction d'un texte, de la musique ou de la fin", "quelques centimes"),
+          ligne("Correction qui change une image du brouillon", dollars(img) + " l'image"),
+          ligne("Version finale (vraies vidéos en haute qualité)", dollars(parSeconde) + " par seconde, environ " + dollars(parSeconde * 30) + " pour 30 s"),
+          ligne("Un plan refait en version finale", "environ " + dollars(parSeconde * 5) + " (5 s)"),
+          ligne("Montage d'essai (avec filigrane)", "gratuit"),
+          el("tr", { class: "rv-total" }, [el("td", { text: "Un Reel de 30 s, du brouillon à la version finale" }), el("td", { class: "rv-cout", text: "environ " + dollars(img * 5 + parSeconde * 30) })])
+        ])]),
+        el("p", { class: "rv-note", text: "Pour dépenser moins : validez tout au stade du brouillon (les corrections y coûtent presque rien), ne passez en version finale qu'une fois. Les vidéos filmées par Lili ou la cliente, montées dans le Laboratoire, ne coûtent presque rien : gardez l'IA pour les plans impossibles à filmer." }),
+        el("p", { class: "rv-note", text: "Garde-fous : " + dollars((R.etat || {}).plafonds ? R.etat.plafonds.reel : 5) + " au plus par Reel, " + dollars((R.etat || {}).plafonds ? R.etat.plafonds.jour : 10) + " par jour, et le budget du mois en haut à droite (" + ((R.etat || {}).plafonds ? R.etat.plafonds.mois : 20) + " $). Au-delà, plus rien ne part. Un essai qui échoue chez le fournisseur peut être facturé quand même." })
+      ])
+    ]);
   }
   function creerBrouillon() {
     var f = R.form;
@@ -376,7 +399,7 @@
     droite.appendChild(choixMusiqueSimple(p, !!occupeIci));
     // Version finale, table de montage, téléchargement
     var actions = [];
-    if (p.mode !== "final") actions.push(el("button", { class: "btn-plein", type: "button", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p); }, text: "Version finale" }));
+    if (p.mode !== "final") actions.push(el("button", { class: "btn-plein", type: "button", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p); }, text: "Version finale (environ " + dollars(plans.reduce(function (t, x) { return t + prixClip({ mode: "final", brief: b }, x); }, 0)) + ")" }));
     actions.push(el("button", { class: "btn-texte", type: "button", disabled: !faits || !!tournent, onclick: function () { versTable(p, plans); }, text: "Ouvrir dans la table de montage" }));
     if (dernier) actions.push(el("button", { class: "btn-texte", type: "button", onclick: function () { telechargerRendu(p, dernier); }, text: "Télécharger le MP4" }));
     droite.appendChild(el("div", { class: "rv-actions" }, actions));
