@@ -2,7 +2,8 @@
 //  Tâche planifiée (x-cle-synchro), toutes les 15 minutes : regarde les conversations arrivées depuis 3 jours dans la
 //  boîte de réception Gmail de Lili (propriétaire la plus ancienne) et leur pose un libellé :
 //    Clientes · Factures · Administratif · Réseaux sociaux · Publicités
-//  Les autres mails RESTENT dans la boîte de réception (libellé seulement), pour que Lili s'y retrouve ; les publicités
+//  Les autres mails RESTENT dans la boîte de réception (libellé en couleur), pour que Lili s'y retrouve ; factures,
+//  administratif et réseaux sociaux sont marqués comme lus (clientes et non classés restent non lus) ; les publicités
 //  vont à la corbeille de Gmail (récupérables 30 jours ; demande d'Antonin, 03/12/2026).
 //  Jamais touchées : conversations suivies (étoile), conversations où Lili a répondu, conversations déjà triées.
 //  Ordre de décision : 1. ce que Lili a corrigé (mails_regles) ; 2. adresses des clientes ; 3. règles simples
@@ -21,6 +22,17 @@ import { jetonAcces } from "../_partage/google.ts";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const LIBELLES: Record<string, string> = { clientes: "Clientes", factures: "Factures", administratif: "Administratif", reseaux: "Réseaux sociaux", publicites: "Publicités" };
 const CATEGORIES = Object.keys(LIBELLES).concat("autre");
+// Couleurs des libellés dans Gmail (palette imposée par Gmail), pour que le tri se voie d'un coup d'œil (09/12/2026)
+export const COULEURS: Record<string, { backgroundColor: string; textColor: string }> = {
+  clientes: { backgroundColor: "#fb4c2f", textColor: "#ffffff" },
+  factures: { backgroundColor: "#16a766", textColor: "#ffffff" },
+  administratif: { backgroundColor: "#4a86e8", textColor: "#ffffff" },
+  reseaux: { backgroundColor: "#a479e2", textColor: "#ffffff" },
+  publicites: { backgroundColor: "#cccccc", textColor: "#000000" },
+};
+// Mails automatiques marqués comme lus (demande d'Antonin du 04/12/2026) : seuls les mails des clientes et ceux que
+// l'agent n'a pas su classer restent en gras dans la boîte de réception.
+export const MARQUES_LUS = new Set(["factures", "administratif", "reseaux", "publicites"]);
 
 // Règles simples sur l'adresse de l'expéditeur et l'objet
 const DOMAINES: [RegExp, string][] = [
@@ -81,7 +93,13 @@ async function libelles(g: any) {
   const l = (await g("/labels")).labels ?? [];
   const ids: Record<string, string> = {};
   for (const [cat, nom] of Object.entries(LIBELLES)) {
-    const x = l.find((y: any) => y.name === nom) ?? await g("/labels", { method: "POST", body: JSON.stringify({ name: nom, labelListVisibility: "labelShow", messageListVisibility: "show" }) });
+    const couleur = COULEURS[cat];
+    let x = l.find((y: any) => y.name === nom);
+    if (!x) x = await g("/labels", { method: "POST", body: JSON.stringify({ name: nom, labelListVisibility: "labelShow", messageListVisibility: "show", color: couleur }) });
+    else if (couleur && (x.color?.backgroundColor !== couleur.backgroundColor || x.color?.textColor !== couleur.textColor)) {
+      // Libellé déjà créé sans couleur (ou recoloré) : on lui remet sa couleur ; un refus de Gmail n'arrête pas le tri
+      try { await g(`/labels/${x.id}`, { method: "PATCH", body: JSON.stringify({ color: couleur }) }); } catch (e) { console.error("tri-mails : couleur", (e as Error).message); }
+    }
     ids[cat] = x.id;
   }
   return ids;
@@ -134,7 +152,7 @@ async function passage(db: any) {
   for (const x of lignes) {
     const pub = x.categorie === "publicites";
     if (!x.garde && ids[x.categorie]) {
-      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]], removeLabelIds: [] }) });
+      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]], removeLabelIds: MARQUES_LUS.has(x.categorie) ? ["UNREAD"] : [] }) });
       if (pub) await g(`/threads/${x.fil_id}/trash`, { method: "POST" });
       n++;
     }
