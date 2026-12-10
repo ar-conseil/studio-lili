@@ -7,7 +7,7 @@ window.Studio = (function () {
   var MARQUE = window.MARQUE || {};
   var S = {
     moi: null, role: "proprietaire", espaces: [], prives: [], comptes: [], membres: [], personnes: [], medias: [], publications: [],
-    pubMedias: [], commentaires: [], versions: [], operations: [], tempsForts: [], taches: [], journal: [], notes: [], notifications: [], boitesMail: [],
+    pubMedias: [], commentaires: [], versions: [], operations: [], attendus: [], tempsForts: [], taches: [], journal: [], notes: [], notifications: [], boitesMail: [],
     briefs: [], messages: [], rapports: [], rapportsMois: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], liens: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [], propositions: [], passages: [],
     urls: {}, route: { nom: "", param: "", rubrique: "", query: {} }, voirCommeEspace: null
   };
@@ -203,7 +203,9 @@ window.Studio = (function () {
     ["publications", "publications"], ["publication_medias", "pubMedias"], ["commentaires", "commentaires"], ["versions", "versions"],
     ["operations", "operations"], ["temps_forts", "tempsForts"], ["journal", "journal"], ["notifications", "notifications"],
     ["briefs", "briefs"], ["messages", "messages"], ["rapports", "rapports"], ["rapports_mois", "rapportsMois"], ["veille", "veille"], ["partenaires", "partenaires"],
-    ["devis", "devis"], ["devis_signatures", "signaturesDevis"], ["factures", "factures"]];
+    ["devis", "devis"], ["devis_signatures", "signaturesDevis"], ["factures", "factures"],
+    // « Attendu » : ce que la cliente attend pour une actualité (10/12/2026)
+    ["actualite_notes", "attendus"]];
   var TABLES_LILI = [["espaces_prive", "prives"], ["taches", "taches"], ["notes_internes", "notes"],
     ["comptes_mail", "boitesMail", "id, email, droits, derniere_erreur, cree_le"],
     ["securite_alertes", "alertesSecurite"], ["rendez_vous", "rdv"], ["temps", "temps"], ["prospects", "prospects"], ["reglages", "reglages"], ["briefs_jour", "briefsJour"],
@@ -226,7 +228,7 @@ window.Studio = (function () {
         S.medias = d.medias; S.publications = d.publications; S.pubMedias = d.publication_medias; S.commentaires = d.commentaires;
         S.versions = d.versions; S.operations = d.operations; S.tempsForts = d.temps_forts; S.taches = d.taches; S.journal = d.journal; S.notes = d.notes_internes;
         ["briefs", "messages", "rapports", "veille", "partenaires", "temps", "devis", "factures", "prospects", "reglages"].forEach(function (k) { S[k] = d[k] || []; });
-        S.rdv = d.rendez_vous || []; S.liens = d.liens_utiles || [];
+        S.rdv = d.rendez_vous || []; S.liens = d.liens_utiles || []; S.attendus = d.actualite_notes || [];
         S.banqueOps = d.banque_operations || []; S.banqueLiaisons = d.banque_liaisons || [];
         S.metaLiaison = d.meta_liaison || []; S.metaComptes = d.meta_comptes || []; S.diffusions = d.diffusions || [];
         S.signaturesDevis = d.devis_signatures || []; S.rapportsMois = d.rapports_mois || []; S.propositions = d.propositions_legende || []; S.passages = d.agents_passages || [];
@@ -406,7 +408,7 @@ window.Studio = (function () {
   var LOCALE = { publications: "publications", medias: "medias", commentaires: "commentaires", taches: "taches", espaces: "espaces", espaces_prive: "prives",
     notes_internes: "notes", operations: "operations", temps_forts: "tempsForts", comptes: "comptes", publication_medias: "pubMedias", versions: "versions",
     briefs: "briefs", messages: "messages", rapports: "rapports", rapports_mois: "rapportsMois", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
-    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases", agendas_externes: "agendas", whatsapp_contacts: "waContacts", liens_utiles: "liens" };
+    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases", agendas_externes: "agendas", whatsapp_contacts: "waContacts", liens_utiles: "liens", actualite_notes: "attendus" };
   // Tables sans colonne « cree_le » (la base refuserait une colonne inconnue)
   var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "rapports_mois", "temps", "reglages"];
   function maj(table, id, champs) {
@@ -1091,7 +1093,7 @@ window.Studio = (function () {
     if (X.demo || X.canal) return;
     X.canal = X.db.channel("studio");
     ["publications", "publication_medias", "commentaires", "medias", "versions", "espaces", "taches", "journal", "operations", "notifications", "comptes_mail",
-      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages", "echanges", "whatsapp_contacts", "whatsapp_liaison", "liens_utiles"] : []).forEach(function (t) {
+      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous", "actualite_notes"].concat(estLili() ? ["propositions_legende", "agents_passages", "echanges", "whatsapp_contacts", "whatsapp_liaison", "liens_utiles"] : []).forEach(function (t) {
       // Les suppressions ne passent pas par les règles de la base (Supabase envoie l'identifiant de toute ligne
       // effacée) : seule Lili les écoute ; chez un client, la corbeille est une modification, et le reste se voit
       // au retour sur l'onglet.

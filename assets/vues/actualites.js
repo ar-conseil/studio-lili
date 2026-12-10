@@ -109,16 +109,17 @@
     var nom = el("input", { type: "text", value: o.libelle || "", placeholder: "Un Noël enchanté", required: true });
     var du = el("input", { type: "date", value: o.debut || "" }), au = el("input", { type: "date", value: o.fin || "" });
     var couleur = el("input", { type: "color", value: o.couleur || "#A9553A" });
-    var texte = el("textarea", { rows: 5, placeholder: "Ce qui se passe en galerie : animations, horaires, lieux, ce que la cliente doit savoir." }, []); texte.value = o.description || "";
+    var texte = el("textarea", { rows: 5, placeholder: St.estLili() ? "Ce qui se passe en galerie : animations, horaires, lieux, ce que la cliente doit savoir." : "Ce qui se passe : animations, horaires, lieux, ce que Lili doit savoir." }, []); texte.value = o.description || "";
     var partage = el("input", { type: "checkbox", checked: o.visibilite !== "interne" });
     St.fenetre({
       titre: neuf ? "Nouvelle actualité" : "Modifier l'actualité",
       corps: [el("label", { class: "champ" }, ["Nom", nom]), el("div", { class: "act-dates" }, [el("label", { class: "champ" }, ["Du", du]), el("label", { class: "champ" }, ["Au", au]), el("label", { class: "champ" }, ["Couleur", couleur])]),
-        el("label", { class: "champ" }, ["Ce qui se passe", texte]), el("label", { class: "case" }, [partage, " Visible par la cliente"])],
+        el("label", { class: "champ" }, ["Ce qui se passe", texte]), St.estLili() ? el("label", { class: "case" }, [partage, " Visible par la cliente"]) : null],
       actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
         if (!nom.value.trim()) { nom.focus(); return; }
-        var champs = { libelle: nom.value.trim(), debut: du.value || null, fin: au.value || du.value || null, couleur: couleur.value, description: texte.value.trim() || null, visibilite: partage.checked ? "partage" : "interne" };
-        var fait = neuf ? St.creer("operations", Object.assign({ espace_id: espaceId }, champs)) : St.maj("operations", o.id, champs);
+        var champs = { libelle: nom.value.trim(), debut: du.value || null, fin: au.value || du.value || null, couleur: couleur.value, description: texte.value.trim() || null, visibilite: !St.estLili() || partage.checked ? "partage" : "interne" };
+        // Créée par la cliente (10/12/2026) : la base note qui l'a créée (cree_par) ; elle pourra la modifier, pas la supprimer
+        var fait = neuf ? St.creer("operations", Object.assign({ espace_id: espaceId }, St.estLili() ? {} : { cree_par: St.S.moi && St.S.moi.id }, champs)) : St.maj("operations", o.id, champs);
         Promise.resolve(fait).then(function () { fermer(); St.dessiner(false); });
       } }]
     });
