@@ -148,9 +148,9 @@ select cron.schedule('brief-du-jour', '0 5 * * *', \$\$ select net.http_post(url
 select cron.unschedule('factures-du-mois') where exists (select 1 from cron.job where jobname = 'factures-du-mois');
 select cron.schedule('factures-du-mois', '0 6 28-31 * *', \$\$ select public.preparer_factures_du_mois(current_date)
   where current_date = (date_trunc('month', current_date) + interval '1 month - 1 day')::date \$\$);
--- Tri des mails de Lili : toutes les 15 minutes (libellés ; publicités à la corbeille Gmail, 30 jours)
+-- Tri des mails de Lili : toutes les 5 minutes (libellés ; publicités à la corbeille Gmail, 30 jours)
 select cron.unschedule('tri-mails') where exists (select 1 from cron.job where jobname = 'tri-mails');
-select cron.schedule('tri-mails', '7,22,37,52 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/tri-mails',
+select cron.schedule('tri-mails', '2-59/5 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/tri-mails',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
