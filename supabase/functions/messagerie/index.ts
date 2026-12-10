@@ -18,7 +18,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { appelant, base, cors, estLili, json, parCron } from "../_partage/commun.ts";
 import { jetonAcces, type CompteMail } from "../_partage/google.ts";
-import { citer, deB64, echapper, gmail, htmlEnTexte, mime, nettoyerHtml, type PieceJointe } from "../_partage/gmail.ts";
+import { citer, deB64, echapper, gmail, htmlEnTexte, mime, nettoyerHtml, QUOTA, type PieceJointe } from "../_partage/gmail.ts";
 
 const adresses = (t: unknown) => (Array.isArray(t) ? t.join(",") : String(t ?? "")).split(/[,;]/).map((x) => x.trim()).filter((x) => /@/.test(x));
 const QUOI = ["lu", "non_lu", "suivi", "non_suivi", "important", "non_important", "archiver", "corbeille", "reception", "indesirable"];
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
     const nomExp = a!.personne?.nom || "Lili Rouzier";
     switch (b.action) {
       case "dossiers": return json({ dossiers: await g.dossiers() });
-      case "fils": return json(await g.fils(String(b.dossier ?? ""), String(b.q ?? "").trim().slice(0, 300), String(b.suite ?? "")));
+      case "fils": return json(await g.fils(String(b.dossier ?? ""), String(b.q ?? "").trim().slice(0, 300), String(b.suite ?? ""), 40, b.non_lus === true));
       case "fil": return json(await g.lireFil(id));
       case "lister": return json(await g.lister(String(b.dossier ?? ""), String(b.q ?? "").trim().slice(0, 200), String(b.suite ?? "")));
       case "lire": return json(await g.lire(id));
@@ -179,6 +179,9 @@ Deno.serve(async (req) => {
     }
     return json({ erreur: "action inconnue" }, 400);
   } catch (e) {
-    return json({ erreur: e instanceof Error ? e.message : String(e) }, 502);
+    const m = e instanceof Error ? e.message : String(e);
+    // Quota de Gmail par minute : message clair et code 429 (le navigateur ne montre jamais le texte brut de Google)
+    if (m === QUOTA || /Gmail (429|403) : .*(Quota exceeded|rateLimit)/i.test(m)) return json({ erreur: QUOTA, quota: true }, 429);
+    return json({ erreur: m }, 502);
   }
 });

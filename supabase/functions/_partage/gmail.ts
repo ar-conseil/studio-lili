@@ -24,9 +24,12 @@ async function appel(jeton: string, url: string, init: RequestInit = {}) {
     const t = await r.text();
     if (r.ok) return t ? JSON.parse(t) : {};
     if (limiteGmail(r.status, t) && essai < PAUSES.length) { await new Promise((ok) => setTimeout(ok, PAUSES[essai] + Math.random() * 1000)); continue; }
+    if (limiteGmail(r.status, t)) throw new Error(QUOTA);
     throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
   }
 }
+// Message montré à Lili quand Gmail refuse encore après les pauses (jamais le texte brut de Google)
+export const QUOTA = "Gmail demande une courte pause : trop de demandes en une minute. Réessayez dans une minute.";
 
 // Plusieurs lectures en UNE requête (lot de l'API Gmail, 50 au plus) : la page Mails lisait 40 conversations par
 // paquets de 5, soit 8 allers-retours ; un lot n'en fait qu'un (10/12/2026, « la boîte mail du studio est très lente »).
@@ -34,6 +37,7 @@ async function appel(jeton: string, url: string, init: RequestInit = {}) {
 // (pause et nouvel essai). Réponses dans l'ordre des chemins ; null si la lecture a échoué.
 export async function lotGmail(jeton: string, chemins: string[]): Promise<any[]> {
   const res: any[] = new Array(chemins.length).fill(null);
+  let refus = false;
   for (let d = 0; d < chemins.length; d += 50) {
     const part = chemins.slice(d, d + 50), borne = "lot_" + crypto.randomUUID().replace(/-/g, "");
     const corps = part.map((c, i) => `--${borne}\r\nContent-Type: application/http\r\nContent-ID: <l${d + i}>\r\n\r\nGET /gmail/v1/users/me${c}\r\n\r\n`).join("") + `--${borne}--`;
@@ -43,10 +47,11 @@ export async function lotGmail(jeton: string, chemins: string[]): Promise<any[]>
         headers: { Authorization: `Bearer ${jeton}`, "Content-Type": `multipart/mixed; boundary=${borne}` } });
       texte = await r.text(); type = r.headers.get("content-type") ?? "";
       if (!r.ok) throw new Error(`Gmail ${r.status}`);
-    } catch { texte = ""; }
+    } catch { texte = ""; refus = true; }
     const b = /boundary="?([^";]+)"?/i.exec(type)?.[1];
     if (b) for (const morceau of texte.split("--" + b)) {
       const id = /Content-ID:\s*<response-l(\d+)>/i.exec(morceau), st = /HTTP\/1\.1 (\d{3})/.exec(morceau);
+      if (st && (st[1] === "429" || (st[1] === "403" && /Quota exceeded|rateLimit/i.test(morceau)))) refus = true;
       if (!id || !st || st[1] !== "200") continue;
       const j = morceau.indexOf("{"), k = morceau.lastIndexOf("}");
       if (j < 0 || k < j) continue;
@@ -55,10 +60,20 @@ export async function lotGmail(jeton: string, chemins: string[]): Promise<any[]>
   }
   // Ce que le lot n'a pas rendu (quota, erreur passagère) : lu seul, cinq à la fois
   const manquants = res.map((x, i) => x ? -1 : i).filter((i) => i >= 0);
+  // Gmail a refusé pour le quota : on laisse passer quelques secondes avant de redemander
+  if (manquants.length && refus) await new Promise((ok) => setTimeout(ok, 3000 + Math.random() * 1000));
   for (let i = 0; i < manquants.length; i += 5) await Promise.all(manquants.slice(i, i + 5).map(async (n) => {
     try { res[n] = await appel(jeton, API + chemins[n]); } catch { res[n] = null; }
   }));
   return res;
+}
+
+// Mémoire des conversations lues (le temps que la fonction reste chaude) : clé = boîte, conversation et historyId,
+// qui change dès qu'un message arrive ou qu'un libellé bouge. Rien n'est écrit nulle part.
+const MEMOIRE = new Map<string, any>();
+function retenir(cle: string, v: any) {
+  MEMOIRE.set(cle, v);
+  if (MEMOIRE.size > 3000) for (const k of [...MEMOIRE.keys()].slice(0, 500)) MEMOIRE.delete(k);
 }
 
 export type PieceJointe = { nom: string; type: string; octets: Uint8Array };
@@ -179,12 +194,22 @@ export function gmail(c: CompteMail, jeton: string) {
         : quoi === "non_suivi" ? mod([], ["STARRED"]) : mod([], ["INBOX"]);
     },
     // Conversations (fils), comme Gmail : une ligne par fil, avec ses participants et son nombre de messages
-    async fils(dossier: string, q: string, suite: string, n = 40) {
+    // Conversations (fils), comme Gmail : une ligne par fil, avec ses participants et son nombre de messages.
+    // nonLus : en plus, les non lus du même dossier (25 au plus), placés en tête ; une seule lecture par conversation
+    // pour les deux listes. Une conversation déjà lue et inchangée (même historyId) est reprise de la mémoire de la
+    // fonction, sans la redemander à Gmail (10/12/2026 : erreur de quota par minute revenue avec les non lus en tête).
+    async fils(dossier: string, q: string, suite: string, n = 40, nonLus = false) {
       const etiquette = dossier || "INBOX";
-      const l = await g(`/threads?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
-      const ids = (l.threads ?? []).map((t: any) => t.id) as string[];
-      const lus = await lotGmail(jeton, ids.map((id) => `/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`));
-      const fils = ids.map((id, i) => [id, lus[i]] as [string, any]).filter((x) => x[1]).map(([id, t]) => {
+      const liste = (qq: string, max: number, page: string) => g(`/threads?maxResults=${max}${qq ? `&q=${encodeURIComponent(qq)}` : ""}${qq && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
+      const [l, nl] = await Promise.all([liste(q, n, suite), nonLus ? liste((q + " is:unread").trim(), 25, "").catch(() => null) : null]);
+      const enTete = ((nl?.threads ?? []) as any[]);
+      const vus = new Set<string>(), tous: any[] = [];
+      for (const t of [...enTete, ...(l.threads ?? [])]) if (!vus.has(t.id)) { vus.add(t.id); tous.push(t); }
+      const cle = (t: any) => `${c.email}|${t.id}|${t.historyId}`;
+      const aLire = tous.filter((t) => !MEMOIRE.has(cle(t)));
+      const lus = await lotGmail(jeton, aLire.map((t) => `/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`));
+      aLire.forEach((t, i) => { if (lus[i]) retenir(cle(t), lus[i]); });
+      const fils = tous.map((t) => [t.id, MEMOIRE.get(cle(t))] as [string, any]).filter((x) => x[1]).map(([id, t]) => {
         const ms = t.messages ?? [], dernier = ms[ms.length - 1] ?? {};
         const h = (m: any, k: string) => (m.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";
         const labels = new Set<string>(ms.flatMap((m: any) => m.labelIds ?? []));
@@ -194,7 +219,15 @@ export function gmail(c: CompteMail, jeton: string) {
           important: labels.has("IMPORTANT"), libelles: [...labels].filter((x) => /^Label_/.test(x)), brouillon: labels.has("DRAFT"),
           pieces: ms.some((m: any) => /mixed/.test(m.payload?.mimeType ?? "")), dernier: dernier.id };
       });
-      return { fils, suite: l.nextPageToken ?? null, estimation: l.resultSizeEstimate ?? null };
+      const r: any = { fils, suite: l.nextPageToken ?? null, estimation: l.resultSizeEstimate ?? null };
+      if (nonLus) {
+        // Seules comptent comme « non lues » celles que Gmail dit encore non lues à l'instant
+        const ids = new Set(enTete.map((t) => t.id)), page = new Set(((l.threads ?? []) as any[]).map((t) => t.id));
+        const tete = fils.filter((f) => ids.has(f.id) && !f.lu), t = new Set(tete.map((f) => f.id));
+        r.fils = tete.concat(fils.filter((f) => page.has(f.id) && !t.has(f.id)));
+        if (tete.length) r.non_lus = [...t];
+      }
+      return r;
     },
     async lireFil(id: string) {
       const t = await g(`/threads/${id}?format=full`);
