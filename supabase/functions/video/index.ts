@@ -664,7 +664,7 @@ function lireBrief(x: any) {
   const b = x && typeof x === "object" ? x : {};
   return {
     sujet: String(b.sujet ?? "").trim().slice(0, 1500), ton: String(b.ton ?? "").trim().slice(0, 200),
-    duree: [15, 30, 45, 60].includes(+b.duree) ? +b.duree : 30, nb_plans: Math.min(10, Math.max(1, Math.round(+b.nb_plans || 5))),
+    duree: [10, 15, 20, 30, 45, 60].includes(+b.duree) ? +b.duree : 15, nb_plans: Math.min(10, Math.max(1, Math.round(+b.nb_plans || 5))),
     son: b.son !== false, cta: String(b.cta ?? "").trim().slice(0, 200), details: String(b.details ?? "").trim().slice(0, 2000),
     modele: typeof b.modele === "string" ? b.modele.slice(0, 60) : null, qualite: b.qualite === "haute" ? "haute" : "standard",
     negatif: String(b.negatif ?? "").trim().slice(0, 300), ...(b.carton && typeof b.carton === "object" ? { carton: { titre: String(b.carton.titre ?? "").slice(0, 80), sous_titre: String(b.carton.sous_titre ?? "").slice(0, 120) } } : {}),

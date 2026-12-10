@@ -200,8 +200,40 @@ Règles :
 - Tu peux t'aider du métier et du brief de la cliente pour préciser le public et le ton, sans les contredire.
 - Écris au « tu » ou à l'infinitif, sans émoticônes, sans tiret long, 120 à 220 mots.
 - Réponds uniquement avec le texte réécrit, sans phrase d'introduction.`;
+// « Transformer mon prompt » (10/12/2026, demande d'Antonin : « un vrai prompt pro pour un résultat incroyable ») :
+// même action, genre « reel » (page Reels IA) ou « retouche » (retouche photo du Laboratoire), Claude Sonnet.
+const REGLES_PRO = `Règles communes :
+- Garde l'intention et tout ce qu'elle a dit. N'invente AUCUN fait pratique : ni date, ni horaire, ni prix, ni offre, ni nom d'enseigne. S'il en faut un, écris [à préciser : ...] à cet endroit.
+- Écris en français, phrases courtes et concrètes, sans émoticônes, sans tiret long, sans titres en gras ni puces.
+- Réponds uniquement avec le prompt réécrit, sans phrase d'introduction ni commentaire.`;
+const CONSIGNES_PRO: Record<string, string> = {
+  reel: `Tu es directeur de création spécialisé dans les Reels Instagram générés par IA. Une community manager t'a écrit son idée de Reel en vrac pour une de ses clientes. Transforme-la en consigne de réalisation professionnelle qui donnera un résultat superbe avec un générateur vidéo (images photoréalistes animées, format vertical 9:16).
+
+Structure attendue, une ligne ou un court paragraphe par élément :
+- Une première ligne qui résume le Reel : sujet, ambiance, rythme, style visuel (photo réaliste sauf demande contraire), lumière.
+- Exactement le nombre de plans demandé (champ « plans »), répartis sur la durée (champ « duree_secondes ») ; pour chacun : « Plan N : » ce qu'on voit (sujet, décor, action), cadrage (gros plan, plan large...), mouvement de caméra lent et simple, lumière et couleurs, puis « Texte à l'écran : « ... » » de cinq ou six mots au plus.
+- Un premier plan accrocheur dès la première seconde ; une progression jusqu'à une fin qui donne envie d'agir.
+- « Fin : » un carton avec le nom de la cliente et l'appel à l'action.
+- « Musique : » le style de musique.
+- « À éviter : » aucune marque ni logo réel, aucun texte dans les images, pas de foule, pas de visages ni de mains déformés, rien qui contredise le brief de la cliente.
+Appuie-toi sur le métier et le brief de la cliente pour le décor et le ton. 120 à 260 mots.
+
+` + REGLES_PRO,
+  retouche: `Tu es retoucheur photo professionnel et tu écris des consignes pour un modèle de retouche d'image par IA (type ChatGPT Images). Une community manager t'a écrit en vrac ce qu'elle veut changer sur une ou plusieurs photos d'une de ses clientes. Transforme-le en consigne de retouche précise qui donnera un résultat professionnel et naturel.
+
+Structure attendue, phrases courtes :
+- Ce qu'il faut garder intact : le sujet principal, les visages et leurs traits, les produits, les logos et textes déjà présents, le cadrage, sauf demande contraire.
+- Les changements demandés, un par phrase, précis (lumière, couleurs, arrière-plan, éléments à ajouter ou retirer, ambiance), avec le rendu attendu.
+- Le style final : photo réaliste, naturelle, nette, prête pour Instagram, lumière cohérente, pas d'effet artificiel.
+- « À éviter : » texte inventé dans l'image, peau plastique, déformations, changement d'identité des personnes.
+60 à 160 mots.
+
+` + REGLES_PRO,
+};
 // deno-lint-ignore no-explicit-any
 async function reformuler(db: any, b: any) {
+  const genre = b.genre === "reel" || b.genre === "retouche" ? String(b.genre) : null;
+  if (genre) return await promptPro(db, b, genre);
   const texte = String(b.texte ?? "").trim().slice(0, 3000);
   if (texte.length < 3) return json({ erreur: "écrivez d'abord quelques mots" }, 400);
   const ctx = b.espace_id ? await contexte(db, String(b.espace_id)) : null;
@@ -214,6 +246,23 @@ async function reformuler(db: any, b: any) {
   const sortie = (r.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("").trim().replace(/\u2014/g, ",").slice(0, 3000);
   if (!sortie) {
     console.error("reformuler : réponse vide", r.stop_reason, JSON.stringify(r.usage ?? {}));
+    return json({ erreur: r.stop_reason === "refusal" ? "l'IA a refusé ce texte, reformulez-le à la main." : "L'agent n'a rien proposé, réessayez." }, 502);
+  }
+  return json({ texte: sortie, cout: r._cout });
+}
+
+// deno-lint-ignore no-explicit-any
+async function promptPro(db: any, b: any, genre: string) {
+  const texte = String(b.texte ?? "").trim().slice(0, 3000);
+  if (texte.length < 3) return json({ erreur: "écrivez d'abord quelques mots" }, 400);
+  const ctx = b.espace_id ? await contexte(db, String(b.espace_id)) : null;
+  const donnees: Record<string, unknown> = { cliente: ctx?.donnees.cliente ?? null, metier: ctx?.donnees.metier ?? null, brief: ctx?.donnees.brief ?? null, idee: texte };
+  if (genre === "reel") { donnees.duree_secondes = Math.max(5, Math.min(90, Math.round(+b.duree || 15))); donnees.plans = Math.max(1, Math.min(12, Math.round(+b.plans || 3))); }
+  const r = await claude(db, "prompt-pro", { max_tokens: 3000, thinking: { type: "disabled" }, output_config: { effort: "medium" }, system: CONSIGNES_PRO[genre],
+    messages: [{ role: "user", content: JSON.stringify(donnees) }] });
+  const sortie = (r.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("").trim().replace(/\u2014/g, ",").slice(0, 3000);
+  if (!sortie) {
+    console.error("prompt-pro : réponse vide", r.stop_reason, JSON.stringify(r.usage ?? {}));
     return json({ erreur: r.stop_reason === "refusal" ? "l'IA a refusé ce texte, reformulez-le à la main." : "L'agent n'a rien proposé, réessayez." }, 502);
   }
   return json({ texte: sortie, cout: r._cout });
