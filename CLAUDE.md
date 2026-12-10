@@ -99,6 +99,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Onglet « Calendrier éditorial »** (10/12/2026, demande d'Antonin) : nouveau nom de l'onglet Calendrier (menu de Lili et des clientes, titre de la page, fil d'Ariane, rubrique d'une cliente, recherche, ordre du menu client) ; la barre du bas du téléphone garde « Calendrier » (place). Adresse `#calendrier` inchangée.
 - **Onglets Publications et Prospects retirés du menu de Lili** (10/12/2026, demande d'Antonin) : Prospects de la barre latérale ; Publications ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; les pages `#publications` et `#prospects` restent ouvertes par leur adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
 - **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
   (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
