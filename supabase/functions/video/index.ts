@@ -13,7 +13,7 @@
 //  · Plafonds (reglages.agents.video) : par Reel, par jour, par mois, vérifiés AVANT chaque envoi payant ; chaque
 //    dépense est notée au lancement dans video_depenses (coût calculé d'après le tarif du registre).
 //  · Clés : FAL_KEY, SHOTSTACK_API_KEY, SHOTSTACK_ENV (stage | v1) : secrets Supabase posés par outils/deployer.sh
-//    depuis ~/.lili/video.env, jamais dans le dépôt ni dans le navigateur.
+//    depuis ~/.lili/fal.env et ~/.lili/shotstack.env, jamais dans le dépôt ni dans le navigateur.
 //
 //  Appels de Lili (avec son code) : { action, ... }
 //    etat | creer | storyboard | modifier | estimer | image | lancer | regenerer | annuler | relever | monter | supprimer
@@ -48,7 +48,8 @@ function fournisseur(nom = "fal"): VideoGenerationProvider {
   return new FalProvider(cle);
 }
 function shotstack(env: Environnement) {
-  const cle = Deno.env.get("SHOTSTACK_API_KEY");
+  // Shotstack donne une clé par environnement : SHOTSTACK_STAGE_KEY (essais) si elle existe, sinon SHOTSTACK_API_KEY
+  const cle = (env === "stage" && Deno.env.get("SHOTSTACK_STAGE_KEY")) || Deno.env.get("SHOTSTACK_API_KEY");
   if (!cle) throw new ErreurFournisseur("Shotstack n'est pas encore relié au studio : la clé SHOTSTACK_API_KEY n'est pas posée côté serveur.", 503, true);
   return new Shotstack(cle, env);
 }
@@ -462,7 +463,7 @@ async function action(db: any, b: any) {
   switch (b.action) {
     case "etat": {
       const r = await reglage(db), d = await depenses(db, estId(b.projet_id) ? b.projet_id : null);
-      return { pret: { fal: !!Deno.env.get("FAL_KEY"), shotstack: !!Deno.env.get("SHOTSTACK_API_KEY"), claude: !!Deno.env.get("ANTHROPIC_API_KEY") },
+      return { pret: { fal: !!Deno.env.get("FAL_KEY"), shotstack: !!(Deno.env.get("SHOTSTACK_API_KEY") || Deno.env.get("SHOTSTACK_STAGE_KEY")), claude: !!Deno.env.get("ANTHROPIC_API_KEY") },
         shotstack_final: envFinal(), webhook: !!webhookFal(), actif: r.actif !== false, plafonds: lirePlafonds(r), depenses: d, catalogue: catalogue() };
     }
     case "creer": {

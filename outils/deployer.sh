@@ -2,6 +2,7 @@
 # Met en ligne le studio de Lili sur Supabase, avec le seul jeton d'accès (API d'administration ; jamais `supabase login`).
 # Accès lus dans ~/.lili/ (jamais dans le dépôt) :
 #   supabase.env  SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF
+#   shotstack.env SHOTSTACK_API_KEY, SHOTSTACK_STAGE_KEY, SHOTSTACK_ENV (facultatif : montage des Reels IA ; la clé fal est FAL_KEY dans fal.env)
 #   oauth.env     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MS_CLIENT_ID, MS_CLIENT_SECRET (facultatif : boutons Google / Microsoft)
 #   openai.env    OPENAI_API_KEY (facultatif : retouche des photos par ChatGPT, fonction retouche)
 #
@@ -84,6 +85,7 @@ fi
   cat ~/.lili/vapid.env >> "$PRIVE/secrets.env"
   [ -f ~/.lili/oauth.env ] && grep -E '^GOOGLE_CLIENT_(ID|SECRET)=.+' ~/.lili/oauth.env >> "$PRIVE/secrets.env" || true
   [ -f ~/.lili/anthropic.env ] && grep -E '^ANTHROPIC_API_KEY=.+' ~/.lili/anthropic.env >> "$PRIVE/secrets.env" || true
+  [ -f ~/.lili/shotstack.env ] && grep -E '^SHOTSTACK_(API_KEY|STAGE_KEY|ENV)=.+' ~/.lili/shotstack.env >> "$PRIVE/secrets.env" || true
   [ -f ~/.lili/meta.env ] && grep -E '^META_(APP_ID|APP_SECRET|CONFIG_ID)=.+' ~/.lili/meta.env >> "$PRIVE/secrets.env" || true
   [ -f ~/.lili/openai.env ] && grep -E '^OPENAI_API_KEY=.+' ~/.lili/openai.env >> "$PRIVE/secrets.env" || true )
 "${SB[@]}" secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$PRIVE/secrets.env" >/dev/null && echo "   secrets à jour"
@@ -215,6 +217,12 @@ select cron.schedule('notion', '5,20,35,50 * * * *', \$\$ select net.http_post(u
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 150000) \$\$);
+-- Reels IA : relève des clips (fal.ai) et des montages (Shotstack) chaque minute ; filet du webhook, délais et essais
+select cron.unschedule('video') where exists (select 1 from cron.job where jobname = 'video');
+select cron.schedule('video', '* * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/video',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
+    body := '{"action": "relever"}'::jsonb, timeout_milliseconds := 120000) \$\$);
 -- Compte pro (Revolut, lecture seule) : relu toutes les heures
 select cron.unschedule('banque') where exists (select 1 from cron.job where jobname = 'banque');
 select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/banque',

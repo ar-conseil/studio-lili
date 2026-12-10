@@ -9,3 +9,9 @@ node_modules/
 .claude/
 package-lock.json
 supabase/.temp/
+
+# Clés locales : jamais dans le dépôt (seul .env.example, sans valeur, est commité)
+.env
+.env.*
+!.env.example
+*.env
