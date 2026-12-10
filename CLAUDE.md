@@ -99,6 +99,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Onglet « Calendrier éditorial »** (10/12/2026, demande d'Antonin) : nouveau nom de l'onglet Calendrier (menu de Lili et des clientes, titre de la page, fil d'Ariane, rubrique d'une cliente, recherche, ordre du menu client) ; la barre du bas du téléphone garde « Calendrier » (place). Adresse `#calendrier` inchangée.
 - **Onglets Publications et Prospects retirés du menu de Lili** (10/12/2026, demande d'Antonin) : Prospects de la barre latérale ; Publications ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; les pages `#publications` et `#prospects` restent ouvertes par leur adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
 - **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
   (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
@@ -242,6 +243,27 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   chiffre de l'année. Chiffre de l'année (05/12/2026) : `caAnnee()`, mois par mois le chiffre HT noté par Lili
   (`reglages.compta.ca_saisi` {"AAAA-MM": montant}, bouton « Chiffre par mois ») sinon les factures payées ; sert aux mois
   d'avant le studio (factures absentes de l'export Notion). URSSAF et TVA du mois restent sur les factures. Réglages dans `reglages.compta` (taux, plafond). **Calendrier fiscal** (10/12/2026 ; l'ancien calendrier « semestre mai / décembre, validation en février » était faux) : `echeancesAnnee` (compta.js) et la fonction SQL `echeances_fiscales(c, année)` (migration `20261221100000_echeances_fiscales.sql`, testée) : régime simplifié jusqu'en 2026 (acompte de juillet 55 % et de décembre 40 % de la TVA due l'année d'avant, rien sous 1 000 € ; CA12 début mai = TVA de l'année moins les acomptes), supprimé au 1er janvier 2027 (dernière CA12 le 4 mai 2027, puis CA3 par trimestre en janvier, avril, juillet, octobre) ; CFE chaque 15 décembre. `reglages.compta.fiscal` {jour_tva, jour_ca12, passage_trimestriel, jour_cfe, cfe, montants {clé: €}, tva_due {année: €}} : un montant noté (demandé par les impôts) l'emporte sur l'estimation (TVA d'un mois = `ca_saisi` × 20 % sinon factures payées). Montants réels : en base seulement, jamais dans le dépôt. Rappels `rappels_compta` 7 jours puis 1 jour avant (clés `tva-…`, `cfe-…`). Fenêtre « Taux, TVA et CFE ». `echeances_tva` n'est plus lu.
+  **Tableau « Factures » façon Notion** (10/12/2026, demande d'Antonin : « strictement similaire » à la base Factures de
+  « Mon espace CM › Facturation ») : `assets/vues/factures-notion.js` (`St.tableauFactures`, classes `nf-*`, couleurs des choix
+  en variables `--nf-*` avec mode sombre), premier bloc de la Comptabilité. Mêmes 13 colonnes et types (Notes masquée), mêmes
+  formules (TVA = HT × 0,2 ; URSSAF = HT × 0,2694 ; À virer sur CJ = (TTC − HT × 0,2) − HT × 0,2694, nombres bruts comme
+  Notion), mêmes vues : Default view, Toutes les factures (date décroissante), À encaisser (Statut En attente, date
+  croissante ; Notion a deux vues identiques, une seule ici), Par mois (colonnes par Période, mois dans l'ordre et non par
+  ordre alphabétique comme Notion), Vue cartes ; vue gardée dans `studio-compta-vue`. Client, Période, Statut exact
+  (« En retard »), Notes et nom du PDF : `notion_pages.valeurs` des factures (clés `_client`, `_periode`, `_statut`,
+  `_notes`, `_pdf`, jamais comparées), sinon raison sociale ou nom de la cliente. Viré, Statut et Payée le se modifient dans
+  le tableau ; fonction `notion` {action: factures} (Lili) : relit les seules factures et renvoie ces trois colonnes vers
+  Notion si le renvoi est allumé (photo `valeurs.studio`, le studio gagne). Notion -> studio reprend aussi Date Facture.
+  **Lili facture sur Tiime** (10/12/2026) : `facture_auto` décochée pour toutes les clientes. Rappel « Factures de <mois> à
+  faire dans Tiime » : `rappels_compta()` 2 jours avant la fin du mois et le dernier jour (migration
+  `20261226100000_rappel_facturer.sql`, testée ; clé `facturer-…`), clientes actives au forfait sans facture dont la période
+  est le mois ; même liste dans « Rappels importants » d'Aujourd'hui (`aFacturer`, compta.js).
+  **Mail de la facture préparé, envoyé d'un clic** (10/12/2026, choix d'Antonin) : une facture numérotée datée du 10/12/2026
+  ou après, avec son PDF (Tiime, copié depuis la colonne Facture PDF de Notion par la fonction `notion`, ou joint dans le
+  tableau, bouton « Joindre le PDF »), pas encore envoyée = bloc « Factures à envoyer » de la Comptabilité et ligne des
+  Rappels d'Aujourd'hui (`St.facturesPretes`) ; « Relire et envoyer » : destinataire, objet, message modifiables, PDF
+  d'origine joint, envoi par `messagerie` depuis le Gmail de Lili, puis `envoyee_le`. La fonction `notion` prévient Lili
+  (`compta.rappel`, clé `facture-prete-<id>`). Jamais d'envoi sans son clic.
   Factures de fin de mois : `espaces_prive.facture_auto` / `facture_libelle` (fiche client), fonction SQL
   `preparer_factures_du_mois()` (pg_cron « factures-du-mois », dernier jour du mois 6 h UTC ; brouillons seulement,
   `factures.auto_mois` unique par client), puis « Émettre et envoyer » : numéro, PDF, envoi par `messagerie` depuis
@@ -270,6 +292,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   bloc « Publication en ligne » de la fiche : visuels convertis en JPEG au format Instagram, carrousel au format du
   premier visuel, déposés dans `<espace>/diffusion/`). Toutes publiées : statut « publiée » et `lien_en_ligne`.
   Migration `20261122240000_meta.sql`, testée.
+  **Story à plusieurs visuels** (10/12/2026, la vidéo de la 2e slide ne partait pas) : une story Instagram par visuel,
+  publiées dans l'ordre (`publierStories`) ; avancement dans `diffusions.conteneur` en JSON {i, c, ids} (vidéo en
+  préparation reprise au passage suivant, une story déjà en ligne jamais republiée après une erreur) ;
+  `meta_media_id` = identifiants séparés par des virgules. Vidéos à l'écran (`St.image`) : affiche = `apercu_chemin`,
+  `#t=0.1` (Safari), fond sombre, case « vidéo » si le navigateur ne la décode pas ; aperçu de la fiche joué en boucle ;
+  image d'aperçu des vidéos créée au dépôt (`vignetteVideo`).
   Identifiants de l'appli (App ID, clé secrète vérifiée auprès de Meta, identifiant de configuration) collés par Lili
   dans Réglages › Réseaux sociaux : table `meta_application` (clé secrète jamais lisible du navigateur, migration
   `20261122250000_meta_application.sql`, testée) ; à défaut, secrets META_*. **À faire (23/11/2026)** : créer
@@ -307,7 +335,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`COULEURS` : Clientes rouge, Factures vert, Administratif bleu, Réseaux violet, Publicités gris ; recolorés au besoin à
   chaque passage) ; factures, administratif, réseaux et publicités marqués comme lus (`MARQUES_LUS`), clientes et
   non classés restent non lus. Depuis le 10/12/2026 : passage toutes les 5 minutes (cron `2-59/5`, deployer.sh) et
-  rattrapage unique des mails triés avant (14 jours, `reglages.tri_mails.rattrapage_lus`). Quota de Gmail par minute et par boîte (erreur 403 « Units per minute per user » vue le 10/12/2026 sur la page Mails) : `appel` (gmail.ts) et `g` (tri-mails) refont une demande refusée pour cette raison après 2, 5 puis 12 s (`limiteGmail`) ; lectures par paquets de 5 fils et de 10 libellés ; la page Mails le dit en clair (`messageErreur`). Vitesse (10/12/2026, « la boîte mail du studio est très lente ») : conversations et libellés lus en UN lot Gmail (`lotGmail`, gmail.ts : `/batch/gmail/v1`, 50 lectures par requête, lecture refaite seule si le lot ne la rend pas) au lieu de paquets de 5 ; la liste n'attend plus les dossiers (sauf onglet du tri) ; dernière liste de chaque onglet gardée en mémoire de la page (`M.cache`, `cleListe`, `depuisCache`) et affichée tout de suite, puis relue. Tables `mails_tries`,
+  rattrapage unique des mails triés avant (14 jours, `reglages.tri_mails.rattrapage_lus`). Quota de Gmail par minute et par boîte (erreur 403 « Units per minute per user » vue le 10/12/2026 sur la page Mails) : `appel` (gmail.ts) et `g` (tri-mails) refont une demande refusée pour cette raison après 2, 5 puis 12 s (`limiteGmail`) ; lectures par paquets de 5 fils et de 10 libellés ; la page Mails le dit en clair (`messageErreur`). Vitesse (10/12/2026, « la boîte mail du studio est très lente ») : conversations et libellés lus en UN lot Gmail (`lotGmail`, gmail.ts : `/batch/gmail/v1`, 50 lectures par requête, lecture refaite seule si le lot ne la rend pas) au lieu de paquets de 5 ; la liste n'attend plus les dossiers (sauf onglet du tri) ; dernière liste de chaque onglet gardée en mémoire de la page (`M.cache`, `cleListe`, `depuisCache`) et affichée tout de suite, puis relue. Non lus regroupés en tête (10/12/2026, demande d'Antonin) : en page 1 des dossiers de réception (pas Envoyés, Brouillons, Corbeille, Indésirables ; pas avec le filtre « Non lus »), seconde lecture `is:unread` du même dossier ou onglet, placée en tête (`avecNonLus`, `M.nonLus`), titres `.mx-groupe` « Non lus · n » et « Déjà lus » ; un mail lu en cours de lecture reste à sa place jusqu'à la relecture suivante. Tables `mails_tries`,
   `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
   `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
   (`reglages.tri_mails.actif`, `dernier_passage`).
@@ -368,6 +396,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   migration `20261204150000_agent_contenu.sql`, testée) : pour un carrousel, reel, vidéo, story ou post sans
   `publications.script`, l'agent propose aussi le contenu (`propositions_legende.script` : texte de chaque visuel,
   déroulé plan par plan, texte et sticker de la story, texte sur le visuel), repris dans `script` par « Utiliser ».
+  **Lien d'une page** (10/12/2026, demande d'Antonin) : champ « Coller un lien » dans l'encadré de la fiche et à côté de
+  « Préparer avec l'agent » (`champLien`, agents.js) ; {action: proposer, lien} : la fonction lit la page (`texteSite`,
+  `_partage/site.ts` : https, adresse publique, 6 s, 9 000 signes), la donne à part entre balises `<page_source>` (balise
+  retirée du texte de la page) avec la consigne de n'y voir qu'une donnée, et récrit la légende même si l'étiquette en a
+  une (« Utiliser » demande avant de remplacer). Page illisible = erreur 422 dite à Lili. Haiku, quelques millièmes de $.
+  Même champ pour un **texte collé** (10/12/2026, PR suivante) : une saisie sans espace qui ressemble à une adresse = lien,
+  sinon texte ({action: proposer, texte}, 30 à 9 000 signes, même traitement que la page : `page_source` = « texte collé
+  par Lili »). Champ `textarea` qui grandit ; Entrée envoie un lien, Cmd / Ctrl + Entrée un texte. Bouton à côté du champ
+  (`blocLien`) et ligne seule quand l'étiquette a déjà légende et visuels.
+  **Émojis** (10/12/2026, demande d'Antonin) : consignes `CONSIGNES` et `CONSIGNES_CAL` : 2 à 4 émojis par légende, adaptés
+  au sujet, sauf si le brief de la cliente les refuse ; jamais dans le contenu posé sur les visuels.
   Fiche : bouton « Préparer avec l'agent » (`St.blocProposition`, {action: proposer}) dès qu'il manque légende,
   contenu ou visuels ; champ contenu affiché pour ces formats (`St.libelleContenu`). L'agent du calendrier remplit
   aussi `script` de ce qu'il crée.
@@ -429,6 +468,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Réponse automatique de la Page** (10/12/2026) : un message de la Page parti moins d'une minute après celui de la
   personne (réponse instantanée, message d'absence de Meta) ne compte pas comme une réponse (`AUTO_MS`) : la conversation
   reste à faire. Les erreurs des passages nomment le réseau (« messages Facebook », « messages Instagram »).
+  **Pièces jointes des messages précédents** (10/12/2026, retour d'Antonin : « on ne voit pas les liens, images ») : chaque
+  ligne de `contexte.avant` garde ses `medias` (4 au plus) ; le fil les montre (`blocMedias(x, liste)`), le libellé « [un autocollant…] »
+  disparaît quand ils sont là ; adresses écrites dans les messages cliquables (`avecLiens`) ; lien partagé : nom + site.
+  **Relances sous une réponse** (10/12/2026, retour d'Antonin : commentaires manquants) : un commentaire déjà répondu par
+  le compte n'est plus clos pour de bon ; les réponses de la personne APRÈS la dernière réponse du compte (Facebook :
+  `comments.limit(25)` du commentaire ; Instagram : `replies`) deviennent des échanges (`contexte.parent` = commentaire du
+  haut, `contexte.avant` = le fil, montré sur la carte) ; envoi Instagram sous le commentaire du haut, Facebook sous la
+  relance (repli sur le haut). Limites connues : commentaires des publicités non lus (droit Meta manquant) ; messages
+  Instagram d'Aushopping refusés par Meta (« Timeout ») tant que l'accès avancé n'est pas accordé.
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
@@ -668,6 +716,24 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Notion de la cliente (`creerDansNotion`). Conflit (même champ changé des deux côtés entre deux passages) : le studio
   gagne. Éteint, la photo suit le studio sans rien envoyer. L'intégration doit avoir « Modifier le contenu » et
   « Insérer du contenu » ; sinon le passage le dit (`derniere_erreur`) et ne renvoie rien.
+  **Presque instantané** (09/12/2026, demande d'Antonin ; migration `20261225100000_notion_direct.sql`, testée) :
+  studio -> Notion : déclencheur `notion_pousser` (publications, publication_medias ; gestes d'une personne connectée,
+  renvoi allumé) -> file `notion_a_pousser` + appel `net.http_post` de la fonction ({action: file}, adresse dans le
+  coffre « url_notion » posé par deployer.sh) ; `traiterFile` attend 4 s que la saisie se calme, prend ce qui n'a pas
+  bougé depuis 3 s. Verrou `notion_liaison.verrou` (un seul envoi à la fois : pas de photo envoyée deux fois). Notion ->
+  studio : webhook de Notion (onglet Webhooks de l'intégration, événements regroupés par minute) sur la même fonction ;
+  jeton de vérification gardé dans `notion_liaison.webhook_jeton` (une seule fois), signature HMAC vérifiée, puis un
+  passage en arrière-plan (`relire` si un passage tourne déjà). Le passage des 15 minutes reste le filet. Photos et
+  vidéos collées dans le corps d'une page Notion (blocs image / vidéo) reprises comme la colonne VISUEL. Notion arrondit
+  `last_edited_time` à la minute : une page lue moins de 70 s après sa modification est relue (`valeurs.lu_le`).
+  Tâche supprimée dans Notion (page de Deadlines ou case de NOTES & TO DO) = supprimée du studio (demande d'Antonin du
+  09/12/2026) ; cochée ou « Terminé » = faite. Le 09/12/2026, 19 tâches absentes de Notion supprimées (copie privée
+  dans `~/.lili/sauvegardes/`).
+  **Notion = studio en permanence** (10/12/2026, demande d'Antonin) : page archivée dans Notion (`is_archived`, sortie des
+  vues et de l'API des bases) traitée comme supprimée ; publication du premier import (`notion_id` « pub:… ») jamais reliée
+  à une page = absente de Notion -> corbeille du studio ; page renommée avant d'être reliée : rapprochée d'une publication
+  de l'import du même jour et du même format si elle est seule. Publications déjà en ligne gardées dans le studio
+  (`GARDER_PUBLIEES`).
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
@@ -698,6 +764,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   d'espaces qui valident (l'ancienne liste `sans` du 05/12 n'est plus lue). Ni envoi à valider ni relance, bouton
   « Marquer prête (sans validation) » dans la fiche ; « Envoyer à valider » de Programmation caché si aucune exception.
   Commentaires et messages avec les clientes inchangés.
+  **Validation retirée partout** (10/12/2026, demande d'Antonin : « je suis autonome, enlève cette option partout ») :
+  `St.sansValidation()` toujours vrai, `St.validationCliente()` toujours faux, case de la fiche retirée (la liste
+  `reglages.validation.avec` n'est plus lue). Plus d'avertissement « Le client n'a pas validé » en programmant
+  (diffusion.js), plus de chiffres ni de puces « À valider » / « À reprendre », statut proposé « Marquer prête » ; les
+  anciens statuts `a-valider` et `modifs-demandees` s'affichent « En création » (`STATUTS`, puces, filtres). Brief du jour
+  (fonction) : plus de publications « attendent le client » ni « à reprendre ». Base inchangée.
   Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
   (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
   `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).
@@ -820,18 +892,22 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   notes, réponses des invités. Invitations et annulations envoyées PAR GOOGLE depuis le compte de Lili, seulement à son clic
   (`sendUpdates=all` s'il y a des invités, sinon `none`). Un rendez-vous où Lili est invitée (organisateur autre) reste en lecture ;
   un rendez-vous d'une série : seule cette occurrence change. Clic sur un créneau vide de la semaine = nouveau rendez-vous à la demi-heure.
+  **Agendas partagés avec Lili** (10/12/2026, demande d'Antonin : « les autres agendas d'Antonin son mari qu'elle voit sur iPhone ») :
+  droit `calendar.calendarlist.readonly` ajouté ; la fonction lit la liste des agendas du compte (`listeGoogle`, hors principal, 25 au plus)
+  et leurs rendez-vous (`agendaGoogle(…, cal, "g:<id>")`), renvoyés dans `google.agendas` [{id, nom, couleur, affiche}] et
+  `google.liste` (droit accordé ou non). Lecture seule (`partage: true` dans `tous()`), masquables par pastille. Même accord unique de Lili.
   En plus, facultatif : agendas iCloud par leur lien public, en lecture seule
   (table `agendas_externes`, migration `20261223100000_agendas_externes.sql`, testée : lien jamais lisible du navigateur,
   ajouté seulement par {action: ajouter}, hôtes iCloud / Google / Outlook seulement), lus par `_partage/ics.ts` (répétitions,
   fuseaux, EXDATE, RECURRENCE-ID ; tests `npm run test:agenda`). Rien des rendez-vous n'est gardé en base
   (5 min en mémoire de la fonction pour l'iCloud). Rendez-vous du studio (`S.rdv`) mêlés, modifiables. Pastilles = masquer un agenda sur
   cet appareil (`studio-agenda-masques`). Démonstration : ajouts et suppressions gardés dans la page (`M.demoAjouts`, `M.demoRetires`). Aucun appel à une IA.
-- **Bloc « À programmer » de la page d'une cliente** (10/12/2026, demande d'Antonin : « Lili voudrait simplement les publications à programmer bientôt ») : remplace « À venir » (`V.client`, lili.js) : publications datées des 14 prochains jours, ni programmées ni publiées, sans les idées de l'IA (`St.ideeAgent`, qui restent dans `#idees`) ; la prochaine date du sommaire les exclut aussi.
+- **Fiche de travail d'une cliente** (10/12/2026, demande d'Antonin : éviter le doublon avec la page Calendrier ; remplace le bloc « À programmer ») : `ficheTravail` (lili.js, classes `ft-*`), sous le sommaire de `V.client`. À gauche « À faire cette semaine » : publications des 7 prochains jours ni programmées ni publiées, hors idées de l'IA (`St.ideeAgent`), avec ce qui manque (sans visuel, sans légende, pas programmée) et le bouton « Voir son calendrier » (`#calendrier?client=<id>`). À droite : « À répondre » (dernier message de la conversation s'il vient de la cliente, commentaires de la cliente sans réponse de Lili, 5 au plus), « Brief et infos clés » (ton, cible, à éviter, objectifs, note interne, contacts de l'équipe, liens des comptes), « Suivi » (chiffres du mois, sans « À valider » ni « À reprendre » pour une cliente sans validation s'ils sont à 0, factures émises non payées). La prochaine date du sommaire exclut aussi les idées de l'IA.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
 - Page d'un client (`V.client`, lili.js) : sommaire éditorial (`sommaire()`, classes `som-*`) à la place des tuiles :
   quatre « unes » vivantes (prochaine date en grand, publications avec barre des statuts, prochaines lignes du
-  planning, derniers visuels), puis « Le dossier » en table des matières numérotée (résumés de `St.resumes`).
+  planning, derniers visuels). « Le dossier » (table des matières des rubriques) retiré le 10/12/2026 (demande d'Antonin) : les rubriques restent dans le menu de gauche sous la cliente et dans le mini-menu des rubriques.
   Accueil du client : même sommaire (`sommaireClient()`, client.js) : Calendrier, Vos photos, Une idée ?, puis « Votre espace ».
 - **Couverture reprise de Facebook** (09/12/2026, demande d'Antonin : la couverture de Noyelles n'était plus la bonne) :
   à chaque relevé horaire, `statistiques` lit `cover{id,source}` de la Page (`couvertureFacebook`) ; si la photo a changé,

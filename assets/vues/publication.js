@@ -241,18 +241,16 @@
         .catch(function () { p.statut = avant; });
     }
     function actionsStatut() {
-      var suivant = { "idee": ["en-creation", "Commencer la création"], "en-creation": ["a-valider", "Envoyer au client"], "modifs-demandees": ["a-valider", "Renvoyer au client"],
-        "valide": ["programme", "Marquer programmée"], "programme": ["publie", "Marquer publiée"] }[p.statut];
-      // Cliente sans validation : Lili valide elle-même, rien n'est envoyé au client
-      if (St.sansValidation && St.sansValidation(p.espace_id) && (p.statut === "en-creation" || p.statut === "modifs-demandees" || p.statut === "a-valider")) suivant = ["valide", "Marquer prête (sans validation)"];
+      // Plus de validation par les clientes (10/12/2026, demande d'Antonin : « je suis autonome ») : Lili marque elle-même
+      // ses publications prêtes ; « À valider » et « Modifs demandées » ne sont plus proposés (seulement affichés si une
+      // publication reprise de Notion les porte encore), et rien n'est jamais envoyé à la cliente pour validation.
+      var suivant = { "idee": ["en-creation", "Commencer la création"], "en-creation": ["valide", "Marquer prête"], "modifs-demandees": ["valide", "Marquer prête"],
+        "a-valider": ["valide", "Marquer prête"], "valide": ["programme", "Marquer programmée"], "programme": ["publie", "Marquer publiée"] }[p.statut];
       var choix = el("select", { class: "choix-statut s-" + p.statut, "aria-label": "Statut", onchange: function (ev) { changerStatut(ev.target.value); } },
-        St.ORDRE_STATUTS.map(function (s) { return el("option", { value: s, selected: s === p.statut, text: St.STATUTS[s] }); }));
+        St.ORDRE_STATUTS.filter(function (s) { return s !== "a-valider" && s !== "modifs-demandees"; })
+          .map(function (s) { return el("option", { value: s, selected: s === (p.statut === "a-valider" || p.statut === "modifs-demandees" ? "en-creation" : p.statut), text: St.STATUTS[s] }); }));
       return el("div", { class: "pub-statut" }, [choix,
-        suivant ? el("button", { type: "button", class: "btn-plein", onclick: function () {
-          if (suivant[0] === "a-valider" && !St.mediasDe(p.id).length && !p.legende) { St.signaler("Ajoutez un visuel ou une légende avant d'envoyer.", true); return; }
-          changerStatut(suivant[0], suivant[0] === "a-valider" ? "Envoyée au client pour validation" : null);
-        } }, [suivant[1]]) : null,
-        p.statut === "a-valider" ? el("span", { class: "aside", text: "Envoyée " + (p.envoye_le ? St.ilya(p.envoye_le) : "") + " · v" + p.version_courante }) : null]);
+        suivant ? el("button", { type: "button", class: "btn-plein", onclick: function () { changerStatut(suivant[0]); } }, [suivant[1]]) : null]);
     }
     function mettreCorbeille() {
       St.fenetre({ titre: "Mettre à la corbeille ?", sous: "« " + (p.titre || "Sans titre") + " » disparaît du calendrier et du client. Elle reste 30 jours dans la corbeille.",
@@ -320,7 +318,7 @@
           el("button", { type: "button", class: "btn-texte grand", onclick: function () { St.demanderModif(p); } }, ["Demander une modification"]),
           el("button", { type: "button", class: "btn-plein grand", onclick: function () { St.valider(p); } }, [St.icone("valider"), "Valider"])
         ]) : null,
-        p.statut === "valide" ? el("p", { class: "aside", text: "Validée " + (p.valide_le ? St.ilya(p.valide_le) : "") + ". Lili s'occupe de la programmer." }) : null,
+        p.statut === "valide" ? el("p", { class: "aside", text: "Prête. Lili s'occupe de la programmer." }) : null,
         p.legende ? el("div", { class: "legende-lecture" }, [el("h3", { text: "Légende" }), el("p", { text: p.legende }), (p.hashtags || []).length ? el("p", { class: "tags", text: p.hashtags.map(function (h) { return "#" + h; }).join(" ") }) : null]) : null
       ]));
     }

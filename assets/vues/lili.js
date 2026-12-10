@@ -7,7 +7,7 @@
   // des clientes et les trois prochaines semaines. Tout se
   // redessine seul à chaque changement de publication (temps réel) : une story ou un post passé « Publié » s'y voit
   // aussitôt, et une cliente dont tout est en ligne est marquée « Tout est en ligne ».
-  var COURT = { "idee": "Idée", "en-creation": "En création", "a-valider": "À valider", "modifs-demandees": "À reprendre", "valide": "Prête", "programme": "Programmée", "publie": "En ligne" };
+  var COURT = { "idee": "Idée", "en-creation": "En création", "a-valider": "En création", "modifs-demandees": "En création", "valide": "Prête", "programme": "Programmée", "publie": "En ligne" };
 
   function etatFrise(p, maintenant) {
     if (p.statut === "publie") return "ok";
@@ -25,6 +25,8 @@
     });
     var retard = S.factures.filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < isoAuj; });
     if (retard.length) L.push({ date: auj, quand: "En retard", sous: "", titre: retard.length + " facture" + (retard.length > 1 ? "s" : "") + " non payée" + (retard.length > 1 ? "s" : ""), detail: "Échéance dépassée : une relance est possible depuis la Comptabilité", lien: "#compta", proche: true });
+    var pretes = St.facturesPretes ? St.facturesPretes() : [];
+    if (pretes.length) L.push({ date: auj, quand: "À envoyer", sous: "", titre: pretes.length + " facture" + (pretes.length > 1 ? "s" : "") + " prête" + (pretes.length > 1 ? "s" : "") + " à envoyer", detail: "Le mail est prêt dans la Comptabilité : relisez, puis envoyez", lien: "#compta", proche: true });
     var aEnvoyer = S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; });
     if (aEnvoyer.length) L.push({ date: auj, quand: "À envoyer", sous: "", titre: aEnvoyer.length + " facture" + (aEnvoyer.length > 1 ? "s" : "") + " du mois prête" + (aEnvoyer.length > 1 ? "s" : ""), detail: "À relire, émettre et envoyer", lien: "#compta", proche: true });
     var demain = St.ajouterJours(auj, 2);
@@ -169,7 +171,7 @@
     return page;
   };
 
-  // ---------- Sommaire d'un client : quatre « unes » vivantes, puis le dossier en table des matières ----------
+  // ---------- Sommaire d'un client : quatre « unes » vivantes (« Le dossier » retiré le 10/12/2026, demande d'Antonin : rubriques par le menu) ----------
   var COULEURS_STATUT = { "idee": "#8A78B5", "en-creation": "#B98A52", "a-valider": "#A9553A", "modifs-demandees": "#C4513F", "valide": "#3F8A66", "programme": "#3F78AE", "publie": "#A8A29A" };
   function sommaire(e, pubs, prochaines) {
     var base = "#" + e.slug + "/", rubs = St.rubriquesClient();
@@ -186,7 +188,9 @@
     ]) : el("div", { class: "som-date vide" }, [el("b", { text: "—" })]), p0 ? (p0.titre || "Sans titre") : "Rien de prévu pour l'instant");
     // Publications : le total et la répartition par statut
     var actives = pubs.filter(function (p) { return !p.corbeille_le; });
-    var parts = St.ORDRE_STATUTS.map(function (st) { return [st, actives.filter(function (p) { return p.statut === st; }).length]; }).filter(function (x) { return x[1]; });
+    // Anciens statuts de validation (« à valider », « modifs demandées ») comptés « en création » (10/12/2026)
+    var plie = function (s) { return s === "a-valider" || s === "modifs-demandees" ? "en-creation" : s; };
+    var parts = St.ORDRE_STATUTS.map(function (st) { return [st, actives.filter(function (p) { return plie(p.statut) === st; }).length]; }).filter(function (x) { return x[1]; });
     var enCours = parts.filter(function (x) { return x[0] !== "publie"; });
     var publications = une("publications", "Publications", el("div", { class: "som-pubs" }, [
       el("b", { class: "som-nombre", text: String(actives.length) }),
@@ -201,23 +205,8 @@
     // Médiathèque : les derniers visuels
     var medias = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le; });
     var mediatheque = une("mediatheque", "Médiathèque", St.mosaiqueMedias(medias, medias.length ? "Aucun aperçu disponible" : "Aucun fichier"), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
-    // Le dossier : table des matières numérotée
-    var dossier = rubs.filter(function (x) { return ["calendrier", "publications", "planning", "mediatheque"].indexOf(x.id) < 0; });
-    var AFAIRE = { "À rédiger": 1, "Inviter le client": 1 }, INTERNES = { facturation: 1, notes: 1 };
     return el("nav", { class: "sommaire", "aria-label": "Rubriques de " + e.nom }, [
-      el("div", { class: "som-unes" }, [calendrier, publications, planning, mediatheque].filter(Boolean)),
-      el("div", { class: "som-dossier" }, [
-        el("h2", {}, [el("span", { text: "Le dossier" }), el("small", { text: e.nom })]),
-        el("ol", {}, dossier.map(function (x, i) {
-          var resume = St.resumes && St.resumes[x.id] ? St.resumes[x.id](e) : "";
-          return el("li", {}, [el("a", { href: base + x.id }, [
-            el("i", { class: "som-no", text: (i < 9 ? "0" : "") + (i + 1) }),
-            el("b", {}, [x.nom.replace(/ \(.*\)$/, ""), INTERNES[x.id] ? St.icone("cadenas", "som-cadenas") : null]),
-            el("span", { class: "som-points", "aria-hidden": "true" }),
-            el("small", { class: AFAIRE[resume] ? "a-faire" : "", text: resume }),
-            St.icone("fleche", "som-fleche")])]);
-        }))
-      ])
+      el("div", { class: "som-unes" }, [calendrier, publications, planning, mediatheque].filter(Boolean))
     ]);
   }
 
@@ -244,32 +233,107 @@
     var couv = St.urlEspace(e, "couverture_path"), membres = S.membres.filter(function (m) { return m.espace_id === e.id; });
     var chiffres = [
       ["Ce mois", duMois.length, "publication" + (duMois.length > 1 ? "s" : "") + " prévues"],
-      ["À valider", pubs.filter(function (p) { return p.statut === "a-valider"; }).length, "chez le client"],
-      ["À reprendre", pubs.filter(function (p) { return p.statut === "modifs-demandees"; }).length, "modifications demandées"],
       ["Avance", av.jours == null ? "—" : av.jours + " j", av.jusque ? "jusqu'au " + St.fmt(av.jusque, { day: "numeric", month: "long" }) : "rien de programmé", "a-" + av.niveau]
     ];
+    // Plus de validation par les clientes (10/12/2026) : ni « À valider » ni « À reprendre ».
     if (pr.forfait_mensuel_ht) chiffres.push(["Forfait", new Intl.NumberFormat("fr-FR").format(pr.forfait_mensuel_ht) + " €", "HT par mois"]);
     // Les idées proposées par l'IA (agent du calendrier, semaines, Laboratoire) restent dans « Idées de l'IA » :
     // ni dans la prochaine date du sommaire ni dans « À programmer » (10/12/2026, demande d'Antonin).
     var aVenir = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= St.debutJour(new Date()) && !(St.ideeAgent && St.ideeAgent(p)); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
     var prochaines = aVenir.slice(0, 4);
-    // « À programmer » : les vraies publications datées des 14 prochains jours, pas encore programmées ni publiées.
-    var limite = St.debutJour(new Date()); limite.setDate(limite.getDate() + 15);
-    var aProgrammer = aVenir.filter(function (p) { return new Date(p.date_prevue) < limite && p.statut !== "programme" && p.statut !== "publie"; });
     return el("div", { class: "vue-client", style: { "--c": e.couleur } }, [
       el("div", { class: "couverture" }, [couv ? el("img", { src: couv, alt: "" }) : null]),
       el("header", { class: "entete-client" }, [St.logoEspace(e, "grand"), el("div", {}, [el("p", { class: "surtitre", text: [e.metier, (e.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(" · ")].filter(Boolean).join(" · ") }), el("h1", { class: "titre-page", text: e.nom }),
         el("p", { class: "phrase", text: membres.length ? "Avec " + membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return p.nom + (m.fonction ? " (" + m.fonction.toLowerCase() + ")" : ""); }).join(", ") : "Aucun membre invité pour l'instant." }, membres.length ? [] : [" ", el("a", { href: "#" + e.slug + "/equipe", text: "Inviter le client" })])]),
         el("div", { class: "entete-actions" }, [el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerEspace(e); } }, [St.icone("reglages"), "Fiche"]),
-          St.envoiGroupe && !(St.sansValidation && St.sansValidation(e.id)) ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.envoiGroupe(e); } }, [St.icone("envoyer"), "Envoyer à valider"]) : null,
           el("button", { type: "button", class: "btn-plein", onclick: function () { St.nouvellePublication(e.id); } }, [St.icone("plus"), "Nouvelle publication"])])]),
-      el("div", { class: "chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
       sommaire(e, pubs, prochaines),
-      el("section", { class: "a-venir" }, [el("h2", { text: "À programmer dans les 14 prochains jours" + (aProgrammer.length ? " (" + aProgrammer.length + ")" : "") }),
-        aProgrammer.length ? el("div", { class: "grille-cartes" }, aProgrammer.map(function (p) { return St.cartePublication(p, { sansClient: true }); }))
-          : el("p", { class: "vide", text: "Tout est programmé pour les 14 prochains jours." })])
+      ficheTravail(e, pubs, membres, chiffres)
     ]);
   };
+
+  // Bas de la page d'une cliente (10/12/2026, avis demandé par Antonin pour ne pas doubler la page Calendrier) :
+  // à gauche ce qu'il reste à faire cette semaine (et un lien vers son calendrier), à droite ce qui attend une réponse,
+  // le brief en bref et le suivi (chiffres du mois, factures en attente). Les idées de l'IA non gardées n'y sont pas.
+  function ficheTravail(e, pubs, membres, chiffres) {
+    var base = "#" + e.slug + "/", auj = St.debutJour(new Date()), fin = St.ajouterJours(auj, 7);
+    var deLili = function (id) { var p = St.personne(id); return !!p && p.role === "proprietaire"; };
+    var carte = function (titre, lien, corps, classe) {
+      return el("section", { class: "ft-carte " + (classe || "") }, [el("header", {}, [el("h2", { text: titre }), lien]), corps]);
+    };
+    // À faire : les 7 prochains jours, ce qui n'est pas prêt
+    var aFaire = pubs.filter(function (p) {
+      if (!p.date_prevue || p.statut === "programme" || p.statut === "publie" || (St.ideeAgent && St.ideeAgent(p))) return false;
+      var d = new Date(p.date_prevue); return d >= auj && d < fin;
+    }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+    var manques = function (p) {
+      var m = [];
+      if (!St.mediasDe(p.id).length) m.push("sans visuel");
+      if (!String(p.legende || "").trim()) m.push("sans légende");
+      m.push("pas programmée");
+      return m;
+    };
+    var lignesAFaire = aFaire.length ? el("ul", { class: "ft-liste" }, aFaire.map(function (p) {
+      var d = new Date(p.date_prevue);
+      return el("li", {}, [el("a", { href: "#p/" + p.id, class: "ft-ligne" }, [
+        el("span", { class: "ft-date" }, [el("b", { text: String(d.getDate()) }), el("small", { text: St.fmt(d, { weekday: "short" }) })]),
+        el("span", { class: "ft-texte" }, [el("b", { text: p.titre || "Sans titre" }),
+          el("small", {}, [St.pastillesReseaux(p.reseaux), " " + [St.FORMATS[p.format] || p.format, St.hm(p.date_prevue)].filter(Boolean).join(" · ")])]),
+        el("span", { class: "ft-manques" }, manques(p).map(function (x) { return el("span", { class: "ft-manque", text: x }); }))])]);
+    })) : el("p", { class: "vide", text: "Tout est prêt pour les 7 prochains jours." });
+    var voirCal = el("a", { class: "btn-texte petit", href: "#calendrier?client=" + e.id }, [St.icone("calendrier"), "Voir son calendrier"]);
+    var gauche = carte("À faire cette semaine" + (aFaire.length ? " (" + aFaire.length + ")" : ""), voirCal, lignesAFaire, "ft-afaire");
+
+    // À répondre : dernier message de la cliente resté sans réponse, commentaires de la cliente sans réponse de Lili
+    var ms = S.messages.filter(function (m) { return m.espace_id === e.id; }).sort(function (a, b) { return String(a.cree_le).localeCompare(String(b.cree_le)); });
+    var dernier = ms[ms.length - 1], attente = [];
+    if (dernier && !deLili(dernier.auteur_id)) attente.push({ lien: base + "messages", qui: (St.personne(dernier.auteur_id) || {}).nom || "La cliente", texte: dernier.contenu, quand: dernier.cree_le, type: "Message" });
+    var idsPubs = {}; pubs.forEach(function (p) { idsPubs[p.id] = p; });
+    S.commentaires.filter(function (c) { return idsPubs[c.publication_id] && !c.parent_id && !c.resolu && !deLili(c.auteur_id); }).forEach(function (c) {
+      var repondu = S.commentaires.some(function (x) { return x.parent_id === c.id && deLili(x.auteur_id); });
+      if (!repondu) attente.push({ lien: "#p/" + c.publication_id, qui: (St.personne(c.auteur_id) || {}).nom || "La cliente", texte: c.contenu, quand: c.cree_le, type: "Commentaire sur « " + (idsPubs[c.publication_id].titre || "Sans titre") + " »" });
+    });
+    attente.sort(function (a, b) { return String(b.quand).localeCompare(String(a.quand)); });
+    var repondre = carte("À répondre" + (attente.length ? " (" + attente.length + ")" : ""), el("a", { class: "btn-texte petit", href: base + "messages" }, [St.icone("commentaire"), "Messages"]),
+      attente.length ? el("ul", { class: "ft-liste" }, attente.slice(0, 5).map(function (x) {
+        return el("li", {}, [el("a", { href: x.lien, class: "ft-attente" }, [el("small", { text: x.type + " · " + x.qui + " · " + St.ilya(x.quand) }), el("span", { class: "ft-extrait", text: String(x.texte || "").slice(0, 160) })])]);
+      })) : el("p", { class: "vide", text: "Rien n'attend de réponse." }));
+
+    // Brief et infos clés
+    var b = S.briefs.filter(function (x) { return x.espace_id === e.id; })[0] || {}, pr = St.prive(e.id);
+    var lignesBrief = [];
+    if (b.ton) lignesBrief.push(["Ton", b.ton]);
+    if (b.cible) lignesBrief.push(["Cible", b.cible]);
+    if ((b.mots_non || []).length) lignesBrief.push(["À éviter", b.mots_non.join(", ")]);
+    if (b.objectifs) lignesBrief.push(["Objectifs", b.objectifs]);
+    if (pr.note_interne) lignesBrief.push(["Note", pr.note_interne]);
+    var contacts = membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return [p.nom, m.fonction, p.email].filter(Boolean).join(" · "); }).filter(Boolean);
+    if (contacts.length) lignesBrief.push(["Contacts", contacts.join("\n")]);
+    var URLS = { instagram: "https://www.instagram.com/", facebook: "https://www.facebook.com/", tiktok: "https://www.tiktok.com/@", pinterest: "https://www.pinterest.com/" };
+    var liens = S.comptes.filter(function (c) { return c.espace_id === e.id && c.identifiant; }).map(function (c) {
+      var id = String(c.identifiant).replace(/^@/, ""), url = /^https?:\/\//.test(id) ? id : URLS[c.reseau] ? URLS[c.reseau] + id : null;
+      var nom = (St.RESEAUX[c.reseau] || {}).nom || c.reseau;
+      return url ? el("a", { href: url, target: "_blank", rel: "noopener", text: nom + " : " + (c.nom_affiche || id) }) : el("span", { text: nom + " : " + (c.nom_affiche || id) });
+    });
+    var brief = carte("Brief et infos clés", el("a", { class: "btn-texte petit", href: base + "brief" }, [St.icone("crayon"), "Brief complet"]),
+      lignesBrief.length || liens.length ? el("dl", { class: "ft-brief" }, lignesBrief.map(function (x) { return [el("dt", { text: x[0] }), el("dd", { text: x[1] })]; })
+        .concat(liens.length ? [[el("dt", { text: "Liens" }), el("dd", { class: "ft-liens" }, liens)]] : []).reduce(function (a, x) { return a.concat(x); }, []))
+        : el("p", { class: "vide", text: "Pas encore de brief." }));
+
+    // Suivi : chiffres du mois et factures en attente
+    var factures = St.estLili() ? S.factures.filter(function (f) { return f.espace_id === e.id && f.statut === "emise"; }) : [];
+    var euros = function (n) { return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(+n || 0); };
+    var suivi = carte("Suivi", el("a", { class: "btn-texte petit", href: base + "facturation" }, [St.icone("euro"), "Facturation"]), el("div", {}, [
+      el("div", { class: "ft-chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
+      factures.length ? el("ul", { class: "ft-liste ft-factures" }, factures.map(function (f) {
+        var retard = f.echeance && new Date(f.echeance + "T23:59:59") < new Date();
+        return el("li", {}, [el("a", { href: base + "facturation", class: "ft-facture" + (retard ? " retard" : "") }, [
+          el("span", { text: "Facture " + (f.numero || "") + (f.periode ? " · " + f.periode : "") }), el("b", { text: euros(f.total_ttc) }),
+          el("small", { text: retard ? "en retard depuis le " + St.fmt(f.echeance, { day: "numeric", month: "short" }) : f.echeance ? "à régler avant le " + St.fmt(f.echeance, { day: "numeric", month: "short" }) : "à encaisser" })])]);
+      })) : el("p", { class: "vide", text: "Aucune facture en attente." })]), "ft-suivi");
+
+    return el("div", { class: "ft-grille" }, [gauche, el("div", { class: "ft-cote" }, [repondre, brief, suivi])]);
+  }
 
   // ---------- Publications : toutes, ou celles d'un client ----------
   V.publications = function (r, eForce) {
@@ -281,8 +345,8 @@
     var debut = St.debutJour(new Date());
     var passee = function (p) { return p.statut !== "publie" && !!p.date_prevue && new Date(p.date_prevue) < debut; };
     var groupes = (St.estLili()
-      ? [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["idee", "Idées"], ["en-creation", "En création"], ["a-valider", "À valider"], ["modifs-demandees", "À reprendre"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"]]
-      : [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["a-valider", "À valider"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]])
+      ? [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["idee", "Idées"], ["en-creation", "En création", function (p) { return ["en-creation", "a-valider", "modifs-demandees"].indexOf(p.statut) >= 0 && !passee(p); }], ["valide", "Prêtes"], ["programme", "Programmées"], ["publie", "Publiées"]]
+      : [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["valide", "Prêtes"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]])
       .map(function (x) { return x[2] ? x : [x[0], x[1], function (p) { return p.statut === x[0] && !passee(p); }]; });
     if (St.estLili() && (filtre === "passees" || compte(passee))) groupes.push(["passees", "Date passée", passee]);
     var g = groupes.filter(function (x) { return x[0] === filtre; })[0] || groupes[0], test = g[2];
@@ -302,7 +366,7 @@
       chips,
       g[0] === "passees" ? el("p", { class: "phrase", text: "Publications dont la date est passée sans être marquées « Publiée », de la plus récente à la plus ancienne. Elles ne sont ni effacées ni modifiées." }) : null,
       liste.length ? el("div", { class: "grille-cartes" }, liste.map(function (p) { return St.cartePublication(p, { sansClient: !!eForce || !St.estLili() }); }))
-        : St.vide(g[0] === "a-valider" ? "Aucune publication n'attend de validation." : "Aucune publication ici.")
+        : St.vide("Aucune publication ici.")
     ]);
   };
   // Un client propose une idée : publication « idée » à son nom, visible de lui et de Lili

@@ -136,9 +136,11 @@ window.Studio = (function () {
   };
   function icone(nom, classe) { var s = el("span", { class: "ic " + (classe || ""), "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 16 16">' + (ICONES[nom] || "") + "</svg>"; return s; }
 
+  // Plus de validation par les clientes (10/12/2026) : les anciens statuts « à valider » et « modifs demandées »
+  // s'affichent « En création » partout.
   var STATUTS = {
-    "idee": "Idée", "en-creation": "En création", "a-valider": "À valider", "modifs-demandees": "Modifs demandées",
-    "valide": "Validé", "programme": "Programmé", "publie": "Publié"
+    "idee": "Idée", "en-creation": "En création", "a-valider": "En création", "modifs-demandees": "En création",
+    "valide": "Prêt", "programme": "Programmé", "publie": "Publié"
   };
   var ORDRE_STATUTS = ["idee", "en-creation", "a-valider", "modifs-demandees", "valide", "programme", "publie"];
   var RESEAUX = {
@@ -330,8 +332,15 @@ window.Studio = (function () {
     if (!m || !u) return el("div", { class: "image-vide " + (o.classe || ""), "aria-hidden": "true" }, [icone("publications")]);
     // o.fixe : une vidéo montre son image d'aperçu (vignettes des sommaires) plutôt qu'un lecteur
     if (m.type === "video" && !(o.fixe && m.apercu_chemin && S.urls[m.apercu_chemin])) {
-      var v = el("video", { class: o.classe || "", src: urlMedia(m, false), muted: true, playsinline: true, preload: "metadata", loop: true });
+      // Vidéo (10/12/2026 : la vidéo d'une story restait une case blanche) : image d'aperçu en affiche quand elle existe,
+      // « #t=0.1 » pour que Safari dessine la première image (avec preload="metadata", il ne montre rien), fond sombre,
+      // et une vidéo que le navigateur ne sait pas décoder (aucune image) devient une case « vidéo » au lieu du blanc
+      var src = urlMedia(m, false), affiche = m.apercu_chemin && S.urls[m.apercu_chemin];
+      var v = el("video", { class: ((o.classe || "") + " video-media").trim(), src: src && src.indexOf("#") < 0 && src.indexOf("blob:") !== 0 ? src + "#t=0.1" : src,
+        poster: affiche || null, muted: true, playsinline: true, preload: "metadata", loop: true, autoplay: !!o.lecture });
+      v.muted = true;
       v.addEventListener("error", function () { remplacer(v); });
+      v.addEventListener("loadedmetadata", function () { if (!v.videoWidth && !affiche) remplacer(v); });
       return v;
     }
     var i = el("img", { class: (o.classe || "") + " charge", src: u, alt: o.alt || "", loading: o.vite ? "eager" : "lazy", decoding: "async", draggable: "false" });
@@ -499,6 +508,7 @@ window.Studio = (function () {
 
   // Dépôt d'un fichier : original + vignette légère (640 px) dans « medias/<espace>/ », puis la ligne de la médiathèque
   function vignette(fichier) {
+    if (/^video\//.test(fichier.type)) return vignetteVideo(fichier);
     return new Promise(function (ok) {
       if (!/^image\//.test(fichier.type) || /gif|svg/.test(fichier.type)) return ok(null);
       var img = new Image(), url = URL.createObjectURL(fichier);
@@ -510,6 +520,28 @@ window.Studio = (function () {
       };
       img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
       img.src = url;
+    });
+  }
+  // Image d'aperçu d'une vidéo (10/12/2026) : une image prise au début, pour les vignettes et l'affiche du lecteur ;
+  // rien si le navigateur ne lit pas la vidéo (le fichier part quand même)
+  function vignetteVideo(fichier) {
+    return new Promise(function (ok) {
+      var v = document.createElement("video"), url = URL.createObjectURL(fichier), fini = false;
+      var fin = function (r) { if (fini) return; fini = true; clearTimeout(t); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); ok(r); };
+      var t = setTimeout(function () { fin(null); }, 8000);
+      v.muted = true; v.playsInline = true; v.preload = "auto";
+      v.onerror = function () { fin(null); };
+      v.onloadeddata = function () { if (!v.videoWidth) return fin(null); v.currentTime = Math.min(0.5, (v.duration || 1) / 10); };
+      v.onseeked = function () {
+        try {
+          var k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+          c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          var l = v.videoWidth, h = v.videoHeight;
+          c.toBlob(function (b) { fin(b ? { blob: b, largeur: l, hauteur: h } : null); }, "image/jpeg", .82);
+        } catch (e) { fin(null); }
+      };
+      v.src = url;
     });
   }
   function televerser(fichier, espaceId, dossier, o) {
@@ -657,15 +689,8 @@ window.Studio = (function () {
     return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
-  // Validation par la cliente (09/12/2026) : plus aucune cliente ne valide, sauf exception cochée dans sa fiche
-  // (reglages « validation ».avec, que la cliente ne peut pas lire). En ligne, côté cliente, on ne montre donc la
-  // validation que si Lili lui a vraiment envoyé quelque chose à valider. En démonstration ou vu par Lili : le réglage.
-  function validationCliente() {
-    if (estLili()) return true;
-    var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
-    if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
-    return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
-  }
+  // 10/12/2026 (demande d'Antonin : « je suis autonome ») : plus aucune validation, ni chez la cliente ni chez Lili.
+  function validationCliente() { return false; }
   // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
   // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
   // Onglets du menu de gauche qu'on glisse pour les ranger (souris : bouton gardé appuyé, doigt : appui long).
@@ -724,7 +749,7 @@ window.Studio = (function () {
     // un seul menu pour Lili, que l'on range en glissant les onglets.
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
+      lienCote("#calendrier", "Calendrier éditorial", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#agenda", "Agenda", "horloge", r.nom === "agenda"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire" || r.nom === "reels", null, "L") : lienCote("#reels", "Reels IA", "lecture", r.nom === "reels"),
@@ -741,7 +766,7 @@ window.Studio = (function () {
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
       validationCliente() ? lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null) : null,
       (espacesClient()[0] || {}).vue_client === "planning" ? null : lienCote("#planning", "Planning", "liste", r.nom === "planning"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier"),
+      lienCote("#calendrier", "Calendrier éditorial", "calendrier", r.nom === "calendrier"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque"),
       lienCote("#brief", "Brief", "brief", r.nom === "brief"),
@@ -854,7 +879,7 @@ window.Studio = (function () {
   }
   function filAriane() {
     var r = S.route, morceaux = [];
-    var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
+    var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier éditorial", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
       taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", reels: "Reels IA", idees: "Idées de l'IA", agenda: "Agenda", whatsapp: "WhatsApp" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
@@ -882,7 +907,7 @@ window.Studio = (function () {
     return S.devis.filter(function (d) { return d.espace_id === e && ["envoye", "accepte", "refuse"].indexOf(d.statut) >= 0; });
   }
   function rubriquesClient() {
-    return [{ id: "calendrier", nom: "Calendrier", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
+    return [{ id: "calendrier", nom: "Calendrier éditorial", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
       { id: "documents", nom: "Documents", icone: "brief" }, { id: "brief", nom: "Brief", icone: "brief" }, { id: "messages", nom: "Messages", icone: "commentaire" }, { id: "statistiques", nom: "Statistiques", icone: "rapports" }, { id: "rapports", nom: "Rapports", icone: "rapports" },
       { id: "veille", nom: "Veille", icone: "oeil" }, { id: "partenariats", nom: "Partenariats", icone: "lien" }, { id: "facturation", nom: "Temps et facturation", icone: "euro" },
       { id: "notes", nom: "Notes internes", icone: "cadenas" }, { id: "equipe", nom: "Équipe", icone: "personnes" }];

@@ -6,7 +6,8 @@
 //    supprimer, toujours sur un geste de Lili. Google renvoie le changement à l'iPhone tout seul ;
 //  - au besoin, des agendas iCloud par leur lien public (table agendas_externes).
 //  POST { action: "ajouter", lien, nom?, couleur? } -> { id, nom, evenements }   lien vérifié puis gardé (jamais renvoyé)
-//  POST { action: "evenements", du, au }            -> { evenements: [...], agendas: [{ id, erreur }], google: {email, ecriture} | null }
+//  POST { action: "evenements", du, au }            -> { evenements: [...], agendas: [{ id, erreur }],
+//                                                       google: {email, ecriture, liste, agendas: [{id: "g:…", nom, couleur, affiche}]} | null }
 //  POST { action: "creer", rdv }                    -> { evenement }   rdv = { titre, journee, debut, fin, lieu?, notes?, invites?, visio? }
 //  POST { action: "modifier", id, rdv }             -> { evenement }   (une occurrence d'une série : seulement elle)
 //  POST { action: "supprimer", id, prevenir? }      -> { ok }
@@ -62,13 +63,14 @@ async function compteGoogle(db: any) {
   if (!c || !/calendar/.test(String(c.droits ?? ""))) return null;
   return c;
 }
+const voitListe = (c: any) => /calendar\.calendarlist|\/auth\/calendar(\.readonly)?(\s|$)/.test(String(c?.droits ?? "") + " ");
 const ecriture = (c: any) => String(c?.droits ?? "").split(/\s+/).some((d) => /\/auth\/calendar(\.events)?$/.test(d));
 // Rendez-vous Google au format de ics.ts
-function versEvenement(e: any) {
+function versEvenement(e: any, agenda = "google") {
   const journee = !!e.start?.date;
   return { uid: e.id, journee, titre: String(e.summary || "Sans titre").slice(0, 200), lieu: e.location ? String(e.location).slice(0, 200) : null,
     notes: e.description ? String(e.description).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").slice(0, 2000) : null, repete: !!e.recurringEventId,
-    debut: journee ? e.start.date : new Date(e.start.dateTime).toISOString(), fin: journee ? (e.end?.date ?? e.start.date) : new Date(e.end?.dateTime ?? e.start.dateTime).toISOString(), agenda_id: "google",
+    debut: journee ? e.start.date : new Date(e.start.dateTime).toISOString(), fin: journee ? (e.end?.date ?? e.start.date) : new Date(e.end?.dateTime ?? e.start.dateTime).toISOString(), agenda_id: agenda,
     visio: e.hangoutLink || (e.conferenceData?.entryPoints ?? []).find((x: any) => x.entryPointType === "video")?.uri || null,
     invites: (e.attendees ?? []).filter((a: any) => !a.self && !a.resource).map((a: any) => ({ email: a.email, nom: a.displayName || null, reponse: a.responseStatus || null })),
     organisateur: e.organizer?.self !== false };
@@ -107,22 +109,35 @@ async function google(db: any, c: any, methode: string, chemin: string, corps?: 
 }
 
 // Rendez-vous du calendrier principal Google sur la période (répétitions déjà dépliées par Google), au format de ics.ts
-async function agendaGoogle(db: any, c: any, du: Date, au: Date) {
+async function agendaGoogle(db: any, c: any, du: Date, au: Date, cal = "primary", agenda = "google") {
   const jeton = await jetonAcces(db, c), res: any[] = [];
   let page = "";
   for (let i = 0; i < 5; i++) {
     const p = new URLSearchParams({ timeMin: du.toISOString(), timeMax: au.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "500" });
     if (page) p.set("pageToken", page);
-    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${p}`, { headers: { Authorization: `Bearer ${jeton}` }, signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?${p}`, { headers: { Authorization: `Bearer ${jeton}` }, signal: AbortSignal.timeout(10000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(r.status === 403 ? "Google refuse la lecture de l'agenda : reliez la boîte Gmail à nouveau (page Mails)" : `Google : ${j?.error?.message ?? r.status}`);
     for (const e of j.items ?? []) {
       if (e.status === "cancelled" || !e.start) continue;
-      res.push(versEvenement(e));
+      res.push(versEvenement(e, agenda));
     }
     page = j.nextPageToken ?? ""; if (!page) break;
   }
   return res;
+}
+
+// Les autres agendas que le compte Google de Lili affiche (partagés par son mari, anniversaires…), lecture seule.
+// Identifiant côté studio : « g:<id Google> ». Rien n'est gardé en base.
+async function listeGoogle(db: any, c: any) {
+  const jeton = await jetonAcces(db, c);
+  const r = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&maxResults=100", { headers: { Authorization: `Bearer ${jeton}` }, signal: AbortSignal.timeout(10000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Google : ${j?.error?.message ?? r.status}`);
+  return (j.items ?? []).filter((a: any) => !a.primary && !a.deleted).slice(0, 25).map((a: any) => ({
+    id: "g:" + a.id, cal: a.id, nom: String(a.summaryOverride || a.summary || "Agenda").slice(0, 80),
+    couleur: /^#[0-9a-f]{6}$/i.test(a.backgroundColor ?? "") ? a.backgroundColor : "#5B7DB1", affiche: a.selected !== false,
+  }));
 }
 
 const dateOk = (s: unknown) => typeof s === "string" && !isNaN(Date.parse(s));
@@ -164,7 +179,15 @@ Deno.serve(async (req) => {
     const lectureGoogle = !google ? Promise.resolve() : agendaGoogle(db, google, du, au).then((l) => {
       l.forEach((e) => evenements.push(e)); etats.push({ id: "google", erreur: null });
     }, (e) => { etats.push({ id: "google", erreur: (e as Error).name === "TimeoutError" ? "Google n'a pas répondu à temps" : (e as Error).message }); });
-    await Promise.all([lectureGoogle].concat((agendas || []).map(async (a: any) => {
+    // Autres agendas du compte Google (seulement si Lili a accepté de montrer la liste)
+    let autres: any[] = [];
+    if (google && voitListe(google)) {
+      try { autres = await listeGoogle(db, google); } catch (e) { etats.push({ id: "google-liste", erreur: (e as Error).message }); }
+    }
+    const lecturesAutres = autres.map((a) => agendaGoogle(db, google, du, au, a.cal, a.id).then((l) => {
+      l.forEach((e) => evenements.push(e)); etats.push({ id: a.id, erreur: null });
+    }, (e) => { etats.push({ id: a.id, erreur: (e as Error).message }); }));
+    await Promise.all([lectureGoogle, ...lecturesAutres].concat((agendas || []).map(async (a: any) => {
       try {
         const lu = lireIcs(await telecharger(a.lien), du, au);
         lu.evenements.forEach((e) => evenements.push({ ...e, agenda_id: a.id }));
@@ -177,7 +200,8 @@ Deno.serve(async (req) => {
       }
     })));
     evenements.sort((x, y) => (x.debut < y.debut ? -1 : x.debut > y.debut ? 1 : 0));
-    return json({ evenements, agendas: etats, google: google ? { email: google.email, ecriture: ecriture(google) } : null });
+    return json({ evenements, agendas: etats, google: google ? { email: google.email, ecriture: ecriture(google), liste: voitListe(google),
+      agendas: autres.map((a) => ({ id: a.id, nom: a.nom, couleur: a.couleur, affiche: a.affiche })) } : null });
   }
 
   if (["creer", "modifier", "supprimer"].includes(corps.action)) {

@@ -122,8 +122,22 @@
     [auj.getFullYear(), auj.getFullYear() + 1].forEach(function (an) {
       echeancesAnnee(an, c).forEach(function (x) { res.push(Object.assign({ lien: "#compta" }, x)); });
     });
+    // Factures du mois à faire dans Tiime (10/12/2026) : clientes actives au forfait sans facture pour ce mois.
+    // Même règle que rappels_compta() (notification et e-mail 2 jours avant la fin du mois, puis le dernier jour).
+    var reste = aFacturer(moisCourant());
+    if (reste.length) res.push({ date: fin, titre: "Factures de " + MOIS[+moisCourant().slice(5) - 1] + " à faire dans Tiime", montant: null, lien: "#compta",
+      detail: reste.map(function (x) { return x.nom + " (" + euros(x.ht) + " HT)"; }).join(", ") });
     return res.filter(function (x) { return x.date >= auj && x.date <= lim; }).sort(function (a, b) { return a.date - b.date; });
   };
+  function aFacturer(m) {
+    var nom = MOIS[+m.slice(5) - 1], debut = St.iso(St.ajouterJours(new Date(+m.slice(0, 4), +m.slice(5) - 1, 1), -15));
+    return S.prives.map(function (p) { var e = St.espace(p.espace_id); return e && e.statut === "actif" && +p.forfait_mensuel_ht > 0 ? { e: e, nom: e.nom, ht: +p.forfait_mensuel_ht } : null; }).filter(Boolean)
+      .filter(function (x) {
+        return !S.factures.some(function (f) {
+          return f.espace_id === x.e.id && f.statut !== "annulee" && String(f.periode || "").split(" ")[0].toLowerCase() === nom && String(f.date_facture || f.cree_le || "").slice(0, 10) >= debut;
+        });
+      }).sort(function (a, b) { return (a.e.ordre || 0) - (b.e.ordre || 0) || a.nom.localeCompare(b.nom); });
+  }
   // Bloc d'Aujourd'hui : ce qu'il faudra payer dans les 15 jours
   St.blocEcheances = function () {
     if (!St.estLili()) return null;
@@ -175,6 +189,8 @@
           el("button", { type: "button", class: "btn-texte petit", onclick: function () { chiffreParMois(m.slice(0, 4)); } }, [St.icone("plume"), "Chiffre par mois"])]))
     ]));
 
+    var pretes = blocPretes(); if (pretes) page.appendChild(pretes);
+    if (St.tableauFactures) page.appendChild(St.tableauFactures());   // la base Factures de Notion, à l'identique (factures-notion.js)
     page.appendChild(blocFacturesDuMois(m));
     page.appendChild(blocSuivi());
     page.appendChild(blocBanque(m));
@@ -251,9 +267,59 @@
   function envoyer(f, relance) {
     var a = adresseFacturation(f); if (!a) return Promise.reject(new Error(espaceNom(f) + " : pas d'adresse de facturation (fiche du client)"));
     if (St.X.demo) return St.maj("factures", f.id, relance ? { relancee_le: new Date().toISOString() } : { envoyee_le: new Date().toISOString() });
-    return St.pdfPiece("factures", f).then(base64).then(function (c) {
-      return St.appel("messagerie", { action: "envoyer", mode: "nouveau", a: a, objet: objetMail(f, relance), html: corpsMail(f, relance), pieces: [{ nom: St.nomPdfPiece("factures", f), type: "application/pdf", contenu: c }] });
+    return pdfDe(f).then(base64).then(function (c) {
+      return St.appel("messagerie", { action: "envoyer", mode: "nouveau", a: a, objet: objetMail(f, relance), html: corpsMail(f, relance), pieces: [{ nom: nomPdf(f), type: "application/pdf", contenu: c }] });
     }).then(function () { return St.maj("factures", f.id, relance ? { relancee_le: new Date().toISOString() } : { envoyee_le: new Date().toISOString() }); });
+  }
+  // Le PDF d'une facture : celui de Tiime (déposé dans Notion ou dans le tableau) s'il existe, sinon celui du studio
+  function pdfDe(f) { return f.pdf_path ? St.fichierBlob({ bucket: "livrables", chemin: f.pdf_path, nom: nomPdf(f) }) : St.pdfPiece("factures", f); }
+  function nomPdf(f) { return f.pdf_path ? "Facture " + (f.numero || "") + (f.periode ? " - " + f.periode : "") + ".pdf" : St.nomPdfPiece("factures", f); }
+
+  // ---------- Factures arrivées de Tiime, mail prêt (10/12/2026, choix d'Antonin : préparé, envoyé d'un clic) ----------
+  // Une facture numérotée avec son PDF, datée du 10/12/2026 ou après, pas encore envoyée : le mail type est prêt.
+  // Rien ne part sans le clic « Envoyer » de Lili (règle du studio).
+  var PRETES_DEPUIS = "2026-12-10";
+  function facturesPretes() {
+    return S.factures.filter(function (f) { return f.pdf_path && f.numero && !f.envoyee_le && (f.statut === "emise" || f.statut === "payee") && String(f.date_facture || "") >= PRETES_DEPUIS; })
+      .sort(function (a, b) { return (+a.numero || 0) - (+b.numero || 0); });
+  }
+  St.facturesPretes = facturesPretes;
+  function texteMail(f) {
+    var n = f.numero ? " n° " + f.numero : "";
+    return "Bonjour,\n\nVeuillez trouver ci-joint la facture" + n + (f.periode ? " pour " + String(f.periode).toLowerCase() : "") + ", d'un montant de " + euros(f.total_ttc) + " TTC.\n\nBelle journée,";
+  }
+  function relireEtEnvoyer(f) {
+    var a = el("input", { type: "email", value: adresseFacturation(f), "aria-label": "Destinataire", placeholder: "adresse de facturation" });
+    var objet = el("input", { type: "text", value: objetMail(f, false), "aria-label": "Objet" });
+    var msg = el("textarea", { rows: 7, "aria-label": "Message" }); msg.value = texteMail(f);
+    St.fenetre({ titre: "Facture " + (f.numero || "") + " · " + espaceNom(f), classe: "large", sous: "Le mail part depuis votre boîte Gmail, avec votre signature et le PDF de la facture.",
+      corps: [el("label", { class: "champ" }, [el("span", { text: "À" }), a]), el("label", { class: "champ" }, [el("span", { text: "Objet" }), objet]),
+        el("label", { class: "champ" }, [el("span", { text: "Message" }), msg]),
+        el("p", { class: "aide" }, [St.icone("brief"), " ", el("button", { type: "button", class: "btn-texte petit", text: nomPdf(f), onclick: function () { pdfDe(f).then(function (b) { var u = URL.createObjectURL(b); window.open(u, "_blank"); setTimeout(function () { URL.revokeObjectURL(u); }, 300000); }, function (e) { St.signaler(e.message, true); }); } })])],
+      actions: [{ texte: "Plus tard" }, { texte: "Envoyer", principal: true, action: function (fermer) {
+        var dest = a.value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dest)) { a.focus(); return St.signaler("Indiquez l'adresse de la cliente", true); }
+        var E = St.aides.echapper, sg = St.signatures ? St.signatures() : null, sig = sg && sg.liste.filter(function (x) { return x.id === sg.nouveau; })[0];
+        var html = msg.value.split(/\n{2,}/).map(function (p) { return "<p>" + E(p).replace(/\n/g, "<br>") + "</p>"; }).join("") + (sig ? '<p><br></p><div class="signature-mail">-- <br>' + sig.html + "</div>" : "");
+        fermer();
+        if (St.X.demo) { St.maj("factures", f.id, { envoyee_le: new Date().toISOString() }).then(function () { St.signaler("Démonstration : rien n'est envoyé"); St.dessiner(false); }); return; }
+        St.signaler("Envoi de la facture…");
+        pdfDe(f).then(base64).then(function (c) {
+          return St.appel("messagerie", { action: "envoyer", mode: "nouveau", a: dest, objet: objet.value.trim() || objetMail(f, false), html: html, pieces: [{ nom: nomPdf(f), type: "application/pdf", contenu: c }] });
+        }).then(function () { return St.maj("factures", f.id, { envoyee_le: new Date().toISOString() }); })
+          .then(function () { St.signaler("Facture " + (f.numero || "") + " envoyée à " + dest); St.dessiner(false); }, function (e) { St.signaler("Envoi impossible : " + e.message, true); });
+      } }] });
+  }
+  function blocPretes() {
+    var fs = facturesPretes(); if (!fs.length) return null;
+    return el("section", { class: "bloc alerte" }, [
+      el("header", {}, [el("h2", { text: "Factures à envoyer" }), el("span", { class: "compte", text: String(fs.length) })]),
+      el("p", { class: "aide", text: "Ces factures sont arrivées avec leur PDF. Le mail est prêt : relisez-le, puis envoyez-le." }),
+      el("ul", { class: "liste-compta" }, fs.map(function (f) {
+        var adr = adresseFacturation(f);
+        return el("li", {}, [el("span", { text: "Facture " + f.numero + " · " + espaceNom(f) }), el("small", { class: adr ? "" : "alerte-texte", text: adr || "pas d'adresse de facturation" }),
+          el("b", { class: "mono", text: euros(f.total_ttc) }),
+          el("span", { class: "actions-ligne" }, [el("button", { type: "button", class: "btn-plein petit", onclick: function () { relireEtEnvoyer(f); } }, [St.icone("envoyer"), "Relire et envoyer"])])]);
+      }))]);
   }
   function emettreEtEnvoyer(liste) {
     var sans = liste.filter(function (f) { return !adresseFacturation(f); });

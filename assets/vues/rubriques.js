@@ -826,8 +826,8 @@
     var couleur = el("input", { type: "color", value: e.couleur || "#1E1A17", "aria-label": "Couleur" });
     var statut = choix([["actif", "Actif"], ["pause", "En pause"], ["archive", "Archivé (masqué du studio)"]], e.statut || "actif", { nom: "État" });
     // Ordre des onglets du menu de la cliente (elle peut aussi les glisser elle-même dans son espace)
-    var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
-      ["rapports", "Rapports"], ["statistiques", "Statistiques (si ouvertes)"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
+    var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier éditorial"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
+      ["rapports", "Rapports"], ["statistiques", "Statistiques (si ouvertes)"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"]];
     var ordreMenu = ONGLETS.map(function (x) { return x[0]; }), rangM = function (k) { var i = (e.menu_client || []).indexOf(k); return i < 0 ? 100 + ONGLETS.map(function (x) { return x[0]; }).indexOf(k) : i; };
     ordreMenu.sort(function (a, b) { return rangM(a) - rangM(b); });
     var listeMenu = "menu_client" in e || St.X.demo ? el("ol", { class: "ordre-menu" }) : null;
@@ -842,7 +842,7 @@
       });
     };
     if (listeMenu) peindreMenu();
-    var vueClient = choix([["classique", "Accueil classique (validation, calendrier)"], ["planning", "Planning façon Notion (tableau, Kanban, galerie)"]], e.vue_client || "classique", { nom: "Espace du client" });
+    var vueClient = choix([["classique", "Accueil classique (calendrier, photos)"], ["planning", "Planning façon Notion (tableau, Kanban, galerie)"]], e.vue_client || "classique", { nom: "Espace du client" });
     var logo = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", "aria-label": "Logo" });
     var couv = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": "Photo de couverture" });
     var oterLogo = false, oterCouv = false;
@@ -889,7 +889,6 @@
       forfait_mensuel_ht: texte(pr.forfait_mensuel_ht, { type: "number", attrs: { min: 0, step: "10" } }), heures_forfait: texte(pr.heures_forfait, { type: "number", attrs: { min: 0, step: "0.5" } }),
       note_interne: texte(pr.note_interne, { lignes: 3, aide: "Ce qu'il faut savoir sur ce client (jamais visible de lui)" }) };
     var factureAuto = el("input", { type: "checkbox", checked: !!pr.facture_auto });
-    var sansValid = el("input", { type: "checkbox", checked: !!(St.sansValidation && St.sansValidation(e.id)) });
     var factureLibelle = texte(pr.facture_libelle, { aide: "Prestation social media & community manager" });
 
     St.fenetre({ titre: "Fiche de " + e.nom, classe: "large", sous: "Adresse de son espace : #" + e.slug + ". La couleur, le logo et la couverture habillent son espace ; la facturation reste entre vous et le studio.", corps: [
@@ -898,7 +897,6 @@
       el("div", { class: "deux-colonnes" }, [champ("État", statut, "« Archivé » le retire du studio ; il reste dans la page Clients"), champ("Couleur de la marque", couleur)]),
       champ("Ce que le client voit en arrivant", vueClient, "« Planning façon Notion » : pour les clients habitués à Notion. Aperçu : rubrique « Planning (vue client) »."),
       listeMenu ? el("div", { class: "champ" }, [el("span", { text: "Ordre du menu de son espace" }), listeMenu, el("small", { text: "La cliente peut aussi glisser ses onglets dans son menu ; devis et factures n'apparaissent que s'il y en a." })]) : null,
-      St.reglerValidation ? el("label", { class: "case" }, [sansValid, el("span", { text: "Pas de validation par le client : Lili marque elle-même les publications « validées », rien ne lui est envoyé à valider ni relancé" })]) : null,
       el("div", { class: "deux-colonnes" }, [champ("Logo", zoneLogo, "PNG ou JPG carré"), champ("Photo de couverture", zoneCouv, "Paysage, sur les cartes et en tête de son espace")]),
       el("label", { class: "case-option" }, [couvFb, el("span", {}, [el("b", { text: "Reprendre la couverture de sa page Facebook" }), el("small", { text: "Mise à jour toute seule quand la cliente change sa photo de couverture sur Facebook. Déposer votre propre photo décoche cette case." })])]),
       el("h3", { class: "titre-fiche", text: "Réseaux et heures de publication" }),
@@ -933,7 +931,7 @@
         });
         var comptesValides = comptes.filter(function (c) { return String(c.nom_affiche || "").trim(); });
         Promise.all(envois).then(function () {
-          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]).then(function (r) { if (champs.statut === "archive") St.arreterNotionArchives(true); return r; });
+          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive)]).then(function (r) { if (champs.statut === "archive") St.arreterNotionArchives(true); return r; });
         }).then(function () {
           // Comptes : retirés, ajoutés, modifiés (dans l'ordre affiché)
           return Promise.all(supprimes.map(function (id) { return St.supprimer("comptes", { id: id }); }).concat(comptesValides.map(function (c, n) {
@@ -1240,13 +1238,10 @@
     var actifs = St.espacesActifs().map(function (e) { return e.id; });
     var pubs = St.publicationsVisibles().filter(function (p) { return actifs.indexOf(p.espace_id) >= 0; }), auj = new Date();
     var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, auj); });
-    var modifs = pubs.filter(function (p) { return p.statut === "modifs-demandees"; }), attente = pubs.filter(function (p) { return p.statut === "a-valider"; });
     var courts = St.espacesActifs().filter(function (e) { var a = St.avance(e.id); return a.jours != null && a.jours <= 2; });
     var rdvs = (S.rdv || []).filter(function (r) { return St.memeJour(r.debut, auj); }).sort(function (a, b) { return String(a.debut).localeCompare(String(b.debut)); });
     return [rdvs.length ? "Aujourd'hui : " + rdvs.slice(0, 2).map(function (r) { return r.titre + " à " + St.hm(r.debut); }).join(", ") + "." : null,
-      modifs.length ? "À reprendre d'abord : " + modifs.map(function (p) { return "« " + (p.titre || "Sans titre") + " » (" + (St.espace(p.espace_id) || {}).nom + ")"; }).join(", ") + "." : null,
       duJour.length ? duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " aujourd'hui, pour " + Array.from(new Set(duJour.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).join(", ") + "." : "Aucune publication aujourd'hui.",
-      attente.length ? attente.length + " publication" + (attente.length > 1 ? "s attendent" : " attend") + " une réponse des clients." : null,
       courts.length ? "Programmation courte chez " + courts.map(function (e) { return e.nom; }).join(", ") + " : à remplir cette semaine." : null].filter(Boolean).slice(0, 5).join("\n");
   }
   // o.enTete : en haut d'Aujourd'hui (mode simple), sous « Bonjour Lili »
