@@ -215,6 +215,19 @@
     if (v.length < 30) return { erreur: "Texte trop court : collez le texte de l'annonce, de l'article ou du message" };
     return { texte: v.slice(0, 12000) };
   }
+  // Consigne de Lili pour l'IA (10/12/2026, demande d'Antonin : « préciser à l'IA là où je veux en venir ») :
+  // second champ, facultatif, sous le lien ou texte ; gardé le temps de la session, par étiquette.
+  var consignesCartes = {};
+  function champConsigne(pid) {
+    var c = el("textarea", { class: "prop-lien-champ prop-consigne-champ", rows: "1", "aria-label": "Votre consigne pour l'IA",
+      placeholder: "Votre consigne pour l'IA (facultatif) : angle, ton, longueur, ce qu'il faut mettre en avant…" });
+    c.value = consignesCartes[pid] || "";
+    function maj() { consignesCartes[pid] = c.value.trim(); c.style.height = "auto"; c.style.height = Math.min(220, c.scrollHeight) + "px"; }
+    c.addEventListener("input", maj); setTimeout(maj, 0);
+    return c;
+  }
+  function ligneConsigne(champ) { return el("label", { class: "prop-lien-ligne prop-consigne-ligne" }, [St.icone("plume"), champ.consigne]); }
+  function rienASuivre(champ) { return !champ.value.trim() && !(champ.consigne && champ.consigne.value.trim()); }
   var LIBELLES = { vide: "Rédiger la légende", lien: "Rédiger la légende d'après ce lien", texte: "Rédiger la légende d'après ce texte" };
   function champLien(pid, bouton, aussi) {
     var champ = el("textarea", { class: "prop-lien-champ", rows: "1", autocomplete: "off", spellcheck: "false", "aria-label": "Lien ou texte pour l'agent",
@@ -234,6 +247,8 @@
     });
     setTimeout(maj, 0);
     champ.majLibelles = maj;
+    champ.consigne = champConsigne(pid);
+    champ.consigne.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && bouton && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); bouton.click(); } });
     champ.dataset.pid = pid;
     return champ;
   }
@@ -249,33 +264,33 @@
   }
   function blocLien(champ, agir) {
     var go = el("button", { type: "button", class: "btn-plein petit", onclick: function (ev) {
-      if (!champ.value.trim()) { St.signaler("Collez d'abord un lien ou un texte", true); champ.focus(); return; }
+      if (rienASuivre(champ)) { St.signaler("Collez d'abord un lien ou un texte, ou écrivez votre consigne", true); champ.focus(); return; }
       agir(ev.currentTarget);
     } }, [St.icone("etincelle"), el("span", { text: LIBELLES.vide })]);
     if (champ.majLibelles) { champ.addEventListener("input", function () { majGo(); }); }
     function majGo() { var v = champ.value.trim(); go.lastChild.textContent = !v ? LIBELLES.vide : estLien(v) ? LIBELLES.lien : LIBELLES.texte; }
     setTimeout(majGo, 0);
-    return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]), pucesLiens(champ),
-      el("small", { class: "aside", text: "Collez un lien : l'agent lit la page. Ou collez un texte (annonce, règlement, message de la cliente). Il en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente ; vous relisez avant tout usage." })]);
+    return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]), pucesLiens(champ), ligneConsigne(champ),
+      el("small", { class: "aside", text: "Collez un lien : l'agent lit la page. Ou collez un texte (annonce, règlement, message de la cliente). Il en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente. Dans le second champ, dites-lui où vous voulez en venir, ou ce qu'il faut corriger dans sa proposition (« plus court », « sans le prix »…) : il suit votre consigne en priorité. Vous relisez avant tout usage." })]);
   }
-  function refaire(pid, bouton, apres, saisie) {
+  function refaire(pid, bouton, apres, saisie, precedente) {
     var src = sourceDe(saisie);
     if (src.erreur) { St.signaler(src.erreur, true); return Promise.resolve(); }
-    var lien = src.lien || null, texte = src.texte || null;
+    var lien = src.lien || null, texte = src.texte || null, consigne = (consignesCartes[pid] || "").trim().slice(0, 1500) || null;
     if (bouton) { bouton.disabled = true; bouton.classList.add("tourne"); }
     var fin = function () { if (bouton) { bouton.disabled = false; bouton.classList.remove("tourne"); } };
     if (St.X.demo) {
       var p = St.publication(pid), ancienne = propositionDe(pid);
       if (ancienne) ancienne.statut = "ecartee";
       var vis = St.mediasDe(pid).length ? [] : imagesDemo(p, Date.now());
-      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: lien || texte ? legendeDemoLien(p, lien) : String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
+      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: lien || texte || consigne ? legendeDemoLien(p, lien) + (consigne ? "\n\n(Démonstration : en ligne, l'agent suit votre consigne : « " + consigne.slice(0, 80) + " ».)" : "") : String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
         script: AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? contenuDemo(p) : null,
         media_ids: vis, media_raison: vis.length ? "Lumière douce et sujet au centre : elle colle au titre de l'étiquette." : null, statut: "proposee", cree_le: new Date().toISOString() });
       return new Promise(function (r) { setTimeout(r, 500); }).then(function () { fin(); St.signaler("Nouvelle proposition (démonstration)"); (apres || function () { St.dessiner(false); })(); });
     }
-    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien; if (texte) corps.texte = texte;
+    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien; if (texte) corps.texte = texte; if (consigne) corps.consigne = consigne; if (consigne && precedente && String(precedente).trim()) corps.precedente = String(precedente).trim().slice(0, 4000);
     return St.appel("legendes", corps).then(function () { return St.charger(["propositions_legende", "agents_passages"]); })
-      .then(function () { St.signaler(lien ? "Nouvelle proposition prête, d'après la page" : texte ? "Nouvelle proposition prête, d'après le texte" : "Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
+      .then(function () { St.signaler((lien ? "Nouvelle proposition prête, d'après la page" : texte ? "Nouvelle proposition prête, d'après le texte" : "Nouvelle proposition prête") + (consigne ? ", selon votre consigne" : "")); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
   }
 
   // Une carte de proposition (page Agents et fiche de l'étiquette)
@@ -311,7 +326,7 @@
     var libelle = nbParts > 1 ? "Utiliser" : zone ? "Utiliser cette légende" : zoneContenu ? "Utiliser ce contenu" : "Utiliser ces visuels";
     var lienCarte = null;
     var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", "data-sans-lien": "Refaire", "data-avec-lien": "Refaire avec ce lien", "data-avec-texte": "Refaire avec ce texte",
-      onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres, lienCarte ? lienCarte.value : null); } }, [St.icone("rafraichir"), el("span", { text: "Refaire" })]);
+      onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres, lienCarte ? lienCarte.value : null, zone ? zone.value : null); } }, [St.icone("rafraichir"), el("span", { text: "Refaire" })]);
     if (o.fiche) lienCarte = champLien(p.id, refaireBtn);
     return el("article", { class: "prop-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
       o.fiche ? null : el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
@@ -321,7 +336,7 @@
       zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: libelleContenu(p.format) }), zoneContenu]) : null,
       zone ? (zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: "Légende" }), zone]) : zone) : null,
       champTags,
-      lienCarte ? blocLien(lienCarte, function (b) { refaire(p.id, b, o.apres, lienCarte.value); }) : null,
+      lienCarte ? blocLien(lienCarte, function (b) { refaire(p.id, b, o.apres, lienCarte.value, zone ? zone.value : null); }) : null,
       el("footer", { class: "prop-actions" }, [
         el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null, champTags ? champTags.value : null); } }, [St.icone("valider"), libelle]),
         refaireBtn,
@@ -343,19 +358,19 @@
       var lienSeul = null;
       var recrire = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Rédiger la légende d'après un lien ou un texte", "data-avec-lien": "Rédiger la légende d'après ce lien", "data-avec-texte": "Rédiger la légende d'après ce texte",
         onclick: function (ev) {
-          if (!lienSeul.value.trim()) { St.signaler("Collez d'abord un lien ou un texte", true); lienSeul.focus(); return; }
+          if (rienASuivre(lienSeul)) { St.signaler("Collez d'abord un lien ou un texte, ou écrivez votre consigne", true); lienSeul.focus(); return; }
           refaire(p.id, ev.currentTarget, apres, lienSeul.value);
         } }, [St.icone("etincelle"), el("span", { text: "Rédiger la légende d'après un lien ou un texte" })]);
       lienSeul = champLien(p.id, recrire);
-      return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienSeul]), recrire, pucesLiens(lienSeul),
-        el("small", { class: "aside", text: "Collez le lien d'un article, d'une actualité ou du site de la cliente, ou directement un texte (annonce, règlement, message) : l'agent en tire une nouvelle légende. La légende actuelle ne change que si vous cliquez sur « Utiliser »." })]);
+      return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienSeul]), recrire, pucesLiens(lienSeul), ligneConsigne(lienSeul),
+        el("small", { class: "aside", text: "Collez le lien d'un article, d'une actualité ou du site de la cliente, ou directement un texte (annonce, règlement, message) : l'agent en tire une nouvelle légende. Dans le second champ, précisez où vous voulez en venir (facultatif). La légende actuelle ne change que si vous cliquez sur « Utiliser »." })]);
     }
     var lienDem = null;
     var prep = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Préparer avec l'agent", "data-avec-lien": "Préparer d'après ce lien", "data-avec-texte": "Préparer d'après ce texte",
       onclick: function (ev) { refaire(p.id, ev.currentTarget, apres, lienDem.value); } }, [St.icone("etincelle"), el("span", { text: "Préparer avec l'agent" })]);
     lienDem = champLien(p.id, prep);
-    return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienDem]), prep, pucesLiens(lienDem),
-      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Avec un lien, il lit aussi la page (article, actualité, site) ; avec un texte collé, il s'en sert de la même façon. Vous relisez avant ; rien n'est envoyé." })]);
+    return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienDem]), prep, pucesLiens(lienDem), ligneConsigne(lienDem),
+      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Avec un lien, il lit aussi la page (article, actualité, site) ; avec un texte collé, il s'en sert de la même façon ; avec votre consigne, il la suit en priorité. Vous relisez avant ; rien n'est envoyé." })]);
   };
 
   // Bloc d'Aujourd'hui
