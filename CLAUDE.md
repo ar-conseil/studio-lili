@@ -99,6 +99,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Onglet « Calendrier éditorial »** (10/12/2026, demande d'Antonin) : nouveau nom de l'onglet Calendrier (menu de Lili et des clientes, titre de la page, fil d'Ariane, rubrique d'une cliente, recherche, ordre du menu client) ; la barre du bas du téléphone garde « Calendrier » (place). Adresse `#calendrier` inchangée.
 - **Onglets Publications et Prospects retirés du menu de Lili** (10/12/2026, demande d'Antonin) : Prospects de la barre latérale ; Publications ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; les pages `#publications` et `#prospects` restent ouvertes par leur adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
 - **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
   (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
@@ -380,6 +381,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   sinon texte ({action: proposer, texte}, 30 à 9 000 signes, même traitement que la page : `page_source` = « texte collé
   par Lili »). Champ `textarea` qui grandit ; Entrée envoie un lien, Cmd / Ctrl + Entrée un texte. Bouton à côté du champ
   (`blocLien`) et ligne seule quand l'étiquette a déjà légende et visuels.
+  **Émojis** (10/12/2026, demande d'Antonin) : consignes `CONSIGNES` et `CONSIGNES_CAL` : 2 à 4 émojis par légende, adaptés
+  au sujet, sauf si le brief de la cliente les refuse ; jamais dans le contenu posé sur les visuels.
   Fiche : bouton « Préparer avec l'agent » (`St.blocProposition`, {action: proposer}) dès qu'il manque légende,
   contenu ou visuels ; champ contenu affiché pour ces formats (`St.libelleContenu`). L'agent du calendrier remplit
   aussi `script` de ce qu'il crée.
@@ -694,6 +697,24 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Notion de la cliente (`creerDansNotion`). Conflit (même champ changé des deux côtés entre deux passages) : le studio
   gagne. Éteint, la photo suit le studio sans rien envoyer. L'intégration doit avoir « Modifier le contenu » et
   « Insérer du contenu » ; sinon le passage le dit (`derniere_erreur`) et ne renvoie rien.
+  **Presque instantané** (09/12/2026, demande d'Antonin ; migration `20261225100000_notion_direct.sql`, testée) :
+  studio -> Notion : déclencheur `notion_pousser` (publications, publication_medias ; gestes d'une personne connectée,
+  renvoi allumé) -> file `notion_a_pousser` + appel `net.http_post` de la fonction ({action: file}, adresse dans le
+  coffre « url_notion » posé par deployer.sh) ; `traiterFile` attend 4 s que la saisie se calme, prend ce qui n'a pas
+  bougé depuis 3 s. Verrou `notion_liaison.verrou` (un seul envoi à la fois : pas de photo envoyée deux fois). Notion ->
+  studio : webhook de Notion (onglet Webhooks de l'intégration, événements regroupés par minute) sur la même fonction ;
+  jeton de vérification gardé dans `notion_liaison.webhook_jeton` (une seule fois), signature HMAC vérifiée, puis un
+  passage en arrière-plan (`relire` si un passage tourne déjà). Le passage des 15 minutes reste le filet. Photos et
+  vidéos collées dans le corps d'une page Notion (blocs image / vidéo) reprises comme la colonne VISUEL. Notion arrondit
+  `last_edited_time` à la minute : une page lue moins de 70 s après sa modification est relue (`valeurs.lu_le`).
+  Tâche supprimée dans Notion (page de Deadlines ou case de NOTES & TO DO) = supprimée du studio (demande d'Antonin du
+  09/12/2026) ; cochée ou « Terminé » = faite. Le 09/12/2026, 19 tâches absentes de Notion supprimées (copie privée
+  dans `~/.lili/sauvegardes/`).
+  **Notion = studio en permanence** (10/12/2026, demande d'Antonin) : page archivée dans Notion (`is_archived`, sortie des
+  vues et de l'API des bases) traitée comme supprimée ; publication du premier import (`notion_id` « pub:… ») jamais reliée
+  à une page = absente de Notion -> corbeille du studio ; page renommée avant d'être reliée : rapprochée d'une publication
+  de l'import du même jour et du même format si elle est seule. Publications déjà en ligne gardées dans le studio
+  (`GARDER_PUBLIEES`).
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
@@ -861,7 +882,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
 - Page d'un client (`V.client`, lili.js) : sommaire éditorial (`sommaire()`, classes `som-*`) à la place des tuiles :
   quatre « unes » vivantes (prochaine date en grand, publications avec barre des statuts, prochaines lignes du
-  planning, derniers visuels), puis « Le dossier » en table des matières numérotée (résumés de `St.resumes`).
+  planning, derniers visuels). « Le dossier » (table des matières des rubriques) retiré le 10/12/2026 (demande d'Antonin) : les rubriques restent dans le menu de gauche sous la cliente et dans le mini-menu des rubriques.
   Accueil du client : même sommaire (`sommaireClient()`, client.js) : Calendrier, Vos photos, Une idée ?, puis « Votre espace ».
 - **Couverture reprise de Facebook** (09/12/2026, demande d'Antonin : la couverture de Noyelles n'était plus la bonne) :
   à chaque relevé horaire, `statistiques` lit `cover{id,source}` de la Page (`couvertureFacebook`) ; si la photo a changé,

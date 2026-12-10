@@ -106,7 +106,7 @@ const idFichier = (url: string) => { try { const u = new URL(url); return u.host
 // ---------- Contexte d'un passage ----------
 type Ctx = { db: any; cle: string; ecrire: boolean; debut: number; lili: string | null; espaces: any[]; comptes: any[];
   changements: any[]; compte: Record<string, number>; empreintesPretes: Set<string>; arret: boolean;
-  versNotion?: boolean; versDepuis?: string | null; refus?: string | null; liesNotion?: Map<string, Set<string>> };
+  versNotion?: boolean; versDepuis?: string | null; refus?: string | null; liesNotion?: Map<string, Set<string>>; blocsVus?: Set<string> | null };
 const plus = (c: Ctx, k: string, n = 1) => { c.compte[k] = (c.compte[k] ?? 0) + n; };
 const note = (c: Ctx, quoi: string, client: string | null, titre: string, detail = "") => { if (c.changements.length < 600) c.changements.push({ quoi, client, titre, detail }); };
 const temps = (c: Ctx) => Date.now() - c.debut > LIMITE_MS;
@@ -241,12 +241,18 @@ function statutDe(textes: string, fait: boolean, jour: string | null, aDuContenu
   if (jour && aDuContenu) return { statut: "en-creation", etapes: [] };
   return { statut: "idee", etapes: [] };
 }
-async function corpsPage(c: Ctx, pageId: string) {
+// Texte de la page, et photos ou vidéos collées dans la page (blocs image / vidéo, pas seulement la colonne VISUEL)
+async function corpsPage(c: Ctx, pageId: string): Promise<{ texte: string; fichiers: any[] }> {
   try {
     const bl = await enfants(c.cle, pageId);
-    return bl.map((b) => { const v = b[b.type]; if (!v?.rich_text) return ""; const t = texteRiche(v.rich_text).trim(); return b.type === "to_do" ? `[${v.checked ? "x" : " "}] ${t}` : b.type.startsWith("bulleted") || b.type.startsWith("numbered") ? "- " + t : t; })
+    const texte = bl.map((b) => { const v = b[b.type]; if (!v?.rich_text) return ""; const t = texteRiche(v.rich_text).trim(); return b.type === "to_do" ? `[${v.checked ? "x" : " "}] ${t}` : b.type.startsWith("bulleted") || b.type.startsWith("numbered") ? "- " + t : t; })
       .filter(Boolean).join("\n").trim();
-  } catch { return ""; }
+    const fichiers = bl.filter((b) => (b.type === "image" || b.type === "video") && b[b.type]?.type === "file" && b[b.type].file?.url).map((b) => {
+      const url = b[b.type].file.url; let nom = ""; try { nom = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? ""); } catch { /* nom vide */ }
+      return { nom: nom || (b.type === "image" ? "photo" : "video"), url, externe: false, id: idFichier(url) };
+    });
+    return { texte, fichiers };
+  } catch { return { texte: "", fichiers: [] }; }
 }
 function lirePublication(c: Ctx, base: any, page: any) {
   const P = page.properties ?? {};
@@ -302,7 +308,9 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
     const lien = liens.get(page.id);
     const n = lirePublication(c, base, page);
     const enAttente = (lien?.valeurs?.fichiers_restants ?? 0) > 0;
-    if (lien && memeDate(lien.edite_le, page.last_edited_time) && !enAttente) continue;
+    // Notion arrondit l'heure de modification à la minute : une page lue pendant sa minute de modification est relue
+    const relue = lien?.valeurs?.lu_le && Date.parse(lien.valeurs.lu_le) - Date.parse(page.last_edited_time) < 70_000;
+    if (lien && memeDate(lien.edite_le, page.last_edited_time) && !enAttente && !relue) continue;
     if (!n.titre && !n.legende && !n.fichiers.length) continue;
     // Retrouver la publication : déjà reliée, sinon même titre le même jour, sinon même titre seul (date changée dans Notion)
     let pub = lien?.cible_id ? liste.find((p) => p.id === lien.cible_id) : null;
@@ -312,6 +320,12 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
       const memes = liste.filter((p) => !p.corbeille_le && norme(p.titre) === norme(n.titre));
       pub = memes.find((p) => (p.date_prevue ? jourParis(p.date_prevue) : null) === jour) ?? null;
       if (!pub && memes.length === 1 && norme(n.titre).length >= 6 && ![...liens.values()].some((l) => l.cible_id === memes[0].id)) pub = memes[0];
+      // Page renommée dans Notion avant d'être reliée : publication du premier import du même jour et du même format, seule candidate
+      if (!pub && jour) {
+        const libres = liste.filter((p) => !p.corbeille_le && String(p.notion_id ?? "").startsWith("pub:") && p.format === n.format
+          && (p.date_prevue ? jourParis(p.date_prevue) : null) === jour && ![...liens.values()].some((l) => l.cible_id === p.id));
+        if (libres.length === 1) pub = libres[0];
+      }
     }
     const avant = lien?.valeurs ?? null, maj: Record<string, unknown> = {}, quoi: string[] = [];
     // Renvoi vers Notion allumé : un champ changé dans le studio depuis le dernier passage n'est pas écrasé (le studio fait foi)
@@ -358,10 +372,11 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
       }
     }
     // Notes de la fiche Notion (colonnes NOTES, BROUILLONS et texte de la page) -> note interne « Depuis Notion »
-    let notes = n.notes;
+    let notes = n.notes, collees: any[] = [];
     if (c.ecrire) {
       const corps = await corpsPage(c, page.id);
-      notes = [n.notes, corps].filter(Boolean).join("\n\n").trim();
+      collees = corps.fichiers;
+      notes = [n.notes, corps.texte].filter(Boolean).join("\n\n").trim();
       if (notes && notes !== (avant?.notes_texte ?? null)) {
         const { data: ex } = await c.db.from("notes_internes").select("id, contenu").eq("publication_id", pub.id).like("contenu", "Depuis Notion :%").limit(1).maybeSingle();
         const contenu = "Depuis Notion :\n" + notes;
@@ -371,7 +386,7 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
     }
     // Visuels : ajoutés sans doublon
     const faits: string[] = avant?.fichiers_faits ?? [];
-    const aFaire = n.fichiers.filter((f) => !faits.includes(f.id));
+    const aFaire = [...n.fichiers, ...collees].filter((f) => !faits.includes(f.id));
     if (aFaire.length) plus(c, "fichiers Notion à vérifier", aFaire.length);
     let restants = 0;
     if (c.ecrire) {
@@ -390,7 +405,7 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
         for (const k of Object.keys(maj)) if (k in sNow) studio[k] = sNow[k];
         const lies = c.liesNotion?.get(pub.id); if (lies?.size) studio.medias = [...new Set([...(studio.medias ?? []), ...lies])].sort();
       }
-      const valeurs = { ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, notes_texte: notes || null, fichiers_faits: faits, fichiers_restants: restants, studio };
+      const valeurs = { ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, notes_texte: notes || null, fichiers_faits: faits, fichiers_restants: restants, studio, lu_le: new Date().toISOString() };
       await c.db.from("notion_pages").upsert({ page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs }, { onConflict: "page_id" });
       liens.set(page.id, { page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: page.last_edited_time, valeurs });
     }
@@ -573,7 +588,7 @@ async function versNotionCalendrier(c: Ctx, base: any, pages: any[], liens: Map<
       const faits: string[] = [...(lien.valeurs?.fichiers_faits ?? [])];
       if (fich) await marquerFichiers(c, fich, rep, faits);
       const n = lirePublication(c, base, rep);
-      const valeurs = { ...lien.valeurs, ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, fichiers_faits: [...new Set([...faits, ...n.fichiers.map((f: any) => f.id)])], studio: S };
+      const valeurs = { ...lien.valeurs, ...Object.fromEntries(CHAMPS_PUB.map((k) => [k, (n as any)[k]])), statut: n.statut, fichiers_faits: [...new Set([...faits, ...n.fichiers.map((f: any) => f.id)])], studio: S, lu_le: new Date().toISOString() };
       await c.db.from("notion_pages").upsert({ page_id: page.id, base_id: base.id, cible: "publication", cible_id: pub.id, edite_le: rep.last_edited_time, valeurs }, { onConflict: "page_id" });
       liens.set(page.id, { ...lien, edite_le: rep.last_edited_time, valeurs });
     } catch (e) {
@@ -591,12 +606,14 @@ async function versNotionCalendrier(c: Ctx, base: any, pages: any[], liens: Map<
 }
 
 // Publications créées dans le studio après l'allumage du renvoi : une page dans le calendrier Notion de la cliente
-async function creerDansNotion(c: Ctx, bases: any[], liens: Map<string, any>) {
+async function creerDansNotion(c: Ctx, bases: any[], liens: Map<string, any>, ids?: string[]) {
   if (!c.versDepuis || c.refus) return;
   const cal = bases.filter((b) => b.suivie && b.genre === "calendrier" && b.espace_id);
   if (!cal.length) return;
-  const { data: pubs } = await c.db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, statut, etapes, etiquettes, reseaux, corbeille_le, espace_id, cree_le")
+  let q = c.db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, statut, etapes, etiquettes, reseaux, corbeille_le, espace_id, cree_le")
     .gte("cree_le", c.versDepuis).is("corbeille_le", null).in("espace_id", [...new Set(cal.map((b) => b.espace_id))]);
+  if (ids) q = q.in("id", ids);
+  const { data: pubs } = await q;
   const relies = new Set([...liens.values()].map((l) => l.cible_id));
   const neuves = (pubs ?? []).filter((p: any) => !relies.has(p.id) && !(p.etiquettes ?? []).some((e: string) => ETIQ_AGENTS.includes(e)));
   if (!neuves.length) return;
@@ -678,6 +695,7 @@ async function synchroListe(c: Ctx, liens: Map<string, any>) {
   const blocs: any[] = [];
   const parcourir = async (id: string, prof: number) => { for (const b of await enfants(c.cle, id)) { blocs.push(b); if (b.has_children && prof < 2 && !["child_page", "child_database"].includes(b.type)) await parcourir(b.id, prof + 1); } };
   await parcourir(page.id, 0);
+  c.blocsVus = new Set(blocs.map((b) => b.id));
   const { data: taches } = await c.db.from("taches").select("id, titre, statut, categorie");
   let categorie = "Autre";
   for (const b of blocs) {
@@ -771,8 +789,79 @@ async function synchroAbsences(c: Ctx, base: any, pages: any[], liens: Map<strin
   }
 }
 
+// Une publication déjà en ligne reste dans le studio (historique) quand sa page quitte Notion : choix du 10/12/2026
+const GARDER_PUBLIEES = true;
+
+// ---------- 5 bis. Verrou : un seul envoi vers Notion à la fois (aucune photo envoyée deux fois) ----------
+async function prendreVerrou(db: any, attenteMs: number) {
+  const fin = Date.now() + attenteMs;
+  for (;;) {
+    const maintenant = new Date().toISOString();
+    const { data } = await db.from("notion_liaison").update({ verrou: new Date(Date.now() + 150_000).toISOString() })
+      .eq("id", true).or(`verrou.is.null,verrou.lt.${maintenant}`).select("id");
+    if (data?.length) return true;
+    if (Date.now() > fin) return false;
+    await attendre(2000);
+  }
+}
+const rendreVerrou = (db: any) => db.from("notion_liaison").update({ verrou: null }).eq("id", true);
+
+// ---------- 5 ter. Envoi immédiat : publications mises en file par la base quand Lili enregistre ----------
+// La base appelle {action: "file"} à chaque enregistrement ; on attend que la saisie se calme (4 s), puis on prend ce qui
+// n'a pas bougé depuis 3 s. Ce qui échoue ici est rattrapé par le passage des 15 minutes (la photo du studio fait foi).
+async function traiterFile(db: any, cle: string) {
+  await attendre(4000);
+  if (!(await prendreVerrou(db, 30_000))) return { occupe: true };
+  const debut = new Date();
+  try {
+    const { data: rows } = await db.from("notion_a_pousser").delete().lte("demande_le", new Date(Date.now() - 3000).toISOString()).select("publication_id");
+    const ids: string[] = (rows ?? []).map((r: any) => r.publication_id);
+    if (!ids.length) return { rien: true };
+    const { data: li } = await db.from("notion_liaison").select("vers_notion, vers_notion_depuis, actif").maybeSingle();
+    if (!li?.vers_notion || !li.actif) return { rien: true };
+    const c: Ctx = { db, cle, ecrire: true, debut: Date.now(), lili: null, espaces: [], comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false,
+      liesNotion: new Map(), versNotion: true, versDepuis: li.vers_notion_depuis };
+    c.lili = (await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle()).data?.id ?? null;
+    c.espaces = (await db.from("espaces").select("id, slug, nom, reseaux, statut")).data ?? [];
+    c.comptes = (await db.from("comptes").select("id, espace_id, identifiant")).data ?? [];
+    const bases = ((await db.from("notion_bases").select("*")).data ?? []) as any[];
+    const { data: pubs } = await db.from("publications").select("id, titre, date_prevue, fin, legende, lien_en_ligne, format, script, lien, statut, etapes, etiquettes, reseaux, compte_id, operation_id, notion_id, corbeille_le, espace_id, cree_le").in("id", ids);
+    const { data: lp } = await db.from("notion_pages").select("page_id, base_id, cible, cible_id, edite_le, valeurs").eq("cible", "publication").in("cible_id", ids);
+    const liens = new Map<string, any>((lp ?? []).map((l: any) => [l.page_id, l]));
+    for (const l of lp ?? []) {
+      const base = bases.find((b) => b.id === l.base_id && b.suivie && b.espace_id); if (!base) continue;
+      let page: any;
+      try { page = await notion(cle, `/pages/${l.page_id}`); } catch { continue; }
+      if (page.in_trash || page.archived) continue;
+      await versNotionCalendrier(c, base, [page], liens, (pubs ?? []).filter((p: any) => p.id === l.cible_id));
+      if (c.refus) break;
+    }
+    if (!c.refus) await creerDansNotion(c, bases, liens, ids).catch((e) => note(c, "Création dans Notion en échec", null, "", (e as Error).message));
+    const total = Object.values(c.compte).reduce((a, b) => a + b, 0);
+    if (total || c.refus) await noterPassage(db, "notion", debut, c.refus ? "Envoi vers Notion refusé" : `${total} envoi(s) vers Notion, aussitôt enregistré`, c.compte, c.refus ?? null);
+    if (c.refus) await db.from("notion_liaison").update({ derniere_erreur: c.refus }).eq("id", true);
+    return { compte: c.compte };
+  } finally { await rendreVerrou(db); }
+}
+
 // ---------- 5. Un passage complet ----------
 async function passage(db: any, cle: string, ecrire: boolean) {
+  if (ecrire && !(await prendreVerrou(db, 60_000))) return { changements: [], compte: {}, bases: 0, inacheve: true, refus: null };
+  try {
+    if (ecrire) await db.from("notion_liaison").update({ relire: false }).eq("id", true);
+    const r = await passageVerrouille(db, cle, ecrire);
+    // Notion a prévenu d'un changement pendant le passage : un second passage, tout de suite (une fois)
+    if (ecrire && !r.inacheve && (await db.from("notion_liaison").select("relire").maybeSingle()).data?.relire) {
+      await db.from("notion_liaison").update({ relire: false }).eq("id", true);
+      const r2 = await passageVerrouille(db, cle, ecrire);
+      for (const [k, v] of Object.entries(r2.compte)) r.compte[k] = (r.compte[k] ?? 0) + v;
+      r.changements.push(...r2.changements); r.inacheve = r2.inacheve; r.refus = r.refus ?? r2.refus;
+    }
+    return r;
+  } finally { if (ecrire) await rendreVerrou(db); }
+}
+async function passageVerrouille(db: any, cle: string, ecrire: boolean) {
+  const debutPassage = new Date().toISOString();
   const c: Ctx = { db, cle, ecrire, debut: Date.now(), lili: null, espaces: [], comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false, liesNotion: new Map() };
   const { data: li } = await db.from("notion_liaison").select("vers_notion, vers_notion_depuis").maybeSingle();
   c.versNotion = !!li?.vers_notion; c.versDepuis = li?.vers_notion_depuis ?? null;
@@ -808,14 +897,51 @@ async function passage(db: any, cle: string, ecrire: boolean) {
     for (const l of pl ?? []) {
       if (vues.has(l.page_id) || !suivies.has(l.base_id) || temps(c)) continue;
       let corbeille = false;
-      try { const p = await notion(cle, `/pages/${l.page_id}`); corbeille = !!(p.in_trash || p.archived); } catch (e) { corbeille = (e as any).statut === 404; }
+      // Supprimée, ou archivée (« Archiver » de Notion : la page sort des vues et de l'API des bases)
+      try { const p = await notion(cle, `/pages/${l.page_id}`); corbeille = !!(p.in_trash || p.archived || p.is_archived); } catch (e) { corbeille = (e as any).statut === 404; }
       if (!corbeille) continue;
       const { data: pub } = await db.from("publications").select("titre, espace_id, corbeille_le, statut").eq("id", l.cible_id).maybeSingle();
-      if (!pub || pub.corbeille_le || pub.statut === "publie") continue;
+      if (!pub || pub.corbeille_le || (pub.statut === "publie" && GARDER_PUBLIEES)) continue;
       note(c, "Supprimée dans Notion", nomEsp(c, pub.espace_id), pub.titre, "mise à la corbeille du studio (30 jours pour la récupérer)"); plus(c, "publications mises à la corbeille");
       if (ecrire) { await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", l.cible_id); await db.from("notion_pages").delete().eq("page_id", l.page_id); }
     }
   }
+  // Publications du premier import (21/11/2026) jamais reliées : aucune page de Notion ne leur correspond, elles ont été
+  // supprimées, archivées ou renommées dans Notion avant la synchro. Elles suivent Notion (corbeille du studio, 30 jours).
+  if (!c.arret && !temps(c)) {
+    const espacesCal = [...new Set(bases.filter((x) => x.suivie && x.genre === "calendrier" && x.espace_id).map((x) => x.espace_id))];
+    const reliees = new Set<string>();
+    for (let i = 0; ; i += 1000) { const { data } = await db.from("notion_pages").select("cible_id").eq("cible", "publication").range(i, i + 999); (data ?? []).forEach((l: any) => reliees.add(l.cible_id)); if ((data ?? []).length < 1000) break; }
+    for (const e of espacesCal) {
+      const { data: orph } = await db.from("publications").select("id, titre, statut").eq("espace_id", e).is("corbeille_le", null).like("notion_id", "pub:%");
+      for (const p of (orph ?? []).filter((p: any) => !reliees.has(p.id))) {
+        if (p.statut === "publie" && GARDER_PUBLIEES) continue;
+        note(c, "Absente de Notion", nomEsp(c, e), p.titre, "mise à la corbeille du studio (30 jours pour la récupérer)"); plus(c, "publications mises à la corbeille");
+        if (ecrire) await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", p.id);
+      }
+    }
+  }
+  // Tâches supprimées dans Notion (page de Deadlines ou case de NOTES & TO DO disparue) : supprimées du studio aussi
+  // (09/12/2026, Antonin : « supprimer celles qui ne sont plus dans mon Notion, c'est que je les ai faites »)
+  if (!c.arret && c.blocsVus) {
+    const suiviesT = new Set(bases.filter((x) => x.suivie && x.genre === "taches").map((x) => x.id));
+    const { data: lt } = await db.from("notion_pages").select("page_id, base_id, cible_id").eq("cible", "tache");
+    for (const l of lt ?? []) {
+      if (temps(c)) break;
+      if (l.base_id ? (vues.has(l.page_id) || !suiviesT.has(l.base_id)) : c.blocsVus.has(l.page_id)) continue;
+      let partie = false;
+      try { const o = await notion(cle, l.base_id ? `/pages/${l.page_id}` : `/blocks/${l.page_id}`); partie = !!(o.in_trash || o.archived); } catch (e) { partie = (e as any).statut === 404; }
+      if (!partie) continue;
+      const { data: t } = await db.from("taches").select("titre, statut, espace_id").eq("id", l.cible_id).maybeSingle();
+      if (t) {
+        note(c, "Tâche supprimée dans Notion", nomEsp(c, t.espace_id), t.titre, "supprimée du studio aussi"); plus(c, "tâches supprimées");
+        if (ecrire) await db.from("taches").delete().eq("id", l.cible_id);
+      }
+      if (ecrire) await db.from("notion_pages").delete().eq("page_id", l.page_id);
+    }
+  }
+  // Ce qui était en file avant ce passage complet vient d'être vu
+  if (ecrire && !c.arret) await db.from("notion_a_pousser").delete().lt("demande_le", debutPassage);
   return { changements: c.changements, compte: c.compte, bases: bases.length, inacheve: c.arret, refus: c.refus ?? null };
 }
 
@@ -824,6 +950,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erreur: "méthode" }, 405);
   const db = base();
   const { data: li } = await db.from("notion_liaison").select("*").maybeSingle();
+  const requete = req.clone();
   const b = await req.json().catch(() => ({}));
   const debut = new Date();
   const synchro = async () => {
@@ -831,8 +958,10 @@ Deno.serve(async (req) => {
       const r = await passage(db, li!.cle, true);
       const resume = { ...r.compte, bases: r.bases, inacheve: r.inacheve, lignes: r.changements.slice(0, 200) };
       await db.from("notion_liaison").update({ derniere_synchro: new Date().toISOString(), derniere_erreur: r.refus ?? null, resume }).eq("id", true);
-      const total = Object.entries(r.compte).filter(([k]) => !/vérifier/.test(k)).reduce((s, [, v]) => s + v, 0);
-      await noterPassage(db, "notion", debut, total ? `${total} changement(s) repris de Notion${r.inacheve ? " (suite au prochain passage)" : ""}` : "Rien de nouveau dans Notion", r.compte);
+      const somme = (f: (k: string) => boolean) => Object.entries(r.compte).filter(([k]) => !/vérifier/.test(k) && f(k)).reduce((s, [, v]) => s + v, 0);
+      const vers = somme((k) => k.startsWith("pages Notion")), depuis = somme((k) => !k.startsWith("pages Notion"));
+      const morceaux = [depuis ? `${depuis} changement(s) repris de Notion` : "", vers ? `${vers} envoi(s) vers Notion` : ""].filter(Boolean);
+      await noterPassage(db, "notion", debut, morceaux.length ? morceaux.join(", ") + (r.inacheve ? " (suite au prochain passage)" : "") : "Rien de nouveau dans Notion", r.compte);
       return r;
     } catch (e) {
       await db.from("notion_liaison").update({ derniere_erreur: (e as Error).message.slice(0, 300) }).eq("id", true);
@@ -840,8 +969,38 @@ Deno.serve(async (req) => {
       throw e;
     }
   };
+  // Webhook de Notion (onglet Webhooks de l'intégration) : vérification de l'abonnement, puis un passage à chaque changement
+  const signature = req.headers.get("x-notion-signature");
+  if (signature || (req.headers.get("user-agent") ?? "").startsWith("notion-api")) {
+    const brut = await requete.text();
+    let corps: any = {}; try { corps = JSON.parse(brut); } catch { /* corps vide */ }
+    if (corps.verification_token && !signature) {
+      // Premier message de Notion : le jeton est gardé une seule fois (puis recopié dans Notion pour activer l'abonnement)
+      if (li && !li.webhook_jeton) await db.from("notion_liaison").update({ webhook_jeton: String(corps.verification_token).slice(0, 200) }).eq("id", true);
+      return json({ ok: true });
+    }
+    if (!li?.webhook_jeton || !signature) return json({ erreur: "signature" }, 401);
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(li.webhook_jeton), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const attendu = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(brut)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    let diff = attendu.length ^ signature.length; for (let i = 0; i < Math.min(attendu.length, signature.length); i++) diff |= attendu.charCodeAt(i) ^ signature.charCodeAt(i);
+    if (diff) return json({ erreur: "signature" }, 401);
+    if (!li.cle || !li.actif) return json({ ok: true, rien: true });
+    // Passage en arrière-plan ; si un passage tourne déjà, il repassera à la fin (« relire »)
+    const tache = (async () => {
+      const libre = (await db.from("notion_liaison").select("verrou").maybeSingle()).data?.verrou;
+      if (libre && new Date(libre) > new Date()) { await db.from("notion_liaison").update({ relire: true }).eq("id", true); return; }
+      await synchro().catch(() => {});
+    })();
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil?.(tache);
+    return json({ ok: true });
+  }
   if (parCron(req)) {
     if (!li?.cle || !li.actif) return json({ ok: true, rien: true });
+    if (b.action === "file") {
+      if (!li.vers_notion) return json({ ok: true, rien: true });
+      try { return json({ ok: true, ...(await traiterFile(db, li.cle)) }); } catch (e) { return json({ erreur: (e as Error).message }, 502); }
+    }
     try { const r = await synchro(); return json({ ok: true, compte: r.compte }); } catch (e) { return json({ erreur: (e as Error).message }, 502); }
   }
   const a = await appelant(db, req);

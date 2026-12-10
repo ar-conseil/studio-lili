@@ -724,6 +724,16 @@ set local role authenticated;
 update public.notion_liaison set vers_notion = true;
 reset role;
 select essais.verifier(not (select vers_notion from public.notion_liaison), 'une cliente allume le renvoi vers Notion');
+-- Renvoi instantané : une publication enregistrée par Lili part en file si le renvoi est allumé ; la file reste fermée au navigateur
+update public.notion_liaison set vers_notion = true, actif = true;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+update public.publications set titre = titre where espace_id = '10000000-0000-4000-a000-00000000000a';
+select essais.doit_echouer('select * from public.notion_a_pousser', 'le navigateur lit la file des envois vers Notion');
+reset role;
+select essais.verifier((select count(*) from public.notion_a_pousser) >= 1, 'une publication modifiée par Lili part en file vers Notion');
+update public.notion_liaison set vers_notion = false, actif = false;
+delete from public.notion_a_pousser;
 
 -- ---------- Statistiques ouvertes à une cliente (interrupteur de Lili, 09/12/2026) ----------
 -- Un compte Instagram pour B, avec ses chiffres ; A et B fermés au départ
