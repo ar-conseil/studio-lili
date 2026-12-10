@@ -271,9 +271,9 @@
     function majGo() { var v = champ.value.trim(); go.lastChild.textContent = !v ? LIBELLES.vide : estLien(v) ? LIBELLES.lien : LIBELLES.texte; }
     setTimeout(majGo, 0);
     return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]), pucesLiens(champ), ligneConsigne(champ),
-      el("small", { class: "aside", text: "Collez un lien : l'agent lit la page. Ou collez un texte (annonce, règlement, message de la cliente). Il en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente. Dans le second champ, dites-lui où vous voulez en venir : il suit votre consigne en priorité. Vous relisez avant tout usage." })]);
+      el("small", { class: "aside", text: "Collez un lien : l'agent lit la page. Ou collez un texte (annonce, règlement, message de la cliente). Il en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente. Dans le second champ, dites-lui où vous voulez en venir, ou ce qu'il faut corriger dans sa proposition (« plus court », « sans le prix »…) : il suit votre consigne en priorité. Vous relisez avant tout usage." })]);
   }
-  function refaire(pid, bouton, apres, saisie) {
+  function refaire(pid, bouton, apres, saisie, precedente) {
     var src = sourceDe(saisie);
     if (src.erreur) { St.signaler(src.erreur, true); return Promise.resolve(); }
     var lien = src.lien || null, texte = src.texte || null, consigne = (consignesCartes[pid] || "").trim().slice(0, 1500) || null;
@@ -288,7 +288,7 @@
         media_ids: vis, media_raison: vis.length ? "Lumière douce et sujet au centre : elle colle au titre de l'étiquette." : null, statut: "proposee", cree_le: new Date().toISOString() });
       return new Promise(function (r) { setTimeout(r, 500); }).then(function () { fin(); St.signaler("Nouvelle proposition (démonstration)"); (apres || function () { St.dessiner(false); })(); });
     }
-    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien; if (texte) corps.texte = texte; if (consigne) corps.consigne = consigne;
+    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien; if (texte) corps.texte = texte; if (consigne) corps.consigne = consigne; if (consigne && precedente && String(precedente).trim()) corps.precedente = String(precedente).trim().slice(0, 4000);
     return St.appel("legendes", corps).then(function () { return St.charger(["propositions_legende", "agents_passages"]); })
       .then(function () { St.signaler((lien ? "Nouvelle proposition prête, d'après la page" : texte ? "Nouvelle proposition prête, d'après le texte" : "Nouvelle proposition prête") + (consigne ? ", selon votre consigne" : "")); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
   }
@@ -326,7 +326,7 @@
     var libelle = nbParts > 1 ? "Utiliser" : zone ? "Utiliser cette légende" : zoneContenu ? "Utiliser ce contenu" : "Utiliser ces visuels";
     var lienCarte = null;
     var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", "data-sans-lien": "Refaire", "data-avec-lien": "Refaire avec ce lien", "data-avec-texte": "Refaire avec ce texte",
-      onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres, lienCarte ? lienCarte.value : null); } }, [St.icone("rafraichir"), el("span", { text: "Refaire" })]);
+      onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres, lienCarte ? lienCarte.value : null, zone ? zone.value : null); } }, [St.icone("rafraichir"), el("span", { text: "Refaire" })]);
     if (o.fiche) lienCarte = champLien(p.id, refaireBtn);
     return el("article", { class: "prop-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
       o.fiche ? null : el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
@@ -336,7 +336,7 @@
       zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: libelleContenu(p.format) }), zoneContenu]) : null,
       zone ? (zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: "Légende" }), zone]) : zone) : null,
       champTags,
-      lienCarte ? blocLien(lienCarte, function (b) { refaire(p.id, b, o.apres, lienCarte.value); }) : null,
+      lienCarte ? blocLien(lienCarte, function (b) { refaire(p.id, b, o.apres, lienCarte.value, zone ? zone.value : null); }) : null,
       el("footer", { class: "prop-actions" }, [
         el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null, champTags ? champTags.value : null); } }, [St.icone("valider"), libelle]),
         refaireBtn,

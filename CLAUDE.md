@@ -404,7 +404,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`blocLien`) et ligne seule quand l'étiquette a déjà légende et visuels.
   **Consigne de Lili** (10/12/2026, demande d'Antonin : « préciser à l'IA là où je veux en venir ») : second champ facultatif
   sous le lien ou texte (`champConsigne`, `ligneConsigne`, agents.js ; gardé par étiquette dans `consignesCartes`), envoyé en
-  {consigne} (1 500 signes) ; la fonction le passe en `consigne_lili` de l'étiquette, que l'agent suit en priorité (règle dans
+  {consigne} (1 500 signes) et, depuis la carte d'une proposition, {precedente} (texte de la proposition, retouché ou non, `proposition_precedente` : la consigne la rectifie) ; la fonction le passe en `consigne_lili` de l'étiquette, que l'agent suit en priorité (règle dans
   `CONSIGNES`), et récrit la légende comme pour un lien. Une consigne seule suffit pour relancer l'agent.
   **Émojis** (10/12/2026, demande d'Antonin) : consignes `CONSIGNES` et `CONSIGNES_CAL` : 2 à 4 émojis par légende, adaptés
   au sujet, sauf si le brief de la cliente les refuse ; jamais dans le contenu posé sur les visuels.
