@@ -1674,7 +1674,9 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 .prop-lien-ligne { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; padding: 0 12px; border: 1px solid var(--filet); border-radius: 10px; background: var(--blanc); color: var(--encre-3); }
 .prop-lien-ligne:focus-within { border-color: var(--terre); }
 .prop-lien-ligne svg { flex: none; width: 16px; height: 16px; }
-.prop-lien-ligne input.prop-lien-champ { flex: 1; min-width: 0; width: auto; border: 0; outline: 0; box-shadow: none; border-radius: 0; background: none; padding: 10px 0; margin: 0; font: inherit; color: var(--encre); }
+.prop-lien-ligne .prop-lien-champ { flex: 1; min-width: 0; width: auto; border: 0; outline: 0; box-shadow: none; border-radius: 0; background: none; padding: 10px 0; margin: 0; font: inherit; color: var(--encre); resize: none; min-height: 0; line-height: 1.4; overflow-y: auto; }
+.prop-lien-ligne { align-items: flex-start; }
+.prop-lien-ligne svg { margin-top: 12px; }
 .bloc-agents .agents-relire { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; background: color-mix(in srgb, var(--terre) 8%, var(--blanc)); color: inherit; text-decoration: none; }
 .bloc-agents .agents-relire b { display: block; } .bloc-agents .agents-relire small { color: var(--encre-2); font-size: 12.5px; }
 .agents-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
