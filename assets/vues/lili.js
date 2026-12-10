@@ -25,6 +25,8 @@
     });
     var retard = S.factures.filter(function (f) { return f.statut === "emise" && f.echeance && f.echeance < isoAuj; });
     if (retard.length) L.push({ date: auj, quand: "En retard", sous: "", titre: retard.length + " facture" + (retard.length > 1 ? "s" : "") + " non payée" + (retard.length > 1 ? "s" : ""), detail: "Échéance dépassée : une relance est possible depuis la Comptabilité", lien: "#compta", proche: true });
+    var pretes = St.facturesPretes ? St.facturesPretes() : [];
+    if (pretes.length) L.push({ date: auj, quand: "À envoyer", sous: "", titre: pretes.length + " facture" + (pretes.length > 1 ? "s" : "") + " prête" + (pretes.length > 1 ? "s" : "") + " à envoyer", detail: "Le mail est prêt dans la Comptabilité : relisez, puis envoyez", lien: "#compta", proche: true });
     var aEnvoyer = S.factures.filter(function (f) { return f.auto_mois && f.statut === "brouillon"; });
     if (aEnvoyer.length) L.push({ date: auj, quand: "À envoyer", sous: "", titre: aEnvoyer.length + " facture" + (aEnvoyer.length > 1 ? "s" : "") + " du mois prête" + (aEnvoyer.length > 1 ? "s" : ""), detail: "À relire, émettre et envoyer", lien: "#compta", proche: true });
     var demain = St.ajouterJours(auj, 2);
