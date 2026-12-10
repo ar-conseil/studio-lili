@@ -925,5 +925,45 @@ update public.publications set titre = 'Piraté' where id = '20000000-0000-4000-
 reset role;
 select essais.verifier((select titre from public.publications where id = '20000000-0000-4000-a000-0000000000e1') = 'Attendu : story soirée', 'B ne modifie pas la demande de A');
 
+-- « Attendu » : consignes de la cliente sur une actualité (actualite_notes)
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+insert into public.actualite_notes (id, operation_id, contenu) values ('62000000-0000-4000-a000-0000000000a1', '61000000-0000-4000-a000-00000000000a', 'FACEBOOK : événement le 28/12');
+select essais.verifier(exists (select 1 from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1' and espace_id = '10000000-0000-4000-a000-00000000000a'), 'A écrit ce qu''elle attend sur une actualité partagée');
+select essais.doit_echouer($q$insert into public.actualite_notes (operation_id, contenu) values ('61000000-0000-4000-a000-0000000000a1', 'Sur interne')$q$, 'A écrit sur une actualité interne');
+select essais.doit_echouer($q$insert into public.actualite_notes (operation_id, contenu) values ('61000000-0000-4000-a000-0000000000b1', 'Chez B')$q$, 'A écrit sur une actualité de B');
+select essais.doit_echouer($q$insert into public.actualite_notes (operation_id, contenu) values ('61000000-0000-4000-a000-00000000000a', '   ')$q$, 'A écrit une consigne vide');
+update public.actualite_notes set contenu = 'FACEBOOK : événement le 28/12, relance le 11/01', operation_id = '61000000-0000-4000-a000-0000000000a2' where id = '62000000-0000-4000-a000-0000000000a1';
+select essais.verifier((select contenu = 'FACEBOOK : événement le 28/12, relance le 11/01' and operation_id = '61000000-0000-4000-a000-00000000000a' and modifie_le is not null from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1'), 'A corrige sa consigne sans la déplacer');
+reset role;
+select essais.verifier(exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'actualite.attendu' and n.personne_id = '00000000-0000-4000-a000-000000000001'), 'Lili est prévenue d''une consigne de la cliente');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.actualite_notes (id, operation_id, contenu) values ('62000000-0000-4000-a000-000000000001', '61000000-0000-4000-a000-00000000000a', 'Bien noté, je prépare l''événement');
+insert into public.actualite_notes (id, operation_id, contenu) values ('62000000-0000-4000-a000-000000000002', '61000000-0000-4000-a000-0000000000a1', 'Note interne de Lili');
+select essais.verifier((select count(*) from public.actualite_notes where operation_id in ('61000000-0000-4000-a000-00000000000a', '61000000-0000-4000-a000-0000000000a1')) = 3, 'Lili lit et écrit les consignes');
+reset role;
+select essais.verifier(exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'actualite.attendu' and j.details ->> 'extrait' like 'Bien noté%' and n.personne_id = '00000000-0000-4000-a000-0000000000a1'), 'A est prévenue de la réponse de Lili');
+select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.details ->> 'extrait' = 'Note interne de Lili' and n.personne_id = '00000000-0000-4000-a000-0000000000a1'), 'A n''est pas prévenue d''une note sur une actualité interne');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.actualite_notes) = 2, 'A lit les consignes de son actualité partagée, pas celles d''une actualité interne');
+update public.actualite_notes set contenu = 'Piraté' where id = '62000000-0000-4000-a000-000000000001';
+delete from public.actualite_notes where id = '62000000-0000-4000-a000-000000000001';
+reset role;
+select essais.verifier((select contenu from public.actualite_notes where id = '62000000-0000-4000-a000-000000000001') = 'Bien noté, je prépare l''événement', 'A ne modifie ni ne retire la réponse de Lili');
+select essais.devenir('00000000-0000-4000-a000-0000000000b1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.actualite_notes) = 0, 'B ne voit pas les consignes de A');
+update public.actualite_notes set contenu = 'Piraté' where id = '62000000-0000-4000-a000-0000000000a1';
+delete from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1';
+reset role;
+select essais.verifier((select contenu from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1') like 'FACEBOOK%', 'B ne touche pas aux consignes de A');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+delete from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1';
+reset role;
+select essais.verifier(not exists (select 1 from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1'), 'A retire sa consigne');
+
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;

@@ -3578,3 +3578,24 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 .badge-attendu { flex: none; font-size: 9.5px; font-weight: 700; padding: 0 5px; border-radius: 4px; background: #F2C14E; color: #3d2a00; }
 .idee-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 @media (max-width: 640px) { .kb-col { flex-basis: 84vw; } .idee-champs { grid-template-columns: 1fr; } }
+
+/* « Attendu » : ce que la cliente attend pour une actualité (10/12/2026) */
+.kb-attendu { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 8px; padding: 8px 10px; text-align: left; font: inherit;
+  border: 1px solid #E6C770; border-left: 3px solid #D9A62E; border-radius: 8px; background: #FFF7DE; color: var(--encre); cursor: pointer; }
+.kb-attendu:hover { background: #FFF1C7; }
+.kb-attendu-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.kb-attendu-tete b { font-size: 11px; letter-spacing: .02em; color: #7A5200; }
+.kb-attendu-tete small { font-size: 11px; color: var(--gris); white-space: nowrap; }
+.kb-attendu-texte { font-size: 12.5px; line-height: 1.4; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.kb-attendu-vide { flex-direction: row; align-items: center; gap: 6px; border-style: dashed; border-left-width: 1px; background: transparent; color: #7A5200; font-size: 12.5px; }
+.kb-attendu-vide svg { width: 14px; height: 14px; }
+.fenetre-attendu { width: min(620px, 94vw); }
+.att-fil { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow: auto; margin: 6px 0 14px; padding-right: 4px; }
+.att-message { padding: 10px 12px; border: 1px solid var(--filet); border-radius: 10px; background: var(--blanc); }
+.att-message.att-cliente { background: #FFF7DE; border-color: #EBD38B; }
+.att-message header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.att-message header small { color: var(--gris); font-size: 12px; }
+.att-actions { margin-left: auto; display: flex; gap: 4px; }
+.att-texte { margin: 6px 0 0; white-space: pre-line; line-height: 1.5; }
+.att-ecrire { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--gris); }
+.att-champ { width: 100%; box-sizing: border-box; font: inherit; color: var(--encre); padding: 9px 11px; border: 1px solid var(--filet-fort, var(--filet)); border-radius: 8px; resize: vertical; }

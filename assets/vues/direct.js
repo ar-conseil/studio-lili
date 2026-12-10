@@ -61,6 +61,7 @@
     if (j.action === "compta.rappel") return d.texte || "Rappel URSSAF ou TVA";
     if (j.action === "publication.a_publier") return d.texte || t + " est à publier depuis votre téléphone";
     if (j.action === "agent.legendes") return d.texte || "Des légendes vous attendent";
+    if (j.action === "actualite.attendu") return prenom + " a écrit sur l'actualité « " + (d.titre || "") + " »" + (d.extrait ? " : « " + d.extrait + " »" : "");
     if (j.action === "message.envoye") return prenom + " a écrit : « " + (d.extrait || "") + " »";
     return prenom + " · " + j.action;
   }
@@ -70,7 +71,7 @@
     var liste = miennes.map(function (n) { return { n: n, j: journal(n.journal_id) }; }).filter(function (x) { return x.j; });
     var corps = [liste.length ? el("ul", { class: "liste-notifs" }, liste.slice(0, 40).map(function (x) {
       var e = St.espace(x.j.espace_id) || {};
-      return el("li", { class: x.n.lue_le ? "" : "non-lue" }, [el("a", { href: x.j.action === "compta.rappel" ? "#compta" : x.j.action === "publication.a_publier" ? "#publier?id=" + x.j.objet_id : x.j.action === "agent.legendes" ? "#idees" : x.j.objet_type === "publication" || x.j.action.indexOf("publication") === 0 || x.j.action === "commentaire.ajoute" ? "#p/" + x.j.objet_id : "#", onclick: function () { f.close(); } }, [
+      return el("li", { class: x.n.lue_le ? "" : "non-lue" }, [el("a", { href: x.j.action === "actualite.attendu" ? "#calendrier?vue=kanban&attendu=" + x.j.objet_id + (St.estLili() ? "&client=" + x.j.espace_id : "") : x.j.action === "compta.rappel" ? "#compta" : x.j.action === "publication.a_publier" ? "#publier?id=" + x.j.objet_id : x.j.action === "agent.legendes" ? "#idees" : x.j.objet_type === "publication" || x.j.action.indexOf("publication") === 0 || x.j.action === "commentaire.ajoute" ? "#p/" + x.j.objet_id : "#", onclick: function () { f.close(); } }, [
         St.logoEspace(e, "petit"), el("span", {}, [el("b", { text: texteJournal(x.j) }), el("small", { text: (e.nom ? e.nom + " · " : "") + St.ilya(x.j.cree_le) })])])]);
     })) : St.vide("Rien de nouveau pour l'instant."), zoneAppareil()];
     var f = St.fenetre({ titre: "Notifications", classe: "notifs", corps: corps, actions: [{ texte: "Fermer" }] });

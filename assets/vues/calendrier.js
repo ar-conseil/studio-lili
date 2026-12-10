@@ -130,7 +130,7 @@
     var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p) + (att ? " cal-attendu" : ""), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
       m ? St.image(m, { classe: "puce-cal-img" }) : el("span", { class: "puce-cal-img vide" }),
       el("span", { class: "puce-cal-texte" }, [el("b", { text: p.titre || "Sans titre" }),
-        el("small", {}, [att ? el("span", { class: "badge-attendu", text: "Attendu" }) : null, avecDate && p.date_prevue ? el("span", { class: "puce-cal-date", text: St.fmt(p.date_prevue, { weekday: "short", day: "numeric" }) }) : null,
+        el("small", {}, [att ? el("span", { class: "badge-attendu", text: "Demande" }) : null, avecDate && p.date_prevue ? el("span", { class: "puce-cal-date", text: St.fmt(p.date_prevue, { weekday: "short", day: "numeric" }) }) : null,
           St.pastillesReseaux(p.reseaux), St.FORMATS[p.format] ? el("span", { class: "puce-cal-format", text: St.FORMATS[p.format] }) : null,
           avecClient && e.nom ? el("span", { class: "puce-cal-client", text: e.nom }) : null])])
     ]);
@@ -279,6 +279,7 @@
       var k1 = new Date(ref.getFullYear(), ref.getMonth(), 1), k2 = new Date(ref.getFullYear(), ref.getMonth() + 1, 0);
       titre = St.fmt(k1, { month: "long", year: "numeric" });
       precedent = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); suivant = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
+      if (q.attendu && q.attendu !== attenduOuvert) { attenduOuvert = q.attendu; var oa = S.operations.filter(function (x) { return x.id === q.attendu; })[0]; if (oa) setTimeout(function () { St.ouvrirAttendu(oa); }, 80); }
       corps = kanban(pubs.filter(function (p) { var d = new Date(p.date_prevue); return d >= k1 && d <= St.ajouterJours(k2, 1); }), St.iso(k1).slice(0, 10), St.iso(k2).slice(0, 10), eId, garder);
     } else {
       var d0 = St.debutJour(ref); titre = (etroit ? "Dès le " : "À partir du ") + St.fmt(d0, { day: "numeric", month: etroit ? "short" : "long" });
@@ -339,7 +340,7 @@
   };
   // À l'ouverture du calendrier (ou d'une autre période), la page défile jusqu'au jour J (vue Jour : l'heure qu'il est),
   // une seule fois par adresse : un nouveau dessin (temps réel, glisser) ne bouge pas la page.
-  var adresseDefilee = null;
+  var adresseDefilee = null, attenduOuvert = null;
   function allerAujourdhui() {
     var adr = location.hash;
     if (adr === adresseDefilee) return;
@@ -430,6 +431,66 @@
     ]);
   }
   // ---------- Kanban par actualité ----------
+  // « Attendu » (10/12/2026, retour d'Antonin) : ce que la cliente attend pour une actualité, écrit sur l'actualité
+  // elle-même comme une discussion (dans Notion, les commentaires de la page : « FACEBOOK : événement le 28/12, relance
+  // le 11/01… »). Table actualite_notes : la cliente écrit sur une actualité partagée de son espace, Lili lit et répond,
+  // chacune corrige ou retire ses propres messages. Chaque message prévient l'autre (journal « actualite.attendu »).
+  St.notesActualite = function (opId) {
+    return (S.attendus || []).filter(function (n) { return n.operation_id === opId; }).sort(function (a, b) { return String(a.cree_le).localeCompare(String(b.cree_le)); });
+  };
+  function blocAttendu(o) {
+    if (!o || (o.visibilite === "interne" && !liliCal())) return null;
+    var notes = St.notesActualite(o.id), lili = St.estLili();
+    if (!notes.length) return el("button", { type: "button", class: "kb-attendu kb-attendu-vide", onclick: function () { St.ouvrirAttendu(o); } },
+      [St.icone("plus"), lili ? "Noter ce qui est attendu" : "Écrire ce que vous attendez"]);
+    // La dernière consigne de la cliente d'abord (c'est elle qui compte), sinon le dernier message
+    var deCliente = notes.filter(function (n) { return (St.personne(n.auteur_id) || {}).role === "client"; });
+    var n = deCliente[deCliente.length - 1] || notes[notes.length - 1], auteur = (St.personne(n.auteur_id) || {}).nom || "";
+    return el("button", { type: "button", class: "kb-attendu", title: "Lire et répondre", onclick: function () { St.ouvrirAttendu(o); } }, [
+      el("span", { class: "kb-attendu-tete" }, [el("b", { text: "Attendu" }), el("small", { text: notes.length > 1 ? notes.length + " messages" : (auteur.split(" ")[0] + " · " + St.ilya(n.cree_le)) })]),
+      el("span", { class: "kb-attendu-texte", text: n.contenu })]);
+  }
+  St.ouvrirAttendu = function (o) {
+    var lili = St.estLili(), moi = S.moi ? S.moi.id : null;
+    var liste = el("div", { class: "att-fil" });
+    var champ = el("textarea", { class: "att-champ", rows: 4, maxlength: 4000, "aria-label": "Votre message",
+      placeholder: lili ? "Votre réponse ou une précision (dates, réseaux, comptes à identifier…)" : "Par réseau : ce qui doit être publié, les dates, les relances, les comptes à identifier…" });
+    function peindre() {
+      var notes = St.notesActualite(o.id);
+      liste.replaceChildren.apply(liste, notes.length ? notes.map(function (n) {
+        var p = St.personne(n.auteur_id) || {}, mien = n.auteur_id === moi;
+        var texte = el("p", { class: "att-texte", text: n.contenu });
+        var boutons = el("span", { class: "att-actions" }, [
+          mien ? el("button", { type: "button", class: "btn-texte petit", text: "Modifier", onclick: function () {
+            var zone = el("textarea", { class: "att-champ", rows: Math.min(10, n.contenu.split("\n").length + 1), maxlength: 4000 }); zone.value = n.contenu;
+            texte.replaceWith(zone); zone.focus();
+            boutons.replaceChildren(el("button", { type: "button", class: "btn-plein petit", text: "Enregistrer", onclick: function () {
+              var v = zone.value.trim(); if (!v) return;
+              St.maj("actualite_notes", n.id, { contenu: v, modifie_le: new Date().toISOString() }).then(peindre, peindre);
+            } }), el("button", { type: "button", class: "btn-texte petit", text: "Annuler", onclick: peindre }));
+          } }) : null,
+          mien || lili ? el("button", { type: "button", class: "btn-texte petit danger", text: "Retirer", onclick: function () {
+            if (!confirm("Retirer ce message ?")) return;
+            St.supprimer("actualite_notes", { id: n.id }).then(peindre, peindre);
+          } }) : null]);
+        return el("article", { class: "att-message" + (p.role === "client" ? " att-cliente" : "") }, [
+          el("header", {}, [el("b", { text: p.nom || "Quelqu'un" }), el("small", { text: St.fmt(n.cree_le, { day: "numeric", month: "short" }) + " à " + St.hm(n.cree_le) + (n.modifie_le ? " · modifié" : "") }), boutons]),
+          texte]);
+      }) : [el("p", { class: "aside", text: lili ? "La cliente n'a encore rien écrit sur cette actualité." : "Écrivez ici ce que vous attendez pour cette actualité : Lili est prévenue." })]);
+      liste.scrollTop = liste.scrollHeight;
+      if (St.X.demarre) St.dessiner(false);
+    }
+    function envoyer() {
+      var v = champ.value.trim(); if (!v) { champ.focus(); return; }
+      St.creer("actualite_notes", { operation_id: o.id, espace_id: o.espace_id, auteur_id: moi, contenu: v }).then(function () { champ.value = ""; peindre(); champ.focus(); }, function () {});
+    }
+    champ.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); envoyer(); } });
+    var dates = o.debut ? St.fmt(o.debut + "T12:00:00", { day: "numeric", month: "long" }) + (o.fin && o.fin !== o.debut ? " au " + St.fmt(o.fin + "T12:00:00", { day: "numeric", month: "long" }) : "") : "";
+    St.fenetre({ titre: "Attendu · " + o.libelle, sous: (dates ? "Du " + dates + ". " : "") + (lili ? "Ce que la cliente attend pour cette actualité." : "Ce que vous attendez de Lili pour cette actualité."), classe: "fenetre-attendu",
+      corps: [liste, el("label", { class: "att-ecrire" }, [el("span", { text: lili ? "Répondre" : "Ajouter un message" }), champ])],
+      actions: [{ texte: "Fermer" }, { texte: "Envoyer", principal: true, action: envoyer }] });
+    peindre(); setTimeout(function () { champ.focus(); }, 50);
+  };
   function kanban(ps, du, au, eId, garder) {
     var ops = S.operations.filter(function (o) {
       if (eId ? o.espace_id !== eId : St.archivee(o.espace_id)) return false;
@@ -465,10 +526,11 @@
               : el("b", { class: "kb-nom", text: o ? o.libelle : "Sans actualité" }), ajouter]),
           el("small", { class: "kb-sous" }, [dates || null, !eId && o && e.nom ? (dates ? " · " : "") + e.nom : null, o && o.visibilite === "interne" ? " · interne" : null].filter(Boolean)),
           o && o.description ? el("p", { class: "kb-desc", text: o.description, title: o.description }) : null,
+          blocAttendu(o),
           el("p", { class: "kb-compte" }, [
             el("span", { text: posts.length + " post" + (posts.length > 1 ? "s" : "") + " · " + stories.length + " stor" + (stories.length > 1 ? "ies" : "y") }),
             ko ? el("span", { class: "kb-ko", text: ko + " à programmer" }) : null,
-            attendus ? el("span", { class: "kb-att", text: attendus + " attendu" + (attendus > 1 ? "s" : "") }) : null])
+            attendus ? el("span", { class: "kb-att", text: attendus + " demande" + (attendus > 1 ? "s" : "") }) : null])
         ]),
         el("div", { class: "kb-corps" }, [posts.length ? el("div", { class: "kb-posts" }, posts.map(function (p) { return puceCal(p, !eId, true); })) : null]
           .concat(ordre.map(function (id) { return groupeStories(parEspace[id], !eId); }))
