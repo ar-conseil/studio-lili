@@ -30,6 +30,8 @@ const MODELES: Record<string, string> = {
   "semaine": SONNET,         // semaine programmée par thème
   "video": SONNET,           // storyboard des Reels IA
   "attendu": HAIKU,          // consignes « Attendu » de la cliente -> liste d'étiquettes, relue et cochée par Lili (10/12/2026)
+  "demarchage": HAIKU,       // message de démarchage préparé pour un prospect, relu et envoyé par Lili (10/12/2026)
+  "diagnostic": SONNET,      // diagnostic offert d'un prospect (avant rendez-vous), relu par Lili (10/12/2026)
   "reformuler": HAIKU,       // consigne d'une campagne reformulée avant les semaines programmées (bouton de Lili)
   "prompt-pro": SONNET,      // « Transformer mon prompt » du Laboratoire (Reel IA, retouche photo) : environ 1 centime
   "assistant": SONNET,       // assistant de la recherche (touche /)

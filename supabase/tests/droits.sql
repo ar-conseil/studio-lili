@@ -965,5 +965,34 @@ delete from public.actualite_notes where id = '62000000-0000-4000-a000-000000000
 reset role;
 select essais.verifier(not exists (select 1 from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1'), 'A retire sa consigne');
 
+-- ---------- Démarchage (20261229100000) : Lili seule ; un refus efface le message préparé ----------
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.prospects (id, nom, metier, ville, canal, instagram, site, accroche, priorite, message, historique)
+  values ('63000000-0000-4000-a000-000000000001', 'Atelier fictif', 'Institut', 'Lille', 'instagram', '@atelier', 'https://exemple.fr', 'Belles photos', 'A', 'Bonjour', '[{"le":"2026-12-10","texte":"Repéré"}]');
+select essais.verifier((select etape from public.prospects where id = '63000000-0000-4000-a000-000000000001') = 'a-contacter', 'Lili ajoute un prospect à contacter');
+update public.prospects set etape = 'rendez-vous', contacts = 2 where id = '63000000-0000-4000-a000-000000000001';
+select essais.verifier((select etape from public.prospects where id = '63000000-0000-4000-a000-000000000001') = 'rendez-vous', 'Lili passe un prospect en rendez-vous');
+select essais.doit_echouer($q$insert into public.prospects (nom, canal) values ('Canal inconnu', 'robot')$q$, 'un canal de démarchage inconnu');
+select essais.doit_echouer($q$insert into public.prospects (nom, site) values ('Site piégé', 'javascript:alert(1)')$q$, 'un site de prospect qui n''est pas une adresse web');
+select essais.doit_echouer($q$insert into public.prospects (nom, etape) values ('Étape inconnue', 'spam')$q$, 'une étape de prospect inconnue');
+update public.prospects set etape = 'ne-plus-contacter' where id = '63000000-0000-4000-a000-000000000001';
+select essais.verifier((select message is null and prochaine_action_le is null from public.prospects where id = '63000000-0000-4000-a000-000000000001'), 'un refus efface le message préparé et la relance');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.prospects) = 0, 'Lili sans son code ne voit pas les prospects');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.prospects) = 0, 'une cliente ne voit pas les prospects');
+select essais.doit_echouer($q$insert into public.prospects (nom) values ('Ajout client')$q$, 'une cliente ajoute un prospect');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.prospects) = 0, 'l''invité ne voit pas les prospects');
+reset role;
+
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;
