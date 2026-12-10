@@ -232,7 +232,7 @@ select cron.schedule('banque', '17 * * * *', \$\$ select net.http_post(url := 'h
       'x-cle-synchro', (select decrypted_secret from vault.decrypted_secrets where name = 'cle_synchro')),
     body := '{}'::jsonb, timeout_milliseconds := 120000) \$\$);
 SQL
-sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « rappels-publications » (5 min), « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), leurs réponses différées (15 min), « tri-mails » (15 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « notion » (15 min), « meta » (5 min), « video » (1 min), « corbeille » (chaque nuit) et « menage »"
+sql "$PRIVE/cron.sql" && echo "   tâches « notifier » (5 min), « mails-programmes » (1 min), « vigie » (10 min), « brief-du-jour » (chaque matin), « factures-du-mois », « rappels-compta », « rappels-publications » (5 min), « legendes » (chaque nuit), « calendrier » (chaque lundi), « veille » (chaque nuit), leurs réponses différées (15 min), « tri-mails » (5 min), « statistiques » (1 h) et son historique (1 h), « banque » (1 h), « notion » (15 min), « meta » (5 min), « video » (1 min), « corbeille » (chaque nuit) et « menage »"
 
 echo "6. Clé publique du site (assets/config.js)"
 curl -s "$API/api-keys" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" > "$PRIVE/cles.json"
