@@ -275,6 +275,8 @@
             return Promise.all(liste.map(function (m, i) {
               return m.type === "video" ? { chemin: m.chemin, type: "video" } : preparerImage(p, m, p.espace_id + "/diffusion/" + p.id + "-" + rs[0] + "-" + (i + 1) + ".jpg", r);
             })).then(function (medias) {
+              return rs[0] === "instagram" && St.preparerCouverture ? St.preparerCouverture(p, medias) : medias;   // couverture du Reel (couverture.js)
+            }).then(function (medias) {
               St.signaler((quand === "maintenant" ? "Publication en cours sur " : "Programmation sur ") + rs[1] + "…");
               return St.appel("meta", { action: "programmer", publication_id: p.id, reseaux: [rs[0]], quand: quand, medias: medias });
             }).then(function (rep) { toutes = rep.diffusions || toutes; });
