@@ -205,6 +205,15 @@
     ]);
   }
 
+  // Sous-onglets du groupe de la rubrique ouverte (Infos : Brief, Liens utiles, Notes internes, Équipe…)
+  function sousOnglets(e, rub) {
+    var g = St.groupesClient().filter(function (x) { return x.id === rub.groupe; })[0];
+    if (!g || g.rubriques.length < 2) return null;
+    return el("nav", { class: "sous-onglets", "aria-label": g.nom }, g.rubriques.map(function (x) {
+      return el("a", { href: "#" + e.slug + "/" + x.id, "aria-current": x.id === rub.id ? "page" : null, text: x.nom });
+    }));
+  }
+
   // ---------- Page d'un client : présentation (#slug) et rubriques (#slug/calendrier …) ----------
   V.client = function (r, e) {
     if (r.rubrique) {
@@ -214,10 +223,11 @@
       return el("div", { class: "vue-rubrique", style: { "--c": e.couleur } }, [
         el("header", { class: "entete-rubrique" }, [
           el("a", { class: "retour-client", href: "#" + e.slug, title: "Retour à la présentation (Échap)" }, [St.icone("retour"), St.logoEspace(e, "petit"), el("span", { text: e.nom })]),
-          el("nav", { class: "mini-menu", "aria-label": "Rubriques" }, St.rubriquesClient().map(function (x) {
-            return el("a", { href: "#" + e.slug + "/" + x.id, "aria-current": x.id === rub.id ? "page" : null }, [St.icone(x.icone), x.nom]);
+          el("nav", { class: "mini-menu", "aria-label": "Rubriques" }, St.groupesClient().map(function (g) {
+            return el("a", { href: "#" + e.slug + "/" + g.id, "aria-current": g.id === rub.groupe ? "page" : null }, [St.icone(g.icone), g.nom]);
           }))
         ]),
+        sousOnglets(e, rub),
         corps
       ]);
     }
@@ -250,6 +260,29 @@
   // Bas de la page d'une cliente (10/12/2026, avis demandé par Antonin pour ne pas doubler la page Calendrier) :
   // à gauche ce qu'il reste à faire cette semaine (et un lien vers son calendrier), à droite ce qui attend une réponse,
   // le brief en bref et le suivi (chiffres du mois, factures en attente). Les idées de l'IA non gardées n'y sont pas.
+  // Infos clés d'une cliente (10/12/2026) : comptes, liens utiles, contacts, note interne. Montrées dans la fiche de
+  // travail de sa page ET en tête de la page Brief, pour que les deux disent la même chose.
+  St.infosCles = function (e, membres) {
+    membres = membres || S.membres.filter(function (m) { return m.espace_id === e.id; });
+    var base = "#" + e.slug + "/", pr = St.estLili() ? St.prive(e.id) : {}, lignes = [];
+    var URLS = { instagram: "https://www.instagram.com/", facebook: "https://www.facebook.com/", tiktok: "https://www.tiktok.com/@", pinterest: "https://www.pinterest.com/" };
+    var liens = S.comptes.filter(function (c) { return c.espace_id === e.id && c.identifiant; }).map(function (c) {
+      var id = String(c.identifiant).replace(/^@/, ""), url = /^https?:\/\//.test(id) ? id : URLS[c.reseau] ? URLS[c.reseau] + id : null;
+      var nom = (St.RESEAUX[c.reseau] || {}).nom || c.reseau;
+      return url ? el("a", { href: url, target: "_blank", rel: "noopener", text: nom + " : " + (c.nom_affiche || id) }) : el("span", { text: nom + " : " + (c.nom_affiche || id) });
+    });
+    if (liens.length) lignes.push(["Comptes", el("dd", { class: "ft-liens" }, liens)]);
+    // Liens utiles rangés par Lili (rubrique « Liens utiles », 10/12/2026)
+    var utiles = St.liensUtiles ? St.liensUtiles(e.id).map(function (l) { return el("a", { href: l.adresse, target: "_blank", rel: "noopener noreferrer", title: l.note || l.adresse, text: l.titre }); }) : [];
+    if (St.estLili()) utiles.push(el("a", { class: "ft-lu-tous", href: base + "liens", text: utiles.length ? "Tous les liens utiles" : "Ajouter des liens utiles" }));
+    if (utiles.length) lignes.push(["Liens utiles", el("dd", { class: "ft-liens" }, utiles)]);
+    var contacts = membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return [p.nom, m.fonction, p.email].filter(Boolean).join(" · "); }).filter(Boolean);
+    if (contacts.length) lignes.push(["Contacts", el("dd", { text: contacts.join("\n") })]);
+    if (pr.note_interne) lignes.push(["Note interne", el("dd", { text: pr.note_interne })]);
+    if (!lignes.length) return null;
+    return el("dl", { class: "ft-brief ft-infos" }, lignes.map(function (x) { return [el("dt", { text: x[0] }), x[1]]; }).reduce(function (a, x) { return a.concat(x); }, []));
+  };
+
   function ficheTravail(e, pubs, membres, chiffres) {
     var base = "#" + e.slug + "/", auj = St.debutJour(new Date()), fin = St.ajouterJours(auj, 7);
     var deLili = function (id) { var p = St.personne(id); return !!p && p.role === "proprietaire"; };
@@ -294,30 +327,20 @@
         return el("li", {}, [el("a", { href: x.lien, class: "ft-attente" }, [el("small", { text: x.type + " · " + x.qui + " · " + St.ilya(x.quand) }), el("span", { class: "ft-extrait", text: String(x.texte || "").slice(0, 160) })])]);
       })) : el("p", { class: "vide", text: "Rien n'attend de réponse." }));
 
-    // Brief et infos clés
-    var b = S.briefs.filter(function (x) { return x.espace_id === e.id; })[0] || {}, pr = St.prive(e.id);
+    // Brief et infos clés : le brief (ton, cible, à éviter, objectifs) puis les infos clés partagées avec la page Brief
+    var bf = S.briefs.filter(function (x) { return x.espace_id === e.id; })[0] || {};
     var lignesBrief = [];
-    if (b.ton) lignesBrief.push(["Ton", b.ton]);
-    if (b.cible) lignesBrief.push(["Cible", b.cible]);
-    if ((b.mots_non || []).length) lignesBrief.push(["À éviter", b.mots_non.join(", ")]);
-    if (b.objectifs) lignesBrief.push(["Objectifs", b.objectifs]);
-    if (pr.note_interne) lignesBrief.push(["Note", pr.note_interne]);
-    var contacts = membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return [p.nom, m.fonction, p.email].filter(Boolean).join(" · "); }).filter(Boolean);
-    if (contacts.length) lignesBrief.push(["Contacts", contacts.join("\n")]);
-    var URLS = { instagram: "https://www.instagram.com/", facebook: "https://www.facebook.com/", tiktok: "https://www.tiktok.com/@", pinterest: "https://www.pinterest.com/" };
-    var liens = S.comptes.filter(function (c) { return c.espace_id === e.id && c.identifiant; }).map(function (c) {
-      var id = String(c.identifiant).replace(/^@/, ""), url = /^https?:\/\//.test(id) ? id : URLS[c.reseau] ? URLS[c.reseau] + id : null;
-      var nom = (St.RESEAUX[c.reseau] || {}).nom || c.reseau;
-      return url ? el("a", { href: url, target: "_blank", rel: "noopener", text: nom + " : " + (c.nom_affiche || id) }) : el("span", { text: nom + " : " + (c.nom_affiche || id) });
-    });
-    // Liens utiles rangés par Lili (rubrique « Liens utiles », 10/12/2026)
-    var utiles = St.liensUtiles ? St.liensUtiles(e.id).map(function (l) { return el("a", { href: l.adresse, target: "_blank", rel: "noopener noreferrer", title: l.note || l.adresse, text: l.titre }); }) : [];
-    if (utiles.length || St.estLili()) utiles.push(el("a", { class: "ft-lu-tous", href: base + "liens", text: utiles.length ? "Tous les liens utiles" : "Ajouter des liens utiles" }));
-    var brief = carte("Brief et infos clés", el("a", { class: "btn-texte petit", href: base + "brief" }, [St.icone("crayon"), "Brief complet"]),
-      lignesBrief.length || liens.length || utiles.length > 1 ? el("dl", { class: "ft-brief" }, lignesBrief.map(function (x) { return [el("dt", { text: x[0] }), el("dd", { text: x[1] })]; })
-        .concat(liens.length ? [[el("dt", { text: "Liens" }), el("dd", { class: "ft-liens" }, liens)]] : [])
-        .concat(utiles.length ? [[el("dt", { text: "Liens utiles" }), el("dd", { class: "ft-liens" }, utiles)]] : []).reduce(function (a, x) { return a.concat(x); }, []))
-        : el("p", { class: "vide", text: "Pas encore de brief." }));
+    if (bf.ton) lignesBrief.push(["Ton", bf.ton]);
+    if (bf.cible) lignesBrief.push(["Cible", bf.cible]);
+    if ((bf.mots_non || []).length) lignesBrief.push(["À éviter", bf.mots_non.join(", ")]);
+    if (bf.objectifs) lignesBrief.push(["Objectifs", bf.objectifs]);
+    var briefVide = !lignesBrief.length && !(bf.piliers || []).length && !(bf.mots_oui || []).length;
+    var lignesDl = lignesBrief.map(function (x) { return [el("dt", { text: x[0] }), el("dd", { text: x[1] })]; }).reduce(function (a, x) { return a.concat(x); }, []);
+    var brief = carte("Brief et infos clés", el("a", { class: "btn-texte petit", href: base + "brief" }, [St.icone("crayon"), briefVide ? "Remplir le brief" : "Brief complet"]),
+      el("div", {}, [
+        briefVide ? el("p", { class: "ft-a-remplir" }, ["Brief à remplir : ton, cible, mots à éviter, objectifs. ", el("a", { href: base + "brief", text: "Le remplir" })]) : el("dl", { class: "ft-brief" }, lignesDl),
+        St.infosCles(e, membres)
+      ]));
 
     // Suivi : chiffres du mois et factures en attente
     var factures = St.estLili() ? S.factures.filter(function (f) { return f.espace_id === e.id && f.statut === "emise"; }) : [];

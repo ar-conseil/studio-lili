@@ -788,8 +788,9 @@ window.Studio = (function () {
       // Un second clic sur le client ouvert replie ses rubriques ; un clic de plus les rouvre.
       var ouvert = actif && !sousFermes[e.slug];
       if (actif) a.setAttribute("aria-expanded", ouvert ? "true" : "false");
-      if (ouvert) a.appendChild(el("span", { class: "cote-sous" }, rubriquesClient().map(function (x) {
-        return el("a", { href: "#" + e.slug + "/" + x.id, "aria-current": r.rubrique === x.id ? "page" : null, text: x.nom });
+      if (ouvert) a.appendChild(el("span", { class: "cote-sous" }, groupesClient().map(function (g) {
+        var dedans = g.rubriques.some(function (x) { return x.id === r.rubrique; });
+        return el("a", { href: "#" + e.slug + "/" + g.id, "aria-current": dedans ? "page" : null, text: g.nom });
       })));
       a.addEventListener("click", function (ev) {
         if (!actif || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.target.closest(".cote-sous")) return;
@@ -909,10 +910,19 @@ window.Studio = (function () {
     return S.devis.filter(function (d) { return d.espace_id === e && ["envoye", "accepte", "refuse"].indexOf(d.statut) >= 0; });
   }
   function rubriquesClient() {
-    return [{ id: "calendrier", nom: "Calendrier éditorial", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
-      { id: "documents", nom: "Documents", icone: "brief" }, { id: "brief", nom: "Brief", icone: "brief" }, { id: "liens", nom: "Liens utiles", icone: "lien" }, { id: "messages", nom: "Messages", icone: "commentaire" }, { id: "statistiques", nom: "Statistiques", icone: "rapports" }, { id: "rapports", nom: "Rapports", icone: "rapports" },
-      { id: "veille", nom: "Veille", icone: "oeil" }, { id: "partenariats", nom: "Partenariats", icone: "lien" }, { id: "facturation", nom: "Temps et facturation", icone: "euro" },
-      { id: "notes", nom: "Notes internes", icone: "cadenas" }, { id: "equipe", nom: "Équipe", icone: "personnes" }];
+    return [{ id: "calendrier", nom: "Calendrier éditorial", icone: "calendrier", groupe: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications", groupe: "calendrier" }, { id: "planning", nom: "Vue de la cliente", icone: "liste", groupe: "calendrier" },
+      { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque", groupe: "mediatheque" }, { id: "documents", nom: "Documents", icone: "brief", groupe: "mediatheque" },
+      { id: "messages", nom: "Messages", icone: "commentaire", groupe: "messages" },
+      { id: "brief", nom: "Brief", icone: "brief", groupe: "brief" }, { id: "liens", nom: "Liens utiles", icone: "lien", groupe: "brief" }, { id: "notes", nom: "Notes internes", icone: "cadenas", groupe: "brief" }, { id: "equipe", nom: "Équipe", icone: "personnes", groupe: "brief" }, { id: "partenariats", nom: "Partenariats", icone: "lien", groupe: "brief" },
+      { id: "statistiques", nom: "Statistiques", icone: "rapports", groupe: "statistiques" }, { id: "rapports", nom: "Rapports", icone: "rapports", groupe: "statistiques" }, { id: "veille", nom: "Veille", icone: "oeil", groupe: "statistiques" },
+      { id: "facturation", nom: "Temps et facturation", icone: "euro", groupe: "facturation" }];
+  }
+  // Six onglets pour une cliente (10/12/2026, demande d'Antonin : « simple pour mon client et moi ») ; les autres
+  // rubriques sont des sous-onglets de leur groupe (mêmes adresses qu'avant).
+  function groupesClient() {
+    var noms = { calendrier: ["Calendrier éditorial", "calendrier"], mediatheque: ["Médiathèque", "mediatheque"], messages: ["Messages", "commentaire"], brief: ["Infos", "brief"], statistiques: ["Statistiques", "rapports"], facturation: ["Facturation", "euro"] };
+    var rs = rubriquesClient();
+    return Object.keys(noms).map(function (g) { return { id: g, nom: noms[g][0], icone: noms[g][1], rubriques: rs.filter(function (x) { return x.groupe === g; }) }; });
   }
 
   // En démonstration : voir le studio comme Lili, ou comme la cliente d'une des marques
@@ -1137,7 +1147,7 @@ window.Studio = (function () {
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
-    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
+    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient, groupesClient: groupesClient,
     image: image, mosaiqueMedias: mosaiqueMedias, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };
