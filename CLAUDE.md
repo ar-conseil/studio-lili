@@ -442,6 +442,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`ph.original` garde l'ancienne : « Revenir à l'original », Cmd+Z). L'outil « Agent » (Claude : réglages, cadrage,
   textes) reste. Passages `agents_passages` agent `retouche` (migration `20261219100000_retouche_chatgpt.sql`, testée).
   Données : OpenAI n'entraîne pas ses modèles sur l'API par défaut, garde 30 jours pour les abus ; à inscrire au registre.
+  **Second modèle : MAI-Image-2.7** (10/12/2026, demande d'Antonin : comparer avec ChatGPT ; 1er du classement de retouche
+  d'Artificial Analysis en décembre 2026, environ 0,05 $ la photo contre 0,09 $) : même fonction `retouche`, `moteur: "mai"`
+  -> fal.ai (`https://fal.run/microsoft/mai-image-2.7/edit`, en-tête `Key`, `image_urls` en data:, `sync_mode`, taille
+  au même nombre de pixels que ChatGPT ; secret `MODELE_RETOUCHE_MAI` pour changer). Clé `FAL_KEY` dans `~/.lili/fal.env`,
+  partagée avec la fonction `video` (studio vidéo), posée par deployer.sh. fal ne rend pas les jetons : coût ESTIMÉ (1 024
+  jetons par mégapixel, 5 / 8 / 34 $ le million), noté dans `ia_depenses` (modèle `mai-image-2.7`), même plafond des
+  retouches. Choix dans le formulaire (`options.moteur`, puces « Modèle de retouche ») et dans l'outil « Retouche IA » de
+  l'atelier (puces ChatGPT haute / standard / MAI-Image) ; versions rangées avec `-chatgpt-` ou `-mai-` dans le nom.
   **Laboratoire = retouche des photos seulement** (09/12/2026, demande d'Antonin : « Lili ne se servira pas du reste », retouches
   « aussi bien que dans l'application ChatGPT ») : `photoSeule()` (laboratoire.js) masque les onglets réel, série et semaines
   (code gardé ; `reglages.agents.laboratoire.tout = true` les rend) et ne liste que les projets photo. ChatGPT allumé :

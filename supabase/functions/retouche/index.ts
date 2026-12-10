@@ -19,7 +19,10 @@
 //    { action: "retoucher", espace_id, image: "data:image/jpeg;base64,…", consigne, qualite?: "medium" | "high",
 //      largeur, hauteur, exemples?: ["data:image/jpeg;base64,…"] (3 au plus : style à reprendre, jamais retouchés) }
 //      -> { image: "data:image/jpeg;base64,…", cout, modele, mois: { depense, plafond } }
-//    { action: "etat" } -> { pret: bool (clé posée), depense, plafond }
+//      moteur?: "chatgpt" (défaut) | "mai" : MAI-Image-2.7 de Microsoft par fal.ai (10/12/2026, demande d'Antonin : second
+//      choix à comparer, 1er du classement Artificial Analysis de décembre 2026, environ 0,05 $ la photo). Clé FAL_KEY
+//      (~/.lili/fal.env, partagée avec la fonction video) ; même plafond des retouches, même table ia_depenses.
+//    { action: "etat" } -> { pret: bool (clé OpenAI posée), pret_mai: bool (clé fal posée), depense, plafond }
 import { appelant, base, cors, estLili, json, noterPassage } from "../_partage/commun.ts";
 import { budgetIa, BudgetAtteint, noterDepense, verifierBudget } from "../_partage/ia.ts";
 
@@ -46,7 +49,7 @@ async function etat(db: any) {
   ]);
   const p = +(rg?.valeur?.retouche?.plafond ?? PLAFOND);
   const depense = (ds ?? []).reduce((s: number, x: any) => s + (+x.cout || 0), 0);
-  return { pret: !!Deno.env.get("OPENAI_API_KEY"), actif: rg?.valeur?.retouche?.actif !== false, depense: Math.round(depense * 100) / 100,
+  return { pret: !!Deno.env.get("OPENAI_API_KEY"), pret_mai: !!Deno.env.get("FAL_KEY"), actif: rg?.valeur?.retouche?.actif !== false, depense: Math.round(depense * 100) / 100,
     plafond: Number.isFinite(p) && p >= 0 ? Math.min(p, 50) : PLAFOND, retouches: (ds ?? []).length, mois: ia };
 }
 
@@ -63,10 +66,50 @@ function cout(u: any, qualite: string) {
   return (txt * PRIX.texte + img * PRIX.image + sortie * PRIX.sortie) / 1e6;
 }
 
+// MAI-Image-2.7 (Microsoft) par fal.ai : fal ne rend pas les jetons, le coût est estimé sur ses tarifs publics
+// (5 $ texte, 8 $ image en entrée, 34 $ image en sortie par million de jetons ; environ 1 024 jetons par mégapixel).
+const MAI = Deno.env.get("MODELE_RETOUCHE_MAI") || "microsoft/mai-image-2.7/edit";
+const PRIX_MAI = { texte: 5, image: 8, sortie: 34 };
+function tailleMai(l: number, h: number) {
+  // Même nombre de pixels que la sortie de ChatGPT (1 536 sur le grand côté), côtés multiples de 16, au moins 768
+  const r = l > 0 && h > 0 ? l / h : 1, grand = 1536, m16 = (x: number) => Math.max(768, Math.floor(x / 16) * 16);
+  return r >= 1 ? { width: m16(grand), height: m16(grand / r) } : { width: m16(grand * r), height: m16(grand) };
+}
+async function retoucherMai(db: any, debut: Date, image: string, exemples: string[], prompt: string, l: number, h: number) {
+  const cle = Deno.env.get("FAL_KEY");
+  if (!cle) return json({ erreur: "MAI-Image n'est pas encore relié au studio : la clé fal.ai n'est pas posée côté serveur." }, 503);
+  const t = tailleMai(l, h);
+  const r = await fetch("https://fal.run/" + MAI, {
+    method: "POST", headers: { Authorization: "Key " + cle, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, image_urls: [image].concat(exemples), image_size: t, output_format: "jpeg", sync_mode: true }),
+    signal: AbortSignal.timeout(140_000),
+  });
+  const rep: any = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = rep?.detail, m = String(Array.isArray(d) ? d.map((x: any) => x?.msg ?? "").join(" ; ") : d ?? rep?.message ?? r.statusText).slice(0, 300);
+    await noterPassage(db, AGENT, debut, "Retouche refusée par MAI-Image", { modele: MAI }, m);
+    return json({ erreur: r.status === 401 || r.status === 403 ? "La clé fal.ai est refusée : vérifiez-la." : r.status === 402 || /balance|credit/i.test(m) ? "fal.ai : crédit épuisé sur le compte fal." : /safety|nsfw|content/i.test(m) ? "MAI-Image a refusé cette retouche (règles de contenu). Reformulez la consigne." : "MAI-Image : " + m }, 502);
+  }
+  const u = String(rep?.images?.[0]?.url ?? "");
+  let b64 = "";
+  if (u.startsWith("data:")) b64 = u.split(",")[1] ?? "";
+  else if (/^https:\/\//.test(u)) {
+    const f = await fetch(u, { signal: AbortSignal.timeout(30_000) });
+    if (f.ok) { const o = new Uint8Array(await f.arrayBuffer()); let x = ""; for (let i = 0; i < o.length; i += 0x8000) x += String.fromCharCode(...o.subarray(i, i + 0x8000)); b64 = btoa(x); }
+  }
+  if (!b64) return json({ erreur: "MAI-Image n'a pas rendu d'image. Réessayez." }, 502);
+  const jetonsSortie = Math.round(t.width * t.height / 1024), jetonsEntree = jetonsSortie * (1 + exemples.length), texte = Math.round(prompt.length / 3);
+  const c = (texte * PRIX_MAI.texte + jetonsEntree * PRIX_MAI.image + jetonsSortie * PRIX_MAI.sortie) / 1e6;
+  await noterDepense(db, AGENT, "mai-image-2.7", { input_tokens: texte + jetonsEntree, output_tokens: jetonsSortie }, c);
+  await noterPassage(db, AGENT, debut, "Photo retouchée par MAI-Image", { modele: MAI, cout: Math.round(c * 1e4) / 1e4, estime: true });
+  return json({ image: "data:image/jpeg;base64," + b64, cout: Math.round(c * 1000) / 1000, modele: "mai-image-2.7", mois: await budgetIa(db) });
+}
+
 async function retoucher(db: any, b: any) {
   const debut = new Date();
+  const mai = b.moteur === "mai";
   const cle = Deno.env.get("OPENAI_API_KEY");
-  if (!cle) return json({ erreur: "ChatGPT n'est pas encore relié au studio : la clé OpenAI n'est pas posée côté serveur." }, 503);
+  if (!mai && !cle) return json({ erreur: "ChatGPT n'est pas encore relié au studio : la clé OpenAI n'est pas posée côté serveur." }, 503);
   const image = String(b.image ?? "");
   if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return json({ erreur: "photo illisible" }, 400);
   if (image.length > 12_000_000) return json({ erreur: "photo trop lourde" }, 413);
@@ -80,11 +123,13 @@ async function retoucher(db: any, b: any) {
   await verifierBudget(db, AGENT);
   const e = await etat(db);
   if (!e.actif) return json({ erreur: "La retouche par ChatGPT est éteinte dans Réglages › Agents." }, 403);
-  if (e.depense >= e.plafond) throw new BudgetAtteint(e.depense, e.plafond, `Retouches ChatGPT : ${e.depense.toFixed(2)} $ dépensés sur ${e.plafond} $ ce mois-ci. Elles reprennent le 1er du mois, ou relevez leur plafond dans Réglages › Agents.`);
+  if (e.depense >= e.plafond) throw new BudgetAtteint(e.depense, e.plafond, `Retouches : ${e.depense.toFixed(2)} $ dépensés sur ${e.plafond} $ ce mois-ci. Elles reprennent le 1er du mois, ou relevez leur plafond dans Réglages › Agents.`);
+  const style = exemples.length ? `\n\nLa première image est la photo à retoucher. Les ${exemples.length > 1 ? exemples.length + " suivantes sont des exemples" : "suivante est un exemple"} de style choisi${exemples.length > 1 ? "s" : ""} par la community manager : reprends-en l'ambiance, la lumière et les couleurs, sans en copier le contenu.` : "";
+  if (mai) return await retoucherMai(db, debut, image, exemples, CONSIGNES + consigne + style, +b.largeur, +b.hauteur);
 
   const corps: any = {
     model: MODELE, images: [image].concat(exemples).map((u) => ({ image_url: u })),
-    prompt: CONSIGNES + consigne + (exemples.length ? `\n\nLa première image est la photo à retoucher. Les ${exemples.length > 1 ? exemples.length + " suivantes sont des exemples" : "suivante est un exemple"} de style choisi${exemples.length > 1 ? "s" : ""} par la community manager : reprends-en l'ambiance, la lumière et les couleurs, sans en copier le contenu.` : ""),
+    prompt: CONSIGNES + consigne + style,
     size: taille(+b.largeur, +b.hauteur), quality: qualite, output_format: "jpeg", output_compression: 92, n: 1,
     safety_identifier: "studio-lili",
   };
