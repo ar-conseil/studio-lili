@@ -365,6 +365,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   relance tous les comptes) ; nombre d'abonnés Facebook d'un jour passé lu par `page_follows`. Depuis le 05/12/2026, la remontée a son propre passage
   (pg_cron « statistiques-historique » à la 40e minute, {action: historique}, 120 s partagées entre les comptes, ordre
   tournant) : le relevé du jour de 7 comptes prenait déjà 77 s et ne laissait plus rien au passé. Périodes affichées : 7, 30, 90 jours, 6 mois, 1 an.
+  **Onglets des clientes** (10/12/2026, demande d'Antonin) : rangée « Toutes les clientes » + une puce par cliente reliée en tête de `#statistiques` (`ongletsClientes`, classe `stat-clientes`, comme la page Réponses) ; `#statistiques?client=<slug>&periode&reseau&tri` montre `V.rub_statistiques(r, e, {global: true})` sous les onglets (liens gardés dans la page Statistiques) ; les lignes du tableau « Par cliente » y mènent aussi.
   **Statistiques ouvertes aux clientes** (09/12/2026, demande d'Antonin, migration `20261215110000_stats_clientes.sql`,
   testée) : interrupteur par cliente `espaces.stats_cliente` (éteint par défaut), Réglages › Espace des clientes
   (`ongletClientes`, reglages.js). Allumé : lien « Statistiques » dans le menu de la cliente, page `#statistiques` =

@@ -1,6 +1,6 @@
 /* Statistiques Instagram et Facebook de toutes les clientes (03/12/2026), relevées toutes les heures chez Meta par la
    fonction « statistiques » et mises à jour en direct (temps réel Supabase).
-   Pages : #statistiques?periode=7|30|90|180|365 (toutes les clientes) et #<slug>/statistiques?periode&reseau (une cliente :
+   Pages : #statistiques?periode=7|30|90|180|365 (toutes les clientes ; onglets par cliente : &client=<slug>) et #<slug>/statistiques?periode&reseau (une cliente :
    chiffres clés comparés à la période d'avant, évolution, meilleures publications, formats, stories, public, meilleurs
    moments pour publier, concurrents, rapport du mois). Lili ; la cliente lit les mêmes chiffres de ses comptes (sans
    concurrents ni boutons de Lili) si Lili lui a ouvert ses statistiques (Réglages › Espace des clientes).
@@ -252,12 +252,29 @@
   // ======================================================================
   // Toutes les clientes
   // ======================================================================
+  // Onglets « Toutes les clientes » + une par cliente (comme la page Réponses) : #statistiques?client=<slug>
+  function ongletsClientes(clientes, actif, n) {
+    if (clientes.length < 2) return null;
+    return el("div", { class: "puces-filtre stat-clientes", role: "tablist", "aria-label": "Clientes" }, [
+      el("a", { class: "puce" + (actif ? "" : " active"), href: "#statistiques?periode=" + n, text: "Toutes les clientes" })].concat(clientes.map(function (e) {
+      return el("a", { class: "puce" + (actif && actif.id === e.id ? " active" : ""), href: "#statistiques?client=" + e.slug + "&periode=" + n, text: e.nom });
+    })));
+  }
   V.statistiques = function (r) {
     var n = periodeDe(r), page = el("div", { class: "stat-page" });
     var comptes = comptesDe(null), ids = comptes.map(function (c) { return c.id; });
+    var clientes = St.espacesActifs().filter(function (e) { return comptesDe(e.id).length; });
+    var choisie = r.query && r.query.client ? clientes.filter(function (e) { return e.slug === r.query.client; })[0] : null;
+    if (choisie) {
+      page.appendChild(St.entete(null, "Statistiques", "Instagram et Facebook de " + choisie.nom + ", relevés toutes les heures."));
+      page.appendChild(ongletsClientes(clientes, choisie, n));
+      page.appendChild(V.rub_statistiques(r, choisie, { global: true }));
+      return page;
+    }
     page.appendChild(St.entete(null, "Statistiques", "Instagram et Facebook de toutes vos clientes, relevés toutes les heures.",
       comptes.length ? [el("button", { type: "button", class: "btn-texte mx-actualiser", title: "Relever tout de suite", onclick: actualiser(null) }, [St.icone("rafraichir"), "Actualiser"])] : null));
     if (!comptes.length) { page.appendChild(sansCompte()); return page; }
+    page.appendChild(ongletsClientes(clientes, null, n));
     if (!T.pret) { charger().then(redessiner); page.appendChild(attente()); return page; }
     charger().then(function () { if (Date.now() - T.chargeLe < 1000) redessiner(); });
     page.appendChild(el("div", { class: "stat-barre" }, [puces(PERIODES, n, function (p) { return "#statistiques?periode=" + p; }), el("small", { class: "aside" }, dernierReleve(ids))]));
@@ -265,13 +282,12 @@
     page.appendChild(el("div", { class: "chiffres stat-tuiles" }, [
       tuile("Abonnés", b.abonnes, a.abonnes, (b.net >= 0 ? "+" : "") + nombre(b.net) + " sur la période"), tuile("Portée", b.reach, a.reach, "comptes touchés"),
       tuile("Vues", b.views, a.views), tuile("Interactions", b.interactions, a.interactions), tuile("Engagement", b.engagement, a.engagement, "interactions / portée", pourcent)]));
-    var clientes = St.espacesActifs().filter(function (e) { return comptesDe(e.id).length; });
     page.appendChild(el("section", { class: "bloc" }, [el("header", {}, [el("h2", { text: "Par cliente" })]), el("div", { class: "table-defile" }, [el("table", { class: "table-chiffres stat-table" }, [
       el("thead", {}, [el("tr", {}, ["Cliente", "Abonnés", "Gagnés", "Portée", "Vues", "Interactions", "Engagement", "Évolution"].map(function (t, i) { return el("th", { class: i ? "n" : "", text: t }); }))]),
       el("tbody", {}, clientes.map(function (e) {
         var cids = comptesDe(e.id).map(function (c) { return c.id; }), x = bilan(cids, n), y = bilan(cids, n, n);
-        return el("tr", { class: "cliquable", onclick: function () { location.hash = "#" + e.slug + "/statistiques?periode=" + n; } }, [
-          el("td", {}, [el("a", { class: "stat-cliente", href: "#" + e.slug + "/statistiques?periode=" + n }, [St.logoEspace(e, "petit"), el("span", { text: e.nom }), St.pastillesReseaux ? St.pastillesReseaux(comptesDe(e.id).map(function (c) { return c.reseau; })) : null])]),
+        return el("tr", { class: "cliquable", onclick: function () { location.hash = "#statistiques?client=" + e.slug + "&periode=" + n; } }, [
+          el("td", {}, [el("a", { class: "stat-cliente", href: "#statistiques?client=" + e.slug + "&periode=" + n }, [St.logoEspace(e, "petit"), el("span", { text: e.nom }), St.pastillesReseaux ? St.pastillesReseaux(comptesDe(e.id).map(function (c) { return c.reseau; })) : null])]),
           el("td", { class: "n" }, [nombre(x.abonnes)]), el("td", { class: "n" }, [(x.net > 0 ? "+" : "") + nombre(x.net)]),
           el("td", { class: "n" }, [nombre(x.reach), ecart(x.reach, y.reach)]), el("td", { class: "n" }, [nombre(x.views), ecart(x.views, y.views)]),
           el("td", { class: "n" }, [nombre(x.interactions), ecart(x.interactions, y.interactions)]), el("td", { class: "n" }, [pourcent(x.engagement)]),
@@ -290,7 +306,9 @@
   // ======================================================================
   // Vue par la cliente (#statistiques, interrupteur de Lili) : mêmes chiffres, sans Actualiser, ni rapport à
   // préparer, ni concurrents.
-  V.rub_statistiques = function (r, e) {
+  // o.global : affichée dans la page Statistiques, sous les onglets des clientes (#statistiques?client=<slug>)
+  V.rub_statistiques = function (r, e, o) {
+    var global = !!(o && o.global);
     var lili = St.estLili(), n = periodeDe(r), res = (r.query && r.query.reseau) || "tous", zone = el("div", { class: "stat-page" });
     if (!lili) zone.appendChild(St.entete(null, "Statistiques", "Instagram et Facebook de " + e.nom + ", relevés toutes les heures."));
     if (!lili && !T.pret) { charger().then(redessiner); zone.appendChild(attente()); return zone; }
@@ -299,7 +317,7 @@
     if (!T.pret) { charger().then(redessiner); zone.appendChild(attente()); return zone; }
     charger();
     var comptes = comptesDe(e.id, res), ids = comptes.map(function (c) { return c.id; }), igs = comptes.filter(function (c) { return c.reseau === "instagram"; }).map(function (c) { return c.id; });
-    var couleur = St.foncee(e.couleur) || "#1E1A17", lien = function (o) { var q = Object.assign({ periode: n, reseau: res }, o); return (lili ? "#" + e.slug + "/statistiques" : "#statistiques") + "?periode=" + q.periode + (q.reseau !== "tous" ? "&reseau=" + q.reseau : ""); };
+    var couleur = St.foncee(e.couleur) || "#1E1A17", lien = function (o) { var q = Object.assign({ periode: n, reseau: res }, o); return (global ? "#statistiques?client=" + e.slug + "&" : lili ? "#" + e.slug + "/statistiques?" : "#statistiques?") + "periode=" + q.periode + (q.reseau !== "tous" ? "&reseau=" + q.reseau : ""); };
     zone.appendChild(el("div", { class: "stat-barre" }, [
       puces(PERIODES, n, function (p) { return lien({ periode: p }); }),
       reseaux.length > 1 ? puces([["tous", "Tous les réseaux"]].concat(reseaux.map(function (x) { return [x, (St.RESEAUX[x] || {}).nom || x]; })), res, function (x) { return lien({ reseau: x }); }) : null,
