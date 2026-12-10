@@ -9,9 +9,11 @@ export const urlRetour = () => `${env("SUPABASE_URL")}/functions/v1/connexion-go
 // calendar.events : l'agenda Google de Lili, lu pour le résumé du matin (04/12/2026, alors en lecture seule) et, depuis le
 // 10/12/2026, lu et modifié depuis l'onglet Agenda (demande d'Antonin : « elle doit pouvoir supprimer, ajouter, tout faire,
 // et tout se synchronise sur son téléphone ») ; seulement sur un geste de Lili.
+// calendar.calendarlist.readonly : la liste des autres agendas que son compte Google affiche (agendas partagés par son mari,
+// par exemple ; demande d'Antonin du 10/12/2026), pour les montrer dans l'onglet Agenda, en lecture seule.
 const SCOPES = "openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic " +
   "https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly " +
-  "https://www.googleapis.com/auth/calendar.events";
+  "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 export type CompteMail = { id: string; personne_id: string; email: string; refresh_token: string | null; jeton_acces: string | null; jeton_expire_le: string | null; droits: string | null };
 
 const b64 = (o: Uint8Array) => btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

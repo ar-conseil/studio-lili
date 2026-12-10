@@ -15,7 +15,12 @@
 
   function agendas() { return (S.agendas || []).slice().sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0) || String(a.cree_le).localeCompare(String(b.cree_le)); }); }
   // Agenda Google (lu par la boîte Gmail reliée) en tête, puis les agendas iCloud
-  function tous() { return (M.google ? [{ id: "google", nom: "Agenda Google", couleur: "#8A63B3", actif: true, google: true }] : []).concat(agendas()); }
+  // Agenda Google de Lili (modifiable), puis les autres agendas de son compte Google (partagés par son mari… : lecture seule), puis iCloud
+  function autresGoogle() { return M.google && M.google.agendas || []; }
+  function tous() {
+    return (M.google ? [{ id: "google", nom: "Agenda Google", couleur: "#8A63B3", actif: true, google: true }] : [])
+      .concat(autresGoogle().map(function (a) { return { id: a.id, nom: a.nom, couleur: a.couleur, actif: true, partage: true }; })).concat(agendas());
+  }
   function masques() { try { return JSON.parse(localStorage.getItem("studio-agenda-masques") || "[]"); } catch (e) { return []; } }
   function basculer(id) {
     var l = masques(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id);
@@ -43,7 +48,7 @@
     if (St.X.demo) {
       var aj = M.demoAjouts || [], ret = M.demoRetires || [];
       M.evts = demo(du, au).filter(function (x) { return ret.indexOf(x.uid) < 0 && !aj.some(function (a) { return a.uid === x.uid; }); }).concat(aj.filter(function (a) { return ret.indexOf(a.uid) < 0; }));
-      M.etat = "ok"; M.erreurs = {}; M.google = { email: "démonstration", ecriture: true }; return;
+      M.etat = "ok"; M.erreurs = {}; M.google = { email: "démonstration", ecriture: true, liste: true, agendas: [{ id: "g:antonin", nom: "Antonin", couleur: "#3F8F6B" }] }; return;
     }
     M.etat = "charge";
     St.appel("agenda", { action: "evenements", du: du.toISOString(), au: au.toISOString() }).then(function (r) {
@@ -74,8 +79,8 @@
   // Google Meet : Google envoie lui-même l'invitation depuis le compte de Lili, quand elle enregistre.
   var ecrire = function () { return !!(M.google && M.google.ecriture); };
   function autoriser() {
-    St.fenetre({ titre: "Modifier l'agenda depuis le studio", corps: [
-      el("p", { text: "Pour ajouter, modifier ou supprimer des rendez-vous de l'agenda Google, le studio a besoin d'un accord de plus. Il se donne une seule fois, depuis la session de Lili (pas celle d'Antonin) : Google demande de choisir son compte puis d'accepter « Afficher et modifier les événements de tous vos agendas »." }),
+    St.fenetre({ titre: "Donner l'accord à Google", corps: [
+      el("p", { text: "Pour ajouter, modifier ou supprimer des rendez-vous de l'agenda Google, et pour voir les agendas partagés avec Lili (celui de son mari, par exemple), le studio a besoin d'un accord de plus. Il se donne une seule fois, depuis la session de Lili (pas celle d'Antonin) : Google demande de choisir son compte puis d'accepter la modification des événements et la liste de ses agendas." }),
       el("p", { class: "aide", text: "L'écran « Google n'a pas validé cette application » est normal : « Paramètres avancés », puis « Accéder à Studio Lili »." })
     ], actions: [{ texte: "Plus tard" }, { texte: "Donner l'accord", principal: true, action: function (f) { f(); if (St.relierGmail) St.relierGmail(); else St.aller("mails"); } }] });
   }
@@ -156,6 +161,7 @@
       e.notes ? el("p", { class: "ag-notes", text: e.notes }) : null,
       el("p", { class: "aide", text: e.agenda.google
         ? (e.organisateur === false ? "Rendez-vous où Lili est invitée : seul l'organisateur peut le modifier." : "Agenda Google." + (ecrire() ? "" : " Pour le modifier depuis le studio, donnez l'accord une fois."))
+        : e.agenda.partage ? "Agenda « " + e.agenda.nom + " », partagé avec le compte Google de Lili : le studio le montre sans le modifier."
         : "Agenda « " + e.agenda.nom + " »" + (e.repete ? ", rendez-vous qui se répète" : "") + ". Pour le modifier : Calendrier, sur l'iPhone ou le Mac (le studio lit cet agenda, il ne l'écrit pas)." })
     ], actions: [{ texte: "Fermer" }].concat(e.agenda.google && !ecrire() ? [{ texte: "Donner l'accord", principal: true, action: function (f) { f(); autoriser(); } }] : []) });
   }
@@ -292,8 +298,12 @@
     var google = M.google
       ? el("div", { class: "ag-reglage ag-google" }, [el("i", { class: "ag-point", style: { "--c": "#8A63B3" } }), el("div", {}, [el("b", { text: "Agenda Google" }), el("p", { class: "aide", text: "Lu avec la boîte Gmail reliée au studio (" + M.google.email + "). C'est l'agenda que le Calendrier de l'iPhone affiche sous ce compte." })])])
       : el("div", { class: "ag-reglage ag-google" }, [el("i", { class: "ag-point", style: { "--c": "#8A63B3" } }), el("div", {}, [el("b", { text: "Agenda Google : pas relié" }), el("p", { class: "aide", text: "Reliez la boîte Gmail depuis la page Mails, en acceptant la lecture de l'agenda." })]), el("a", { class: "btn-texte", href: "#mails", text: "Page Mails" })]);
-    d = St.fenetre({ titre: "Agendas reliés", classe: "ag-fenetre", sous: "Le studio lit ces agendas, il ne les modifie jamais.", corps: [
-      google, zone, el("details", { class: "ag-ajout" }, [el("summary", { text: "Relier un agenda iCloud (facultatif)" }), etapes(), formulaire(function () { rafraichir(); })])
+    var partages = !M.google ? null : !M.google.liste
+      ? el("div", { class: "ag-reglage" }, [el("div", {}, [el("b", { text: "Autres agendas du compte Google" }), el("p", { class: "aide", text: "Agendas partagés avec Lili (celui de son mari, par exemple) : il faut l'accord de Lili, donné une fois depuis sa session." })]), el("button", { type: "button", class: "btn-texte", text: "Donner l'accord", onclick: function () { autoriser(); } })])
+      : autresGoogle().length ? el("div", { class: "ag-reglage" }, [el("div", {}, [el("b", { text: "Autres agendas du compte Google" }), el("p", { class: "aide", text: autresGoogle().map(function (a) { return a.nom; }).join(", ") + ". Affichés en lecture seule ; une pastille au-dessus de l'agenda les masque." })])])
+      : el("div", { class: "ag-reglage" }, [el("div", {}, [el("b", { text: "Autres agendas du compte Google" }), el("p", { class: "aide", text: "Aucun autre agenda n'est partagé avec ce compte Google. Un agenda iCloud se relie plus bas." })])]);
+    d = St.fenetre({ titre: "Agendas reliés", classe: "ag-fenetre", sous: "L'agenda Google de Lili se modifie depuis le studio ; les autres agendas sont lus seulement.", corps: [
+      google, partages, zone, el("details", { class: "ag-ajout" }, [el("summary", { text: "Relier un agenda iCloud (facultatif)" }), etapes(), formulaire(function () { rafraichir(); })])
     ], actions: [{ texte: "Fermer" }] });
     return d;
   }
@@ -340,7 +350,9 @@
       ]),
       el("div", { class: "ag-pastilles" }, pastilles),
       M.etat === "erreur" ? el("p", { class: "ag-erreur", text: "L'agenda n'a pas pu être lu : " + M.message }) : null,
-      M.google && !ecrire() ? el("p", { class: "ag-accord" }, [el("span", { text: "Pour ajouter, modifier ou supprimer des rendez-vous (et inviter en visio) depuis le studio, Lili doit donner l'accord une fois." }),
+      M.google && (!ecrire() || !M.google.liste) ? el("p", { class: "ag-accord" }, [el("span", { text: !ecrire()
+        ? "Pour ajouter, modifier ou supprimer des rendez-vous (et inviter en visio) depuis le studio, et voir les agendas partagés avec elle, Lili doit donner l'accord une fois."
+        : "Pour voir aussi les agendas partagés avec Lili (celui de son mari, par exemple), elle doit donner l'accord une fois de plus." }),
         el("button", { type: "button", class: "btn-texte", onclick: autoriser, text: "Donner l'accord" })]) : null
     ].concat(erreurs).concat([corps]));
   };
@@ -356,7 +368,7 @@
     for (var k = -35; k < 70; k += 7) { var lun = St.ajouterJours(St.lundi(auj), k); a("google", "Pilates", St.joursEntre(auj, lun) + 1, 18, 30, 60, "Studio Respire"); l[l.length - 1].repete = true; }
     a("google", "Dentiste", 1, 9, 0, 45, "Cabinet du Dr Martin"); a("google", "Déjeuner avec Camille", 0, 12, 30, 90, "Le Petit Bistrot");
     a("ag-famille", "Anniversaire de Paul", 4, 19, 0, 180); a("google", "Coiffeur", 6, 10, 0, 60); a("ag-famille", "Récupérer les enfants", 2, 16, 30, 30);
-    a("google", "Appel banque", 3, 11, 0, 30); a("ag-famille", "Repas de famille", 9, 12, 0, 180, "Chez maman");
+    a("google", "Appel banque", 3, 11, 0, 30); a("g:antonin", "Match de foot", 2, 20, 0, 120, "Stade"); a("g:antonin", "Réunion Evoa", 1, 14, 0, 90); a("ag-famille", "Repas de famille", 9, 12, 0, 180, "Chez maman");
     var j = function (ag, titre, de, nb) { l.push({ agenda_id: ag, uid: "j" + l.length, organisateur: true, titre: titre, debut: St.iso(St.ajouterJours(auj, de)), fin: St.iso(St.ajouterJours(auj, de + nb)), journee: true, lieu: null, notes: null, repete: false }); };
     j("ag-famille", "Week-end à la mer", 12, 2); j("google", "Journée off", 5, 1);
     return l.filter(function (e) { var d = e.journee ? jourLocal(e.debut) : new Date(e.debut), f = e.journee ? jourLocal(e.fin) : new Date(e.fin); return f > du && d < au; });

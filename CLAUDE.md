@@ -816,6 +816,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   notes, réponses des invités. Invitations et annulations envoyées PAR GOOGLE depuis le compte de Lili, seulement à son clic
   (`sendUpdates=all` s'il y a des invités, sinon `none`). Un rendez-vous où Lili est invitée (organisateur autre) reste en lecture ;
   un rendez-vous d'une série : seule cette occurrence change. Clic sur un créneau vide de la semaine = nouveau rendez-vous à la demi-heure.
+  **Agendas partagés avec Lili** (10/12/2026, demande d'Antonin : « les autres agendas d'Antonin son mari qu'elle voit sur iPhone ») :
+  droit `calendar.calendarlist.readonly` ajouté ; la fonction lit la liste des agendas du compte (`listeGoogle`, hors principal, 25 au plus)
+  et leurs rendez-vous (`agendaGoogle(…, cal, "g:<id>")`), renvoyés dans `google.agendas` [{id, nom, couleur, affiche}] et
+  `google.liste` (droit accordé ou non). Lecture seule (`partage: true` dans `tous()`), masquables par pastille. Même accord unique de Lili.
   En plus, facultatif : agendas iCloud par leur lien public, en lecture seule
   (table `agendas_externes`, migration `20261223100000_agendas_externes.sql`, testée : lien jamais lisible du navigateur,
   ajouté seulement par {action: ajouter}, hôtes iCloud / Google / Outlook seulement), lus par `_partage/ics.ts` (répétitions,
