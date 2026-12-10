@@ -3,7 +3,7 @@
 //  - agenda : rendez-vous du studio et, si Lili l'a autorisé, son agenda Google (droit calendar.readonly) ;
 //  - mails : conversations non lues des dernières 24 h de sa boîte Gmail (expéditeur, objet, extrait ; sans les
 //    publicités ni les réseaux sociaux), avec la catégorie posée par l'agent de tri ;
-//  - publications du jour, en retard, à reprendre, en attente des clients ; commentaires et messages des clients ;
+//  - publications du jour et en retard (plus de validation par les clientes depuis le 10/12/2026) ; commentaires et messages des clients ;
 //  - tâches, rappels URSSAF / TVA, factures en retard ou à envoyer, propositions des agents à relire, veille.
 // Sans clé ANTHROPIC_API_KEY : un résumé simple, rédigé sans IA. Rien n'est jamais envoyé ni modifié ailleurs :
 // la fonction LIT Gmail et l'agenda, et écrit seulement la ligne du jour dans briefs_jour.
@@ -103,8 +103,6 @@ Deno.serve(async (req) => {
   const P = (pubs ?? []).filter((p: any) => actifs.has(p.espace_id));   // les espaces archivés ne comptent plus
   const jourDe = (p: any) => p.date_prevue ? isoParis(new Date(p.date_prevue)) : null;
   const duJour = P.filter((p: any) => jourDe(p) === jour);
-  const attente = P.filter((p: any) => p.statut === "a-valider");
-  const modifs = P.filter((p: any) => p.statut === "modifs-demandees");
   const enRetard = P.filter((p: any) => { const d = jourDe(p); return d && d < jour && d >= il30 && ["en-creation", "a-valider", "modifs-demandees", "valide"].includes(p.statut); });
   const proposeesCal = P.filter((p: any) => p.statut === "idee" && (p.etiquettes ?? []).includes("agent-calendrier"));
   const clientsComms = (comms ?? []).filter((c: any) => role(c.auteur_id) !== "proprietaire");
@@ -134,8 +132,6 @@ Deno.serve(async (req) => {
     mails_non_lus_24h: mails ? { nombre: mails.total, mails: mails.mails } : "boîte non lue",
     publications_du_jour: duJour.map((p: any) => ({ client: nomE(p.espace_id), titre: p.titre, heure: heure(p.date_prevue), statut: p.statut })),
     publications_en_retard: enRetard.map((p: any) => ({ client: nomE(p.espace_id), titre: p.titre, prevue: jourDe(p), statut: p.statut })),
-    modifications_demandees: modifs.map((p: any) => ({ client: nomE(p.espace_id), titre: p.titre })),
-    attendent_le_client: attente.map((p: any) => ({ client: nomE(p.espace_id), titre: p.titre, envoye_le: p.envoye_le?.slice(0, 10) })),
     commentaires_clients: clientsComms.map((c: any) => ({ titre: P.find((p: any) => p.id === c.publication_id)?.titre, extrait: court(c.contenu, 140) })),
     messages_clients: clientsMsgs.map((m: any) => ({ client: nomE(m.espace_id), extrait: court(m.contenu, 140) })),
     taches_du_jour_ou_en_retard: tachesJour.map((t: any) => ({ titre: t.titre, client: nomE(t.espace_id), echeance: t.echeance })),
@@ -153,7 +149,7 @@ Deno.serve(async (req) => {
   const aRelire = (props ?? []).length + proposeesCal.length + (veille ?? []).length;
   const lignes = [
     rdvJour.length ? `Agenda : ${rdvJour.slice(0, 3).map((r: any) => `${r.heure} ${r.titre}`).join(", ")}${rdvJour.length > 3 ? "…" : ""}.` : null,
-    modifs.length || enRetard.length ? `D'abord : ${[...modifs.map((p: any) => `reprendre « ${p.titre} » (${nomE(p.espace_id)})`), enRetard.length ? pluriel(enRetard.length, "publication") + " en retard" : null].filter(Boolean).slice(0, 3).join(", ")}.` : null,
+    enRetard.length ? `D'abord : ${pluriel(enRetard.length, "publication")} en retard.` : null,
     duJour.length ? `${pluriel(duJour.length, "publication")} aujourd'hui (${[...new Set(duJour.map((p: any) => nomE(p.espace_id)))].join(", ")}).` : "Aucune publication aujourd'hui.",
     mails && mails.total ? `${pluriel(mails.total, "mail")} non lu${mails.total > 1 ? "s" : ""} depuis hier.` : null,
     clientsMsgs.length || clientsComms.length ? `Des clientes vous ont écrit : ${[clientsMsgs.length ? pluriel(clientsMsgs.length, "message") : null, clientsComms.length ? pluriel(clientsComms.length, "commentaire") : null].filter(Boolean).join(" et ")}.` : null,
