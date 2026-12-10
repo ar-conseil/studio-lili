@@ -7,7 +7,7 @@
 (function (St) {
   "use strict";
   var el = St.el, S = St.S, V = St.V, MARQUE = window.MARQUE || {};
-  var M = { ranges: {}, dossier: "INBOX", q: "", filtre: "", client: "", onglet: "", fils: [], suite: null, page: 0, jetons: [""], estimation: null, ouvert: null, fil: null, sel: {},
+  var M = { cache: {}, ranges: {}, dossier: "INBOX", q: "", filtre: "", client: "", onglet: "", fils: [], suite: null, page: 0, jetons: [""], estimation: null, ouvert: null, fil: null, sel: {},
     dossiers: [], boites: null, charge: false, erreur: "", images: false, curseur: -1, programmes: [], etendus: {}, minute: null, tries: {}, railTel: false, autresLibelles: false };
   // Préférences de cet appareil : volet de lecture à droite (sinon la conversation remplace la liste, comme Gmail par défaut)
   // et colonne des dossiers repliée en icônes
@@ -164,13 +164,18 @@
       if (M.dossier === "TOUS" && !q) q = "-in:trash -in:spam";
       // Onglet de la réception : le libellé du tri, limité à ce qui est encore dans la boîte de réception
       // Les dossiers (compteurs) sont relus à chaque fois ; au premier passage, la liste les attend (onglets du tri)
-      var listes = appel({ action: "dossiers" }).then(majDossiers), avant = M.dossiers.length ? Promise.resolve() : listes;
+      // La liste n'attend les dossiers que pour un onglet du tri (il faut l'identifiant de son libellé) : sinon les deux
+      // lectures partent ensemble (10/12/2026, page jugée lente).
+      var listes = appel({ action: "dossiers" }).then(majDossiers), avant = M.dossiers.length || !(enReception() && M.onglet) ? Promise.resolve() : listes;
+      var cle = cleListe();
       return Promise.all([
         listes,
         M.dossier === "PROGRAMMES" ? null : avant.then(function () {
           if (enReception() && M.onglet) { var lab = libelleCat(M.onglet); if (lab) { dossier = lab.id; q = (q + " in:inbox").trim(); } }
           return appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "" });
-        }).then(function (r) { if (!r) return; M.fils = r.fils || []; M.suite = r.suite; M.estimation = r.estimation; }),
+        }).then(function (r) { if (!r) return; M.cache[cle] = { fils: r.fils || [], suite: r.suite, estimation: r.estimation };
+          if (cle !== cleListe()) return;   // Lili a changé d'onglet entre-temps : cette liste n'est plus celle affichée
+          M.fils = r.fils || []; M.suite = r.suite; M.estimation = r.estimation; }),
         St.X.db.from("mails_tries").select("*").gte("trie_le", new Date(Date.now() - 14 * 86400000).toISOString()).order("trie_le", { ascending: false }).limit(1000).then(function (r) {
           if (r.error) return; M.tries = {}; (r.data || []).forEach(function (x) { M.tries[x.fil_id] = x; });
         }),
@@ -180,6 +185,10 @@
       ]);
     }).catch(function (e) { M.erreur = messageErreur(e.message); }).then(function () { M.charge = false; });
   }
+  // Dernière liste lue pour chaque dossier, onglet et page (mémoire de la page seulement, rien n'est enregistré) :
+  // un onglet déjà ouvert s'affiche tout de suite, puis Gmail est relu en arrière-plan.
+  function cleListe() { return [M.dossier, M.onglet, M.client, M.q, M.filtre, M.page].join("|"); }
+  function depuisCache() { var c = M.cache[cleListe()]; M.fils = c ? c.fils : []; M.suite = c ? c.suite : null; M.estimation = c ? c.estimation : null; }
   function majDossiers(r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }
   function redessiner() {
     var z = document.getElementById("vue-mails"); if (!z) return;
@@ -195,7 +204,7 @@
   function etroit() { return window.matchMedia("(max-width: 900px)").matches; }
   function aller(o) {   // changer de dossier, de client ou d'onglet : on repart d'une liste propre
     M.dossier = o.dossier || "INBOX"; M.client = o.client || ""; M.q = o.q || ""; M.filtre = ""; M.onglet = o.onglet || "";
-    M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; M.railTel = false; charger().then(redessiner); redessiner();
+    M.ouvert = null; M.fil = null; M.sel = {}; M.curseur = -1; M.railTel = false; M.page = 0; M.jetons = [""]; depuisCache(); charger().then(redessiner); redessiner();
   }
 
   // ======================================================================
