@@ -106,8 +106,18 @@
   // ---------- Photos, vidéos et autres pièces jointes ----------
   // Adresses du CDN de Meta : valables quelques jours (rafraîchies à chaque relevé tant que c'est à faire). Sinon, lien
   // vers la conversation dans l'application.
-  function blocMedias(x) {
-    var ms = ((x.contexte || {}).medias || []).filter(function (m) { return m && (m.url || m.apercu); });
+  // Adresses écrites dans un message rendues cliquables (10/12/2026 : liens des réponses automatiques de la Page)
+  function avecLiens(texte) {
+    return String(texte || "").split(/(https?:\/\/[^\s<>"]+)/).map(function (bout, i) {
+      if (i % 2 === 0) return bout;
+      var url = bout.replace(/[.,;:!?)»]+$/, ""), reste = bout.slice(url.length);
+      return [el("a", { href: url, target: "_blank", rel: "noopener", text: url }), reste];
+    }).flat().filter(function (b) { return b !== ""; });
+  }
+  function hote(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+
+  function blocMedias(x, liste) {
+    var ms = (liste || (x.contexte || {}).medias || []).filter(function (m) { return m && (m.url || m.apercu); });
     if (!ms.length) return null;
     var lien = ouvrirSurReseau(x);
     var expire = function (n) {
@@ -129,7 +139,8 @@
       }
       if (m.type === "audio") return el("audio", { class: "rep-audio", src: m.url, controls: true, preload: "none" });
       var nom = m.nom || { video: "Vidéo", story: "Story", partage: "Publication ou lien partagé", fichier: "Fichier joint" }[m.type] || "Pièce jointe";
-      return el("a", { class: "rep-media-lien", href: m.url || lien, target: "_blank", rel: "noopener" }, [St.icone("lien"), nom]);
+      var site = m.type === "partage" && m.url ? hote(m.url) : "";
+      return el("a", { class: "rep-media-lien", href: m.url || lien, target: "_blank", rel: "noopener", title: m.url || "" }, [St.icone("lien"), el("span", {}, [nom, site && site !== nom ? el("small", { text: " · " + site }) : null])]);
     }));
   }
 
@@ -148,7 +159,7 @@
       ? (c.legende || c.image ? el("a", { class: "rep-contexte", href: c.lien || null, target: "_blank", rel: "noopener" }, [
           c.image ? el("img", { src: c.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
           el("span", {}, [el("small", { text: "Sous la publication" + (c.date ? " du " + St.fmt(c.date, { day: "numeric", month: "short" }) : "") }), el("span", { class: "rep-legende", text: c.legende || "(sans légende)" })])]) : null)
-      : ((c.avant || []).length ? el("ol", { class: "rep-fil" }, c.avant.map(function (m) { return el("li", { class: m.de === "marque" ? "marque" : "", text: (m.de === "marque" ? e.nom + " : " : "") + (m.texte || "…") }); })) : null);
+      : ((c.avant || []).length ? el("ol", { class: "rep-fil" }, c.avant.map(function (m) { return el("li", { class: m.de === "marque" ? "marque" : "" }, [m.de === "marque" ? e.nom + " : " : ""].concat((m.medias || []).length && /^\[/.test(m.texte || "") ? [] : avecLiens(m.texte || "…"), [blocMedias(x, m.medias || [])])); })) : null);
     var actions = fait ? [
       x.statut === "envoyee" ? el("span", { class: "rep-etat ok" }, [St.icone("valider"), "Envoyée " + St.ilya(x.envoyee_le || x.modifie_le)]) : null,
       x.statut === "deja-repondu" ? el("span", { class: "rep-etat" }, [St.icone("lu"), "Répondu depuis l'application"]) : null,
@@ -167,7 +178,7 @@
         el("small", { text: [e.nom, St.RESEAUX[x.reseau].nom + (x.type === "message" ? ", message privé" : ", commentaire"), St.ilya(x.recu_le)].join(" · ") })]),
         x.categorie ? el("span", { class: "rep-cat c-" + x.categorie, text: CATEGORIES[x.categorie] || x.categorie }) : null]),
       contexte,
-      el("blockquote", { class: "rep-recu", text: x.texte || "…" }),
+      el("blockquote", { class: "rep-recu" }, avecLiens(x.texte || "…")),
       blocMedias(x),
       x.conseil && !fait ? el("p", { class: "rep-conseil" }, [St.icone("etincelle"), x.conseil]) : null,
       tard ? el("p", { class: "rep-conseil" }, [St.icone("horloge"), "Plus de " + (HUMAN_AGENT ? "7 jours" : "24 h") + " depuis son message : Meta ne laisse plus répondre depuis le studio. Copiez la réponse et envoyez-la depuis l'application."])

@@ -432,6 +432,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Réponse automatique de la Page** (10/12/2026) : un message de la Page parti moins d'une minute après celui de la
   personne (réponse instantanée, message d'absence de Meta) ne compte pas comme une réponse (`AUTO_MS`) : la conversation
   reste à faire. Les erreurs des passages nomment le réseau (« messages Facebook », « messages Instagram »).
+  **Pièces jointes des messages précédents** (10/12/2026, retour d'Antonin : « on ne voit pas les liens, images ») : chaque
+  ligne de `contexte.avant` garde ses `medias` (4 au plus) ; le fil les montre (`blocMedias(x, liste)`), le libellé « [un autocollant…] »
+  disparaît quand ils sont là ; adresses écrites dans les messages cliquables (`avecLiens`) ; lien partagé : nom + site.
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,

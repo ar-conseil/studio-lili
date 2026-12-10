@@ -61,7 +61,7 @@ function mediasMessage(m: any) {
     else if (a.file_url) out.push({ type: mime.startsWith("audio/") ? "audio" : "fichier", url: a.file_url, nom: a.name ?? null });
   }
   if (m.sticker) out.push({ type: "autocollant", url: m.sticker, apercu: m.sticker });
-  for (const sh of m.shares?.data ?? []) if (sh.link || sh.template) out.push({ type: "partage", url: sh.link ?? null, nom: sh.name ?? sh.description ?? null });
+  for (const sh of m.shares?.data ?? []) if (sh.link || sh.template) out.push({ type: "partage", url: sh.link ?? null, nom: sh.name || sh.description || null });
   if (m.story?.mention?.link) out.push({ type: "story", url: m.story.mention.link, nom: "Vous a mentionné dans sa story" });
   if (m.story?.reply_to?.link) out.push({ type: "story", url: m.story.reply_to.link, nom: "Réponse à votre story" });
   return out.filter((x) => x.url || x.apercu).slice(0, 10);
@@ -156,7 +156,7 @@ async function messages(c: any) {
     const texte = siens.map((m) => String(m.message ?? "").trim() || libelleMedias(mediasMessage(m))).join("\n");
     sortie.push({ reseau: c.reseau, type: "message", meta_id: dernier.id, fil_id: cv.id, auteur_id: dernier.from?.id ?? null, auteur_nom: dernier.from?.username || dernier.from?.name || null,
       texte: court(texte, 4000), recu_le: dernier.created_time,
-      contexte: { avant: ms.slice(siens.length, siens.length + 4).reverse().map((m) => ({ de: m.from?.id === nous || m.from?.id === c.page_id ? "marque" : "personne", texte: court(String(m.message ?? "").trim() || libelleMedias(mediasMessage(m)), 500) })), medias } });
+      contexte: { avant: ms.slice(siens.length, siens.length + 4).reverse().map((m) => ({ de: m.from?.id === nous || m.from?.id === c.page_id ? "marque" : "personne", texte: court(String(m.message ?? "").trim() || libelleMedias(mediasMessage(m)), 500), medias: mediasMessage(m).slice(0, 4) })), medias } });
   }
   return { sortie, repondus };
 }
