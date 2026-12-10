@@ -3149,3 +3149,69 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 .rv-qualite { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--filet); border-radius: 12px; background: var(--blanc); color: var(--encre); cursor: pointer; }
 .rv-qualite:has(input:checked) { border-color: var(--terre); box-shadow: 0 0 0 1px var(--terre); }
 .rv-qualite input { margin-top: 3px; accent-color: var(--terre); }
+
+/* WhatsApp de Lili (10/12/2026) : liste des conversations à gauche, conversation à droite, comme WhatsApp Web */
+html.page-wa .page { padding: 0; }
+html.page-wa .page > .bandeau-vacances { display: none; }
+.vue-wa { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); height: calc(100dvh - var(--h-barre)); min-height: 480px; background: var(--papier); }
+.wa-liste { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--filet); background: var(--blanc); }
+.wa-liste-tete { display: flex; align-items: center; gap: 10px; padding: 16px 16px 8px; }
+.wa-liste-tete .titre-page { margin: 0; font-size: 26px; } .wa-liste-tete small { color: var(--encre-3); font: 12px var(--mono); margin-right: auto; }
+.wa-recherche { margin: 4px 14px 8px; width: auto; min-width: 0; box-sizing: border-box; border-radius: 999px; padding: 8px 14px; }
+.wa-puces { padding: 0 14px 10px; flex-wrap: wrap; }
+.wa-contacts { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--filet); }
+.wa-contact { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--filet); }
+.wa-contact:hover { background: var(--creme); } .wa-contact.actif { background: color-mix(in srgb, var(--terre) 9%, var(--blanc)); }
+.wa-avatar { width: 40px; height: 40px; flex: none; font-size: 13px; }
+.wa-contact .logo-espace, .wa-tete .logo-espace { width: 40px; height: 40px; flex: none; }
+.wa-contact-texte { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.wa-contact-haut, .wa-contact-bas { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wa-contact-haut b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-contact-haut time { margin-left: auto; font: 11.5px var(--mono); color: var(--encre-3); flex: none; }
+.wa-contact.non-lu .wa-contact-haut time { color: #1F7A5A; font-weight: 600; }
+.wa-epingle { width: 12px; height: 12px; color: var(--encre-3); flex: none; }
+.wa-extrait { color: var(--encre-3); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.wa-contact.non-lu .wa-extrait { color: var(--encre); }
+.wa-puce { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--blanc)); flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #1F7A5A; color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
+.wa-rien { padding: 24px 18px; color: var(--encre-3); font-size: 14px; }
+.wa-conv { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; background: var(--papier); }
+.wa-accueil { display: grid; place-items: center; grid-template-rows: none; }
+.wa-tete { background: var(--blanc); padding: 10px 16px; }
+.wa-retour { display: none; }
+.wa-qui { display: grid; text-align: left; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; min-width: 0; margin-right: auto; }
+.wa-qui b { font-weight: 600; } .wa-qui small { color: var(--encre-3); font-size: 12.5px; }
+.wa-qui:hover small { text-decoration: underline; }
+.wa-tete > .wa-tete-actions { display: flex; gap: 4px; flex: none; align-items: center; }
+.wa-fil .conv-bulle { background: var(--blanc); box-shadow: var(--ombre-douce); }
+.wa-ligne.moi .conv-bulle { background: #DCEFE5; color: var(--encre); }
+.wa-ligne { max-width: min(70%, 640px); }
+.wa-coche { font-size: 11px; letter-spacing: -2px; } .wa-coche.s-lu { color: #2E86C1; } .wa-coche.s-echec { color: #C0392B; letter-spacing: 0; }
+.wa-echec { outline: 1px solid #C0392B; } .wa-erreur { color: #C0392B; font-size: 12px; }
+.wa-cite { margin: 0; padding: 4px 8px; border-left: 3px solid #1F7A5A; background: rgb(0 0 0 / .04); border-radius: 6px; font-size: 13px; color: var(--encre-2); max-height: 3.2em; overflow: hidden; }
+.wa-reaction { position: absolute; bottom: -12px; right: 10px; background: var(--blanc); border: 1px solid var(--filet); border-radius: 999px; padding: 0 6px; font-size: 13px; }
+.wa-image img { max-width: 320px; max-height: 320px; object-fit: cover; } .wa-image.autocollant img { width: 120px; height: 120px; object-fit: contain; }
+.wa-video { max-width: 320px; max-height: 360px; border-radius: 12px; } .wa-audio { width: 260px; max-width: 100%; }
+.wa-attente { font-size: 13px; color: var(--encre-3); font-style: italic; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wa-lieu { display: inline-flex; gap: 6px; align-items: center; }
+.wa-saisie { background: var(--blanc); border-top: 1px solid var(--filet); }
+.wa-saisie .conv-saisie { border-top: 0; padding-bottom: 12px; }
+.wa-saisie .conv-envoyer { background: #1F7A5A; }
+.wa-avertir { margin: 10px 16px 0; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--terre); }
+.wa-ferme { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 18px; background: var(--blanc); border-top: 1px solid var(--filet); }
+.wa-ferme p { margin: 0; flex: 1 1 320px; font-size: 14px; color: var(--encre-2); }
+.wa-relier { display: grid; gap: 22px; padding: clamp(20px, 4vw, 40px); max-width: 860px; }
+.wa-etapes li.fait b::after { content: " · fait"; color: #1F7A5A; font-weight: 500; }
+.wa-etapes p { margin: 0; color: var(--encre-2); font-size: 14px; line-height: 1.5; }
+.wa-config { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .wa-config input { max-width: 300px; }
+.wa-relier .btn-plein.desactive { opacity: .45; pointer-events: none; }
+.wa-regles { padding: 18px 22px; } .wa-regles h3 { margin: 0 0 8px; } .wa-regles ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--encre-2); }
+@media (max-width: 760px) {
+  .vue-wa { grid-template-columns: 1fr; height: calc(100dvh - var(--h-barre) - 64px); }
+  .vue-wa.wa-ouverte .wa-liste { display: none; } .vue-wa:not(.wa-ouverte) .wa-conv { display: none; }
+  .wa-retour { display: inline-flex; }
+  .wa-tete-actions .btn-texte:not(:last-child) { display: none; }
+  .wa-ligne { max-width: 86%; }
+  .wa-saisie .mx-actualiser span { display: none; }
+}
+.wa-etapes .btn-plein { justify-self: start; }
