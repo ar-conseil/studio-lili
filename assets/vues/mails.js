@@ -124,6 +124,12 @@
   var ONGLETS = ["clientes", "factures", "administratif", "reseaux"];
   function libelleCat(c) { var n = nomCat(c); return M.dossiers.filter(function (x) { return x.nom === n || x.id === "tri-" + c; })[0] || null; }
   function enReception() { return M.dossier === "INBOX" && !M.client && !M.q; }
+  // Erreurs de Gmail dites simplement (le quota par minute se libère tout seul)
+  function messageErreur(t) {
+    t = String(t || "");
+    if (/Gmail 429|Quota exceeded|rateLimitExceeded|RATE_LIMIT/i.test(t)) return "Gmail demande une courte pause : trop de demandes en une minute. La liste se recharge d'elle-même dans une minute, ou cliquez sur Réessayer.";
+    return t;
+  }
   // Recharger la liste. o : "suivante" / "precedente" (pages de 40), "meme" (relire la page en cours), sinon retour en page 1.
   function charger(o) {
     if (o === "suivante" && M.suite) { M.jetons[M.page + 1] = M.suite; M.page++; }
@@ -172,7 +178,7 @@
           M.programmes = (r.data || []).map(function (x) { var c = x.contenu || {}; return { id: x.id, envoyer_le: x.envoyer_le, statut: x.statut, erreur: x.erreur, a: c.a, objet: c.objet, html: c.html, cc: c.cc }; });
         })
       ]);
-    }).catch(function (e) { M.erreur = e.message; }).then(function () { M.charge = false; });
+    }).catch(function (e) { M.erreur = messageErreur(e.message); }).then(function () { M.charge = false; });
   }
   function majDossiers(r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }
   function redessiner() {

@@ -302,7 +302,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`COULEURS` : Clientes rouge, Factures vert, Administratif bleu, Réseaux violet, Publicités gris ; recolorés au besoin à
   chaque passage) ; factures, administratif, réseaux et publicités marqués comme lus (`MARQUES_LUS`), clientes et
   non classés restent non lus. Depuis le 10/12/2026 : passage toutes les 5 minutes (cron `2-59/5`, deployer.sh) et
-  rattrapage unique des mails triés avant (14 jours, `reglages.tri_mails.rattrapage_lus`). Tables `mails_tries`,
+  rattrapage unique des mails triés avant (14 jours, `reglages.tri_mails.rattrapage_lus`). Quota de Gmail par minute et par boîte (erreur 403 « Units per minute per user » vue le 10/12/2026 sur la page Mails) : `appel` (gmail.ts) et `g` (tri-mails) refont une demande refusée pour cette raison après 2, 5 puis 12 s (`limiteGmail`) ; lectures par paquets de 5 fils et de 10 libellés ; la page Mails le dit en clair (`messageErreur`). Tables `mails_tries`,
   `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
   `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
   (`reglages.tri_mails.actif`, `dernier_passage`).
