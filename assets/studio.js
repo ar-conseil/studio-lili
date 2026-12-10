@@ -211,7 +211,7 @@ window.Studio = (function () {
     ["securite_alertes", "alertesSecurite"], ["rendez_vous", "rdv"], ["temps", "temps"], ["prospects", "prospects"], ["reglages", "reglages"], ["briefs_jour", "briefsJour"],
     ["banque_liaisons", "banqueLiaisons", "id, fournisseur, nom, derniere_synchro, derniere_erreur, cree_le"], ["banque_operations", "banqueOps"],
     ["meta_liaison", "metaLiaison", "id, personne_id, meta_user_id, nom, expire_le, derniere_erreur, cree_le, modifie_le"],
-    ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, config_whatsapp, modifie_le"],
+    ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, connexion, jeton_expire_le, jeton_erreur, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, config_whatsapp, ig_app_id, modifie_le"],
     ["propositions_legende", "propositions"], ["agents_passages", "passages"], ["echanges", "echanges"], ["labo_projets", "laboProjets"],
     ["notion_liaison", "notionLiaison", "id, espace_notion, actif, vers_notion, vers_notion_depuis, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"],
     // WhatsApp de Lili (10/12/2026) : contacts et numéro relié ; les messages sont lus conversation par conversation (whatsapp.js)
@@ -230,7 +230,7 @@ window.Studio = (function () {
         ["briefs", "messages", "rapports", "veille", "partenaires", "temps", "devis", "factures", "prospects", "reglages"].forEach(function (k) { S[k] = d[k] || []; });
         S.rdv = d.rendez_vous || []; S.liens = d.liens_utiles || []; S.attendus = d.actualite_notes || [];
         S.banqueOps = d.banque_operations || []; S.banqueLiaisons = d.banque_liaisons || [];
-        S.metaLiaison = d.meta_liaison || []; S.metaComptes = d.meta_comptes || []; S.diffusions = d.diffusions || [];
+        S.metaLiaison = d.meta_liaison || []; S.metaComptes = d.meta_comptes || []; S.diffusions = d.diffusions || []; S.metaApplication = d.meta_application || [];
         S.signaturesDevis = d.devis_signatures || []; S.rapportsMois = d.rapports_mois || []; S.propositions = d.propositions_legende || []; S.passages = d.agents_passages || [];
         if (window.Studio && window.Studio.demoAgents) window.Studio.demoAgents();
         S.notifications = d.journal.map(function (j, i) { return { id: i + 1, personne_id: d.lili, journal_id: j.id, lue_le: null, cree_le: j.cree_le }; });
