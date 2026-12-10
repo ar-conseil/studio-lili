@@ -11,13 +11,18 @@
   var COULEURS = ["#ffffff", "#1E1A17", "#F4D35E", "#F28482", "#E76F51", "#84A59D", "#5B8DEF", "#B388EB"];
   var PASTILLES = { lieu: "Lieu", mention: "Mention", hashtag: "Hashtag", date: "Date du jour", nouveau: "Nouveau", lien: "Lien en bio", promo: "Offre" };
   var FORMES = { fleche: "Flèche", coeur: "Cœur", etoile: "Étoile", cercle: "Entourer", trait: "Souligner" };
-  var OUTILS = [["texte", "Texte", "aa"], ["stickers", "Stickers", "sticker"], ["filtres", "Filtres", "filtres"], ["reglages", "Réglages", "reglage"], ["cadrer", "Cadrer", "cadrage"], ["dessiner", "Dessiner", "crayon"], ["chatgpt", "ChatGPT", "mediatheque"], ["agent", "Agent", "etincelle"], ["telecharger", "Télécharger", "telecharger"], ["plus", "Plus", "points"]];
+  var OUTILS = [["texte", "Texte", "aa"], ["stickers", "Stickers", "sticker"], ["filtres", "Filtres", "filtres"], ["reglages", "Réglages", "reglage"], ["cadrer", "Cadrer", "cadrage"], ["dessiner", "Dessiner", "crayon"], ["chatgpt", "Retouche IA", "mediatheque"], ["agent", "Agent", "etincelle"], ["telecharger", "Télécharger", "telecharger"], ["plus", "Plus", "points"]];
   var P = { id: null, i: 0, outil: "", sel: -1, pile: [], avenir: [], trait: { couleur: "#ffffff", ep: 8 }, ia: { consigne: "", qualite: "", enCours: false } }, A = null, logos = {};
   // Retouche par ChatGPT (09/12/2026, fonction « retouche ») : Réglages › Agents, carte « La retouche ChatGPT »
   // L'outil « Agent » (Claude) ne reste que pour une retouche préparée par Claude, quand ChatGPT est allumé
   function A_recetteClaude(r) { return (r.photos || []).some(function (ph) { return ph.format !== "original" || ph.note; }) && r.titre !== "Retouche ChatGPT"; }
   function reglageRetouche() { return ((((S.reglages || []).filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur || {}).retouche) || {}; }
-  var QUALITES = [["high", "Haute, comme l'application", "environ 0,09 $"], ["medium", "Standard", "environ 0,06 $"]];
+  // Choix du modèle (10/12/2026, demande d'Antonin : comparer ChatGPT à MAI-Image-2.7 de Microsoft, par fal.ai) :
+  // [identifiant, nom, prix] ; « high » et « medium » = ChatGPT à cette qualité, « mai » = MAI-Image.
+  var QUALITES = [["high", "ChatGPT, haute qualité", "environ 0,09 $"], ["medium", "ChatGPT standard", "environ 0,06 $"], ["mai", "MAI-Image (Microsoft)", "environ 0,05 $"]];
+  function nomMoteur(q) { return q === "mai" ? "MAI-Image" : "ChatGPT"; }
+  // Choix par défaut : celui du projet (formulaire du Laboratoire), sinon celui des réglages, sinon ChatGPT haute qualité
+  function choixDefaut(p) { var o = (p && p.options) || {}; return o.moteur === "mai" ? "mai" : reglageRetouche().qualite || "high"; }
 
   // ---------- Dessin des calques (aperçu et export) ----------
   function tourner(ctx, cx, cy, rot, dessin) { ctx.save(); ctx.translate(cx, cy); if (rot) ctx.rotate(rot * Math.PI / 180); dessin(); ctx.restore(); }
@@ -193,17 +198,17 @@
         el("div", { class: "lp-rangee" }, [[4, "Fin"], [8, "Moyen"], [16, "Épais"], [30, "Feutre"]].map(function (t) { return puce(t[1], P.trait.ep === t[0], function () { P.trait.ep = t[0]; tiroir(); }); })
           .concat([puce("Effacer le dernier", false, function () { var cs = ph.calques || [], k = -1; cs.forEach(function (x, i) { if (x.t === "trait") k = i; }); if (k < 0) return; memoriser(); cs.splice(k, 1); peindre(); garder(); }), puce("Terminé", false, function () { P.outil = ""; tiroir(); })]))]));
     } else if (o === "chatgpt") {
-      var q = P.ia.qualite || reglageRetouche().qualite || "high";
-      var consigne = el("textarea", { rows: 3, class: "lp-saisie", "aria-label": "Ce que ChatGPT doit changer sur la photo", "data-auto": "1", placeholder: "Une nouvelle demande, comme dans ChatGPT : retirer le carton à gauche, fond plus clair, éclairer le visage…", oninput: function () { P.ia.consigne = consigne.value; } });
+      var q = P.ia.qualite || choixDefaut(A.p);
+      var consigne = el("textarea", { rows: 3, class: "lp-saisie", "aria-label": "Ce que l'IA doit changer sur la photo", "data-auto": "1", placeholder: "Une nouvelle demande, comme dans ChatGPT : retirer le carton à gauche, fond plus clair, éclairer le visage…", oninput: function () { P.ia.consigne = consigne.value; } });
       consigne.value = P.ia.consigne;
-      var lancer = el("button", { type: "button", class: "lp-puce actif", disabled: P.ia.enCours || !A.img, onclick: function () { retoucherIa(consigne.value.trim(), q); } }, [St.icone("mediatheque"), P.ia.enCours ? "Retouche en cours… (20 à 60 s)" : "Retoucher avec ChatGPT"]);
+      var lancer = el("button", { type: "button", class: "lp-puce actif", disabled: P.ia.enCours || !A.img, onclick: function () { retoucherIa(consigne.value.trim(), q); } }, [St.icone("mediatheque"), P.ia.enCours ? "Retouche en cours… (20 à 60 s)" : "Retoucher avec " + nomMoteur(q)]);
       z.appendChild(el("div", { class: "lp-feuille" }, [
-        el("p", { text: "ChatGPT repart de la photo affichée : vous pouvez enchaîner les demandes, comme dans l'application. Chaque version est rangée dans la médiathèque (dossier Laboratoire, vous seule) ; l'original ne bouge pas." }),
+        el("p", { text: "L'IA repart de la photo affichée : vous pouvez enchaîner les demandes, comme dans l'application ChatGPT. Pour comparer, refaites la même demande avec l'autre modèle (Cmd+Z revient à la version d'avant). Chaque version est rangée dans la médiathèque (dossier Laboratoire, vous seule, nom terminé par -chatgpt ou -mai) ; l'original ne bouge pas." }),
         consigne,
         el("div", { class: "lp-rangee" }, QUALITES.map(function (x) { return puce(x[1] + " · " + x[2], q === x[0], function () { P.ia.qualite = x[0]; tiroir(); }); })),
         el("div", { class: "lp-rangee" }, [lancer, Lb.micro(consigne),
           ph.original ? puce("Revenir à l'original", false, function () { memoriser(); ph.media = ph.original; delete ph.original; charger(); garder(); tiroir(); }) : null]),
-        el("p", { class: "lp-aide", text: "La photo part chez OpenAI le temps de la retouche. Textes, stickers et réglages posés ici restent par-dessus." })]));
+        el("p", { class: "lp-aide", text: q === "mai" ? "La photo part chez fal.ai (modèle de Microsoft) le temps de la retouche. Textes, stickers et réglages posés ici restent par-dessus." : "La photo part chez OpenAI le temps de la retouche. Textes, stickers et réglages posés ici restent par-dessus." })]));
       if (!P.ia.enCours) A.aSaisir = consigne;
     } else if (o === "agent") {
       var demande = el("textarea", { rows: 2, class: "lp-saisie", "aria-label": "Demander un changement", "data-auto": "1", placeholder: "Demandez un changement : plus lumineux, plus chaud, cadré pour une story…" });
@@ -224,6 +229,8 @@
   // de style du projet) ; le résultat est rangé dans la médiathèque (dossier Laboratoire, Lili seule).
   // St.retoucheChatGPT(p, img, consigne, qualite) -> Promise { m (nouveau média), cout } ; sert aussi au lancement du Laboratoire.
   St.retoucheChatGPT = function (p, img, consigne, qualite) {
+    qualite = qualite || choixDefaut(p);
+    var mai = qualite === "mai", qui = nomMoteur(qualite);
     var k = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
@@ -231,14 +238,14 @@
     var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 1500); }).then(function () {
       var d = document.createElement("canvas"); d.width = c.width; d.height = c.height; var x = d.getContext("2d"); x.filter = "brightness(1.08) saturate(1.2) contrast(1.05)"; x.drawImage(c, 0, 0);
       return { image: d.toDataURL("image/jpeg", .9), cout: 0 };
-    }) : St.appel("retouche", { action: "retoucher", espace_id: p.espace_id, image: c.toDataURL("image/jpeg", .9), consigne: consigne, qualite: qualite || reglageRetouche().qualite || "high", largeur: c.width, hauteur: c.height, exemples: exemples });
+    }) : St.appel("retouche", { action: "retoucher", espace_id: p.espace_id, image: c.toDataURL("image/jpeg", .9), consigne: consigne, moteur: mai ? "mai" : "chatgpt", qualite: mai ? "high" : qualite, largeur: c.width, hauteur: c.height, exemples: exemples });
     return appel.then(function (rep) {
-      if (!rep || !rep.image) throw new Error((rep && rep.erreur) || "ChatGPT n'a pas rendu d'image.");
+      if (!rep || !rep.image) throw new Error((rep && rep.erreur) || qui + " n'a pas rendu d'image.");
       var b = atob(rep.image.split(",")[1]), o = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
-      var nomIa = Lb.nomFichier(p, "jpg").replace(/\.jpg$/, "-chatgpt-" + Date.now().toString(36) + ".jpg");
-      return Lb.ranger(p, new Blob([o], { type: "image/jpeg" }), nomIa).then(function (m) { return { m: m, cout: rep.cout || 0 }; });
+      var nomIa = Lb.nomFichier(p, "jpg").replace(/\.jpg$/, (mai ? "-mai-" : "-chatgpt-") + Date.now().toString(36) + ".jpg");
+      return Lb.ranger(p, new Blob([o], { type: "image/jpeg" }), nomIa).then(function (m) { return { m: m, cout: rep.cout || 0, qui: qui }; });
     }, function (e) {
-      throw new Error(/not found|failed to send|404|non-2xx/i.test(e.message) ? "La retouche par ChatGPT n'est pas encore en ligne côté serveur." : e.message);
+      throw new Error(/not found|failed to send|404|non-2xx/i.test(e.message) ? "La retouche par " + qui + " n'est pas encore en ligne côté serveur." : e.message);
     });
   };
   St.retoucheChatGPT.active = function () { return reglageRetouche().actif !== false; };
@@ -252,7 +259,7 @@
       if (A !== a) return;
       memoriser(); if (!ph.original) ph.original = ph.media; ph.media = r.m.id; P.ia.consigne = "";
       charger(); garder(); tiroir();
-      St.signaler(St.X.demo ? "Démonstration : retouche imitée, rien n'est parti chez OpenAI." : "Photo retouchée par ChatGPT" + (r.cout ? " (" + String(r.cout.toFixed(2)).replace(".", ",") + " $)" : "") + ", rangée dans la médiathèque.");
+      St.signaler(St.X.demo ? "Démonstration : retouche imitée, rien n'est parti chez " + (r.qui === "MAI-Image" ? "fal.ai." : "OpenAI.") : "Photo retouchée par " + r.qui + (r.cout ? " (" + String(r.cout.toFixed(2)).replace(".", ",") + " $)" : "") + ", rangée dans la médiathèque.");
     }, function (e) { P.ia.enCours = false; if (A === a) tiroir(); St.signaler(e.message, true); });
   }
   function nom() { return Lb.nomFichier(A.p, "jpg").replace(/\.jpg$/, "-" + (P.i + 1) + ".jpg"); }

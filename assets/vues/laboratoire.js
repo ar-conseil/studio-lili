@@ -722,6 +722,8 @@
   // réel, série et semaines restent dans le code, revenus par reglages.agents.laboratoire.tout = true.
   function photoSeule() { return reglageLabo().tout !== true; }
   function parChatGPT() { return !!(St.retoucheChatGPT && St.retoucheChatGPT.active()); }
+  // Modèle de retouche choisi (10/12/2026) : ChatGPT ou MAI-Image (Microsoft, par fal.ai), gardé dans options.moteur
+  function nomIa(p) { return ((p && p.options) || {}).moteur === "mai" ? "MAI-Image" : "ChatGPT"; }
   // Retouche par ChatGPT de toutes les photos d'un projet, l'une après l'autre (labo-photo.js, fonction « retouche »)
   function retoucherProjet(p) {
     var ids = (p.media_ids || []).filter(function (id) { var m = St.media(id); return m && m.type === "image"; }), n = ids.length, faites = 0, cout = 0, erreurs = [];
@@ -729,7 +731,7 @@
     var etape = function (t) { L.travail[p.id] = t; rafraichir(); };
     var une = function (i) {
       if (i >= n) return Promise.resolve();
-      etape("ChatGPT retouche " + (n > 1 ? "la photo " + (i + 1) + " sur " + n : "la photo") + "…");
+      etape(nomIa(p) + " retouche " + (n > 1 ? "la photo " + (i + 1) + " sur " + n : "la photo") + "…");
       var m = St.media(ids[i]);
       return chargerImage(urlPleine(m)).catch(function () { return chargerImage(urlLegere(m)); })
         .then(function (img) { return St.retoucheChatGPT(p, img, p.consigne); })
@@ -737,12 +739,12 @@
         .then(function () { return une(i + 1); });
     };
     return une(0).then(function () {
-      var r = { type: "photo", titre: "Retouche ChatGPT", photos: photos, legende: "", hashtags: [], explication: faites ? "Retouche faite par ChatGPT. Pour changer encore quelque chose, ouvrez l'outil ChatGPT et écrivez une nouvelle demande." : "", conseils: [] };
-      return St.maj("labo_projets", p.id, { recette: r, titre: p.titre || "Retouche ChatGPT" });
+      var r = { type: "photo", titre: "Retouche ChatGPT", photos: photos, legende: "", hashtags: [], explication: faites ? "Retouche faite par " + nomIa(p) + ". Pour changer encore quelque chose, ouvrez l'outil Retouche IA et écrivez une nouvelle demande." : "", conseils: [] };
+      return St.maj("labo_projets", p.id, { recette: r, titre: p.titre || "Retouche " + nomIa(p) });
     }).then(function () {
       delete L.travail[p.id]; L.cle = null; rafraichir();
       if (erreurs.length) St.signaler((faites ? faites + " sur " + n + " retouchées. " : "") + erreurs[0], true);
-      else St.signaler(St.X.demo ? "Démonstration : retouche imitée, rien n'est parti chez OpenAI." : (n > 1 ? n + " photos retouchées" : "Photo retouchée") + " par ChatGPT" + (cout ? " (" + cout.toFixed(2).replace(".", ",") + " $)" : "") + ".");
+      else St.signaler(St.X.demo ? "Démonstration : retouche imitée, rien n'est parti chez " + (nomIa(p) === "MAI-Image" ? "fal.ai." : "OpenAI.") : (n > 1 ? n + " photos retouchées" : "Photo retouchée") + " par " + nomIa(p) + (cout ? " (" + cout.toFixed(2).replace(".", ",") + " $)" : "") + ".");
     }, function (e) { delete L.travail[p.id]; L.cle = null; rafraichir(); St.signaler(e.message, true); });
   }
   // L'agent relit son propre montage : quelques images du résultat tel qu'il sort (textes posés, cadrage, lumière)
@@ -1030,17 +1032,17 @@
     var lancer = el("button", { type: "button", class: "btn-plein grand", onclick: function () {
       if (!b.espace) return St.signaler("Choisissez une cliente.", true);
       if (!b.medias.length) return St.signaler(b.type === "photo" ? "Choisissez au moins une photo." : "Choisissez au moins une photo ou une vidéo.", true);
-      if (b.type === "photo" && parChatGPT() && !b.consigne.trim()) return St.signaler("Écrivez ce que ChatGPT doit changer.", true);
+      if (b.type === "photo" && parChatGPT() && !b.consigne.trim()) return St.signaler("Écrivez ce que l'IA doit changer.", true);
       var adresse = String(b.lien || "").trim();
       if (adresse && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(adresse)) return St.signaler("Le lien doit commencer par https://", true);
       if (St.laboMusique) St.laboMusique.taire();
       if (serie) return St.laboSerie.lancer(b, redessiner);
       lancer.disabled = true;
-      var o = {}; if (adresse && video) o.lien = adresse; if (b.inspis.length) o.inspirations = b.inspis.map(function (x) { return x.data; }); if (b.format) o.format = b.format; if (b.duree && b.type === "reel") o.duree = +b.duree; if (b.musique && b.type === "reel") o.musique = b.musique;
+      var o = {}; if (adresse && video) o.lien = adresse; if (b.inspis.length) o.inspirations = b.inspis.map(function (x) { return x.data; }); if (b.format) o.format = b.format; if (b.duree && b.type === "reel") o.duree = +b.duree; if (b.musique && b.type === "reel") o.musique = b.musique; if (b.type === "photo" && b.moteur === "mai") o.moteur = "mai";
       if (St.laboMusique) St.laboMusique.taire();
       St.creer("labo_projets", { espace_id: b.espace, type: b.type, titre: "", consigne: b.consigne.trim(), media_ids: b.medias.slice(), options: o, echanges: b.consigne.trim() ? [{ de: "lili", texte: b.consigne.trim(), le: new Date().toISOString() }] : [], modifie_le: new Date().toISOString() })
-        .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "", musique: "", inspis: [], lien: "" }; St.aller("laboratoire?projet=" + p.id); if (p.type === "photo" && parChatGPT()) retoucherProjet(p); else demander(p, null); }, function () { lancer.disabled = false; });
-    } }, [St.icone("etincelle"), serie ? "Préparer la série" : b.type === "reel" ? "Monter la vidéo" : parChatGPT() ? "Retoucher avec ChatGPT" : "Retoucher les photos"]);
+        .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "", musique: "", inspis: [], lien: "", moteur: b.moteur }; St.aller("laboratoire?projet=" + p.id); if (p.type === "photo" && parChatGPT()) retoucherProjet(p); else demander(p, null); }, function () { lancer.disabled = false; });
+    } }, [St.icone("etincelle"), serie ? "Préparer la série" : b.type === "reel" ? "Monter la vidéo" : parChatGPT() ? "Retoucher avec " + (b.moteur === "mai" ? "MAI-Image" : "ChatGPT") : "Retoucher les photos"]);
     page.appendChild(el("section", { class: "labo-compo" }, [
       photoSeule() ? null : el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["serie", "Série de stories", "copier"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
         return el("button", { type: "button", role: "tab", "aria-selected": b.type === t[0] ? "true" : "false", class: "labo-type" + (b.type === t[0] ? " actif" : ""), onclick: function () { b.type = t[0]; b.medias = b.medias.filter(function (id) { return t[0] !== "photo" || St.media(id).type === "image"; }); redessiner(); } }, [St.icone(t[2]), t[1]]);
@@ -1049,9 +1051,15 @@
       el("div", { class: "labo-rangee" }, [champ("Cliente", cliente), serie || (b.type === "photo" && parChatGPT()) ? null : champ("Format", format), b.type === "reel" ? champ("Durée", duree) : null, video ? el("label", { class: "labo-champ labo-champ-lien" }, [el("span", { text: "Lien de l'actualité (facultatif)" }), lien]) : null]),
       el("div", {}, [el("p", { class: "labo-etiquette", text: serie ? "Vidéos et photos : une story pour chacune, dans cet ordre" : b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
       el("div", {}, [el("p", { class: "labo-etiquette", text: "Exemples d'inspiration (facultatif)" }), inspis,
-        el("p", { class: "aide", text: b.type === "photo" && parChatGPT() ? "Une photo dont vous aimez l'ambiance : déposez-la ici, ou collez-la (Cmd+V). ChatGPT en reprend la lumière et les couleurs. Elle n'est jamais mise dans la médiathèque ni dans une publication." : "Une capture d'une story ou d'un réel dont vous aimez le style : déposez-la ici, ou collez-la (Cmd+V). L'agent la regarde pour reprendre les couleurs, la place du texte et le ton. Elle n'est jamais mise dans le montage, ni dans la médiathèque, ni dans une publication." })]),
+        el("p", { class: "aide", text: b.type === "photo" && parChatGPT() ? "Une photo dont vous aimez l'ambiance : déposez-la ici, ou collez-la (Cmd+V). L'IA en reprend la lumière et les couleurs. Elle n'est jamais mise dans la médiathèque ni dans une publication." : "Une capture d'une story ou d'un réel dont vous aimez le style : déposez-la ici, ou collez-la (Cmd+V). L'agent la regarde pour reprendre les couleurs, la place du texte et le ton. Elle n'est jamais mise dans le montage, ni dans la médiathèque, ni dans une publication." })]),
       el("div", {}, [el("p", { class: "labo-etiquette" }, ["Votre consigne", micro(consigne, function (v) { b.consigne = v; })]), consigne,
         el("div", { class: "labo-idees" }, IDEES[b.type].map(function (t) { return el("button", { type: "button", class: "puce", text: t, onclick: function () { b.consigne = t; consigne.value = t; consigne.focus(); } }); }))]),
+      b.type === "photo" && parChatGPT() ? el("div", {}, [el("p", { class: "labo-etiquette", text: "Modèle de retouche" }),
+        el("div", { class: "labo-idees labo-moteur", role: "radiogroup" }, [["", "ChatGPT", "environ 0,09 $ la photo"], ["mai", "MAI-Image (Microsoft)", "environ 0,05 $ la photo"]].map(function (x) {
+          var pris = (b.moteur || "") === x[0];
+          return el("button", { type: "button", role: "radio", "aria-checked": pris ? "true" : "false", class: "puce" + (pris ? " active" : ""), text: x[1] + " · " + x[2], onclick: function () { b.moteur = x[0]; redessiner(); } });
+        })),
+        el("p", { class: "aide", text: "Les deux sont parmi les meilleurs du moment. Pour comparer, retouchez la même photo avec l'un puis l'autre : dans l'atelier, l'outil Retouche IA permet aussi de changer de modèle." })]) : null,
       b.type === "reel" ? el("div", {}, [el("p", { class: "labo-etiquette", text: "Musique de ce montage" }),
         el("div", { class: "labo-musique" }, [musique, ecoute, deposerSon, sonFichier]),
         el("p", { class: "aide", text: "Le son choisi ici est posé sur ce montage, et les coupes se calent sur son rythme. Vous pourrez encore le changer dans la table de montage. Vos autres sons se rangent dans la médiathèque, onglet Sons." })]) : null,
@@ -1077,16 +1085,16 @@
   }
   // Budget des retouches ChatGPT : reglages.agents.retouche.plafond (4 $ par défaut), dépense lue par {action: etat}
   function budgetRetouche() {
-    if (St.X.demo) return el("p", { class: "aide labo-budget", text: "Démonstration : la retouche est imitée sur place, rien ne part chez OpenAI." });
+    if (St.X.demo) return el("p", { class: "aide labo-budget", text: "Démonstration : la retouche est imitée sur place, rien ne part chez OpenAI ni chez fal.ai." });
     var reg0 = ((S.reglages.filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur) || {}, plafond = borne((reg0.retouche || {}).plafond, 0, 50, 4), bu = L.budgetRetouche;
     if (!bu && !L.attentes.budgetRetouche) { L.attentes.budgetRetouche = true; St.appel("retouche", { action: "etat" }).then(function (x) { L.budgetRetouche = x; var p = L.racine && L.racine.querySelector(".labo-budget"); if (p) p.replaceWith(budgetRetouche()); }, function () { /* fonction pas encore en ligne */ }); }
     var changer = el("button", { type: "button", class: "btn-texte petit", text: "Modifier", onclick: function () {
-      var v = prompt("Budget des retouches ChatGPT par mois, en dollars (une photo coûte environ 0,09 $) :", String(plafond)); if (v == null) return;
+      var v = prompt("Budget des retouches par IA par mois, en dollars (une photo coûte environ 0,05 à 0,09 $) :", String(plafond)); if (v == null) return;
       v = Math.round(borne(String(v).replace(",", "."), 0, 50, plafond) * 100) / 100;
       var reg = Object.assign({}, reg0); reg.retouche = Object.assign({}, reg.retouche || {}, { plafond: v });
       St.enregistrer("reglages", { cle: "agents", valeur: reg, modifie_le: new Date().toISOString() }).then(function () { if (L.budgetRetouche) L.budgetRetouche.plafond = v; St.signaler("Budget des retouches : " + v + " $ par mois"); L.cle = null; rafraichir(); }, function () {});
     } });
-    return el("p", { class: "aide labo-budget" }, [bu && bu.pret === false ? "ChatGPT n'est pas encore relié au studio (clé OpenAI à poser). " : bu ? "Ce mois-ci : " + bu.retouches + (bu.retouches > 1 ? " retouches" : " retouche") + ", environ " + String(bu.depense.toFixed(2)).replace(".", ",") + " $ sur " + plafond + " $. " : "Budget : " + plafond + " $ par mois, environ 0,09 $ la photo. ", changer]);
+    return el("p", { class: "aide labo-budget" }, [bu && (L.brouillon || {}).moteur === "mai" && bu.pret_mai === false ? "MAI-Image n'est pas encore relié au studio (clé fal.ai à poser). " : bu && (L.brouillon || {}).moteur !== "mai" && bu.pret === false ? "ChatGPT n'est pas encore relié au studio (clé OpenAI à poser). " : bu ? "Ce mois-ci : " + bu.retouches + (bu.retouches > 1 ? " retouches" : " retouche") + ", environ " + String(bu.depense.toFixed(2)).replace(".", ",") + " $ sur " + plafond + " $. " : "Budget : " + plafond + " $ par mois, environ 0,09 $ la photo. ", changer]);
   }
   function budget() {
     if (St.X.demo) return el("p", { class: "aide", text: "Démonstration : le montage est fabriqué sur place, sans agent, et rien n'est enregistré." });
