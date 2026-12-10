@@ -110,8 +110,8 @@
   // ======================================================================
   // Brief et ligne éditoriale : Lili le tient, le client le lit (une fois partagé)
   // ======================================================================
-  var CHAMPS_BRIEF = [["cible", "Cible", "Qui la marque veut toucher : âge, lieu, habitudes"], ["ton", "Ton", "Comment la marque parle : chaleureux, expert, drôle…"],
-    ["objectifs", "Objectifs", "Ce que l'on cherche ce trimestre : notoriété, réservations, recrutement…"]];
+  var CHAMPS_BRIEF = [["cible", "Cible", "Exemple : femmes de 25 à 45 ans de la métropole lilloise, qui sortent le week-end"], ["ton", "Ton", "Exemple : chaleureux et proche, tutoiement, un peu d'humour"],
+    ["objectifs", "Objectifs", "Exemple : faire connaître les nouveautés et augmenter la venue en magasin"]];
   function briefDe(e) { return S.briefs.filter(function (b) { return b.espace_id === e.id; })[0] || null; }
   function liste(v) { return Array.isArray(v) ? v.map(function (x) { return typeof x === "string" ? x : (x && (x.nom || x.libelle)) || ""; }).filter(Boolean) : []; }
   function prenomLili() { return ((window.MARQUE || {}).proprietaire || "Lili").split(" ")[0]; }
@@ -181,15 +181,20 @@
       return champ(libelle, t, "Un par ligne");
     };
     var partage = b && b.visibilite === "partage";
+    // Infos clés (comptes, liens utiles, contacts, note interne) : les mêmes que la fiche de la page de la cliente
+    var infos = St.infosCles ? St.infosCles(e) : null;
+    var blocInfos = infos ? el("section", { class: "bloc brief-infos" }, [el("h2", { text: "Infos clés" }), infos]) : null;
     return el("div", { class: "rubrique-etroite" }, [
-      el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: b && b.modifie_le ? "Modifié " + St.ilya(b.modifie_le) + ". L'assistant s'appuie sur ce brief pour écrire." : "L'assistant s'appuie sur ce brief pour proposer des idées et des légendes." }),
+      blocInfos,
+      el("h2", { class: "brief-titre", text: "Brief" }),
+      el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: b && b.modifie_le ? "Modifié " + St.ilya(b.modifie_le) + ". L'assistant s'appuie sur ce brief pour écrire." : "Brief à remplir. Les textes en gris sont des exemples : effacez-les en écrivant. L'assistant s'appuie sur ce brief pour proposer des idées et des légendes." }),
         el("button", { type: "button", class: "bascule" + (partage ? " active" : ""), "aria-pressed": partage ? "true" : "false", onclick: function () {
           sauver({ visibilite: partage ? "interne" : "partage" }).then(function () { St.dessiner(false); });
         } }, [St.icone(partage ? "oeil" : "cadenas"), partage ? "Partagé avec le client" : "Interne"])]),
       el("div", { class: "bloc formulaire" }, zones.concat([
-        enListe("piliers", "Piliers éditoriaux", "Coulisses de l'atelier\nConseils d'entretien", true),
-        el("div", { class: "deux-colonnes" }, [enListe("mots_oui", "Mots à utiliser", "artisanal\nde saison"), enListe("mots_non", "Mots à éviter", "pas cher\npromo")]),
-        enListe("concurrents", "Concurrents et inspirations", "@compte_voisin", true)
+        enListe("piliers", "Piliers éditoriaux", "Exemple :\nCoulisses\nConseils", true),
+        el("div", { class: "deux-colonnes" }, [enListe("mots_oui", "Mots à utiliser", "Exemple :\nfait maison"), enListe("mots_non", "Mots à éviter", "Exemple :\nbon plan")]),
+        enListe("concurrents", "Concurrents et inspirations", "Exemple : @compte_voisin", true)
       ]))
     ]);
   };
