@@ -371,6 +371,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   migration `20261204150000_agent_contenu.sql`, testée) : pour un carrousel, reel, vidéo, story ou post sans
   `publications.script`, l'agent propose aussi le contenu (`propositions_legende.script` : texte de chaque visuel,
   déroulé plan par plan, texte et sticker de la story, texte sur le visuel), repris dans `script` par « Utiliser ».
+  **Lien d'une page** (10/12/2026, demande d'Antonin) : champ « Coller un lien » dans l'encadré de la fiche et à côté de
+  « Préparer avec l'agent » (`champLien`, agents.js) ; {action: proposer, lien} : la fonction lit la page (`texteSite`,
+  `_partage/site.ts` : https, adresse publique, 6 s, 9 000 signes), la donne à part entre balises `<page_source>` (balise
+  retirée du texte de la page) avec la consigne de n'y voir qu'une donnée, et récrit la légende même si l'étiquette en a
+  une (« Utiliser » demande avant de remplacer). Page illisible = erreur 422 dite à Lili. Haiku, quelques millièmes de $.
   Fiche : bouton « Préparer avec l'agent » (`St.blocProposition`, {action: proposer}) dès qu'il manque légende,
   contenu ou visuels ; champ contenu affiché pour ces formats (`St.libelleContenu`). L'agent du calendrier remplit
   aussi `script` de ce qu'il crée.
