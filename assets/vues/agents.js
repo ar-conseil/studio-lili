@@ -234,7 +234,18 @@
     });
     setTimeout(maj, 0);
     champ.majLibelles = maj;
+    champ.dataset.pid = pid;
     return champ;
+  }
+  // Liens utiles de la cliente (rubrique « Liens utiles », 10/12/2026) : un clic colle l'adresse dans le champ
+  function pucesLiens(champ) {
+    var p = St.publication(champ.dataset.pid), ls = p && St.liensUtiles ? St.liensUtiles(p.espace_id) : [];
+    if (!ls.length) return null;
+    return el("div", { class: "lu-puces" }, [el("span", { text: "Liens utiles :" })].concat(ls.slice(0, 8).map(function (l) {
+      return el("button", { type: "button", class: "lu-puce", title: l.adresse + (l.note ? "\n" + l.note : ""), text: l.titre, onclick: function () {
+        champ.value = l.adresse; champ.dispatchEvent(new Event("input")); champ.focus();
+      } });
+    })));
   }
   function blocLien(champ, agir) {
     var go = el("button", { type: "button", class: "btn-plein petit", onclick: function (ev) {
@@ -244,7 +255,7 @@
     if (champ.majLibelles) { champ.addEventListener("input", function () { majGo(); }); }
     function majGo() { var v = champ.value.trim(); go.lastChild.textContent = !v ? LIBELLES.vide : estLien(v) ? LIBELLES.lien : LIBELLES.texte; }
     setTimeout(majGo, 0);
-    return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]),
+    return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]), pucesLiens(champ),
       el("small", { class: "aside", text: "Collez un lien : l'agent lit la page. Ou collez un texte (annonce, règlement, message de la cliente). Il en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente ; vous relisez avant tout usage." })]);
   }
   function refaire(pid, bouton, apres, saisie) {
@@ -336,14 +347,14 @@
           refaire(p.id, ev.currentTarget, apres, lienSeul.value);
         } }, [St.icone("etincelle"), el("span", { text: "Rédiger la légende d'après un lien ou un texte" })]);
       lienSeul = champLien(p.id, recrire);
-      return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienSeul]), recrire,
+      return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienSeul]), recrire, pucesLiens(lienSeul),
         el("small", { class: "aside", text: "Collez le lien d'un article, d'une actualité ou du site de la cliente, ou directement un texte (annonce, règlement, message) : l'agent en tire une nouvelle légende. La légende actuelle ne change que si vous cliquez sur « Utiliser »." })]);
     }
     var lienDem = null;
     var prep = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Préparer avec l'agent", "data-avec-lien": "Préparer d'après ce lien", "data-avec-texte": "Préparer d'après ce texte",
       onclick: function (ev) { refaire(p.id, ev.currentTarget, apres, lienDem.value); } }, [St.icone("etincelle"), el("span", { text: "Préparer avec l'agent" })]);
     lienDem = champLien(p.id, prep);
-    return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienDem]), prep,
+    return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienDem]), prep, pucesLiens(lienDem),
       el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Avec un lien, il lit aussi la page (article, actualité, site) ; avec un texte collé, il s'en sert de la même façon. Vous relisez avant ; rien n'est envoyé." })]);
   };
 

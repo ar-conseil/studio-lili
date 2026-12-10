@@ -853,5 +853,36 @@ delete from public.agendas_externes where id = '20000000-0000-4000-a000-00000000
 reset role;
 select essais.verifier((select count(*) from public.agendas_externes where id = '20000000-0000-4000-a000-0000000000e1') = 0, 'Lili retire un agenda relié');
 
+-- ---------- Liens utiles d'une cliente (10/12/2026) : Lili seule, jamais la cliente ni l'invité ----------
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.liens_utiles (id, espace_id, titre, adresse, note) values ('20000000-0000-4000-a000-0000000000f1', '10000000-0000-4000-a000-00000000000a', 'Billetterie', 'https://exemple.fr/billets', 'Ouverte jusqu''au 20');
+select essais.verifier(exists (select 1 from public.liens_utiles where titre = 'Billetterie'), 'Lili range un lien utile chez une cliente');
+update public.liens_utiles set note = 'Ouverte jusqu''au 22' where id = '20000000-0000-4000-a000-0000000000f1';
+select essais.verifier((select note from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1') = 'Ouverte jusqu''au 22', 'Lili modifie un lien utile');
+select essais.doit_echouer($q$insert into public.liens_utiles (espace_id, titre, adresse) values ('10000000-0000-4000-a000-00000000000a', 'Script', 'javascript:alert(1)')$q$, 'un lien utile qui n''est pas une adresse web');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.liens_utiles) = 0, 'Lili sans son code ne voit pas les liens utiles');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.liens_utiles) = 0, 'une cliente ne voit pas les liens utiles de son propre espace');
+select essais.doit_echouer($q$insert into public.liens_utiles (espace_id, titre, adresse) values ('10000000-0000-4000-a000-00000000000a', 'Imposé', 'https://exemple.fr')$q$, 'une cliente ajoute un lien utile');
+delete from public.liens_utiles;
+reset role;
+select essais.verifier((select count(*) from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1') = 1, 'une cliente ne retire pas un lien utile');
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.liens_utiles) = 0, 'l''invité ne voit pas les liens utiles');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+delete from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1';
+reset role;
+select essais.verifier((select count(*) from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1') = 0, 'Lili retire un lien utile');
+
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;
