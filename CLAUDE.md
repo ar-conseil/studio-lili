@@ -99,7 +99,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
-- **Onglet Publications retiré du menu de Lili** (10/12/2026, demande d'Antonin) : ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; la page `#publications` reste ouverte par son adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
+- **Onglets Publications et Prospects retirés du menu de Lili** (10/12/2026, demande d'Antonin) : Prospects de la barre latérale ; Publications ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; les pages `#publications` et `#prospects` restent ouvertes par leur adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
 - **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
   (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
   et va dans la puce « Date passée » (`?statut=passees`, Lili seule, plus récente d'abord). Affichage seulement : statut
