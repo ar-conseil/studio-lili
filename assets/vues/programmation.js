@@ -23,7 +23,7 @@
 
     var page = el("div", { class: "vue-programmation pile" });
     page.appendChild(St.entete(null, "Programmation", "Tout ce qui doit partir sur les réseaux, pour toutes vos clientes, au même endroit. Rien ne part sans votre clic.",
-      St.envoiGroupe && St.validationQuelquePart && St.validationQuelquePart() ? [el("button", { type: "button", class: "btn-texte", onclick: function () { St.envoiGroupe(null, n); } }, [St.icone("envoyer"), "Envoyer à valider"])] : null));
+      null));
     page.appendChild(el("div", { class: "stat-barre" }, [
       el("div", { class: "puces-filtre" }, VUES.map(function (v) { return el("a", { class: "puce" + (v[0] === voir ? " active" : ""), href: lien({ voir: v[0] }), text: v[1] }); })),
       el("div", { class: "puces-filtre" }, PERIODES.map(function (v) { return el("a", { class: "puce" + (v[0] === n ? " active" : ""), href: lien({ jours: v[0] }), text: v[1] }); }))]));
@@ -47,7 +47,7 @@
         var valide = ["valide", "programme"].indexOf(p.statut) >= 0;
         var sansCompte = es.some(function (x) { return x.etat === "sans-compte"; }), erreur = es.some(function (x) { return x.etat === "erreur"; });
         // Une seule forme de bouton pour toutes les lignes, toujours dans la même colonne
-        var action = possible ? el("button", { type: "button", class: "prog-bouton" + (valide ? " pret" : ""), title: valide ? "Programmer la publication" : "Pas encore validée par la cliente", onclick: function () { St.programmerDiffusion(p); } }, [St.icone("horloge"), el("span", { text: "Programmer" })])
+        var action = possible ? el("button", { type: "button", class: "prog-bouton" + (valide ? " pret" : ""), title: "Programmer la publication", onclick: function () { St.programmerDiffusion(p); } }, [St.icone("horloge"), el("span", { text: "Programmer" })])
           : sansCompte ? el("a", { class: "prog-bouton", href: "#reglages?onglet=reseaux" }, [St.icone("lien"), el("span", { text: "Associer le compte" })])
           : el("a", { class: "prog-bouton", href: "#p/" + p.id }, [St.icone(erreur ? "alerte" : "oeil"), el("span", { text: erreur ? "Voir l'erreur" : "Ouvrir" })]);
         return el("li", { class: "prog-ligne" }, [
