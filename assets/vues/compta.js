@@ -11,9 +11,8 @@
   var el = St.el, S = St.S, V = St.V;
   var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   // Micro-entreprise, activité libérale (SSI), 2026 : à vérifier chaque année (Réglages de la page)
-  var DEFAUTS = { taux_cotisations: 25.6, taux_cfp: 0.2, versement_liberatoire: false, taux_vl: 2.2, plafond: 83600, regime_tva: "simplifie", deductible: {},
-    // TVA en deux fois (mai, décembre) et validation de l'année en février : dates données par Antonin le 03/12/2026
-    echeances_tva: [{ mois: 5, jour: 15, libelle: "TVA du semestre" }, { mois: 12, jour: 15, libelle: "TVA du semestre" }, { mois: 2, jour: 15, libelle: "TVA : validation de l'année", annuelle: true }] };
+  // TVA et CFE : voir « Calendrier fiscal » plus bas (reglages.compta.fiscal) ; l'ancien echeances_tva n'est plus lu.
+  var DEFAUTS = { taux_cotisations: 25.6, taux_cfp: 0.2, versement_liberatoire: false, taux_vl: 2.2, plafond: 83600, deductible: {} };
 
   function reglage(cle) { return ((S.reglages.filter(function (r) { return r.cle === cle; })[0] || {}).valeur) || {}; }
   function cfg() { return Object.assign({}, DEFAUTS, reglage("compta")); }
@@ -54,24 +53,74 @@
     return { total: arrondi(total), saisis: saisis };
   }
 
-  // ---------- Prochaines dates limites (URSSAF chaque mois, TVA aux dates réglées) ----------
-  // Mêmes calculs que la fonction SQL rappels_compta(), qui prévient Lili 7 jours puis 1 jour avant.
-  function tvaEncaissee(de, a) { return arrondi(S.factures.filter(function (f) { var d = String(f.payee_le || "").slice(0, 10); return d && d >= de && d < a && f.statut !== "annulee"; }).reduce(function (s, f) { return s + (+f.total_tva || 0); }, 0)); }
+  // ---------- Calendrier fiscal : TVA et CFE (10/12/2026, d'après les avis des impôts de Lili) ----------
+  // Régime réel simplifié jusqu'en 2026 : acompte de juillet (55 % de la TVA due l'année d'avant), acompte de décembre
+  // (40 %), déclaration annuelle CA12 début mai pour le solde (TVA de l'année moins les acomptes). Le régime simplifié
+  // est supprimé au 1er janvier 2027 : dernière CA12 (année 2026) le 4 mai 2027, puis une CA3 par trimestre (janvier,
+  // avril, juillet, octobre), sans acompte. CFE chaque 15 décembre. Montants : ceux notés par Lili d'abord (montants
+  // demandés par les impôts), sinon une estimation. Mêmes règles que la fonction SQL echeances_fiscales(), qui
+  // prévient Lili 7 jours puis 1 jour avant.
+  function fiscal(c) { return Object.assign({ jour_tva: 15, jour_ca12: 4, passage_trimestriel: 2027, jour_cfe: 15, cfe: 0, montants: {}, tva_due: {} }, (c || cfg()).fiscal || {}); }
+  function cleMois(a, m) { return a + "-" + String(m).padStart(2, "0"); }
+  // TVA d'un mois : chiffre noté par Lili (HT, à 20 %) s'il existe, sinon la TVA des factures payées ce mois-là
+  function tvaMois(mm, c) {
+    var saisi = (c.ca_saisi || {})[mm];
+    if (saisi !== undefined && saisi !== null && saisi !== "") return (+saisi || 0) * 0.2;
+    return encaisseesDu(mm).reduce(function (s, f) { return s + (+f.total_tva || 0); }, 0);
+  }
+  // TVA nette (collectée moins déductible notée) de [de, a[ en mois AAAA-MM
+  function tvaPeriode(de, a, c) {
+    var t = 0, mm = de;
+    while (mm < a) { t += tvaMois(mm, c) - (+(c.deductible || {})[mm] || 0); mm = decaler(mm, 1); }
+    return arrondi(Math.max(0, t));
+  }
+  function tvaDue(annee, c) { var f = fiscal(c), v = f.tva_due[annee]; return v !== undefined && v !== null && v !== "" ? +v : tvaPeriode(annee + "-01", (+annee + 1) + "-01", c); }
+  function montantNote(f, cle) { var v = f.montants[cle]; return v !== undefined && v !== null && v !== "" ? +v : null; }
+  function acompte(annee, mois, c) {
+    var f = fiscal(c), cle = cleMois(annee, mois) + "-acompte", note = montantNote(f, cle), base = tvaDue(annee - 1, c);
+    return { cle: cle, montant: note !== null ? note : arrondi(base * (mois === 7 ? 0.55 : 0.40)), note: note !== null, base: base };
+  }
+  function echeancesAnnee(annee, c) {
+    var f = fiscal(c), res = [], passage = +f.passage_trimestriel || 9999, jt = Math.min(28, +f.jour_tva || 15);
+    function date(m, j) { return new Date(annee, m - 1, Math.min(28, j)); }
+    // Solde de l'année d'avant (CA12), au régime simplifié
+    if (annee - 1 < passage) {
+      var cle12 = (annee - 1) + "-ca12", n12 = montantNote(f, cle12);
+      var dejaPaye = [7, 12].reduce(function (t, m) { var a = acompte(annee - 1, m, c); return t + (a.note || a.base > 1000 ? a.montant : 0); }, 0);
+      res.push({ cle: cle12, date: date(5, +f.jour_ca12 || 4), titre: "TVA : déclaration annuelle " + (annee - 1) + " (CA12)",
+        montant: n12 !== null ? n12 : arrondi(Math.max(0, tvaDue(annee - 1, c) - dejaPaye)),
+        detail: n12 !== null ? "Montant noté" : "TVA de " + (annee - 1) + " moins les acomptes de juillet et décembre" });
+    }
+    if (annee < passage) {
+      [7, 12].forEach(function (m) {
+        var a = acompte(annee, m, c);
+        if (!a.note && a.base <= 1000) return; // pas d'acompte si la TVA de l'année d'avant est sous 1 000 €
+        res.push({ cle: a.cle, date: date(m, jt), titre: "TVA : acompte de " + MOIS[m - 1], montant: a.montant,
+          detail: a.note ? "Montant demandé par les impôts" : (m === 7 ? "55 %" : "40 %") + " de la TVA de " + (annee - 1) + " (" + euros(a.base) + ")" });
+      });
+    } else {
+      // Une CA3 par trimestre, le mois qui suit le trimestre
+      [[1, -3], [4, 0], [7, 3], [10, 6]].forEach(function (x) {
+        var de = decaler(cleMois(annee, 1), x[1]), a = decaler(de, 3), an = +de.slice(0, 4);
+        if (an < passage) return;
+        var cle3 = cleMois(annee, x[0]) + "-ca3", n3 = montantNote(f, cle3), t = Math.floor((+de.slice(5, 7) - 1) / 3) + 1;
+        res.push({ cle: cle3, date: date(x[0], jt), titre: "TVA du " + (t === 1 ? "1er" : t + "e") + " trimestre " + an + " (CA3)",
+          montant: n3 !== null ? n3 : tvaPeriode(de, a, c), detail: n3 !== null ? "Montant noté" : "TVA encaissée " + (/^[aeiou]/.test(MOIS[+de.slice(5, 7) - 1]) ? "d'" : "de ") + MOIS[+de.slice(5, 7) - 1] + " à " + MOIS[(+a.slice(5, 7) + 10) % 12] });
+      });
+    }
+    var cleC = annee + "-cfe", nC = montantNote(f, cleC);
+    res.push({ cle: cleC, date: date(12, +f.jour_cfe || 15), titre: "CFE " + annee, montant: nC !== null ? nC : (+f.cfe || null), detail: "Cotisation foncière des entreprises (avis sur impots.gouv.fr)" });
+    return res;
+  }
+  St.echeancesFiscales = function (annee) { return echeancesAnnee(annee, cfg()); };
+
+  // ---------- Prochaines dates limites (URSSAF chaque mois, TVA et CFE) ----------
   St.echeancesCompta = function (jours) {
     var c = cfg(), auj = St.debutJour(new Date()), lim = St.ajouterJours(auj, jours || 60), res = [];
     var mPrec = decaler(moisCourant(), -1), k = chiffres(mPrec), fin = dernierJour(moisCourant());
     res.push({ date: fin, titre: "Déclaration URSSAF de " + nomMois(mPrec, true).replace(/ \d+$/, ""), montant: k.cotisations, detail: euros(k.ht) + " encaissés en " + nomMois(mPrec, true), lien: "#compta?mois=" + mPrec });
-    (c.echeances_tva || []).forEach(function (r) {
-      var d = new Date(auj.getFullYear(), (+r.mois || 1) - 1, Math.min(+r.jour || 15, 28));
-      if (d < auj) d = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
-      var montant, detail;
-      if (r.annuelle) { var an = d.getFullYear() - 1; montant = tvaEncaissee(an + "-01-01", d.getFullYear() + "-01-01"); detail = "TVA collectée en " + an; }
-      else {
-        var debut = new Date(d.getFullYear(), d.getMonth() - 6, 1), finP = new Date(d.getFullYear(), d.getMonth(), 1), de = St.iso(debut).slice(0, 7), a = St.iso(finP).slice(0, 7);
-        var dedu = Object.keys(c.deductible || {}).filter(function (m) { return m >= de && m < a; }).reduce(function (s, m) { return s + (+c.deductible[m] || 0); }, 0);
-        montant = arrondi(Math.max(0, tvaEncaissee(St.iso(debut), St.iso(finP)) - dedu)); detail = "TVA encaissée de " + MOIS[debut.getMonth()] + " à " + MOIS[(finP.getMonth() + 11) % 12];
-      }
-      res.push({ date: d, titre: r.libelle || "TVA", montant: montant, detail: detail, lien: "#compta" });
+    [auj.getFullYear(), auj.getFullYear() + 1].forEach(function (an) {
+      echeancesAnnee(an, c).forEach(function (x) { res.push(Object.assign({ lien: "#compta" }, x)); });
     });
     return res.filter(function (x) { return x.date >= auj && x.date <= lim; }).sort(function (a, b) { return a.date - b.date; });
   };
@@ -85,7 +134,7 @@
       return el("li", { class: j <= 3 ? "proche" : "" }, [el("a", { href: x.lien }, [
         el("span", { class: "echeance-quand" }, [el("b", { text: j === 0 ? "Aujourd'hui" : j === 1 ? "Demain" : "Dans " + j + " jours" }), el("small", { text: St.fmt(x.date, { day: "numeric", month: "long" }) })]),
         el("span", { class: "echeance-quoi" }, [el("b", { text: x.titre }), el("small", { text: x.detail })]),
-        el("b", { class: "mono echeance-montant", text: "≈ " + euros(x.montant) })])]);
+        x.montant != null ? el("b", { class: "mono echeance-montant", text: "≈ " + euros(x.montant) }) : null])]);
     })));
   };
 
@@ -108,7 +157,7 @@
         el("button", { type: "button", class: "btn-icone", "aria-label": "Mois précédent", onclick: function () { aller(-1); } }, [St.icone("retour")]),
         el("b", { text: nomMois(m) }),
         el("button", { type: "button", class: "btn-icone retourne", "aria-label": "Mois suivant", onclick: function () { aller(1); } }, [St.icone("retour")])]),
-      el("button", { type: "button", class: "btn-texte", onclick: reglagesCompta }, [St.icone("reglages"), "Taux et régime"])]));
+      el("button", { type: "button", class: "btn-texte", onclick: reglagesCompta }, [St.icone("reglages"), "Taux, TVA et CFE"])]));
 
     // Les quatre chiffres
     var echeanceUrssaf = dernierJour(decaler(m, 1));
@@ -117,7 +166,7 @@
       carteChiffre("URSSAF · à déclarer", euros(k.ht), "Chiffre encaissé HT en " + nomMois(m, true) + ". Cotisations estimées : " + euros(k.cotisations) + " (" + String(arrondi(k.taux)).replace(".", ",") + " %).",
         "Déclaration avant le " + St.fmt(echeanceUrssaf, { day: "numeric", month: "long" }), "https://autoentrepreneur.urssaf.fr", "terre"),
       carteChiffre("TVA à mettre de côté", euros(k.tvaNette), "Collectée sur vos encaissements : " + euros(k.tva) + (k.deductible ? " · déductible notée : " + euros(k.deductible) : "") + ".",
-        regimeTva(k.c, m) === "mensuel" ? "Déclaration CA3 le mois suivant" : regimeTva(k.c, m) === "trimestriel" ? "Déclaration CA3 à la fin du trimestre" : datesTva(k.c), null, "encre",
+        prochaineTva(), null, "encre",
         el("button", { type: "button", class: "btn-texte petit", onclick: function () { noterDeductible(m); } }, [St.icone("plume"), "Noter la TVA déductible"])),
       carteChiffre("À mettre de côté", euros(arrondi(k.cotisations + k.tvaNette)), "Cotisations URSSAF" + (k.c.versement_liberatoire ? " et impôt (versement libératoire)" : "") + " + TVA du mois.", null, null, "creme"),
       carteChiffre("Chiffre " + m.slice(0, 4), euros(k.caAnnee), (k.plafond ? part + " % du plafond de la micro-entreprise (" + euros(k.plafond) + ")." : "") +
@@ -136,11 +185,10 @@
       }))]));
     return page;
   };
-  // TVA en deux fois aux dates réglées (Antonin, 03/12/2026) ; mensuelle ou trimestrielle si Lili change de régime
-  function regimeTva(c) { return c.regime_tva; }
-  function datesTva(c) {
-    var es = (c.echeances_tva || []).slice().sort(function (a, b) { return a.mois - b.mois; });
-    return es.length ? "Dates : " + es.map(function (r) { return (+r.jour || 15) + " " + MOIS[(+r.mois || 1) - 1]; }).join(", ") : "Aucune date réglée";
+  // Prochain paiement de TVA (acompte, CA12 ou CA3), pour la carte « TVA à mettre de côté »
+  function prochaineTva() {
+    var x = St.echeancesCompta(400).filter(function (e) { return /^TVA/.test(e.titre); })[0];
+    return x ? "Prochain paiement : " + x.titre.replace(/^TVA : /, "") + ", ≈ " + euros(x.montant) + " le " + St.fmt(x.date, { day: "numeric", month: "long" }) : "Aucun paiement prévu";
   }
   function carteChiffre(titre, valeur, phrase, echeance, lien, ton, extra) {
     return el("article", { class: "compta-carte " + (ton || "") }, [el("small", { class: "compta-etiquette", text: titre }), el("b", { class: "compta-valeur", text: valeur }),
@@ -398,20 +446,35 @@
     var t = A.texte(c.taux_cotisations, { type: "number", attrs: { step: "0.1", min: 0 } }), cfp = A.texte(c.taux_cfp, { type: "number", attrs: { step: "0.01", min: 0 } });
     var vl = el("input", { type: "checkbox", checked: !!c.versement_liberatoire }), tvl = A.texte(c.taux_vl, { type: "number", attrs: { step: "0.1", min: 0 } });
     var plafond = A.texte(c.plafond, { type: "number", attrs: { step: "100", min: 0 } });
-    var regime = A.choix([["simplifie", "En deux fois dans l'année, aux dates ci-dessous"], ["mensuel", "Déclaration mensuelle (CA3)"], ["trimestriel", "Déclaration trimestrielle (CA3)"]], c.regime_tva);
-    var lignesTva = (c.echeances_tva || []).map(function (r) {
-      return { r: r, jour: A.texte(r.jour || 15, { type: "number", attrs: { min: 1, max: 28 } }), mois: A.choix(MOIS.map(function (n, i) { return [String(i + 1), n]; }), String(r.mois || 1)) };
-    });
-    St.fenetre({ titre: "Taux et régime", sous: "Micro-entreprise, activité libérale. Vérifiez ces taux chaque année sur le site de l'URSSAF.", corps: [
+    // TVA et CFE : montants demandés par les impôts (avis d'acompte, avis de CFE), sinon estimation
+    var f = fiscal(c), an = new Date().getFullYear(), nombre = function (v, pas) { return A.texte(v === undefined || v === null ? "" : v, { type: "number", attrs: { step: pas || "1", min: 0 } }); };
+    var jourTva = A.texte(f.jour_tva, { type: "number", attrs: { min: 1, max: 28 } }), jourCfe = A.texte(f.jour_cfe, { type: "number", attrs: { min: 1, max: 28 } });
+    var passage = nombre(f.passage_trimestriel), cfe = nombre(f.cfe), dues = [an - 1, an].map(function (a) { return { a: String(a), champ: nombre(f.tva_due[a], "0.01") }; });
+    var aVenir = echeancesAnnee(an, c).concat(echeancesAnnee(an + 1, c)).filter(function (x) { return !/-cfe$/.test(x.cle) && x.date >= St.debutJour(new Date()); })
+      .map(function (x) { return { x: x, champ: A.texte(f.montants[x.cle] !== undefined ? f.montants[x.cle] : "", { type: "number", attrs: { step: "0.01", min: 0, placeholder: x.montant != null ? "≈ " + arrondi(x.montant) + " (estimé)" : "" } }) }; });
+    var cfeNotees = [an, an + 1].map(function (a) { return { cle: a + "-cfe", a: a, champ: A.texte(f.montants[a + "-cfe"] !== undefined ? f.montants[a + "-cfe"] : "", { type: "number", attrs: { step: "1", min: 0, placeholder: "montant de l'avis" } }) }; });
+    St.fenetre({ titre: "Taux, TVA et CFE", sous: "Micro-entreprise, activité libérale. Vérifiez ces taux chaque année sur le site de l'URSSAF.", corps: [
       el("div", { class: "deux-colonnes" }, [A.champ("Cotisations sociales (%)", t), A.champ("Formation professionnelle (%)", cfp)]),
       el("label", { class: "case-option" }, [vl, el("span", {}, [el("b", { text: "Versement libératoire de l'impôt" }), el("small", { text: "Si vous l'avez choisi : l'impôt sur le revenu est payé avec les cotisations." })])]),
       el("div", { class: "deux-colonnes" }, [A.champ("Taux du versement libératoire (%)", tvl), A.champ("Plafond de chiffre d'affaires (€)", plafond)]),
-      A.champ("Régime de TVA", regime),
-      el("p", { class: "aide", text: "Dates limites de la TVA (un rappel arrive 7 jours puis 1 jour avant) :" }),
-      el("div", { class: "pile" }, lignesTva.map(function (l) { return el("div", { class: "deux-colonnes" }, [A.champ(l.r.libelle || "TVA", l.jour), A.champ("Mois", l.mois)]); }))],
+      el("h3", { text: "TVA et CFE" }),
+      el("p", { class: "aide", text: "Régime réel simplifié jusqu'en " + ((+f.passage_trimestriel || 2027) - 1) + " : acompte en juillet (55 % de la TVA de l'année d'avant), acompte en décembre (40 %), solde avec la déclaration annuelle début mai. Ensuite, une déclaration par trimestre. Un rappel arrive 7 jours puis 1 jour avant chaque paiement." }),
+      el("div", { class: "deux-colonnes" }, [A.champ("Jour limite de la TVA", jourTva), A.champ("Déclaration par trimestre à partir de", passage)]),
+      el("div", { class: "deux-colonnes" }, dues.map(function (d) { return A.champ("TVA due pour " + d.a + " (€, si connue)", d.champ); })),
+      el("p", { class: "aide", text: "Montants demandés par les impôts (laisser vide pour l'estimation du studio) :" }),
+      el("div", { class: "deux-colonnes" }, aVenir.map(function (l) { return A.champ(l.x.titre + " · " + St.fmt(l.x.date, { day: "numeric", month: "short", year: "numeric" }), l.champ); })),
+      el("div", { class: "deux-colonnes" }, [A.champ("CFE : jour limite en décembre", jourCfe), A.champ("CFE habituelle (€)", cfe)]),
+      el("div", { class: "deux-colonnes" }, cfeNotees.map(function (l) { return A.champ("CFE " + l.a + " (€)", l.champ); }))],
       actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
-        var v = Object.assign({}, reglage("compta"), { taux_cotisations: +t.value || 0, taux_cfp: +cfp.value || 0, versement_liberatoire: vl.checked, taux_vl: +tvl.value || 0, plafond: +plafond.value || 0, regime_tva: regime.value,
-          echeances_tva: lignesTva.map(function (l) { return Object.assign({}, l.r, { jour: Math.min(28, Math.max(1, +l.jour.value || 15)), mois: +l.mois.value }); }) });
+        var v = Object.assign({}, reglage("compta"), { taux_cotisations: +t.value || 0, taux_cfp: +cfp.value || 0, versement_liberatoire: vl.checked, taux_vl: +tvl.value || 0, plafond: +plafond.value || 0 });
+        var nf = Object.assign({}, (reglage("compta").fiscal || {}), { jour_tva: Math.min(28, Math.max(1, +jourTva.value || 15)), jour_cfe: Math.min(28, Math.max(1, +jourCfe.value || 15)),
+          passage_trimestriel: +passage.value || 2027, cfe: +cfe.value || 0 });
+        var lu = function (ch) { var t = String(ch.value).trim().replace(",", "."); return t === "" ? null : arrondi(t); };
+        nf.montants = Object.assign({}, nf.montants || {}); nf.tva_due = Object.assign({}, nf.tva_due || {});
+        aVenir.forEach(function (l) { var x = lu(l.champ); if (x === null) delete nf.montants[l.x.cle]; else nf.montants[l.x.cle] = x; });
+        cfeNotees.forEach(function (l) { var x = lu(l.champ); if (x === null) delete nf.montants[l.cle]; else nf.montants[l.cle] = x; });
+        dues.forEach(function (d) { var x = lu(d.champ); if (x === null) delete nf.tva_due[d.a]; else nf.tva_due[d.a] = x; });
+        v.fiscal = nf;
         St.enregistrer("reglages", { cle: "compta", valeur: v, modifie_le: new Date().toISOString() }).then(function () { fermer(); St.dessiner(false); });
       } }] });
   }

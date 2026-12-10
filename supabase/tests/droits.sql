@@ -505,12 +505,22 @@ insert into public.veille (espace_id, lien, note) values (null, 'https://exemple
 select essais.verifier(public.rappels_compta('2030-12-24') = 1, 'rappel URSSAF 7 jours avant la fin du mois');
 select essais.verifier(public.rappels_compta('2030-12-24') = 0, 'le même rappel ne part pas deux fois');
 select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'urssaf-2030-12-31-j7') like '%1000,00 € encaissés, environ 258,00 €%', 'montant URSSAF du mois précédent');
-select essais.verifier(public.rappels_compta('2030-12-08') = 1, 'rappel TVA de décembre 7 jours avant');
-select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2030-12-15-j7') like '%200,00 € à reverser%', 'montant de TVA du semestre');
-select essais.verifier((select count(*) from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'compta.rappel' and j.details ->> 'cle' like '%-2030-%') = 2, 'une notification par rappel, pour Lili seule');
+-- 2030 : déclaration de TVA par trimestre (régime simplifié supprimé en 2027) ; CFE chaque 15 décembre
+select essais.verifier(public.rappels_compta('2030-12-08') = 1, 'rappel de la CFE 7 jours avant');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'cfe-2030-12-15-j7') like 'CFE 2030 avant le 15/12 : montant sur votre avis%', 'CFE sans montant noté');
+select essais.verifier(public.rappels_compta('2031-01-08') = 1, 'rappel de la TVA du 4e trimestre 7 jours avant');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2031-01-15-j7') like '%4e trimestre 2030 (CA3)%200,00 € à payer%', 'TVA du trimestre encaissée');
+-- Régime simplifié (passage reporté pour l'essai) : acompte de décembre = 40 % de la TVA due l'année d'avant
+insert into public.reglages (cle, valeur) values ('compta', '{"fiscal": {"passage_trimestriel": 2035, "cfe": 300, "tva_due": {"2029": 5000}}}'::jsonb) on conflict (cle) do update set valeur = excluded.valeur;
+select essais.verifier(public.rappels_compta('2030-12-14') = 2, 'rappels de l''acompte et de la CFE la veille');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2030-12-15-j1') like 'TVA : acompte de décembre%2000,00 € à payer', 'acompte de décembre à 40 %');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'cfe-2030-12-15-j1') like '%300,00 € à payer', 'montant de la CFE noté');
+insert into public.reglages (cle, valeur) values ('compta', '{"fiscal": {"passage_trimestriel": 2035, "tva_due": {"2030": 6000}, "montants": {"2031-12-acompte": 2500}}}'::jsonb) on conflict (cle) do update set valeur = excluded.valeur;
+select essais.verifier((select array_agg(montant order by echeance) from public.echeances_fiscales((select valeur from public.reglages where cle = 'compta'), 2031) where cle like '%acompte') = array[3300.00, 2500]::numeric[], 'acompte de juillet à 55 %, montant noté pour décembre');
+select essais.verifier((select count(*) from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'compta.rappel' and j.details ->> 'cle' like '%-2030-%') = 4, 'une notification par rappel, pour Lili seule');
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
-select essais.verifier((select count(*) from public.journal where action = 'compta.rappel' and details ->> 'cle' like '%-2030-%') = 2, 'Lili lit ses rappels');
+select essais.verifier((select count(*) from public.journal where action = 'compta.rappel' and details ->> 'cle' like '%-2030-%') = 4, 'Lili lit ses rappels');
 select essais.verifier(exists (select 1 from public.veille where espace_id is null), 'Lili lit ses actualités générales');
 insert into public.veille (espace_id, lien, titre, resume) values (null, 'https://exemple.invalid/article', 'Titre lu sur la page', 'Résumé lu sur la page');
 select essais.verifier((select titre from public.veille where lien = 'https://exemple.invalid/article') = 'Titre lu sur la page', 'Lili garde un lien avec son titre et son résumé');
@@ -523,6 +533,7 @@ select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
 set local role authenticated;
 select essais.verifier((select count(*) from public.journal where action = 'compta.rappel') = 0, 'un client ne lit pas les rappels de Lili');
 select essais.doit_echouer($q$select public.rappels_compta('2030-12-24')$q$, 'un client lance les rappels');
+select essais.doit_echouer($q$select * from public.echeances_fiscales('{}'::jsonb, 2030)$q$, 'un client lit le calendrier fiscal (et la TVA de Lili)');
 select essais.verifier(not exists (select 1 from public.veille where espace_id is null) and not exists (select 1 from public.veille where titre = 'Titre lu sur la page'), 'un client ne lit pas les actualités générales de Lili (ni leur titre)');
 select essais.doit_echouer($q$insert into public.veille (espace_id, lien) values (null, 'https://x.invalid')$q$, 'un client ajoute une actualité générale');
 reset role;
