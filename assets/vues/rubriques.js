@@ -826,7 +826,7 @@
     var couleur = el("input", { type: "color", value: e.couleur || "#1E1A17", "aria-label": "Couleur" });
     var statut = choix([["actif", "Actif"], ["pause", "En pause"], ["archive", "Archivé (masqué du studio)"]], e.statut || "actif", { nom: "État" });
     // Ordre des onglets du menu de la cliente (elle peut aussi les glisser elle-même dans son espace)
-    var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
+    var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier éditorial"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
       ["rapports", "Rapports"], ["statistiques", "Statistiques (si ouvertes)"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
     var ordreMenu = ONGLETS.map(function (x) { return x[0]; }), rangM = function (k) { var i = (e.menu_client || []).indexOf(k); return i < 0 ? 100 + ONGLETS.map(function (x) { return x[0]; }).indexOf(k) : i; };
     ordreMenu.sort(function (a, b) { return rangM(a) - rangM(b); });
