@@ -6,7 +6,11 @@
    montage de la marque (video_modeles). Coût estimé affiché avant chaque lancement, coût réel après.
    Brouillon par défaut : modèle le moins cher, petite résolution, montage Shotstack « stage » (gratuit, filigrane).
    « Version finale » : MiniMax H3 en 768P (ou 2K en qualité haute), montage sans filigrane si SHOTSTACK_ENV = v1.
-   Voir docs/studio-video.md. */
+   Voir docs/studio-video.md.
+   Mode simple (10/12/2026, demande d'Antonin : « je ne veux pas faire de montage moi-même ») : on écrit ce qu'on veut,
+   « Créer le brouillon » fait tout (plans, clips, montage) ; on corrige en écrivant (seul ce qui change est refait) ;
+   « Version finale » refait les clips en haute qualité ; « Ouvrir dans la table de montage » met le Reel dans la table
+   du Laboratoire (textes, musique, coupes) pour finir à la main. Le réglage plan par plan reste dans « Réglages avancés ». */
 (function (St) {
   "use strict";
   var el = St.el, S = St.S, V = St.V, X = St.X;
@@ -15,7 +19,7 @@
   var ETATS_PROJET = { brief: "Brief", storyboard: "Storyboard", generation: "Génération en cours", "plans-prets": "Plans prêts", montage: "Montage en cours", livre: "Livré", erreur: "Erreur" };
   var ETATS_RENDU = { "en-file": "En file d'attente", "en-cours": "Montage en cours", rapatriement: "Rangement", fini: "Prêt", echec: "Échec" };
   var ANIMATIONS = { aucune: "Aucune", fadeIn: "Fondu", slideIn: "Glisse", typewriter: "Machine à écrire", ascend: "Monte", shift: "Décalé" };
-  var R = { racine: null, cle: null, etat: null, catalogue: null, projets: null, plans: {}, rendus: {}, modeles: {}, urls: {}, minuteur: null, occupe: {}, form: null, demo: null };
+  var R = { racine: null, cle: null, etat: null, catalogue: null, projets: null, plans: {}, rendus: {}, modeles: {}, urls: {}, minuteur: null, occupe: {}, form: null, demo: null, avance: {}, correction: {} };
 
   // ---------- Petits outils ----------
   function dollars(v) { v = +v || 0; return (v < 0.1 && v > 0 ? v.toFixed(3) : v.toFixed(2)).replace(".", ",") + " $"; }
@@ -33,7 +37,7 @@
     if (R.catalogue) return Promise.resolve(R.catalogue);
     if (X.demo) return fetch("supabase/functions/_partage/video/registre.json").then(function (r) { return r.json(); }).then(function (j) {
       R.catalogue = { defauts: j.defauts, videos: j.videos, images: j.images };
-      R.etat = { pret: { fal: false, shotstack: false, claude: false }, actif: true, plafonds: { reel: 3, jour: 10, mois: 40 }, depenses: { reel: 0, jour: 0, mois: 0 }, shotstack_final: "stage" };
+      R.etat = { pret: { fal: false, shotstack: false, claude: false }, actif: true, plafonds: { reel: 5, jour: 10, mois: 20 }, depenses: { reel: 0, jour: 0, mois: 0 }, shotstack_final: "stage" };
       return R.catalogue;
     }).catch(function () { R.catalogue = { defauts: {}, videos: [], images: [] }; return R.catalogue; });
     return appel({ action: "etat" }).then(function (e) { R.etat = e; R.catalogue = e.catalogue; return R.catalogue; });
@@ -169,41 +173,45 @@
     ]);
   }
   function accueil() {
-    var f = R.form || (R.form = { espace: "", sujet: "", ton: "", duree: 30, nb_plans: 5, son: true, cta: "", details: "", mode: "brouillon", qualite: "standard" });
+    var f = R.form || (R.form = { espace: "", sujet: "", duree: 30, nb_plans: 5, son: true, ton: "", cta: "", details: "" });
     var espaces = St.espacesActifs();
     if (!f.espace && espaces[0]) f.espace = espaces[0].id;
     var page = el("div", { class: "vue-reels pile" });
-    page.appendChild(St.entete("Laboratoire", "Reels IA", "Décrivez le Reel : Claude écrit les plans, l'IA tourne chaque plan, puis le studio monte le tout aux couleurs de la cliente. Commencez en brouillon (bien moins cher), puis passez en version finale quand les plans vous plaisent. Rien n'est publié.",
-      St.laboActif() ? [el("a", { class: "btn-texte", href: "#laboratoire", text: "Laboratoire" })] : null));
+    page.appendChild(St.entete("Laboratoire", "Reels IA", "Écrivez ce que vous voulez : le studio écrit les plans, l'IA les tourne et le Reel se monte tout seul aux couleurs de la cliente. Vous corrigez ensuite en écrivant, puis vous passez en version finale. Rien n'est publié.",
+      [boutonBudget()].concat(St.laboActif() ? [el("a", { class: "btn-texte", href: "#laboratoire", text: "Laboratoire" })] : [])));
     page.appendChild(etatServices() || el("p", { class: "rv-note", text: "Lecture des réglages…" }));
     var maj = function (k) { return function (ev) { var t = ev.target; f[k] = t.type === "checkbox" ? t.checked : t.value; }; };
-    var cout = function () {
-      var m = modeleDe(null, f.mode); if (!m) return "";
-      var p = { mode: f.mode, brief: { son: f.son, qualite: f.qualite } }, par = prixClip(p, { duree: +f.duree / Math.max(1, +f.nb_plans) });
-      return "Environ " + dollars(par * f.nb_plans) + " pour les clips (" + m.nom + "), plus " + dollars(prixImage() * f.nb_plans) + " si vous générez les images de départ.";
+    var cout = function () { return arrondi(prixImage() * f.nb_plans); };
+    var coutFinal = function () { return arrondi(prixClip({ mode: "final", brief: { son: f.son } }, { duree: +f.duree / Math.max(1, +f.nb_plans) }) * f.nb_plans); };
+    var estim = el("p", { class: "rv-note" });
+    var bouton = el("button", { class: "btn-plein", type: "submit" });
+    var recal = function () {
+      var c = cout();
+      estim.textContent = "Brouillon : environ " + dollars(c) + " (une image par plan, animée d'un léger mouvement, avec les textes et la musique ; montage d'essai gratuit avec filigrane). Version finale, quand le brouillon vous plaît : environ " + dollars(coutFinal()) + " (chaque image devient une vraie vidéo).";
+      bouton.disabled = !!R.occupe.creer;
+      bouton.textContent = R.occupe.creer ? "Le studio écrit les plans et lance les clips…" : "Créer le brouillon (environ " + dollars(c) + ")";
     };
-    var estim = el("p", { class: "rv-note", text: cout() });
-    var recal = function (k) { return function (ev) { maj(k)(ev); estim.textContent = cout(); }; };
-    page.appendChild(St.bloc("Nouveau Reel", null, el("form", { class: "rv-form", onsubmit: function (ev) { ev.preventDefault(); creer(true); } }, [
+    var avec = function (k) { return function (ev) { maj(k)(ev); recal(); }; };
+    var sujet = el("textarea", { rows: 5, required: true, placeholder: "Ex. : un Reel de Noël pour le centre commercial : des familles qui se promènent sous les illuminations, des enfants émerveillés devant les vitrines, ambiance chaleureuse, et à la fin « Rendez-vous samedi dès 10 h ».", oninput: maj("sujet") }, [f.sujet]);
+    var dicter = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(sujet, function (v) { f.sujet = v; }) : null;
+    recal();
+    page.appendChild(St.bloc("Nouveau Reel", null, el("form", { class: "rv-form", onsubmit: function (ev) { ev.preventDefault(); creerBrouillon(); } }, [
       champ("Cliente", choix(espaces.reduce(function (o, e) { o[e.id] = e.nom; return o; }, {}), f.espace, maj("espace"))),
-      champ("Sujet du Reel", el("textarea", { rows: 4, required: true, placeholder: "Ex. : les nouveautés de Noël du centre commercial, ambiance chaleureuse, familles qui se promènent", oninput: maj("sujet") }, [f.sujet])),
+      el("label", { class: "rv-champ" }, [el("span", { class: "rv-libelle", text: "Ce que vous voulez" }), sujet, dicter ? el("div", { class: "rv-actions" }, [dicter]) : null]),
       el("div", { class: "rv-ligne" }, [
-        champ("Ton", el("input", { type: "text", value: f.ton, placeholder: "chaleureux, dynamique…", oninput: maj("ton") })),
-        champ("Durée", choix({ 15: "15 s", 30: "30 s", 45: "45 s", 60: "60 s" }, f.duree, recal("duree"))),
-        champ("Plans", choix({ 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8" }, f.nb_plans, recal("nb_plans")))
+        champ("Durée", choix({ 15: "15 s", 30: "30 s", 45: "45 s", 60: "60 s" }, f.duree, avec("duree"))),
+        champ("Nombre de plans", choix({ 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8" }, f.nb_plans, avec("nb_plans"))),
+        el("label", { class: "rv-case" }, [el("input", { type: "checkbox", checked: f.son, onchange: avec("son") }), " Son d'ambiance des clips"])
       ]),
-      champ("Appel à l'action (carton final)", el("input", { type: "text", value: f.cta, placeholder: "Ex. : Rendez-vous samedi dès 10 h", oninput: maj("cta") })),
-      champ("Précisions (facultatif)", el("textarea", { rows: 2, placeholder: "Lieu, produits, couleurs, ce qu'il faut éviter…", oninput: maj("details") }, [f.details])),
-      el("div", { class: "rv-ligne" }, [
-        champ("Version", choix({ brouillon: "Brouillon (essai bon marché)", final: "Finale (qualité maximale)" }, f.mode, recal("mode"))),
-        f.mode === "final" ? champ("Qualité", choix({ standard: "Haute définition (768p)", haute: "Très haute (2K, deux fois plus cher)" }, f.qualite, recal("qualite"))) : null,
-        el("label", { class: "rv-case" }, [el("input", { type: "checkbox", checked: f.son, onchange: recal("son") }), " Son d'ambiance généré"])
+      el("details", { class: "rv-plus" }, [el("summary", { text: "Précisions (facultatif)" }),
+        el("div", { class: "pile" }, [
+          champ("Ton", el("input", { type: "text", value: f.ton, placeholder: "chaleureux, dynamique…", oninput: maj("ton") })),
+          champ("Phrase de fin (carton final)", el("input", { type: "text", value: f.cta, placeholder: "Ex. : Rendez-vous samedi dès 10 h", oninput: maj("cta") })),
+          champ("Autres précisions", el("textarea", { rows: 2, placeholder: "Lieu, produits, couleurs, ce qu'il faut éviter…", oninput: maj("details") }, [f.details]))
+        ])
       ]),
       estim,
-      el("div", { class: "rv-actions" }, [
-        el("button", { class: "btn-plein", type: "submit", disabled: !!R.occupe.creer, text: R.occupe.creer ? "Claude écrit les plans…" : "Créer et écrire les plans avec Claude" }),
-        el("button", { class: "btn-texte", type: "button", onclick: function () { creer(false); }, text: "Créer et écrire les plans moi-même" })
-      ])
+      el("div", { class: "rv-actions" }, [bouton])
     ])));
     var liste = (R.projets || []).filter(function (p) { return St.espace(p.espace_id); });
     page.appendChild(St.bloc("Mes Reels", liste.length, liste.length ? el("div", { class: "rv-liste" }, liste.map(function (p) {
@@ -216,17 +224,16 @@
     })) : St.vide("Aucun Reel pour l'instant.")));
     return page;
   }
-  function creer(avecClaude) {
+  function creerBrouillon() {
     var f = R.form;
-    if (!String(f.sujet || "").trim()) { St.signaler("Écrivez le sujet du Reel.", true); return; }
-    var brief = { sujet: f.sujet, ton: f.ton, duree: +f.duree, nb_plans: +f.nb_plans, son: !!f.son, cta: f.cta, details: f.details, qualite: f.qualite };
-    if (X.demo) { St.signaler("En démonstration, rien n'est créé.", true); return; }
-    occupe("creer", appel({ action: "creer", espace_id: f.espace, brief: brief, mode: f.mode }).then(function (r) {
-      var id = r.projet.id;
-      return (avecClaude ? appel({ action: "storyboard", projet_id: id }).catch(function (e) { erreur(e); }) : Promise.resolve()).then(function () {
-        R.form = null; R.projets = null; location.hash = lien(id);
-      });
-    })).catch(erreur);
+    if (!String(f.sujet || "").trim()) { St.signaler("Écrivez ce que vous voulez dans ce Reel.", true); return; }
+    if (X.demo) { St.signaler("En démonstration, rien n'est créé ni envoyé.", true); return; }
+    var brief = { sujet: f.sujet, ton: f.ton, duree: +f.duree, nb_plans: +f.nb_plans, son: !!f.son, cta: f.cta, details: f.details };
+    occupe("creer", appel({ action: "brouillon", espace_id: f.espace, brief: brief })).then(function (r) {
+      if (r.erreurs && r.erreurs.length) St.signaler(r.erreurs[0], true);
+      else St.signaler("C'est parti : " + (r.lances || 0) + " images en fabrication (" + dollars(r.cout) + "). Le brouillon se monte tout seul, comptez une à deux minutes.");
+      R.form = null; R.projets = null; location.hash = lien(r.projet.id);
+    }).catch(erreur);
   }
 
   // ======================================================================
@@ -238,9 +245,14 @@
     var plans = R.plans[id] || [], rendus = R.rendus[id] || [], b = p.brief || {};
     var page = el("div", { class: "vue-reels pile" });
     page.appendChild(St.entete(espaceNom(p.espace_id), p.titre || "Reel sans titre", b.sujet || "", [
+      boutonBudget(),
       el("a", { class: "btn-texte", href: "#reels", text: "Tous les Reels" }),
       el("button", { class: "btn-texte danger", type: "button", onclick: function () { supprimerProjet(p); }, text: "Supprimer" })
     ]));
+    page.appendChild(vueSimple(p, plans, rendus));
+    var avance = el("div", { class: "pile" });
+    page.appendChild(el("details", { class: "rv-avance", open: !!R.avance[id], ontoggle: function (ev) { R.avance[id] = ev.currentTarget.open; } }, [el("summary", { text: "Réglages avancés : les plans un par un, le montage" }), avance]));
+    var racine = page; page = avance;
     // Bandeau : version, coût, erreurs
     page.appendChild(el("div", { class: "rv-bandeau" }, [
       el("div", { class: "rv-segments", role: "group", "aria-label": "Version" }, [["brouillon", "Brouillon"], ["final", "Version finale"]].map(function (m) {
@@ -270,12 +282,11 @@
     ])));
 
     // Montage
-    var prets = plans.filter(function (x) { return x.statut === "fini" && x.media_id; });
+    var prets = plans.filter(function (x) { return (x.statut === "fini" && x.media_id) || x.image_media_id; }).map(function (x) { return Object.assign({}, x, { media_id: x.statut === "fini" && x.media_id ? x.media_id : x.image_media_id }); });
     page.appendChild(St.bloc("Le montage", null, el("div", { class: "pile" }, [
-      el("p", { class: "rv-note", text: prets.length ? prets.length + " plan(s) prêt(s) sur " + plans.length + ". Le montage ajoute les sous-titres, le logo, la musique et le carton final aux couleurs de la cliente." : "Le montage se fait quand au moins un plan est prêt." }),
+      el("p", { class: "rv-note", text: prets.length ? prets.length + " plan(s) prêt(s) sur " + plans.length + ". Le montage ajoute les sous-titres, le logo, la musique choisie plus haut et le carton final aux couleurs de la cliente." : "Le montage se fait quand au moins un plan est prêt." }),
       el("div", { class: "rv-actions" }, [
         el("button", { class: "btn-texte", type: "button", onclick: function () { editerModele(p); }, text: "Couleurs, logo et carton final" }),
-        choixMusique(p),
         el("button", { class: "btn-plein", type: "button", disabled: !prets.length || !!R.occupe.monter, onclick: function () {
           confirmer(p, "montage", null, "Monter le Reel", function () { monter(p); });
         }, text: R.occupe.monter ? "Envoi…" : "Monter le Reel" + (p.mode !== "final" ? " (essai gratuit, filigrane)" : "") })
@@ -283,7 +294,179 @@
       rendus.length ? el("div", { class: "rv-rendus" }, rendus.map(function (r) { return carteRendu(p, r); })) : null
     ])));
     suivre(id);
-    return page;
+    return racine;
+  }
+
+  // ---------- Budget Reels du mois (10/12/2026, demande d'Antonin : « 20 $ max », en haut à droite) ----------
+  var MONTANTS = [10, 15, 20, 25, 30, 40, 50];
+  function reglageAgents() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (r && r.valeur) || {}; }
+  function boutonBudget() {
+    var e = R.etat, pf = e ? e.plafonds.mois : 20, d = e ? e.depenses.mois : null, part = d == null ? 0 : pf > 0 ? Math.min(1, d / pf) : 1;
+    return el("button", { type: "button", class: "rv-budget" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), title: "Budget des Reels pour le mois : un clic pour le changer", "aria-haspopup": "dialog",
+      onclick: function (ev) { ouvrirBudget(ev.currentTarget); } }, [el("span", { class: "rv-budget-libelle", text: "Budget Reels" }), el("b", { text: (d == null ? "…" : dollars(d).replace(" $", "")) + " / " + pf + " $" }),
+      el("span", { class: "rv-budget-jauge", "aria-hidden": "true" }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })])]);
+  }
+  function fermerBudget() { var m = document.getElementById("menu-reels"); if (m) m.remove(); document.removeEventListener("click", fermerDehors, true); }
+  function fermerDehors(ev) { var m = document.getElementById("menu-reels"); if (m && !m.contains(ev.target) && !ev.target.closest(".rv-budget")) fermerBudget(); }
+  function ouvrirBudget(b) {
+    if (document.getElementById("menu-reels")) { fermerBudget(); return; }
+    var e = R.etat, pf = e ? e.plafonds.mois : 20;
+    var champ = el("input", { type: "number", min: "0", max: "1000", step: "1", value: String(pf), "aria-label": "Autre montant en dollars", class: "budget-champ" });
+    var m = el("div", { class: "menu-ia", id: "menu-reels", role: "dialog", "aria-label": "Budget Reels du mois" }, [
+      el("b", { class: "menu-ia-titre", text: "Budget Reels du mois" }),
+      el("p", { class: "menu-ia-phrase", text: e ? dollars(e.depenses.mois) + " dépensés sur " + pf + " $. Au-delà, plus rien ne part jusqu'au 1er du mois. Compte à part du budget IA de Claude." : "Lecture…" }),
+      el("div", { class: "menu-ia-montants" }, MONTANTS.map(function (v) {
+        return el("button", { type: "button", class: "menu-ia-montant" + (v === pf ? " actif" : ""), "aria-pressed": v === pf ? "true" : "false", text: v + " $", onclick: function () { fermerBudget(); reglerBudget(v); } });
+      })),
+      el("form", { class: "menu-ia-autre", onsubmit: function (ev) { ev.preventDefault(); fermerBudget(); reglerBudget(champ.value); } }, [el("span", { text: "Autre :" }), champ, el("span", { text: "$" }), el("button", { type: "submit", class: "btn-texte petit", text: "OK" })])
+    ]);
+    document.body.appendChild(m);
+    var r = b.getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 6) + "px";
+    m.style.left = Math.max(8, Math.round(Math.min(window.innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth))) + "px";
+    setTimeout(function () { document.addEventListener("click", fermerDehors, true); }, 0);
+  }
+  function reglerBudget(v) {
+    v = Math.max(0, Math.min(1000, Math.round(+v || 0)));
+    if (X.demo) { if (R.etat) R.etat.plafonds.mois = v; St.signaler("Démonstration : budget Reels " + v + " $ (rien n'est enregistré)."); peindre(); return; }
+    var a = Object.assign({}, reglageAgents()); a.video = Object.assign({}, a.video || {}, { plafond_mois: v });
+    St.enregistrer("reglages", { cle: "agents", valeur: a, modifie_le: new Date().toISOString() })
+      .then(function () { if (R.etat) R.etat.plafonds.mois = v; St.signaler("Budget Reels du mois : " + v + " $"); peindre(); }).catch(erreur);
+  }
+
+  // ---------- Le mode simple : où en est le Reel, le résultat, la correction écrite, la version finale ----------
+  function vueSimple(p, plans, rendus) {
+    var b = p.brief || {}, id = p.id;
+    var dernier = rendus.filter(function (r) { return r.statut === "fini" && r.media_id; })[0] || null;
+    var rendEnCours = rendus.filter(function (r) { return ["en-file", "en-cours", "rapatriement"].indexOf(r.statut) >= 0; })[0] || null;
+    var esquisse = p.mode !== "final" && b.esquisse === true;
+    var faits = plans.filter(function (x) { return esquisse ? !!x.image_media_id : x.statut === "fini"; }).length, tournent = plans.filter(function (x) { return EN_COURS.indexOf(x.statut) >= 0; }).length;
+    var bloc = el("div", { class: "rv-simple" });
+    // Où en est-on ?
+    var etape = tournent ? (esquisse ? "Fabrication des images : " + faits + " sur " + plans.length + " prêtes. Le brouillon se montera tout seul à la fin (une à deux minutes)." : "Fabrication des vidéos : " + faits + " sur " + plans.length + " prêtes. Le Reel se montera tout seul à la fin (en général 3 à 6 minutes).")
+      : rendEnCours || p.statut === "montage" ? "Montage en cours : le Reel arrive en une à deux minutes."
+      : p.statut === "livre" ? (p.mode === "final" ? "Version finale prête." : esquisse ? "Brouillon prêt : des images fixes pour juger l'histoire, les textes et la musique. Corrigez en écrivant, puis passez en version finale pour en faire de vraies vidéos." : "Brouillon prêt. Corrigez en écrivant, ou passez en version finale.")
+      : !plans.length ? "Pas encore de plans." : "";
+    var gauche = el("div", { class: "rv-ecran" }, [
+      dernier ? media(dernier.media_id, "video", "rv-final") : el("div", { class: "rv-attente" }, [el("span", { class: tournent || rendEnCours ? "rv-roue" : "" }), el("p", { text: tournent || rendEnCours ? "Votre Reel se prépare…" : "Le Reel apparaîtra ici." })]),
+      dernier ? el("p", { class: "rv-note", text: (dernier.environnement === "v1" ? "Montage final" : "Montage d'essai (filigrane)") + (St.ilya ? ", " + St.ilya(dernier.cree_le) : "") + "." }) : null
+    ]);
+    var droite = el("div", { class: "rv-pilote pile" });
+    droite.appendChild(el("div", { class: "rv-bandeau" }, [
+      el("span", { class: "rv-pastille rv-" + p.statut, text: ETATS_PROJET[p.statut] || p.statut }),
+      el("span", { text: p.mode === "final" ? "Version finale" : "Brouillon" }),
+      el("span", { class: "rv-cout", text: "Dépensé : " + dollars(p.cout_total) })
+    ]));
+    if (etape) droite.appendChild(el("p", { class: "rv-etape", text: etape }));
+    if (p.erreur) droite.appendChild(el("p", { class: "rv-alerte", text: p.erreur }));
+    // La correction écrite
+    var occupeIci = tournent || rendEnCours || p.statut === "montage" || R.occupe.corriger;
+    var zone = el("textarea", { rows: 3, placeholder: "Ex. : le texte de la fin doit dire « Ouvert dimanche ». Mets une musique plus douce. Refais le 2e plan avec des enfants qui rient.", oninput: function (ev) { R.correction[id] = ev.target.value; } }, [R.correction[id] || ""]);
+    var dicter = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(zone, function (v) { R.correction[id] = v; }) : null;
+    droite.appendChild(el("form", { class: "rv-corriger pile", onsubmit: function (ev) { ev.preventDefault(); corriger(p, zone.value); } }, [
+      el("span", { class: "rv-libelle", text: "Corriger en écrivant" }),
+      zone,
+      el("p", { class: "rv-note", text: "Seul ce qui change est refait : un texte ou une musique coûtent quelques centimes, " + (esquisse ? "une image refaite " + dollars(prixImage()) : "un plan refait environ " + dollars(prixClip(p, { duree: 5 }))) + "." }),
+      el("div", { class: "rv-actions" }, [
+        el("button", { class: "btn-plein", type: "submit", disabled: !!occupeIci, text: R.occupe.corriger ? "Le studio applique la correction…" : "Corriger" }),
+        dicter
+      ])
+    ]));
+    // Musique
+    droite.appendChild(choixMusiqueSimple(p, !!occupeIci));
+    // Version finale, table de montage, téléchargement
+    var actions = [];
+    if (p.mode !== "final") actions.push(el("button", { class: "btn-plein", type: "button", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p); }, text: "Version finale" }));
+    actions.push(el("button", { class: "btn-texte", type: "button", disabled: !faits || !!tournent, onclick: function () { versTable(p, plans); }, text: "Ouvrir dans la table de montage" }));
+    if (dernier) actions.push(el("button", { class: "btn-texte", type: "button", onclick: function () { telechargerRendu(p, dernier); }, text: "Télécharger le MP4" }));
+    droite.appendChild(el("div", { class: "rv-actions" }, actions));
+    // Ce qui a été demandé
+    var hist = (b.corrections || []).slice().reverse();
+    if (hist.length) droite.appendChild(el("details", { class: "rv-plus" }, [el("summary", { text: "Vos corrections (" + hist.length + ")" }), el("ul", { class: "rv-historique" }, hist.map(function (c) {
+      return el("li", {}, [el("q", { text: c.texte }), c.reponse ? el("p", { class: "rv-note", text: c.reponse }) : null]);
+    }))]));
+    bloc.appendChild(gauche); bloc.appendChild(droite);
+    return bloc;
+  }
+  function telechargerRendu(p, r) { url(r.media_id).then(function (u) { if (!u) return; var a = el("a", { href: u, download: (p.titre || "reel") + ".mp4", target: "_blank", rel: "noopener" }); document.body.appendChild(a); a.click(); a.remove(); }); }
+  // Musiques : morceaux libres de droits du studio et sons déposés par Lili (dossier « Musiques »)
+  function listeMusiques() {
+    var o = { aucune: "Sans musique (son des clips)" }, Mu = St.laboMusique;
+    ((Mu && Mu.liste) || []).filter(function (x) { return x.vrai; }).forEach(function (x) { o[x.id] = x.nom; });
+    (S.medias || []).filter(function (m) { return /^audio\//.test(m.mime || "") && m.dossier === "Musiques" && !m.corbeille_le; }).forEach(function (m) { o["media:" + m.id] = (m.nom_fichier || "Son").replace(/\.[a-z0-9]+$/i, "") + " (vos sons)"; });
+    return o;
+  }
+  function choixMusiqueSimple(p, bloque) {
+    var v = (p.brief || {}).musique || "aucune", o = listeMusiques();
+    if (!o[v]) o[v] = "Musique choisie";
+    var sel = choix(o, v, function (ev) {
+      var nv = ev.target.value;
+      if (X.demo) { St.signaler("En démonstration, rien n'est enregistré.", true); return; }
+      appel({ action: "modifier", projet_id: p.id, brief: { musique: nv } })
+        .then(function () { return (R.plans[p.id] || []).some(function (x) { return x.statut === "fini"; }) ? appel({ action: "monter", projet_id: p.id, musique: nv }) : null; })
+        .then(function (r) { if (r) St.signaler("Musique changée : le Reel se remonte (" + (r.cout > 0 ? dollars(r.cout) : "gratuit") + ")."); return recharger(p.id); })
+        .catch(function (e) { erreur(e); recharger(p.id); });
+    });
+    sel.disabled = bloque;
+    var ecouter = St.laboMusique && /^[a-z0-9-]+$/.test(v) && v !== "aucune" ? el("button", { class: "btn-texte", type: "button", onclick: function () { St.laboMusique.enEcoute() === v ? St.laboMusique.taire() : St.laboMusique.ecouter(v); }, text: "Écouter" }) : null;
+    return el("div", { class: "rv-ligne" }, [el("label", { class: "rv-champ" }, [el("span", { class: "rv-libelle", text: "Musique" }), sel]), ecouter]);
+  }
+  function corriger(p, texte) {
+    texte = String(texte || "").trim();
+    if (!texte) { St.signaler("Écrivez ce qu'il faut changer.", true); return; }
+    if (X.demo) { St.signaler("En démonstration, rien n'est envoyé.", true); return; }
+    occupe("corriger", appel({ action: "corriger", projet_id: p.id, texte: texte })).then(function (r) {
+      R.correction[p.id] = "";
+      St.signaler((r.reponse || "Correction appliquée.") + (r.refaits ? " " + r.refaits + " plan(s) refait(s)." : " Rien à refaire : le Reel se remonte.") + " Coût : " + dollars(r.cout) + ".");
+      return recharger(p.id);
+    }).catch(function (e) { erreur(e); recharger(p.id); });
+  }
+  function finaliser(p) {
+    if (X.demo) { St.signaler("En démonstration, rien n'est envoyé.", true); return; }
+    appel({ action: "finaliser", projet_id: p.id, simuler: true }).then(function (e) {
+      St.fenetre({ titre: "Passer en version finale", sous: "Coût estimé : " + dollars(e.cout) + ".", corps: [
+        el("p", { class: "rv-note", text: "Chaque plan est refait en haute qualité (768p), avec les mêmes consignes : les images restent proches du brouillon, sans être identiques. Le Reel se remonte tout seul à la fin." }),
+        e.filigrane ? el("p", { class: "rv-alerte", text: "Le montage portera encore le filigrane de Shotstack tant que la clé « Production » n'est pas enregistrée. Vous pouvez aussi l'ouvrir dans la table de montage et l'exporter sans filigrane." }) : null,
+        el("p", { class: "rv-note", text: "Un essai qui échoue chez le fournisseur peut être facturé quand même." })
+      ], actions: [{ texte: "Annuler" }, { texte: "Lancer (" + dollars(e.cout) + ")", principal: true, action: function (f) { f();
+        appel({ action: "finaliser", projet_id: p.id }).then(function (r) { St.signaler("Version finale lancée : " + (r.lances || 0) + " plans (" + dollars(r.cout) + "). Le Reel se monte tout seul à la fin."); return recharger(p.id); }).catch(function (x) { erreur(x); recharger(p.id); });
+      } }] });
+    }).catch(erreur);
+  }
+  // Le Reel dans la table de montage du Laboratoire : un projet « reel » dont les plans sont les clips IA
+  function versTable(p, plans) {
+    var deja = (S.laboProjets || []).filter(function (x) { return ((x.options || {}).reel_ia || "") === p.id && !x.corbeille_le; })[0];
+    var prets = plans.filter(function (x) { return x.statut === "fini" && x.media_id; });
+    if (X.demo) { St.signaler("En démonstration, rien n'est enregistré.", true); return; }
+    var ouvrir = function (lp) { St.aller("laboratoire?projet=" + lp.id); };
+    var faire = function () {
+      var manquants = prets.filter(function (x) { return !St.media(x.media_id); });
+      return (manquants.length && St.charger ? Promise.resolve(St.charger(["medias"])) : Promise.resolve()).then(function () {
+        var dispo = prets.filter(function (x) { return St.media(x.media_id); });
+        if (!dispo.length) throw new Error("Les clips ne sont pas encore dans la médiathèque : réessayez dans un instant.");
+        var t = 0, durees = {}, textes = [], plansR = dispo.map(function (x, i) {
+          var m = St.media(x.media_id), video = m.type === "video", d = video ? (+m.duree || +x.duree || 5) : (+x.duree || 5); if (video) durees[m.id] = d;
+          if (x.texte_ecran) textes.push({ de: Math.round(t * 100) / 100, a: Math.round((t + d) * 100) / 100, texte: x.texte_ecran, style: "sous-titre", position: "bas", animation: "monte" });
+          t += d;
+          return { media: m.id, debut: 0, fin: d, vitesse: 1, mouvement: video ? "fixe" : ["zoom-avant", "vers-la-gauche", "zoom-arriere", "vers-la-droite"][i % 4], transition: i ? "fondu" : "coupe", effet: "aucun", son: video };
+        });
+        var c = (p.brief || {}).carton || {};
+        if (c.titre) textes.push({ de: Math.max(0, t - 2.5), a: t, texte: "*" + c.titre + "*" + (c.sous_titre ? "\n" + c.sous_titre : ""), style: "carton", position: "centre", animation: "pop" });
+        var mu = (p.brief || {}).musique, Mu = St.laboMusique;
+        var recette = { type: "reel", titre: p.titre || "Reel IA", format: "9:16", plans: plansR, textes: textes,
+          look: { exposition: 0, contraste: 0, saturation: 0, chaleur: 0, vignette: 0, grain: 0 }, habillage: { bandes: false, progression: false },
+          musique: mu && mu !== "aucune" && Mu ? { piste: { id: mu, debut: Mu.decalage(mu), volume: 60, fondu: true, bpm: Mu.bpm(mu) } } : {},
+          legende: "", hashtags: [], explication: "Reel fabriqué par les Reels IA, à retoucher à la main.", conseils: [], manque: [] };
+        var o = { format: "9:16", durees: durees, reel_ia: p.id };
+        if (St.laboratoire && St.laboratoire.normaliser) recette = St.laboratoire.normaliser(recette, durees);
+        var ligne = { titre: (p.titre || "Reel IA") + " (table de montage)", recette: recette, media_ids: dispo.map(function (x) { return x.media_id; }), options: o, modifie_le: new Date().toISOString() };
+        return deja ? St.maj("labo_projets", deja.id, ligne).then(function () { return deja; })
+          : St.creer("labo_projets", Object.assign({ espace_id: p.espace_id, type: "reel", consigne: (p.brief || {}).sujet || "", echanges: [] }, ligne));
+      }).then(ouvrir).catch(erreur);
+    };
+    if (deja) St.fenetre({ titre: "Ce Reel est déjà dans la table de montage", sous: "Vous pouvez reprendre là où vous en étiez, ou repartir de la dernière version (vos retouches à la main seront remplacées).",
+      actions: [{ texte: "Reprendre", principal: true, action: function (f) { f(); ouvrir(deja); } }, { texte: "Repartir de la dernière version", action: function (f) { f(); faire(); } }] });
+    else faire();
   }
 
   function cartePlan(p, pl) {
@@ -335,13 +518,6 @@
       ]) : null
     ]);
   }
-  function choixMusique(p) {
-    var sons = (S.medias || []).filter(function (m) { return /^audio\//.test(m.mime || "") && !m.corbeille_le; });
-    var o = { "": "Sans musique" }; sons.forEach(function (m) { o[m.id] = (m.nom_fichier || "Son").replace(/\.[a-z0-9]+$/i, ""); });
-    var v = (p.brief || {}).musique_media_id || "";
-    return el("label", { class: "rv-champ rv-court" }, [el("span", { class: "rv-libelle", text: "Musique" }), choix(o, v, function (ev) { p.brief = Object.assign({}, p.brief, { musique_media_id: ev.target.value || null }); })]);
-  }
-
   // ---------- Actions ----------
   function recharger(id) { return chargerProjet(id).then(peindre); }
   function modifier(p, corps, silencieux) {
@@ -372,7 +548,7 @@
   }
   function annuler(p, pl) { appel({ action: "annuler", plan_id: pl.id }).then(function () { return recharger(p.id); }).catch(erreur); }
   function monter(p) {
-    occupe("monter", appel({ action: "monter", projet_id: p.id, musique_media_id: (p.brief || {}).musique_media_id || null })).then(function (r) {
+    occupe("monter", appel({ action: "monter", projet_id: p.id })).then(function (r) {
       St.signaler("Montage envoyé" + (r.cout > 0 ? " (" + dollars(r.cout) + ")" : "") + " : il arrive en général en une à deux minutes.");
       return recharger(p.id);
     }).catch(erreur);

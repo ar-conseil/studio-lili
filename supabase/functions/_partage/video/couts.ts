@@ -28,7 +28,7 @@ export function estimerMontage(dureeSecondes: number, environnement: "stage" | "
 export const arrondi = (x: number) => Math.round((Number(x) || 0) * 10000) / 10000;
 
 export type Plafonds = { reel: number; jour: number; mois: number };
-export const PLAFONDS_DEFAUT: Plafonds = { reel: 3, jour: 10, mois: 40 };
+export const PLAFONDS_DEFAUT: Plafonds = { reel: 5, jour: 10, mois: 20 };
 
 /** Plafonds lus dans reglages.agents.video, bornés (une valeur absurde reprend celle par défaut). */
 export function lirePlafonds(r: unknown): Plafonds {
