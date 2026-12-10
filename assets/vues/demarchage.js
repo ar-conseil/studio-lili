@@ -2,8 +2,8 @@
    démarchage de Lili Rouzier »). Lili seule. Remplace la page Prospects (même table « prospects »).
    #demarchage?vue=aujourdhui|suivi|tous|refus&q=&canal=
    Le studio prépare (message relu, diagnostic offert) et range ; il n'envoie jamais rien : Lili copie le message et
-   l'envoie elle-même depuis Instagram, LinkedIn, sa boîte ou son téléphone, puis clique « J'ai envoyé » (relance
-   programmée à J+3, J+10, J+21, puis « Pas maintenant » pour 3 mois). Aucun robot sur Instagram ni LinkedIn.
+   l'envoie elle-même depuis Instagram, Messenger, LinkedIn, sa boîte ou son téléphone, puis clique « J'ai envoyé » (relance
+   programmée à J+3, J+10, J+21, puis « Pas maintenant » pour 3 mois). Aucun robot sur Instagram, Facebook ni LinkedIn.
    RGPD : coordonnées professionnelles publiques, origine notée (« Trouvé où »), étape « Ne plus contacter » = liste des
    refus, vérifiée avant chaque ajout et chaque message préparé. Classes dm-*. */
 (function (St) {
@@ -12,10 +12,10 @@
   var ETAPES = [["a-contacter", "À contacter"], ["contact", "Contacté"], ["premier-echange", "En discussion"], ["rendez-vous", "Rendez-vous"], ["proposition", "Proposition"], ["signe", "Signé"], ["pas-maintenant", "Pas maintenant"]];
   var FINS = [["perdu", "Perdu"], ["ne-plus-contacter", "Ne plus contacter"]];
   var NOMS = {}; ETAPES.concat(FINS).forEach(function (x) { NOMS[x[0]] = x[1]; });
-  var CANAUX = [["instagram", "Instagram"], ["linkedin", "LinkedIn"], ["email", "E-mail"], ["telephone", "Téléphone"], ["terrain", "Terrain"], ["google", "Google Maps"],
+  var CANAUX = [["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["email", "E-mail"], ["telephone", "Téléphone"], ["terrain", "Terrain"], ["google", "Google Maps"],
     ["recommandation", "Recommandation"], ["partenaire", "Partenaire"], ["reseau", "Réseau d'affaires"], ["site", "Demande reçue"]];
   var NOM_CANAL = {}; CANAUX.forEach(function (x) { NOM_CANAL[x[0]] = x[1]; });
-  var TEINTES = { instagram: "#8E5B6B", linkedin: "#3F5F8A", email: "#5B6B8E", telephone: "#6A7B4F", terrain: "#A9553A", google: "#2F6D5E", recommandation: "#8A6A2F", partenaire: "#6B5B8E", reseau: "#7A5A4A", site: "#4A6A7A" };
+  var TEINTES = { instagram: "#8E5B6B", facebook: "#4A5F94", linkedin: "#3F5F8A", email: "#5B6B8E", telephone: "#6A7B4F", terrain: "#A9553A", google: "#2F6D5E", recommandation: "#8A6A2F", partenaire: "#6B5B8E", reseau: "#7A5A4A", site: "#4A6A7A" };
   var RELANCES = [3, 7, 11];          // jours entre deux prises de contact : J+3, J+10, J+21
   var OBJECTIF = 40, PAR_JOUR = 10;   // prises de contact nouvelles par semaine ; nouveaux prospects proposés par jour
   var FINIS = ["signe", "perdu", "ne-plus-contacter"];
@@ -94,6 +94,21 @@
       "\n\nUne idée offerte\nUne série « Avant / après » chaque mardi, avec le prénom de la cliente et son accord." +
       "\n\nCe que je propose\nUn accompagnement mensuel sur Instagram, à définir ensemble après ce rendez-vous.";
   }
+  // Page Facebook -> conversation Messenger de la page (m.me/<page>) ; une adresse sans nom de page s'ouvre telle quelle
+  function messenger(l) {
+    var m = /facebook\.com\/(?!profile\.php|pages\/|people\/|groups\/)([A-Za-z0-9.\-]+)\/?$/i.exec(l || "");
+    return m ? "https://m.me/" + m[1] : l;
+  }
+  var RESEAUX = [["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["email", "E-mail"]];
+  // Puces des réseaux où ce prospect a un compte : changer de puce change le canal et prépare le message pour ce réseau
+  function puceCanaux(p) {
+    var dispo = RESEAUX.filter(function (x) { return x[0] === "email" ? p.email : p[x[0]]; });
+    if (dispo.length < 2 && (!dispo.length || dispo[0][0] === p.canal)) return el("span", { class: "dm-canal", text: NOM_CANAL[p.canal] || "Sans canal" });
+    return el("span", { class: "dm-reseaux", role: "group", "aria-label": "Message pour" }, dispo.map(function (x) {
+      return el("button", { type: "button", class: "dm-reseau" + (x[0] === p.canal ? " actif" : ""), "aria-pressed": x[0] === p.canal ? "true" : "false", text: x[1],
+        onclick: function () { if (x[0] === p.canal) return; St.maj("prospects", p.id, { canal: x[0] }).then(function () { p.canal = x[0]; preparer(p, "message"); }); } });
+    }));
+  }
   function copier(t) {
     if (!t) return Promise.resolve();
     return (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { St.signaler("Message copié : collez-le, relisez-le, envoyez-le"); }, function () { St.signaler("Copie impossible : sélectionnez le texte", true); });
@@ -101,6 +116,7 @@
   function boutonEnvoi(p, texte) {
     var c = p.canal, lien = null, nom = "Copier le message";
     if (c === "instagram" && p.instagram) { lien = "https://www.instagram.com/" + encodeURIComponent(pseudo(p.instagram)) + "/"; nom = "Copier et ouvrir Instagram"; }
+    else if (c === "facebook" && p.facebook) { lien = messenger(p.facebook); nom = "Copier et ouvrir Messenger"; }
     else if (c === "linkedin" && p.linkedin) { lien = p.linkedin; nom = "Copier et ouvrir LinkedIn"; }
     else if (c === "google" && p.fiche_google) { lien = p.fiche_google; nom = "Copier et ouvrir la fiche"; }
     else if (c === "telephone" && p.telephone) { lien = "tel:" + p.telephone.replace(/\s/g, ""); nom = "Copier et appeler"; }
@@ -129,7 +145,7 @@
     zone.addEventListener("change", function () { St.maj("prospects", p.id, { message: zone.value.trim() || null }); });
     var lire = function () { return zone.value.trim(); };
     return el("div", { class: "dm-brouillon" }, [
-      el("div", { class: "dm-brouillon-haut" }, [el("span", { text: "Message préparé, à relire" }), el("span", { class: "dm-canal", text: NOM_CANAL[p.canal] || "Sans canal" })]),
+      el("div", { class: "dm-brouillon-haut" }, [el("span", { text: "Message préparé, à relire" }), puceCanaux(p)]),
       zone,
       el("div", { class: "rangee" }, [boutonEnvoi(p, lire),
         el("button", { type: "button", class: "btn-texte", disabled: !!M.prepare[p.id + "message"], onclick: function () { preparer(p, "message"); } }, [St.icone("fleche"), M.prepare[p.id + "message"] ? "Préparation…" : "Refaire"]),
@@ -183,13 +199,14 @@
   function blocLien() {
     var champ = el("input", { type: "url", placeholder: "https://…", "aria-label": "Lien du prospect" });
     return el("section", { class: "dm-bloc" }, [el("h2", { text: "Ajouter depuis un lien" }),
-      el("p", { class: "aside", text: "Collez le lien d'un site, d'un compte Instagram, d'une page LinkedIn ou d'une fiche Google : la fiche est préremplie, vous la complétez." }),
+      el("p", { class: "aside", text: "Collez le lien d'un site, d'un compte Instagram, d'une page Facebook ou LinkedIn ou d'une fiche Google : la fiche est préremplie, vous la complétez." }),
       el("form", { class: "rangee dm-lien", onsubmit: function (ev) { ev.preventDefault(); depuisLien(champ.value.trim()); } }, [champ, el("button", { type: "submit", class: "btn-plein", text: "Ajouter" })])]);
   }
   function depuisLien(l) {
     if (!/^https?:\/\/\S+$/i.test(l)) { St.signaler("Collez une adresse qui commence par https://", true); return; }
     var p = { canal: "instagram" };
     if (/instagram\.com\//i.test(l)) { p.instagram = "@" + pseudo(l); p.nom = pseudo(l); p.canal = "instagram"; }
+    else if (/(facebook\.com|fb\.com|m\.me)\//i.test(l)) { p.facebook = l.replace(/^http:/i, "https:"); p.canal = "facebook"; }
     else if (/linkedin\.com\//i.test(l)) { p.linkedin = l.replace(/^http:/i, "https:"); p.canal = "linkedin"; }
     else if (/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|g\.page/i.test(l)) { p.fiche_google = l; p.canal = "google"; }
     else { p.site = l; p.canal = "email"; }
@@ -272,7 +289,7 @@
     var neuf = !p.id, T = A.texte, champ = A.champ;
     var nom = T(p.nom, { aide: "Nom du commerce ou de la marque" }), contact = T(p.contact, { aide: "Prénom, fonction" }), metier = T(p.metier, { aide: "Institut de beauté, restaurant…" }), ville = T(p.ville, { aide: "Marcq-en-Barœul" });
     var canal = A.choix([["", "Choisir"]].concat(CANAUX), p.canal || "", { nom: "Canal" }), prio = A.choix([["A", "A : à contacter d'abord"], ["B", "B"], ["C", "C"]], p.priorite || "B", { nom: "Priorité" });
-    var insta = T(p.instagram, { aide: "@compte" }), linkedin = T(p.linkedin, { type: "url", aide: "https://www.linkedin.com/…" }), site = T(p.site, { type: "url", aide: "https://…" }), fiche = T(p.fiche_google, { type: "url", aide: "Lien de la fiche Google" });
+    var insta = T(p.instagram, { aide: "@compte" }), facebook = T(p.facebook, { type: "url", aide: "https://www.facebook.com/…" }), linkedin = T(p.linkedin, { type: "url", aide: "https://www.linkedin.com/…" }), site = T(p.site, { type: "url", aide: "https://…" }), fiche = T(p.fiche_google, { type: "url", aide: "Lien de la fiche Google" });
     var email = T(p.email, { type: "email", aide: "Adresse professionnelle publique" }), tel = T(p.telephone, { attrs: { inputmode: "tel" }, aide: "Numéro du commerce" });
     var source = T(p.source, { aide: "Site, fiche Google, recommandation de…" }), accroche = T(p.accroche, { lignes: 2, aide: "Le détail vrai qui servira d'accroche" }), notes = T(p.notes, { lignes: 2 });
     var action = T(p.prochaine_action, { aide: "Relance, rendez-vous…" }), le = el("input", { type: "date", value: p.prochaine_action_le || "", "aria-label": "Prochaine action le" });
@@ -280,8 +297,9 @@
     var lire = function () {
       var v = function (x) { return x.value.trim() || null; };
       var o = { nom: nom.value.trim(), contact: v(contact), metier: v(metier), ville: v(ville), canal: canal.value || null, priorite: prio.value, instagram: insta.value.trim() ? "@" + pseudo(insta.value) : null,
-        linkedin: v(linkedin), site: v(site), fiche_google: v(fiche), email: v(email), telephone: v(tel), source: v(source), accroche: v(accroche), notes: v(notes),
+        facebook: v(facebook), linkedin: v(linkedin), site: v(site), fiche_google: v(fiche), email: v(email), telephone: v(tel), source: v(source), accroche: v(accroche), notes: v(notes),
         prochaine_action: v(action), prochaine_action_le: le.value || null, montant_mensuel: montant.value ? +montant.value : null };
+      if (o.facebook && !/^https:\/\/([a-z]+\.)?(facebook\.com|fb\.com|m\.me)\//i.test(o.facebook)) o.facebook = null;
       if (o.linkedin && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(o.linkedin)) o.linkedin = null;
       ["site", "fiche_google"].forEach(function (k) { if (o[k] && !/^https?:\/\/\S+$/i.test(o[k])) o[k] = null; });
       return o;
@@ -323,8 +341,9 @@
       el("div", { class: "deux-colonnes" }, [champ("Métier", metier), champ("Ville", ville)]),
       el("div", { class: "deux-colonnes" }, [champ("Canal", canal), champ("Priorité", prio)]),
       champ("Accroche", accroche),
-      el("div", { class: "deux-colonnes" }, [champ("Instagram", insta), champ("LinkedIn", linkedin)]),
-      el("div", { class: "deux-colonnes" }, [champ("Site", site), champ("Fiche Google", fiche)]),
+      el("div", { class: "deux-colonnes" }, [champ("Instagram", insta), champ("Facebook", facebook)]),
+      el("div", { class: "deux-colonnes" }, [champ("LinkedIn", linkedin), champ("Site", site)]),
+      champ("Fiche Google", fiche),
       el("div", { class: "deux-colonnes" }, [champ("E-mail", email), champ("Téléphone", tel)]),
       el("div", { class: "deux-colonnes" }, [champ("Trouvé où", source, "Obligatoire pour la CNIL si vous lui écrivez"), champ("Montant mensuel HT visé", montant)]),
       el("div", { class: "deux-colonnes" }, [champ("Prochaine action", action), champ("Le", le)]),
@@ -347,7 +366,7 @@
 
   // ---------- Import d'une liste (CSV : tableur, export) ----------
   var COLONNES = { nom: "nom", entreprise: "nom", commerce: "nom", metier: "metier", "métier": "metier", activite: "metier", ville: "ville", canal: "canal", priorite: "priorite", "priorité": "priorite",
-    instagram: "instagram", linkedin: "linkedin", site: "site", "site web": "site", fiche_google: "fiche_google", "fiche google": "fiche_google", google: "fiche_google", email: "email", "e-mail": "email", mail: "email",
+    instagram: "instagram", facebook: "facebook", "page facebook": "facebook", linkedin: "linkedin", site: "site", "site web": "site", fiche_google: "fiche_google", "fiche google": "fiche_google", google: "fiche_google", email: "email", "e-mail": "email", mail: "email",
     telephone: "telephone", "téléphone": "telephone", tel: "telephone", contact: "contact", interlocuteur: "contact", source: "source", "trouvé où": "source", accroche: "accroche", notes: "notes", note: "notes" };
   function lireCsv(texte) {
     var sep = (texte.split("\n")[0].match(/;/g) || []).length >= (texte.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
@@ -367,7 +386,7 @@
     var fichier = el("input", { type: "file", accept: ".csv,text/csv,text/plain", "aria-label": "Fichier CSV" });
     fichier.addEventListener("change", function () { var f = fichier.files[0]; if (f) f.text().then(function (t) { zone.value = t; }); });
     St.fenetre({ titre: "Importer une liste", sous: "Un fichier CSV (export d'un tableur) ou un tableau collé. Première ligne : les noms des colonnes. Les doublons et les refus sont ignorés.", classe: "large", corps: [fichier, zone,
-      el("p", { class: "aside", text: "Colonnes reconnues : nom, métier, ville, canal (instagram, linkedin, email, telephone, terrain, google, recommandation, partenaire, reseau), priorité (A, B, C), instagram, linkedin, site, fiche google, email, téléphone, contact, source, accroche, notes." })],
+      el("p", { class: "aside", text: "Colonnes reconnues : nom, métier, ville, canal (instagram, facebook, linkedin, email, telephone, terrain, google, recommandation, partenaire, reseau), priorité (A, B, C), instagram, facebook, linkedin, site, fiche google, email, téléphone, contact, source, accroche, notes." })],
       actions: [{ texte: "Annuler" }, { texte: "Importer", principal: true, action: function (fermer) {
         var lignes = lireCsv(zone.value.replace(/\t/g, ";")), ajouts = [], ignores = 0;
         lignes.forEach(function (o) {
@@ -375,6 +394,7 @@
           o.priorite = ["A", "B", "C"].indexOf(String(o.priorite || "").toUpperCase()) >= 0 ? String(o.priorite).toUpperCase() : "B";
           if (o.instagram) o.instagram = "@" + pseudo(o.instagram);
           ["site", "fiche_google"].forEach(function (k) { if (o[k] && !/^https?:\/\/\S+$/i.test(o[k])) o[k] = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(o[k]) && k === "site" ? "https://" + o[k] : null; });
+          if (o.facebook) { o.facebook = o.facebook.replace(/^http:/i, "https:"); if (!/^https:\/\//i.test(o.facebook)) o.facebook = "https://" + o.facebook; if (!/^https:\/\/([a-z]+\.)?(facebook\.com|fb\.com|m\.me)\//i.test(o.facebook)) o.facebook = null; }
           if (o.linkedin && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(o.linkedin)) o.linkedin = null;
           if (doublon(o) || ajouts.some(function (x) { return sansAccent(x.nom) === sansAccent(o.nom); })) { ignores++; return; }
           ajouts.push(Object.assign({ etape: "a-contacter", historique: [{ le: auj(), type: "ajout", texte: "Importé" + (o.source ? " (" + o.source + ")" : "") }] }, o));

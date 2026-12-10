@@ -7,8 +7,9 @@
 alter table public.prospects
   add column if not exists metier text check (metier is null or length(metier) <= 120),
   add column if not exists ville text check (ville is null or length(ville) <= 120),
-  add column if not exists canal text check (canal is null or canal in ('recommandation', 'terrain', 'instagram', 'linkedin', 'google', 'telephone', 'email', 'partenaire', 'reseau', 'site')),
+  add column if not exists canal text check (canal is null or canal in ('recommandation', 'terrain', 'instagram', 'facebook', 'linkedin', 'google', 'telephone', 'email', 'partenaire', 'reseau', 'site')),
   add column if not exists instagram text check (instagram is null or length(instagram) <= 200),
+  add column if not exists facebook text check (facebook is null or facebook ~* '^https://([a-z]+\.)?(facebook\.com|fb\.com|m\.me)/[^\s]*$'),
   add column if not exists linkedin text check (linkedin is null or linkedin ~* '^https://([a-z]+\.)?linkedin\.com/[^\s]*$'),
   add column if not exists site text check (site is null or (site ~* '^https?://[^\s]+$' and length(site) <= 2000)),
   add column if not exists fiche_google text check (fiche_google is null or (fiche_google ~* '^https?://[^\s]+$' and length(fiche_google) <= 2000)),

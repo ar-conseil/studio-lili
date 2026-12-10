@@ -986,6 +986,8 @@ select essais.verifier((select etape from public.prospects where id = '63000000-
 update public.prospects set etape = 'rendez-vous', contacts = 2 where id = '63000000-0000-4000-a000-000000000001';
 select essais.verifier((select etape from public.prospects where id = '63000000-0000-4000-a000-000000000001') = 'rendez-vous', 'Lili passe un prospect en rendez-vous');
 select essais.doit_echouer($q$insert into public.prospects (nom, canal) values ('Canal inconnu', 'robot')$q$, 'un canal de démarchage inconnu');
+insert into public.prospects (nom, canal, facebook) values ('Page Facebook (essai)', 'facebook', 'https://www.facebook.com/commerce.essai');
+select essais.doit_echouer($q$insert into public.prospects (nom, facebook) values ('Mauvais Facebook', 'https://exemple.fr/page')$q$, 'un lien Facebook qui ne mène pas à Facebook');
 select essais.doit_echouer($q$insert into public.prospects (nom, site) values ('Site piégé', 'javascript:alert(1)')$q$, 'un site de prospect qui n''est pas une adresse web');
 select essais.doit_echouer($q$insert into public.prospects (nom, etape) values ('Étape inconnue', 'spam')$q$, 'une étape de prospect inconnue');
 update public.prospects set etape = 'ne-plus-contacter' where id = '63000000-0000-4000-a000-000000000001';

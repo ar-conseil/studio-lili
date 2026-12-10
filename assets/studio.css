@@ -3630,6 +3630,10 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 .dm-nom { font: inherit; font-weight: 600; font-size: 15px; color: var(--encre); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .dm-nom:hover { text-decoration: underline; text-underline-offset: 3px; }
 .dm-ligne { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 3px; font-size: 13px; color: var(--encre-3); }
+.dm-reseaux { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.dm-reseau { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 5px; border: 1px solid var(--filet); background: transparent; color: var(--encre-2); cursor: pointer; }
+.dm-reseau:hover { border-color: var(--encre-2); }
+.dm-reseau.actif { background: var(--encre); border-color: var(--encre); color: #fff; }
 .dm-canal { font-size: 11.5px; padding: 1px 7px; border-radius: 5px; background: var(--creme); color: var(--encre-2); white-space: nowrap; }
 .dm-puce { font-size: 12px; padding: 1px 8px; border-radius: 20px; border: 1px solid var(--filet); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 700px) { .dm-puce { white-space: normal; } }

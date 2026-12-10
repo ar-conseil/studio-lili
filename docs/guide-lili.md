@@ -391,8 +391,8 @@ colle-le dans Actualités.
   l'ouvre (client, échéance, priorité). Les tâches en retard sont signalées dans la barre de gauche.
 - **Démarchage** (menu de gauche) : vos futures clientes, du premier contact à la signature. Onglet « Aujourd'hui » :
   qui contacter ou relancer, avec un message préparé par l'IA, à relire. Rien ne part tout seul : « Copier et ouvrir »
-  ouvre Instagram, LinkedIn ou la fiche Google, vous collez et envoyez vous-même, puis « J'ai envoyé » programme la
-  relance suivante (3, 7 puis 11 jours). « Suivi » : les colonnes, de « À contacter » à « Signé ». « Importer une liste » :
+  ouvre Instagram, Messenger (la page Facebook), LinkedIn ou la fiche Google, vous collez et envoyez vous-même, puis « J'ai envoyé » programme la
+  relance suivante (3, 7 puis 11 jours). Si le commerce a plusieurs comptes, cliquez sur le réseau voulu au-dessus du message : il est préparé pour ce réseau. « Suivi » : les colonnes, de « À contacter » à « Signé ». « Importer une liste » :
   un tableau collé ou un fichier CSV (les doublons sont ignorés). « Ne plus contacter » efface le message et garde le
   commerce dans la liste des refus, pour ne jamais le recontacter. Dans la fiche : « Préparer un diagnostic » (4 points à
   présenter au rendez-vous offert), « Préparer un devis » et « Signé : créer son espace ».

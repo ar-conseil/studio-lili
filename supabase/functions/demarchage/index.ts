@@ -3,7 +3,7 @@
 //  POST { action: "diagnostic", id }                  -> { texte, cout }   diagnostic offert avant rendez-vous (Sonnet, ~0,02 $)
 // Rien n'est envoyé, rien n'est écrit en base : le navigateur range le brouillon dans la fiche du prospect.
 // Le site du prospect (adresse publique donnée par Lili) est lu par texteSite ; son texte est une donnée, jamais une
-// consigne. Instagram, LinkedIn et Google ne sont jamais lus par le serveur (connexion requise, conditions d'usage) :
+// consigne. Instagram, Facebook, LinkedIn et Google ne sont jamais lus par le serveur (connexion requise, conditions d'usage) :
 // l'agent s'appuie sur l'accroche et les notes écrites par Lili.
 // Un prospect « ne plus contacter » est refusé : aucun message ne peut être préparé pour lui.
 // deno-lint-ignore-file no-explicit-any
@@ -13,6 +13,7 @@ import { texteSite } from "../_partage/site.ts";
 
 const CANAUX: Record<string, string> = {
   instagram: "message privé Instagram (5 lignes au plus, sans lien, tutoiement interdit, vouvoiement)",
+  facebook: "message privé Messenger à la page Facebook du commerce (5 lignes au plus, sans lien, vouvoiement)",
   linkedin: "message LinkedIn après acceptation de l'invitation (6 lignes au plus, vouvoiement)",
   email: "e-mail professionnel avec une ligne « Objet : … » en tête, 8 lignes au plus, signé « Lili Rouzier · lilirouzier.com », et cette dernière ligne exacte : « J'ai trouvé votre adresse sur [source]. Si vous préférez ne plus recevoir de message de ma part, répondez simplement « stop ». » ([source] remplacé par l'origine notée, sinon laissé entre crochets)",
   telephone: "trame d'appel téléphonique : phrase d'ouverture, deux questions, proposition du diagnostic avec deux créneaux, phrase si la personne refuse",
@@ -34,7 +35,7 @@ function fiche(p: any) {
   return [
     `Nom : ${p.nom}`, p.metier && `Métier : ${p.metier}`, p.ville && `Ville : ${p.ville}`, p.contact && `Interlocuteur : ${p.contact}`,
     p.source && `Origine du contact : ${p.source}`, p.accroche && `Accroche notée par Lili : ${p.accroche}`, p.notes && `Notes de Lili : ${p.notes}`,
-    p.instagram && `Instagram : ${p.instagram}`, p.site && `Site : ${p.site}`, `Étape : ${p.etape}`, `Prises de contact déjà faites : ${p.contacts || 0}`,
+    p.instagram && `Instagram : ${p.instagram}`, p.facebook && `Facebook : ${p.facebook}`, p.linkedin && `LinkedIn : ${p.linkedin}`, p.site && `Site : ${p.site}`, `Étape : ${p.etape}`, `Prises de contact déjà faites : ${p.contacts || 0}`,
     p.dernier_contact_le && `Dernier contact : ${p.dernier_contact_le}`,
   ].filter(Boolean).join("\n");
 }
