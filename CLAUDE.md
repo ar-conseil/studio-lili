@@ -213,6 +213,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   (`.fx-fantome`), cibles `[data-cible]` (icônes de dossier, étapes du chemin) et barre « Lâcher sur un dossier » en bas
   (`.fx-plateau` : dossiers de la cliente, Hors dossier, Nouveau dossier…), défilement près des bords, Échap annule.
   Bouton gardé appuyé sur le vide = rectangle de sélection (`.fx-lasso`, Cmd / Maj pour ajouter). Pas encore au doigt.
+  Côté cliente (même jour, demande d'Antonin ; choix « ses propres dépôts » recommandé) : elle glisse seulement les fichiers
+  qu'elle a déposés (`bougeable` : `depose_par` = elle, politique existante `les_miens`) vers les dossiers existants ou
+  « Hors dossier » ; ni nouveau dossier, ni sélection multiple, ni rectangle. Aucune migration.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
