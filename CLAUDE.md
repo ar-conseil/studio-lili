@@ -681,6 +681,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Édition directe** (06/12/2026, demande d'Antonin) : la barre d'outils de l'éditeur est posée à côté de l'aperçu de la
   fiche (`St.outilsEditeur(p, index, apres)`, classe `.ev-barre` ; Lili seule) et un clic sur le visuel de l'aperçu ouvre
   l'éditeur (hors mode « Commenter le visuel ») ; `St.editeurVisuel(p, i, {lancer})` ouvre directement un outil.
+- **Couverture d'un Reel** (10/12/2026, demande d'Antonin : « je ne peux pas mettre de photo de couverture ») : `assets/vues/couverture.js`.
+  Bloc « Couverture du Reel » de la fiche (Lili seule, format reel dont le 1er visuel est une vidéo ; `St.blocCouverture`, classes `couv-*`) :
+  « Choisir dans la vidéo » (curseur, image par image), « Déposer une image » (dossier « Couvertures »), « Depuis la médiathèque », « Retirer ».
+  Gardé dans `publication_medias.cadrage.couverture` de la vidéo : {media_id} ou {temps} (s) ; pas de migration. À la programmation Instagram
+  (`St.preparerCouverture`, diffusion.js) : photo -> JPEG 1080 x 1920 dans `<espace>/diffusion/<id>-instagram-couverture.jpg`, entrée
+  `{type: "couverture"}` des médias -> `cover_url` ; image de la vidéo -> `offset_ms` sur la vidéo -> `thumb_offset`. Fonction `meta` : couverture
+  retirée des médias (Facebook l'ignore), passée en extra du conteneur REELS (Meta refuse : publié sans, `diffusions.erreur` le dit).
+  Doc Meta : cover_url l'emporte sur thumb_offset ; JPEG, 8 Mo, 9:16 conseillé (sinon recadré au centre). Changée après programmation = reprogrammer.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
