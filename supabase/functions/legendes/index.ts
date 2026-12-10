@@ -372,10 +372,14 @@ async function suite(db: any) {
   const finis = await releverDifferes(db, ["legendes", "calendrier"]);
   if (!finis.length) return { traitees: 0 };
   const debut = new Date();
+  // Agent coupé par Lili après l'envoi du lot : la réponse est jetée, rien n'est créé (10/12/2026).
+  const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "agents").maybeSingle();
+  const coupe = (a: string) => (rg?.valeur?.[a] ?? {}).actif === false;
   let n = 0, v = 0, crees = 0; const erreurs: string[] = [], clientesL: string[] = [], clientesC: string[] = [];
   for (const f of finis) {
     try {
       const k = f.contexte ?? {};
+      if (coupe(f.agent)) { await differeTraite(db, f.id); continue; }
       if (f.agent === "legendes") {
         // Étiquettes encore là (ni supprimées ni à la corbeille depuis l'envoi)
         const { data: vivantes } = await db.from("publications").select("id").in("id", (k.pubs ?? []).map((p: any) => p.id)).is("corbeille_le", null);
@@ -392,12 +396,12 @@ async function suite(db: any) {
       await differeTraite(db, f.id);
     } catch (e) { erreurs.push((e as Error).message.slice(0, 120)); await differeTraite(db, f.id, (e as Error).message.slice(0, 300)); }
   }
-  if (n || finis.some((f: any) => f.agent === "legendes")) {
+  if (n || finis.some((f: any) => f.agent === "legendes" && !coupe("legendes"))) {
     const resume = n ? `${n} proposition${n > 1 ? "s" : ""}${v ? ` dont ${v} avec visuels` : ""} (${clientesL.join(", ")})` : "Aucune proposition";
     await noterPassage(db, "legendes", debut, resume, { propositions: n, visuels: v, differe: true }, erreurs.length ? erreurs.join(" · ") : null);
     if (n) await prevenirLili(db, resume.replace(/^(\d+) propositions?/, (m) => m + " pour la semaine") + " : à relire", { propositions: n, jour: isoParis(debut) });
   }
-  if (finis.some((f: any) => f.agent === "calendrier")) {
+  if (finis.some((f: any) => f.agent === "calendrier" && !coupe("calendrier"))) {
     const resume = crees ? `${crees} publication${crees > 1 ? "s" : ""} proposée${crees > 1 ? "s" : ""} au calendrier (${clientesC.join(", ")})` : "Calendriers déjà remplis : rien à proposer";
     await noterPassage(db, "calendrier", debut, resume, { crees, differe: true }, erreurs.length ? erreurs.join(" · ") : null);
     if (crees) await prevenirLili(db, resume + " : à relire", { crees, jour: isoParis(debut) });
