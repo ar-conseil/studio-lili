@@ -666,7 +666,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   le X ») posée au jour du DERNIER contenu programmé ou en ligne (`jusquOu` ; précision d'Antonin du 09/12 : « si Aushopping
   est programmé jusqu'au 10 décembre, l'icône au 10 décembre »), avec « · n à programmer avant » s'il reste des trous
   à venir avant cette date ; sans rien de programmé : « rien de programmé », la veille du jour J. Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en
-  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance ». Clic = calendrier du mois de
+  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance » DANS l'étiquette (09/12 : posé à côté du point il était coupé par les bords). Clic = calendrier du mois de
   la cliente. Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
   semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
@@ -743,7 +743,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Frise des actualités** (09/12/2026, demande d'Antonin : le Kanban de Notion était « le bordel » ; piste B de
   `maquettes/planning-cliente.html`, la piste C codée d'abord par erreur a été remplacée) : vue par défaut à la place du
   Kanban (`vue=kanban` y renvoie), `assets/vues/actualites.js` (`St.murActualites`, `St.editerActualite` ; classes `fr-*`
-  et `act-*`). En haut, la frise du mois (`mois=AAAA-MM`, « ‹ mois / mois › », au mois depuis le 09/12/2026 ; `sem` n'existe plus) : une bande
+  et `act-*`). En haut, la frise du mois (même style que l'avancement d'Aujourd'hui depuis le 09/12/2026 : un jour par colonne, week-ends grisés, jour J en rond rouge et trait rouge `av-*` ; chaque actualité = trait du début à la fin, point au dernier jour et étiquette courte « nom → date » avec le nombre de visuels attendus, classe `fr-op` ; dates et texte au survol) (`mois=AAAA-MM`, « ‹ mois / mois › », au mois depuis le 09/12/2026 ; `sem` n'existe plus) : une bande
   par actualité (`operations`, colonne « ACTUALITÉ » de Notion), pastille rouge = visuels attendus ; un clic choisit
   l'actualité (`op`) : son texte (`operations.description`, écrit par Lili) et les colonnes filtrées. Puis trois colonnes
   (cette semaine, la suivante, celle d'après) : cartes bordées de la couleur de l'actualité, visuel ou case « Déposer ».

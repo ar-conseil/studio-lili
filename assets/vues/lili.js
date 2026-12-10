@@ -104,12 +104,14 @@
         el("span", { class: "av-nom" }, [el("i", { class: "av-pastille" }), el("b", { text: x.e.nom }),
           el("small", { text: (dehors === "avant" ? "‹ " : "") + court + (dehors === "apres" ? " ›" : "") }),
           x.j.avant ? el("span", { class: "av-trous", title: x.j.avant + " à programmer avant", text: "+" + x.j.avant }) : null,
-          x.retard ? el("span", { class: "av-retard", title: x.retard + " publication(s) dont l'heure est passée sans être en ligne", text: String(x.retard) }) : null].filter(Boolean))]);
+          x.retard ? el("span", { class: "av-retard", title: x.retard + " publication(s) dont l'heure est passée sans être en ligne", text: String(x.retard) }) : null].filter(Boolean)),
+        // L'avance s'affiche DANS l'étiquette au survol (09/12/2026 : posée à côté du point, elle était coupée par les bords)
+        el("em", { class: "av-ecart", text: sous })]);
       return el("a", { href: "#calendrier?vue=mois&client=" + x.e.slug + "&jour=" + St.iso(x.j.jour).slice(0, 10),
         class: "av-ligne ton-" + x.ton + (aDroite ? " a-droite" : "") + (dehors ? " dehors" : ""),
         style: "--c:" + St.foncee(x.e.couleur || "#8C8276") + ";--x:" + gauche(cc),
         title: x.e.nom + " : " + quand + " (" + sous + ")" + (x.retard ? ", " + x.retard + " en retard" : "") },
-        [el("i", { class: "av-fil" }), el("i", { class: "av-point" }), carte, el("em", { class: "av-ecart", text: sous })]);
+        [el("i", { class: "av-fil" }), el("i", { class: "av-point" }), carte]);
     });
 
     var enRetard = lignes.filter(function (x) { return x.ecart < 0; }).length, bientot = lignes.filter(function (x) { return x.ecart >= 0 && x.ecart < 7; }).length;
