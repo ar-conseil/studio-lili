@@ -61,18 +61,36 @@
       });
       l.slice(0, montre).forEach(function (m) {
         var b = el("button", { type: "button", class: "choix-media" + (m.type === "video" ? " video" : ""), title: (m.dossier ? m.dossier + " · " : "") + (m.nom_fichier || ""), "aria-pressed": choisis.indexOf(m.id) >= 0 ? "true" : "false", onclick: function () {
-          var k = choisis.indexOf(m.id); if (k >= 0) choisis.splice(k, 1); else choisis.push(m.id); b.setAttribute("aria-pressed", k >= 0 ? "false" : "true"); majCompte();
-        } }, [vignette(m), m.type === "video" ? el("span", { class: "choix-media-video" }, [St.icone("lecture")]) : null, el("span", { class: "choix-media-coche" }, [St.icone("valider")])]);
+          var k = choisis.indexOf(m.id); if (k >= 0) choisis.splice(k, 1); else choisis.push(m.id); majCompte();
+        } }, [vignette(m), m.type === "video" ? el("span", { class: "choix-media-video" }, [St.icone("lecture")]) : null, el("span", { class: "choix-media-coche", "aria-hidden": "true" })]);
+        b.dataset.id = m.id;
         grille.appendChild(b);
       });
       if (!l.length) grille.appendChild(el("p", { class: "aide", text: "Aucun média ici." }));
       if (l.length > montre) plus.appendChild(el("button", { type: "button", class: "btn-texte", text: "Afficher " + Math.min(120, l.length - montre) + " de plus (" + (l.length - montre) + " restants)", onclick: function () { montre += 120; peindre(); } }));
       majCompte();
     }
-    function majCompte() { compte.textContent = choisis.length ? choisis.length + (choisis.length > 1 ? " visuels choisis" : " visuel choisi") : "Cliquez sur les photos ou vidéos à utiliser."; }
+    // 10/12/2026 (Lili ne trouvait pas le bouton pour valider) : la barre du bas reste toujours visible, avec le nombre
+    // choisi et le bouton « Valider » ; chaque vignette cochée porte son numéro d'ordre (ordre du carrousel).
+    var bouton = null;
+    function majCompte() {
+      var n = choisis.length;
+      compte.textContent = n ? n + (n > 1 ? " visuels choisis, dans l'ordre des numéros" : " visuel choisi") + (n < 2 ? ". Vous pouvez en cocher plusieurs." : "") : "Cochez une ou plusieurs photos ou vidéos.";
+      Array.prototype.forEach.call(grille.querySelectorAll(".choix-media"), function (b) {
+        var k = choisis.indexOf(b.dataset.id);
+        b.setAttribute("aria-pressed", k >= 0 ? "true" : "false");
+        b.querySelector(".choix-media-coche").textContent = k >= 0 ? String(k + 1) : "";
+      });
+      if (bouton) bouton.textContent = n ? "Valider (" + n + ")" : "Valider";
+    }
+    recherche.addEventListener("keydown", function (ev) { if (ev.key === "Enter") ev.preventDefault(); });   // Entrée dans la recherche ne ferme pas la fenêtre
     peindre();
-    St.fenetre({ titre: titre || "Choisir dans la médiathèque", classe: "large", corps: dispo.length ? [recherche, dossiers.length ? puces : null, el("div", { class: "choix-defile" }, [grille, plus]), compte] : [St.vide("La médiathèque de ce client est vide.")],
-      actions: [{ texte: "Annuler" }, { texte: "Utiliser ces visuels", principal: true, action: function (f) { f(); valider(choisis); } }] });
+    var d = St.fenetre({ titre: titre || "Choisir dans la médiathèque", classe: "large choix-fenetre", corps: dispo.length ? [recherche, dossiers.length ? puces : null, el("div", { class: "choix-defile" }, [grille, plus])] : [St.vide("La médiathèque de ce client est vide.")],
+      actions: [{ texte: "Annuler" }, { texte: "Valider", principal: true, action: function (f) { f(); valider(choisis); } }] });
+    var barre = d.querySelector(".fenetre-actions");
+    bouton = barre.querySelector(".btn-plein");
+    if (dispo.length) barre.insertBefore(compte, barre.firstChild);
+    majCompte();
   };
 
 
