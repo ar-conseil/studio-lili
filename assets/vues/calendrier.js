@@ -66,7 +66,7 @@
       }
       function placer(x, y) {
         g.fantome.style.transform = "translate3d(" + (x - g.dx) + "px," + (y - g.dy) + "px,0) rotate(2deg)";
-        var sous = document.elementFromPoint(x, y), jour = sous && sous.closest("[data-jour]");
+        var sous = document.elementFromPoint(x, y), jour = sous && sous.closest("[data-jour], [data-op]");
         if (jour !== g.cible) { if (g.cible) g.cible.classList.remove("survol"); g.cible = jour; if (jour) jour.classList.add("survol"); }
         if (y < 60) window.scrollBy(0, -12); else if (y > innerHeight - 60) window.scrollBy(0, 12);
       }
@@ -81,6 +81,14 @@
         St.X.finGlisse = Date.now();
         if (!cible) return;
         if (deposer) { deposer(cible); return; }
+        // Vue Kanban : lâchée dans la colonne d'une actualité, la publication change d'actualité (pas de jour)
+        if (cible.hasAttribute("data-op")) {
+          var op = cible.dataset.op || null, o = op && St.S.operations.filter(function (x) { return x.id === op; })[0];
+          if ((p.operation_id || null) === op) return;
+          if (o && o.espace_id !== p.espace_id) { St.signaler("Cette actualité est celle d'une autre cliente.", true); return; }
+          St.maj("publications", p.id, { operation_id: op }).then(function () { St.signaler("« " + (p.titre || "Sans titre") + " » rangée " + (o ? "dans « " + o.libelle + " »" : "sans actualité")); St.dessiner(false); });
+          St.dessiner(false); return;
+        }
         var nouveau = new Date(cible.dataset.jour + "T12:00:00"), ancien = p.date_prevue ? new Date(p.date_prevue) : null;
         if (ancien) nouveau.setHours(ancien.getHours(), ancien.getMinutes(), 0, 0);
         else { var h = St.HEURES[(p.reseaux || [])[0]] || "12:30"; nouveau.setHours(+h.slice(0, 2), +h.slice(3), 0, 0); }
@@ -110,12 +118,20 @@
   // Plus de point de statut (même jour) : l'étiquette dit réseaux, format (Story, Post, Réel…) et cliente.
   function etatCal(p) { return p.statut === "programme" || p.statut === "publie" ? " cal-ok" : " cal-ko"; }
 
-  function puceCal(p, avecClient) {
-    var e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0];
-    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
+  // Demande « Attendu » de la cliente (10/12/2026, comme l'étiquette « Attendu » de ses calendriers Notion) : une idée
+  // qu'elle a créée (étiquette « attendu », ou idée dont l'autrice est une cliente). Lili la reprend en la faisant avancer.
+  St.estAttendu = function (p) {
+    if (!p || p.statut !== "idee") return false;
+    if ((p.etiquettes || []).indexOf("attendu") >= 0) return true;
+    var a = p.auteur_id && St.personne(p.auteur_id); return !!(a && a.role === "client");
+  };
+  function puceCal(p, avecClient, avecDate) {
+    var e = St.espace(p.espace_id) || {}, m = St.mediasDe(p.id)[0], att = St.estAttendu(p);
+    var a = el("a", { class: "puce-cal s-" + p.statut + etatCal(p) + (att ? " cal-attendu" : ""), href: "#p/" + p.id, style: { "--c": e.couleur }, title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (e.nom ? e.nom + " · " : "") + (p.titre || "Sans titre") + " · " + St.STATUTS[p.statut], draggable: "false" }, [
       m ? St.image(m, { classe: "puce-cal-img" }) : el("span", { class: "puce-cal-img vide" }),
       el("span", { class: "puce-cal-texte" }, [el("b", { text: p.titre || "Sans titre" }),
-        el("small", {}, [St.pastillesReseaux(p.reseaux), St.FORMATS[p.format] ? el("span", { class: "puce-cal-format", text: St.FORMATS[p.format] }) : null,
+        el("small", {}, [att ? el("span", { class: "badge-attendu", text: "Attendu" }) : null, avecDate && p.date_prevue ? el("span", { class: "puce-cal-date", text: St.fmt(p.date_prevue, { weekday: "short", day: "numeric" }) }) : null,
+          St.pastillesReseaux(p.reseaux), St.FORMATS[p.format] ? el("span", { class: "puce-cal-format", text: St.FORMATS[p.format] }) : null,
           avecClient && e.nom ? el("span", { class: "puce-cal-client", text: e.nom }) : null])])
     ]);
     if (opts.ouvrir) a.addEventListener("click", function (ev) { opts.ouvrir(p, ev); });
@@ -135,7 +151,7 @@
   // on la glisse sur un autre jour comme une carte. Le nombre et ce qui reste à programmer sont écrits au-dessus.
   function vignetteStory(p) {
     var m = St.mediasDe(p.id)[0], e = St.espace(p.espace_id) || {};
-    var a = el("a", { class: "cal-story" + etatCal(p), href: "#p/" + p.id, draggable: "false", style: { "--c": e.couleur },
+    var a = el("a", { class: "cal-story" + etatCal(p) + (St.estAttendu(p) ? " cal-attendu" : ""), href: "#p/" + p.id, draggable: "false", style: { "--c": e.couleur },
       title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (p.titre || "Sans titre") + " · " + ((p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", ")) + " · " + (St.STATUTS[p.statut] || p.statut) },
       [m ? St.image(m, { classe: "cal-story-img" }) : el("span", { class: "cal-story-img vide" })]);
     if (opts.ouvrir) a.addEventListener("click", function (ev) { opts.ouvrir(p, ev); });
@@ -256,6 +272,14 @@
         ]),
         el("div", { class: "cj-heures" }, rangees)
       ]);
+    } else if (vue === "kanban") {
+      // Kanban par actualité (10/12/2026, demande d'Antonin) : une colonne par actualité du mois (bandeaux Avent, Jeux
+      // concours…), avec ses posts en cartes et ses stories en vignettes, vert si programmé ou publié, rouge sinon ;
+      // « Sans actualité » à la fin. Lili glisse une carte d'une colonne à l'autre pour changer son actualité.
+      var k1 = new Date(ref.getFullYear(), ref.getMonth(), 1), k2 = new Date(ref.getFullYear(), ref.getMonth() + 1, 0);
+      titre = St.fmt(k1, { month: "long", year: "numeric" });
+      precedent = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); suivant = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
+      corps = kanban(pubs.filter(function (p) { var d = new Date(p.date_prevue); return d >= k1 && d <= St.ajouterJours(k2, 1); }), St.iso(k1).slice(0, 10), St.iso(k2).slice(0, 10), eId, garder);
     } else {
       var d0 = St.debutJour(ref); titre = (etroit ? "Dès le " : "À partir du ") + St.fmt(d0, { day: "numeric", month: etroit ? "short" : "long" });
       precedent = St.ajouterJours(ref, -14); suivant = St.ajouterJours(ref, 14);
@@ -285,7 +309,7 @@
         liliCal() ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerRdv({ espace_id: eId || null }, ref); } }, [St.icone("plus"), "Rendez-vous"]) : null,
         liliCal() && !eForce && !opts.lien ? el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller(lien({ client: ev.target.value })); } },
           [el("option", { value: "", text: "Tous les clients" })].concat(St.espacesActifs().map(function (e) { return el("option", { value: e.id, selected: e.id === eId, text: e.nom }); }))) : null,
-        el("nav", { class: "vues", "aria-label": "Affichage" }, [["mois", "Mois"], ["semaine", "Semaine"], ["jour", "Jour"], ["liste", "Liste"]].map(function (x) {
+        el("nav", { class: "vues", "aria-label": "Affichage" }, [["mois", "Mois"], ["semaine", "Semaine"], ["jour", "Jour"], ["liste", "Liste"], ["kanban", "Kanban"]].map(function (x) {
           return el("a", { href: "#" + lien({ vue: x[0] }), "aria-current": x[0] === vue ? "true" : null, text: x[1] });
         }))
       ])
@@ -307,7 +331,7 @@
     var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), ]);
     allerAujourdhui();
     return el("div", { class: "vue-calendrier" }, [
-      eForce || opts.lien ? null : St.entete(null, "Calendrier éditorial", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
+      eForce || opts.lien ? null : St.entete(null, "Calendrier éditorial", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : vue === "kanban" ? "Glissez une publication dans une autre colonne pour changer son actualité." : "Glissez une publication pour la changer de jour." : null),
       onglets, outils, filtres, legende, corps,
       sansDate.length && liliCal() ? el("section", { class: "sans-date" }, [el("h2", { text: "Sans date" }), el("p", { class: "aside", text: "Glissez-les sur un jour pour les programmer." }),
         el("div", { class: "sans-date-liste" }, sansDate.map(function (p) { return puceCal(p, !eId); }))]) : null
@@ -404,6 +428,61 @@
       el("div", { class: "cal-pubs" }, rdvJour(j, eId).concat(cc.cartes).concat(cc.groupes).concat(reste > 0 ? [el("a", { class: "cal-plus", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), text: "+ " + reste,
         title: "Voir les " + ps.length + " publications du jour", "aria-haspopup": "dialog", onclick: function (ev) { ev.preventDefault(); ouvrirJour(this, j, ps, eId); } })] : []))
     ]);
+  }
+  // ---------- Kanban par actualité ----------
+  function kanban(ps, du, au, eId, garder) {
+    var ops = S.operations.filter(function (o) {
+      if (eId ? o.espace_id !== eId : St.archivee(o.espace_id)) return false;
+      if (!liliCal() && o.visibilite === "interne") return false;
+      var debut = o.debut || "0000", fin = o.fin || o.debut || "9999";
+      return (debut <= au && fin >= du) || ps.some(function (p) { return p.operation_id === o.id; });
+    }).sort(function (a, b) { return String(a.debut || "").localeCompare(String(b.debut || "")) || String(a.libelle).localeCompare(String(b.libelle)); });
+    var connues = {}; ops.forEach(function (o) { connues[o.id] = true; });
+    var colonnes = ops.map(function (o) { return { o: o, ps: ps.filter(function (p) { return p.operation_id === o.id; }) }; });
+    var sans = ps.filter(function (p) { return !p.operation_id || !connues[p.operation_id]; });
+    colonnes.push({ o: null, ps: sans });
+    var fmtJ = function (d) { return d ? St.fmt(d + "T12:00:00", { day: "numeric", month: "short" }) : ""; };
+    var espaceCliente = !liliCal() ? (St.espacesClient()[0] || {}).id : eId;
+    return el("div", { class: "cal-kanban" }, colonnes.map(function (c) {
+      var o = c.o, e = o ? St.espace(o.espace_id) || {} : {}, couleur = o ? (o.couleur || e.couleur) : "#8a8178";
+      var posts = c.ps.filter(function (p) { return !estStory(p); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+      var stories = c.ps.filter(estStory).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+      var ko = c.ps.filter(function (p) { return p.statut !== "programme" && p.statut !== "publie" && !St.estAttendu(p); }).length;
+      var attendus = c.ps.filter(St.estAttendu).length;
+      var dates = o && (o.debut || o.fin) ? (o.fin && o.fin !== o.debut ? fmtJ(o.debut) + " – " + fmtJ(o.fin) : fmtJ(o.debut || o.fin)) : "";
+      var parEspace = {}, ordre = [];
+      stories.forEach(function (p) { if (!parEspace[p.espace_id]) { parEspace[p.espace_id] = []; ordre.push(p.espace_id); } parEspace[p.espace_id].push(p); });
+      // La cliente peut modifier une actualité qu'elle a créée ; Lili toutes
+      var modifiable = o && (liliCal() || (S.moi && o.cree_par === S.moi.id));
+      var ajouter = liliCal()
+        ? (o ? el("button", { type: "button", class: "btn-icone petit", "aria-label": "Nouvelle publication dans « " + o.libelle + " »", title: "Nouvelle publication dans cette actualité", onclick: function () { nouvelleDans(o); } }, [St.icone("plus")]) : null)
+        : null;
+      var demander = !St.estLili() && St.proposerIdee ? el("button", { type: "button", class: "kb-demander", onclick: function () { St.proposerIdee({ operation_id: o ? o.id : "" }); } }, [St.icone("plus"), o ? "Demander une publication" : "Proposer une idée"]) : null;
+      return el("section", { class: "kb-col" + (o ? "" : " kb-sans"), "data-op": o ? o.id : "", style: { "--c": couleur } }, [
+        el("header", { class: "kb-tete" }, [
+          el("div", { class: "kb-titre" }, [el("i", { class: "kb-pastille" }),
+            modifiable ? el("button", { type: "button", class: "kb-nom", title: "Modifier l'actualité", onclick: function () { St.editerActualite(o, o.espace_id); }, text: o.libelle })
+              : el("b", { class: "kb-nom", text: o ? o.libelle : "Sans actualité" }), ajouter]),
+          el("small", { class: "kb-sous" }, [dates || null, !eId && o && e.nom ? (dates ? " · " : "") + e.nom : null, o && o.visibilite === "interne" ? " · interne" : null].filter(Boolean)),
+          o && o.description ? el("p", { class: "kb-desc", text: o.description, title: o.description }) : null,
+          el("p", { class: "kb-compte" }, [
+            el("span", { text: posts.length + " post" + (posts.length > 1 ? "s" : "") + " · " + stories.length + " stor" + (stories.length > 1 ? "ies" : "y") }),
+            ko ? el("span", { class: "kb-ko", text: ko + " à programmer" }) : null,
+            attendus ? el("span", { class: "kb-att", text: attendus + " attendu" + (attendus > 1 ? "s" : "") }) : null])
+        ]),
+        el("div", { class: "kb-corps" }, [posts.length ? el("div", { class: "kb-posts" }, posts.map(function (p) { return puceCal(p, !eId, true); })) : null]
+          .concat(ordre.map(function (id) { return groupeStories(parEspace[id], !eId); }))
+          .concat([!c.ps.length ? el("p", { class: "kb-vide", text: o ? "Rien de prévu ce mois-ci." : "Tout est rangé." }) : null, demander]))
+      ]);
+    }).concat(espaceCliente ? [el("button", { type: "button", class: "kb-nouvelle", onclick: function () { St.editerActualite(null, espaceCliente); } }, [St.icone("plus"), "Nouvelle actualité"])] : []));
+  }
+  // Nouvelle publication de Lili, déjà rangée dans l'actualité (au premier jour de l'actualité s'il est à venir)
+  function nouvelleDans(o) {
+    var auj = St.iso(new Date()).slice(0, 10), jour = o.debut && o.debut > auj ? o.debut : auj;
+    var es = St.espace(o.espace_id) || {}, res = es.reseaux && es.reseaux.length ? es.reseaux.slice(0, 1) : ["instagram"];
+    var h = (es.heures_defaut || {})[res[0]] || St.HEURES[res[0]] || "12:30", d = new Date(jour + "T12:00:00"); d.setHours(+h.slice(0, 2), +h.slice(3, 5), 0, 0);
+    St.creer("publications", { espace_id: o.espace_id, titre: "", reseaux: res, format: "post", statut: "idee", visibilite: "interne", date_prevue: d.toISOString(), operation_id: o.id, legende: "", hashtags: [], mentions: [], etapes: [], etiquettes: [] })
+      .then(function (p) { if (p) St.aller("p/" + p.id); });
   }
   // ← → et T dans le calendrier
   var avant = V.touche;

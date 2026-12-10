@@ -133,10 +133,14 @@ window.DEMO_DONNEES = function () {
     for (var s = 0; s < nb; s++) {
       var fut = dj > 0, prog = dj <= 2 || (dj <= 9 && (s + dj) % 4 !== 0);
       pub({ espace_id: E.lumiere, titre: SUJETS[(dj + 30 + s * 3) % SUJETS.length], format: "story", reseaux: [s % 3 === 2 ? "facebook" : "instagram"], date_prevue: jour(dj, 8 + s * 2, 15),
-        statut: !fut ? "publie" : prog ? "programme" : "en-creation", visibilite: "partage" }, (s + dj) % 2 ? [M.cafes] : [M.latte]);
+        statut: !fut ? "publie" : prog ? "programme" : "en-creation", visibilite: "partage",
+        operation_id: s === 0 && dj >= 2 && dj <= 16 ? "o3" : s === 1 && dj >= 5 && dj <= 9 ? "o6" : s === 2 && dj >= -5 ? "o2" : null }, (s + dj) % 2 ? [M.cafes] : [M.latte]);
     }
   }
   pub({ espace_id: E.lumiere, titre: "Jeu concours : un brunch pour deux", format: "post", reseaux: ["facebook"], date_prevue: jour(6, 18), statut: "programme", legende: "Commentez et identifiez la personne qui vous accompagne." }, [M.cafe]);
+  // Demandes « Attendu » de la cliente (10/12/2026), rattachées à une actualité
+  pub({ espace_id: E.lumiere, titre: "Les coulisses de l'atelier", format: "story", date_prevue: jour(9, 9, 30), statut: "idee", visibilite: "partage", auteur_id: P.claire, etiquettes: ["attendu"], operation_id: "o3", legende: "Montrer la préparation de la salle avant l'arrivée des participants." }, []);
+  pub({ espace_id: E.lumiere, titre: "Le gagnant du jeu concours", format: "post", reseaux: ["facebook"], date_prevue: jour(9, 18), statut: "idee", visibilite: "partage", auteur_id: P.claire, etiquettes: ["attendu"], operation_id: "o6" }, []);
   pub({ espace_id: E.lumiere, titre: "Les horaires des fêtes", format: "post", reseaux: ["facebook"], date_prevue: jour(13, 12), statut: "en-creation", visibilite: "partage" }, []);
   // Atelier Sable
   pub({ espace_id: E.sable, titre: "Les mains dans la terre", format: "article", reseaux: ["linkedin"], compte_id: "c5", date_prevue: jour(0, 8, 30), statut: "en-creation", etapes: ["rediger"],
