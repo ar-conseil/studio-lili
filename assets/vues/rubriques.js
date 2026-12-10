@@ -110,8 +110,8 @@
   // ======================================================================
   // Brief et ligne éditoriale : Lili le tient, le client le lit (une fois partagé)
   // ======================================================================
-  var CHAMPS_BRIEF = [["cible", "Cible", "Qui la marque veut toucher : âge, lieu, habitudes"], ["ton", "Ton", "Comment la marque parle : chaleureux, expert, drôle…"],
-    ["objectifs", "Objectifs", "Ce que l'on cherche ce trimestre : notoriété, réservations, recrutement…"]];
+  var CHAMPS_BRIEF = [["cible", "Cible", "Exemple : femmes de 25 à 45 ans de la métropole lilloise, qui sortent le week-end"], ["ton", "Ton", "Exemple : chaleureux et proche, tutoiement, un peu d'humour"],
+    ["objectifs", "Objectifs", "Exemple : faire connaître les nouveautés et augmenter la venue en magasin"]];
   function briefDe(e) { return S.briefs.filter(function (b) { return b.espace_id === e.id; })[0] || null; }
   function liste(v) { return Array.isArray(v) ? v.map(function (x) { return typeof x === "string" ? x : (x && (x.nom || x.libelle)) || ""; }).filter(Boolean) : []; }
   function prenomLili() { return ((window.MARQUE || {}).proprietaire || "Lili").split(" ")[0]; }
@@ -181,15 +181,20 @@
       return champ(libelle, t, "Un par ligne");
     };
     var partage = b && b.visibilite === "partage";
+    // Infos clés (comptes, liens utiles, contacts, note interne) : les mêmes que la fiche de la page de la cliente
+    var infos = St.infosCles ? St.infosCles(e) : null;
+    var blocInfos = infos ? el("section", { class: "bloc brief-infos" }, [el("h2", { text: "Infos clés" }), infos]) : null;
     return el("div", { class: "rubrique-etroite" }, [
-      el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: b && b.modifie_le ? "Modifié " + St.ilya(b.modifie_le) + ". L'assistant s'appuie sur ce brief pour écrire." : "L'assistant s'appuie sur ce brief pour proposer des idées et des légendes." }),
+      blocInfos,
+      el("h2", { class: "brief-titre", text: "Brief" }),
+      el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: b && b.modifie_le ? "Modifié " + St.ilya(b.modifie_le) + ". L'assistant s'appuie sur ce brief pour écrire." : "Brief à remplir. Les textes en gris sont des exemples : effacez-les en écrivant. L'assistant s'appuie sur ce brief pour proposer des idées et des légendes." }),
         el("button", { type: "button", class: "bascule" + (partage ? " active" : ""), "aria-pressed": partage ? "true" : "false", onclick: function () {
           sauver({ visibilite: partage ? "interne" : "partage" }).then(function () { St.dessiner(false); });
         } }, [St.icone(partage ? "oeil" : "cadenas"), partage ? "Partagé avec le client" : "Interne"])]),
       el("div", { class: "bloc formulaire" }, zones.concat([
-        enListe("piliers", "Piliers éditoriaux", "Coulisses de l'atelier\nConseils d'entretien", true),
-        el("div", { class: "deux-colonnes" }, [enListe("mots_oui", "Mots à utiliser", "artisanal\nde saison"), enListe("mots_non", "Mots à éviter", "pas cher\npromo")]),
-        enListe("concurrents", "Concurrents et inspirations", "@compte_voisin", true)
+        enListe("piliers", "Piliers éditoriaux", "Exemple :\nCoulisses\nConseils", true),
+        el("div", { class: "deux-colonnes" }, [enListe("mots_oui", "Mots à utiliser", "Exemple :\nfait maison"), enListe("mots_non", "Mots à éviter", "Exemple :\nbon plan")]),
+        enListe("concurrents", "Concurrents et inspirations", "Exemple : @compte_voisin", true)
       ]))
     ]);
   };
@@ -782,6 +787,66 @@
         (sg.ip ? ', adresse IP ' + echapper(sg.ip) : '') + '. Empreinte SHA-256 du devis signé : ' + echapper(sg.empreinte) + '</p></div>' : ''));
   }
 
+
+  // ======================================================================
+  // Liens utiles d'une cliente (10/12/2026, demande d'Antonin) : site, billetterie, règlement, dossier partagé…
+  // Un titre, l'adresse et une note. Lili seule (jamais visible de la cliente). Les agents IA (légendes, lien ou texte
+  // collé, calendrier) les reçoivent avec le brief ; dans la fiche d'une publication, un clic les colle dans le champ.
+  // ======================================================================
+  St.liensUtiles = function (espaceId) {
+    return (S.liens || []).filter(function (l) { return l.espace_id === espaceId; })
+      .sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0) || String(a.cree_le).localeCompare(String(b.cree_le)); });
+  };
+  function domaine(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } }
+  function adresseValide(v) {
+    v = String(v || "").trim(); if (!v || /\s/.test(v)) return null;
+    if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+    try { var u = new URL(v); return /\./.test(u.hostname) ? u.toString() : null; } catch (e) { return null; }
+  }
+  V.rub_liens = function (r, e) {
+    var ls = St.liensUtiles(e.id);
+    var ranger = function (i, d) {
+      var j = i + d; if (j < 0 || j >= ls.length) return;
+      var t = ls.slice(); t.splice(j, 0, t.splice(i, 1)[0]);
+      Promise.all(t.map(function (l, k) { return l.ordre === k ? null : St.maj("liens_utiles", l.id, { ordre: k }); })).then(function () { St.dessiner(false); });
+    };
+    return el("div", { class: "rubrique-etroite lu-page" }, [
+      el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: "Les adresses à garder sous la main pour " + e.nom + " : site, billetterie, règlement, dossier partagé. Les agents IA s'en servent aussi pour rédiger. Jamais visible de la cliente." }),
+        el("button", { type: "button", class: "btn-plein", onclick: function () { editerLien(e); } }, [St.icone("plus"), "Ajouter un lien"])]),
+      ls.length ? el("ul", { class: "lu-liste" }, ls.map(function (l, i) {
+        return el("li", { class: "lu-carte" }, [
+          el("span", { class: "lu-pastille", "aria-hidden": "true", text: (domaine(l.adresse)[0] || "?").toUpperCase() }),
+          el("div", { class: "lu-texte" }, [
+            el("a", { class: "lu-titre", href: l.adresse, target: "_blank", rel: "noopener noreferrer" }, [el("b", { text: l.titre }), St.icone("fleche", "lu-fleche")]),
+            el("small", { class: "lu-domaine", text: domaine(l.adresse) }),
+            l.note ? el("p", { class: "lu-note", text: l.note }) : null]),
+          el("div", { class: "lu-actions" }, [
+            el("button", { type: "button", class: "btn-texte petit", text: "Copier", title: "Copier l'adresse", onclick: function () {
+              (navigator.clipboard ? navigator.clipboard.writeText(l.adresse) : Promise.reject()).then(function () { St.signaler("Adresse copiée"); }, function () { St.signaler("Copie impossible : sélectionnez l'adresse à la main", true); });
+            } }),
+            el("button", { type: "button", class: "btn-icone petit", "aria-label": "Monter " + l.titre, disabled: i === 0, onclick: function () { ranger(i, -1); } }, ["↑"]),
+            el("button", { type: "button", class: "btn-icone petit", "aria-label": "Descendre " + l.titre, disabled: i === ls.length - 1, onclick: function () { ranger(i, 1); } }, ["↓"]),
+            el("button", { type: "button", class: "btn-icone petit", "aria-label": "Modifier " + l.titre, onclick: function () { editerLien(e, l); } }, [St.icone("crayon")])])]);
+      })) : St.vide("Aucun lien pour " + e.nom + ". Ajoutez le site, la billetterie, un règlement ou un dossier partagé.")
+    ]);
+  };
+  function editerLien(e, x) {
+    x = x || {};
+    var titre = texte(x.titre, { aide: "Billetterie, règlement du jeu, site…", attrs: { maxlength: 200 } });
+    var adresse = texte(x.adresse, { aide: "https://…", attrs: { inputmode: "url", maxlength: 2000, autocomplete: "off", spellcheck: "false" } });
+    var note = texte(x.note, { lignes: 4, aide: "Ce qu'il faut retenir : dates, conditions, à qui s'adresser…", attrs: { maxlength: 4000 } });
+    adresse.addEventListener("change", function () { var u = adresseValide(adresse.value); if (u && !titre.value.trim()) titre.value = domaine(u); });
+    St.fenetre({ titre: x.id ? x.titre : "Nouveau lien utile", sous: e.nom,
+      corps: [champ("Adresse", adresse), champ("Titre", titre), champ("Note", note, "Facultatif. Les agents IA la lisent aussi : écrivez-y les informations sûres.")],
+      actions: [x.id ? { texte: "Supprimer", danger: true, action: function (fermer) { fermer(); confirmer("Supprimer « " + x.titre + " » ?", "Le lien disparaît de la liste.", "Supprimer", function () { St.supprimer("liens_utiles", { id: x.id }).then(function () { St.dessiner(false); }); }); } } : null,
+        { texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
+          var u = adresseValide(adresse.value);
+          if (!u) { St.signaler("Cette adresse n'est pas une adresse web valable", true); adresse.focus(); return; }
+          var champs = { titre: (titre.value.trim() || domaine(u)).slice(0, 200), adresse: u, note: note.value.trim() || null };
+          (x.id ? St.maj("liens_utiles", x.id, champs) : St.creer("liens_utiles", Object.assign({ espace_id: e.id, ordre: St.liensUtiles(e.id).length }, champs))).then(function () { fermer(); St.dessiner(false); });
+        } }].filter(Boolean) });
+  }
+
   // ======================================================================
   // Notes internes : ce que Lili garde pour elle sur un client (jamais visible du client)
   // ======================================================================
@@ -827,7 +892,7 @@
     var statut = choix([["actif", "Actif"], ["pause", "En pause"], ["archive", "Archivé (masqué du studio)"]], e.statut || "actif", { nom: "État" });
     // Ordre des onglets du menu de la cliente (elle peut aussi les glisser elle-même dans son espace)
     var ONGLETS = [["accueil", "Accueil ou planning"], ["planning", "Planning (accueil classique)"], ["calendrier", "Calendrier éditorial"], ["publications", "Publications"], ["mediatheque", "Médiathèque"], ["brief", "Brief"],
-      ["rapports", "Rapports"], ["statistiques", "Statistiques (si ouvertes)"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"], ["valider", "À valider (si validation)"]];
+      ["rapports", "Rapports"], ["statistiques", "Statistiques (si ouvertes)"], ["messages", "Messages"], ["devis", "Devis"], ["factures", "Factures"]];
     var ordreMenu = ONGLETS.map(function (x) { return x[0]; }), rangM = function (k) { var i = (e.menu_client || []).indexOf(k); return i < 0 ? 100 + ONGLETS.map(function (x) { return x[0]; }).indexOf(k) : i; };
     ordreMenu.sort(function (a, b) { return rangM(a) - rangM(b); });
     var listeMenu = "menu_client" in e || St.X.demo ? el("ol", { class: "ordre-menu" }) : null;
@@ -842,7 +907,7 @@
       });
     };
     if (listeMenu) peindreMenu();
-    var vueClient = choix([["classique", "Accueil classique (validation, calendrier)"], ["planning", "Planning façon Notion (tableau, Kanban, galerie)"]], e.vue_client || "classique", { nom: "Espace du client" });
+    var vueClient = choix([["classique", "Accueil classique (calendrier, photos)"], ["planning", "Planning façon Notion (tableau, Kanban, galerie)"]], e.vue_client || "classique", { nom: "Espace du client" });
     var logo = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", "aria-label": "Logo" });
     var couv = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": "Photo de couverture" });
     var oterLogo = false, oterCouv = false;
@@ -889,7 +954,6 @@
       forfait_mensuel_ht: texte(pr.forfait_mensuel_ht, { type: "number", attrs: { min: 0, step: "10" } }), heures_forfait: texte(pr.heures_forfait, { type: "number", attrs: { min: 0, step: "0.5" } }),
       note_interne: texte(pr.note_interne, { lignes: 3, aide: "Ce qu'il faut savoir sur ce client (jamais visible de lui)" }) };
     var factureAuto = el("input", { type: "checkbox", checked: !!pr.facture_auto });
-    var sansValid = el("input", { type: "checkbox", checked: !!(St.sansValidation && St.sansValidation(e.id)) });
     var factureLibelle = texte(pr.facture_libelle, { aide: "Prestation social media & community manager" });
 
     St.fenetre({ titre: "Fiche de " + e.nom, classe: "large", sous: "Adresse de son espace : #" + e.slug + ". La couleur, le logo et la couverture habillent son espace ; la facturation reste entre vous et le studio.", corps: [
@@ -898,7 +962,6 @@
       el("div", { class: "deux-colonnes" }, [champ("État", statut, "« Archivé » le retire du studio ; il reste dans la page Clients"), champ("Couleur de la marque", couleur)]),
       champ("Ce que le client voit en arrivant", vueClient, "« Planning façon Notion » : pour les clients habitués à Notion. Aperçu : rubrique « Planning (vue client) »."),
       listeMenu ? el("div", { class: "champ" }, [el("span", { text: "Ordre du menu de son espace" }), listeMenu, el("small", { text: "La cliente peut aussi glisser ses onglets dans son menu ; devis et factures n'apparaissent que s'il y en a." })]) : null,
-      St.reglerValidation ? el("label", { class: "case" }, [sansValid, el("span", { text: "Pas de validation par le client : Lili marque elle-même les publications « validées », rien ne lui est envoyé à valider ni relancé" })]) : null,
       el("div", { class: "deux-colonnes" }, [champ("Logo", zoneLogo, "PNG ou JPG carré"), champ("Photo de couverture", zoneCouv, "Paysage, sur les cartes et en tête de son espace")]),
       el("label", { class: "case-option" }, [couvFb, el("span", {}, [el("b", { text: "Reprendre la couverture de sa page Facebook" }), el("small", { text: "Mise à jour toute seule quand la cliente change sa photo de couverture sur Facebook. Déposer votre propre photo décoche cette case." })])]),
       el("h3", { class: "titre-fiche", text: "Réseaux et heures de publication" }),
@@ -933,7 +996,7 @@
         });
         var comptesValides = comptes.filter(function (c) { return String(c.nom_affiche || "").trim(); });
         Promise.all(envois).then(function () {
-          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive), St.reglerValidation ? St.reglerValidation(e.id, sansValid.checked) : null]).then(function (r) { if (champs.statut === "archive") St.arreterNotionArchives(true); return r; });
+          return Promise.all([St.maj("espaces", e.id, champs), St.enregistrer("espaces_prive", prive)]).then(function (r) { if (champs.statut === "archive") St.arreterNotionArchives(true); return r; });
         }).then(function () {
           // Comptes : retirés, ajoutés, modifiés (dans l'ordre affiché)
           return Promise.all(supprimes.map(function (id) { return St.supprimer("comptes", { id: id }); }).concat(comptesValides.map(function (c, n) {
@@ -1240,13 +1303,10 @@
     var actifs = St.espacesActifs().map(function (e) { return e.id; });
     var pubs = St.publicationsVisibles().filter(function (p) { return actifs.indexOf(p.espace_id) >= 0; }), auj = new Date();
     var duJour = pubs.filter(function (p) { return p.date_prevue && St.memeJour(p.date_prevue, auj); });
-    var modifs = pubs.filter(function (p) { return p.statut === "modifs-demandees"; }), attente = pubs.filter(function (p) { return p.statut === "a-valider"; });
     var courts = St.espacesActifs().filter(function (e) { var a = St.avance(e.id); return a.jours != null && a.jours <= 2; });
     var rdvs = (S.rdv || []).filter(function (r) { return St.memeJour(r.debut, auj); }).sort(function (a, b) { return String(a.debut).localeCompare(String(b.debut)); });
     return [rdvs.length ? "Aujourd'hui : " + rdvs.slice(0, 2).map(function (r) { return r.titre + " à " + St.hm(r.debut); }).join(", ") + "." : null,
-      modifs.length ? "À reprendre d'abord : " + modifs.map(function (p) { return "« " + (p.titre || "Sans titre") + " » (" + (St.espace(p.espace_id) || {}).nom + ")"; }).join(", ") + "." : null,
       duJour.length ? duJour.length + " publication" + (duJour.length > 1 ? "s" : "") + " aujourd'hui, pour " + Array.from(new Set(duJour.map(function (p) { return (St.espace(p.espace_id) || {}).nom; }))).join(", ") + "." : "Aucune publication aujourd'hui.",
-      attente.length ? attente.length + " publication" + (attente.length > 1 ? "s attendent" : " attend") + " une réponse des clients." : null,
       courts.length ? "Programmation courte chez " + courts.map(function (e) { return e.nom; }).join(", ") + " : à remplir cette semaine." : null].filter(Boolean).slice(0, 5).join("\n");
   }
   // o.enTete : en haut d'Aujourd'hui (mode simple), sous « Bonjour Lili »

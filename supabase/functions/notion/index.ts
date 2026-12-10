@@ -717,38 +717,104 @@ async function synchroListe(c: Ctx, liens: Map<string, any>) {
     if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("taches").update(maj).eq("id", t.id); await relierPage(c, b, null, "tache", t.id, n, liens); }
   }
 }
+// Factures. Notion -> studio : montants, statut, payée le, viré, date. Les colonnes que le studio n'a pas (nom du client
+// tel qu'écrit dans Notion, Période, Statut exact, Notes, nom du PDF) sont gardées dans la photo du lien (clés « _… »,
+// jamais comparées) : le tableau Facturation de la Comptabilité les affiche comme Notion. Studio -> Notion (renvoi
+// allumé, 10/12/2026) : Viré, Statut et Payée le changés dans le studio repartent dans la page ; le studio gagne en cas
+// de conflit, comme pour les publications.
+// Facture arrivée avec son PDF (Tiime -> Notion) : Lili est prévenue qu'un mail est prêt (10/12/2026). Seulement pour les
+// factures datées de ce jour ou après : les plus anciennes sont déjà parties depuis Tiime.
+const FACTURES_PRETES_DEPUIS = "2026-12-10";
+async function facturePrete(c: Ctx, f: { id: string; numero: number; date_facture?: string | null; espace_id?: string | null }, client: string) {
+  if (!c.ecrire || !c.lili || String(f.date_facture ?? "") < FACTURES_PRETES_DEPUIS) return;
+  const cle = "facture-prete-" + f.id;
+  const { data: deja } = await c.db.from("journal").select("id").eq("action", "compta.rappel").eq("details->>cle", cle).limit(1);
+  if (deja?.length) return;
+  const { data: j } = await c.db.from("journal").insert({ espace_id: null, acteur_id: null, action: "compta.rappel", objet_type: "compta", visibilite: "interne",
+    details: { cle, texte: `Facture n° ${f.numero} prête à envoyer à ${nomEsp(c, f.espace_id ?? null) ?? client} : relisez le mail dans la Comptabilité`, facture_id: f.id } }).select("id").single();
+  if (j) await c.db.from("notifications").insert({ personne_id: c.lili, journal_id: j.id });
+}
+async function copierPdf(c: Ctx, pdf: any, espace_id: string | null, numero: number) {
+  const r = await fetch(pdf.url); if (!r.ok) return null;
+  const chemin = `${espace_id ?? "sans-espace"}/factures/${numero}.pdf`;
+  const { error } = await c.db.storage.from("livrables").upload(chemin, await r.arrayBuffer(), { contentType: "application/pdf", upsert: true });
+  return error ? null : chemin;
+}
+const STATUTS_NOTION: Record<string, string> = { payee: "Acquittée", emise: "En attente", brouillon: "Brouillon" };
+const studioFacture = (f: any) => ({ statut: f.statut, payee_le: f.payee_le ?? null, viree: !!f.viree });
 async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
-  const { data: factures } = await c.db.from("factures").select("id, numero, statut, payee_le, viree, total_ht, total_ttc, total_tva, notion_id, espace_id, pdf_path");
+  const { data: factures } = await c.db.from("factures").select("id, numero, statut, payee_le, viree, total_ht, total_ttc, total_tva, date_facture, notion_id, espace_id, pdf_path");
   const { data: prives } = await c.db.from("espaces_prive").select("espace_id, raison_sociale");
   const montant = (v: any) => v == null || v === "" ? null : Math.round(+v * 100) / 100;
   for (const page of pages) {
     if (temps(c)) { c.arret = true; return; }
-    const lien = liens.get(page.id); if (lien && memeDate(lien.edite_le, page.last_edited_time)) continue;
+    const lien = liens.get(page.id);
     const P = page.properties ?? {};
     const numero = parseInt(String(prop(P, "N. Facture") ?? ""), 10); if (!numero) continue;
+    const f = (factures ?? []).find((x: any) => lien?.cible_id ? x.id === lien.cible_id : x.numero === numero);
+    const avS = lien?.valeurs?.studio ?? null, S = f ? studioFacture(f) : null;
+    const studioChange = !!(c.versNotion && !c.refus && f && avS && !egal(S, avS));
+    // Page inchangée, colonnes de Notion déjà gardées et rien de neuf dans le studio : rien à faire
+    if (lien && memeDate(lien.edite_le, page.last_edited_time) && lien.valeurs && "_client" in lien.valeurs && !studioChange) continue;
     const client = String(titreDe(P) || prop(P, "Client") || "");
+    const fichiers = ((prop(P, "Facture PDF") ?? []) as any[]);
     const ht = montant(prop(P, "Montant HT")), ttc = montant(prop(P, "Montant TTC"));
-    const n = { total_ht: ht, total_ttc: ttc, total_tva: ht != null && ttc != null ? Math.round((ttc - ht) * 100) / 100 : montant(prop(P, "TVA Collectée (20%)")),
-      statut: /ACQUITT/.test(norme(prop(P, "Statut"))) ? "payee" : "emise", payee_le: (prop(P, "Payée le") as any)?.debut?.slice(0, 10) ?? null, viree: prop(P, "Viré") === true };
-    const f = (factures ?? []).find((x: any) => x.numero === numero);
+    const statutNotion = prop(P, "Statut") as string | null;
+    const n: Record<string, any> = { total_ht: ht, total_ttc: ttc, total_tva: ht != null && ttc != null ? Math.round((ttc - ht) * 100) / 100 : montant(prop(P, "TVA Collectée (20%)")),
+      statut: /ACQUITT/.test(norme(statutNotion)) ? "payee" : /BROUILLON/.test(norme(statutNotion)) ? "brouillon" : "emise",
+      payee_le: (prop(P, "Payée le") as any)?.debut?.slice(0, 10) ?? null, viree: prop(P, "Viré") === true,
+      date_facture: (prop(P, "Date Facture") as any)?.debut?.slice(0, 10) ?? null,
+      _client: client.trim(), _periode: prop(P, "Période") ?? null, _statut: statutNotion, _notes: prop(P, "Notes") || null, _pdf: fichiers[0]?.nom ?? null };
     if (f && !lien && !String(f.notion_id ?? "").startsWith("facture:")) { note(c, "Facture en double", nomEsp(c, f.espace_id), `n° ${numero}`, "ce numéro existe déjà dans le studio (facture faite dans le studio) : rien n'est changé"); plus(c, "factures en conflit"); continue; }
     if (!f) {
       const e = (prives ?? []).find((p: any) => norme(p.raison_sociale) === norme(client)) ?? null;
       const espace_id = e?.espace_id ?? espaceDe(c, client)?.id ?? null;
-      const d = (prop(P, "Date Facture") as any)?.debut?.slice(0, 10) ?? null, periode = prop(P, "Période") ? `${prop(P, "Période")} ${d ? d.slice(0, 4) : ""}`.trim() : null;
+      const d = n.date_facture, periode = n._periode ? `${n._periode} ${d ? d.slice(0, 4) : ""}`.trim() : null;
       note(c, "Nouvelle facture", nomEsp(c, espace_id) ?? client, `n° ${numero}`, `${ttc ?? "?"} € TTC · ${n.statut === "payee" ? "payée" : "à encaisser"}`); plus(c, "factures créées");
       if (!c.ecrire) continue;
-      const pdf = ((prop(P, "Facture PDF") ?? []) as any[]).find((x) => x.url && !x.externe);
-      let pdf_path: string | null = null;
-      if (pdf) { const r = await fetch(pdf.url); if (r.ok) { pdf_path = `${espace_id ?? "sans-espace"}/factures/${numero}.pdf`; await c.db.storage.from("livrables").upload(pdf_path, await r.arrayBuffer(), { contentType: "application/pdf", upsert: true }); } }
-      const { data, error } = await c.db.from("factures").insert({ ...n, numero, espace_id, objet: "Community management" + (espace_id ? "" : " · " + client), periode, date_facture: d,
-        lignes: [{ libelle: "Community management" + (periode ? " · " + periode : ""), quantite: 1, prix_ht: ht, tva: 20 }], pdf_path, notion_id: "facture:" + numero }).select("id").single();
+      const pdf = fichiers.find((x) => x.url && !x.externe);
+      const pdf_path = pdf ? await copierPdf(c, pdf, espace_id, numero) : null;
+      const champs = Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith("_")));
+      const { data, error } = await c.db.from("factures").insert({ ...champs, numero, espace_id, objet: "Community management" + (espace_id ? "" : " · " + client), periode,
+        lignes: [{ libelle: "Community management" + (periode ? " · " + periode : ""), quantite: 1, prix_ht: ht, tva: 20 }], pdf_path, notion_id: "facture:" + numero }).select("id, statut, payee_le, viree").single();
       if (error) throw new Error("facture : " + error.message);
-      await relierPage(c, page, base, "facture", data.id, n, liens); continue;
+      if (pdf_path && n.statut !== "brouillon") await facturePrete(c, { id: data.id, numero, date_facture: n.date_facture, espace_id }, client);
+      await relierPage(c, page, base, "facture", data.id, { ...n, studio: studioFacture(data) }, liens); continue;
     }
+    // Ce que le studio a changé depuis le dernier passage l'emporte sur Notion
+    const aRenvoyer: string[] = studioChange ? Object.keys(S as Record<string, unknown>).filter((k) => !egal((S as Record<string, unknown>)[k], avS[k])) : [];
     const maj = differences(n, f, lien?.valeurs ?? null, "notion");
+    for (const k of aRenvoyer) delete maj[k];
     if (Object.keys(maj).length) { note(c, "Facture mise à jour", nomEsp(c, f.espace_id), `n° ${numero}`, Object.keys(maj).join(", ")); plus(c, "factures mises à jour"); }
-    if (c.ecrire) { if (Object.keys(maj).length) await c.db.from("factures").update(maj).eq("id", f.id); await relierPage(c, page, base, "facture", f.id, n, liens); }
+    let rep = page;
+    if (aRenvoyer.length) {
+      const proprietes: Record<string, any> = {}, noms = Object.keys(P), nomDe = (x: string) => noms.find((k) => norme(k) === norme(x));
+      if (aRenvoyer.includes("viree") && nomDe("Viré")) proprietes[nomDe("Viré")!] = { checkbox: !!f.viree };
+      if (aRenvoyer.includes("payee_le") && nomDe("Payée le")) proprietes[nomDe("Payée le")!] = { date: f.payee_le ? { start: String(f.payee_le).slice(0, 10) } : null };
+      if (aRenvoyer.includes("statut") && nomDe("Statut") && STATUTS_NOTION[f.statut]) {
+        // « En retard » est un choix de Notion : une facture encore due le garde
+        const voulu = f.statut === "emise" && /RETARD/.test(norme(statutNotion)) ? statutNotion : STATUTS_NOTION[f.statut];
+        if (voulu !== statutNotion) proprietes[nomDe("Statut")!] = { select: { name: voulu } };
+      }
+      if (Object.keys(proprietes).length) {
+        note(c, "Facture renvoyée vers Notion", nomEsp(c, f.espace_id), `n° ${numero}`, aRenvoyer.join(", ")); plus(c, "factures renvoyées vers Notion");
+        if (c.ecrire) {
+          try { rep = await notion(c.cle, `/pages/${page.id}`, { properties: proprietes }, "PATCH"); }
+          catch (e) { if (!refus(c, e)) note(c, "Vers Notion en échec", nomEsp(c, f.espace_id), `n° ${numero}`, (e as Error).message); continue; }
+          const Q = rep.properties ?? P;
+          n._statut = prop(Q, "Statut"); n.viree = prop(Q, "Viré") === true; n.payee_le = (prop(Q, "Payée le") as any)?.debut?.slice(0, 10) ?? null;
+          n.statut = /ACQUITT/.test(norme(n._statut)) ? "payee" : /BROUILLON/.test(norme(n._statut)) ? "brouillon" : "emise";
+        }
+      }
+    }
+    // PDF joint plus tard dans Notion : copié dans le studio, puis Lili est prévenue que le mail est prêt
+    const pdfTard = !f.pdf_path ? fichiers.find((x) => x.url && !x.externe) : null;
+    if (pdfTard) { note(c, "PDF de facture repris", nomEsp(c, f.espace_id), `n° ${numero}`); plus(c, "PDF de factures repris"); }
+    if (c.ecrire) {
+      if (pdfTard) { const chemin = await copierPdf(c, pdfTard, f.espace_id, numero); if (chemin) { maj.pdf_path = chemin; if ((maj.statut ?? f.statut) !== "brouillon") await facturePrete(c, { ...f, ...maj }, client); } }
+      if (Object.keys(maj).length) await c.db.from("factures").update(maj).eq("id", f.id);
+      await relierPage(c, rep, base, "facture", f.id, { ...n, studio: studioFacture({ ...f, ...maj }) }, liens);
+    }
   }
 }
 async function synchroClients(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
@@ -1026,6 +1092,28 @@ Deno.serve(async (req) => {
         if (!li?.cle) return json({ erreur: "Notion pas encore relié" }, 400);
         const r = await synchro();
         return json({ ok: true, compte: r.compte, inacheve: r.inacheve, changements: r.changements.slice(0, 200) });
+      }
+      // Tableau Facturation de la Comptabilité (10/12/2026) : après un changement de Viré, Statut ou Payée le, seules les
+      // factures sont relues et renvoyées, tout de suite (le passage des 15 minutes reste le filet)
+      case "factures": {
+        if (!li?.cle || !li.actif) return json({ ok: true, rien: true });
+        if (!(await prendreVerrou(db, 20_000))) return json({ ok: true, occupe: true });
+        try {
+          const c: Ctx = { db, cle: li.cle, ecrire: true, debut: Date.now(), lili: null, espaces: (await db.from("espaces").select("id, slug, nom, reseaux, statut")).data ?? [],
+            comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false, versNotion: !!li.vers_notion, versDepuis: li.vers_notion_depuis ?? null };
+          c.lili = (await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle()).data?.id ?? null;
+          const { data: bs } = await db.from("notion_bases").select("*").eq("genre", "factures").eq("suivie", true);
+          const { data: lp } = await db.from("notion_pages").select("page_id, base_id, cible, cible_id, edite_le, valeurs").eq("cible", "facture");
+          const liens = new Map<string, any>((lp ?? []).map((l: any) => [l.page_id, l]));
+          for (const base of bs ?? []) {
+            const pages = (await tout(li.cle, `/data_sources/${base.id}/query`)).filter((p) => !p.in_trash && !p.archived);
+            await synchroFactures(c, base, pages, liens);
+          }
+          if (c.refus) await db.from("notion_liaison").update({ derniere_erreur: c.refus }).eq("id", true);
+          const total = Object.values(c.compte).reduce((x, y) => x + y, 0);
+          if (total) await noterPassage(db, "notion", debut, `${total} changement(s) de factures`, c.compte, c.refus ?? null);
+          return json({ ok: true, compte: c.compte, refus: c.refus ?? null });
+        } finally { await rendreVerrou(db); }
       }
       case "delier":
         await db.from("notion_liaison").update({ cle: null, actif: false, derniere_erreur: null }).eq("id", true);

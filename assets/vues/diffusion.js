@@ -188,7 +188,6 @@
   }
   function lancer(p, cibles, quand) {
     var ms = St.mediasDe(p.id), noms = cibles.map(function (r) { return r[1]; }).join(" et ");
-    var avert = p.statut !== "valide" && p.statut !== "programme" ? el("p", { class: "alerte-texte", text: "Le client n'a pas validé cette publication (statut : " + (St.STATUTS[p.statut] || p.statut).toLowerCase() + ")." }) : null;
     var sansVisuel = !ms.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "alerte-texte", text: "Instagram demande au moins un visuel." }) : null;
     var nonGraves = ms.filter(function (m) { return m.type === "video" && St.aColler && St.aColler(p.id, m.id) && !St.habillageDe(p.id, m.id).grave; });
     if (nonGraves.length) return St.fenetre({ titre: "Textes à graver d'abord", sous: "Des textes sont posés sur une vidéo mais pas encore gravés dedans. Ouvrez l'éditeur (crayon sur la vidéo) et touchez « Graver dans la vidéo » : la vidéo publiée les portera.", actions: [{ texte: "Ouvrir l'éditeur", principal: true, action: function (f) { f(); St.editeurVisuel(p, ms.indexOf(nonGraves[0])); } }, { texte: "Fermer" }] });
@@ -196,7 +195,7 @@
     var noteApi = parStudio.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "aide", text: "Publié avec : " + parStudio.map(function (x) { return x.c.genre === "mention" ? "identification de @" + String(x.c.texte || "").replace(/^@/, "") : St.nomInteractif(x.c.genre).toLowerCase() + " sous la légende"; }).join(", ") + "." }) : null;
     St.fenetre({ titre: quand === "maintenant" ? "Publier maintenant sur " + noms + " ?" : "Programmer sur " + noms + " ?",
       sous: quand === "maintenant" ? "La publication part tout de suite, avec ses " + ms.length + " visuel" + (ms.length > 1 ? "s" : "") + " et sa légende." : "Elle partira toute seule le " + St.fmt(p.date_prevue, { weekday: "long", day: "numeric", month: "long" }) + " à " + St.hm(p.date_prevue) + ". Vous pouvez annuler jusque-là.",
-      corps: [avert, sansVisuel, noteApi, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
+      corps: [sansVisuel, noteApi, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
       actions: [{ texte: "Annuler" }, { texte: quand === "maintenant" ? "Publier" : "Programmer", principal: true, action: function (fermer) {
         if (sansVisuel) return;
         fermer();

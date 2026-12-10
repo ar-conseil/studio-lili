@@ -36,7 +36,7 @@
       St.laboActif && !St.laboActif() ? null : ["Laboratoire", "#laboratoire", "fiole"], ["Clients", "#clients", "personnes"], ["Clients archivés", "#clients?etat=archive", "archiver"], ["Réglages", "#reglages", "reglages"],
       ["Signatures de mail", "#reglages?onglet=signatures", "plume"], ["Réponses types", "#reglages?onglet=modeles", "mail"], ["Mails et vacances", "#reglages?onglet=mails", "soleil"],
       ["Entreprise et facturation", "#reglages?onglet=entreprise", "euro"], ["Sécurité", "#reglages?onglet=securite", "bouclier"], ["Apparence", "#reglages?onglet=apparence", "reglages"]]
-      : [["Accueil", "#", "aujourdhui"], ["À valider", "#valider", "valider"], ["Calendrier éditorial", "#calendrier", "calendrier"], ["Publications", "#publications", "publications"],
+      : [["Accueil", "#", "aujourdhui"], ["Calendrier éditorial", "#calendrier", "calendrier"], ["Publications", "#publications", "publications"],
         ["Médiathèque", "#mediatheque", "mediatheque"], ["Brief", "#brief", "brief"], ["Rapports", "#rapports", "rapports"], ["Messages", "#messages", "commentaire"], ["Mon compte", "#compte", "cadenas"]])
       .filter(Boolean).forEach(function (x) { ajouter({ type: "page", titre: x[0], sous: "Page du studio", icone: x[2], lien: x[1] }); });
     if (lili) {
@@ -107,6 +107,7 @@
       });
       S.veille.forEach(function (v) { ajouter({ type: "veille", titre: court(v.compte || v.titre || v.note || "Repérage", 80), sous: nomEspace(v.espace_id), texte: texteDe(v), icone: "etoile", espace: St.espace(v.espace_id), lien: "#" + slug(v.espace_id) + "/veille" }); });
       S.partenaires.forEach(function (p) { ajouter({ type: "partenaire", titre: p.nom, sous: [nomEspace(p.espace_id), p.compte, p.statut].filter(Boolean).join(" · "), texte: texteDe(p), icone: "personnes", espace: St.espace(p.espace_id), lien: p.espace_id ? "#" + slug(p.espace_id) + "/partenariats" : "#clients" }); });
+      (S.liens || []).forEach(function (l) { ajouter({ type: "lien utile", titre: l.titre, sous: [nomEspace(l.espace_id), l.adresse.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)].filter(Boolean).join(" · "), texte: [l.adresse, l.note].filter(Boolean).join(" "), icone: "lien", espace: St.espace(l.espace_id), lien: "#" + slug(l.espace_id) + "/liens" }); });
       S.comptes.forEach(function (c) { ajouter({ type: "compte", titre: c.nom_affiche + (c.identifiant ? " (@" + c.identifiant + ")" : ""), sous: [(St.RESEAUX[c.reseau] || {}).nom, nomEspace(c.espace_id)].filter(Boolean).join(" · "), icone: "etiquette", espace: St.espace(c.espace_id), lien: "#" + slug(c.espace_id) }); });
       S.membres.forEach(function (m) {
         var p = St.personne(m.personne_id); if (!p) return;
@@ -237,7 +238,7 @@
           eCtx ? "Ajoute une tâche : préparer le planning de décembre pour " + eCtx.nom : "Ajoute une tâche : préparer le reporting de novembre pour vendredi",
           "Ajoute un rendez-vous " + (eCtx ? "avec " + eCtx.nom + " " : "") + "jeudi à 10 h, en visio",
           "Qu'est-ce que j'ai cette semaine ?",
-          eCtx ? "Trois idées de posts pour " + eCtx.nom + " la semaine prochaine" : "Qu'est-ce qui attend une validation depuis plus de trois jours ?"];
+          eCtx ? "Trois idées de posts pour " + eCtx.nom + " la semaine prochaine" : "Quelles publications ne sont pas encore programmées cette semaine ?"];
         liste.appendChild(el("p", { class: "rech-famille", text: NomA + " peut tout faire avec vous" }));
         liste.appendChild(el("div", { class: "rech-groupe" }, exemples.map(function (s) {
           return el("button", { type: "button", class: "rech-ligne", onclick: function () { champ.value = s; champ.focus(); } }, [el("span", { class: "rech-icone" }, [St.icone("etincelle")]), el("span", { class: "rech-texte" }, [el("b", { text: s })])]);

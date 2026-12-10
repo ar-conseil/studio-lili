@@ -7,8 +7,8 @@ window.Studio = (function () {
   var MARQUE = window.MARQUE || {};
   var S = {
     moi: null, role: "proprietaire", espaces: [], prives: [], comptes: [], membres: [], personnes: [], medias: [], publications: [],
-    pubMedias: [], commentaires: [], versions: [], operations: [], tempsForts: [], taches: [], journal: [], notes: [], notifications: [], boitesMail: [],
-    briefs: [], messages: [], rapports: [], rapportsMois: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [], propositions: [], passages: [],
+    pubMedias: [], commentaires: [], versions: [], operations: [], attendus: [], tempsForts: [], taches: [], journal: [], notes: [], notifications: [], boitesMail: [],
+    briefs: [], messages: [], rapports: [], rapportsMois: [], signaturesDevis: [], mailsNonLus: 0, alertesSecurite: [], veille: [], partenaires: [], temps: [], devis: [], factures: [], prospects: [], reglages: [], briefsJour: [], rdv: [], liens: [], banqueOps: [], banqueLiaisons: [], metaLiaison: [], metaComptes: [], diffusions: [], metaApplication: [], propositions: [], passages: [],
     urls: {}, route: { nom: "", param: "", rubrique: "", query: {} }, voirCommeEspace: null
   };
   var X = { db: null, demo: false, quitter: null, verrouiller: null, coquille: null, page: null, demarre: false };
@@ -136,9 +136,11 @@ window.Studio = (function () {
   };
   function icone(nom, classe) { var s = el("span", { class: "ic " + (classe || ""), "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 16 16">' + (ICONES[nom] || "") + "</svg>"; return s; }
 
+  // Plus de validation par les clientes (10/12/2026) : les anciens statuts « à valider » et « modifs demandées »
+  // s'affichent « En création » partout.
   var STATUTS = {
-    "idee": "Idée", "en-creation": "En création", "a-valider": "À valider", "modifs-demandees": "Modifs demandées",
-    "valide": "Validé", "programme": "Programmé", "publie": "Publié"
+    "idee": "Idée", "en-creation": "En création", "a-valider": "En création", "modifs-demandees": "En création",
+    "valide": "Prêt", "programme": "Programmé", "publie": "Publié"
   };
   var ORDRE_STATUTS = ["idee", "en-creation", "a-valider", "modifs-demandees", "valide", "programme", "publie"];
   var RESEAUX = {
@@ -201,7 +203,9 @@ window.Studio = (function () {
     ["publications", "publications"], ["publication_medias", "pubMedias"], ["commentaires", "commentaires"], ["versions", "versions"],
     ["operations", "operations"], ["temps_forts", "tempsForts"], ["journal", "journal"], ["notifications", "notifications"],
     ["briefs", "briefs"], ["messages", "messages"], ["rapports", "rapports"], ["rapports_mois", "rapportsMois"], ["veille", "veille"], ["partenaires", "partenaires"],
-    ["devis", "devis"], ["devis_signatures", "signaturesDevis"], ["factures", "factures"]];
+    ["devis", "devis"], ["devis_signatures", "signaturesDevis"], ["factures", "factures"],
+    // « Attendu » : ce que la cliente attend pour une actualité (10/12/2026)
+    ["actualite_notes", "attendus"]];
   var TABLES_LILI = [["espaces_prive", "prives"], ["taches", "taches"], ["notes_internes", "notes"],
     ["comptes_mail", "boitesMail", "id, email, droits, derniere_erreur, cree_le"],
     ["securite_alertes", "alertesSecurite"], ["rendez_vous", "rdv"], ["temps", "temps"], ["prospects", "prospects"], ["reglages", "reglages"], ["briefs_jour", "briefsJour"],
@@ -212,7 +216,9 @@ window.Studio = (function () {
     ["notion_liaison", "notionLiaison", "id, espace_notion, actif, vers_notion, vers_notion_depuis, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"],
     // WhatsApp de Lili (10/12/2026) : contacts et numéro relié ; les messages sont lus conversation par conversation (whatsapp.js)
     ["whatsapp_contacts", "waContacts"], ["whatsapp_liaison", "waLiaison", "id, waba_id, numero_id, numero, nom, etat, synchro_demandee_le, historique, derniere_erreur, relie_le, modifie_le"],
-    ["agendas_externes", "agendas", "id, nom, couleur, actif, ordre, nb_evenements, lu_le, derniere_erreur, cree_le"]];
+    ["agendas_externes", "agendas", "id, nom, couleur, actif, ordre, nb_evenements, lu_le, derniere_erreur, cree_le"],
+    // Liens utiles d'une cliente (10/12/2026) : Lili seule ; les agents les lisent aussi
+    ["liens_utiles", "liens"]];
   function charger(seules) {
     if (X.demo) {
       if (!X.donneesDemo) {
@@ -222,7 +228,7 @@ window.Studio = (function () {
         S.medias = d.medias; S.publications = d.publications; S.pubMedias = d.publication_medias; S.commentaires = d.commentaires;
         S.versions = d.versions; S.operations = d.operations; S.tempsForts = d.temps_forts; S.taches = d.taches; S.journal = d.journal; S.notes = d.notes_internes;
         ["briefs", "messages", "rapports", "veille", "partenaires", "temps", "devis", "factures", "prospects", "reglages"].forEach(function (k) { S[k] = d[k] || []; });
-        S.rdv = d.rendez_vous || [];
+        S.rdv = d.rendez_vous || []; S.liens = d.liens_utiles || []; S.attendus = d.actualite_notes || [];
         S.banqueOps = d.banque_operations || []; S.banqueLiaisons = d.banque_liaisons || [];
         S.metaLiaison = d.meta_liaison || []; S.metaComptes = d.meta_comptes || []; S.diffusions = d.diffusions || [];
         S.signaturesDevis = d.devis_signatures || []; S.rapportsMois = d.rapports_mois || []; S.propositions = d.propositions_legende || []; S.passages = d.agents_passages || [];
@@ -263,7 +269,7 @@ window.Studio = (function () {
   // reviennent seules si la cliente est désarchivée. Factures, devis, fiche (espaces_prive) et comptes Meta restent
   // (comptabilité, URSSAF, réglages). Rien n'est effacé dans la base.
   var ARCHIVABLES = ["publications", "medias", "taches", "rdv", "echanges", "propositions", "veille", "operations", "laboProjets",
-    "messages", "briefs", "rapports", "rapportsMois", "notes", "partenaires", "journal"];
+    "messages", "briefs", "rapports", "rapportsMois", "notes", "partenaires", "journal", "liens"];
   S.archives = {};
   function rangerArchives() {
     if (!estLili() || !S.espaces) return;
@@ -402,7 +408,7 @@ window.Studio = (function () {
   var LOCALE = { publications: "publications", medias: "medias", commentaires: "commentaires", taches: "taches", espaces: "espaces", espaces_prive: "prives",
     notes_internes: "notes", operations: "operations", temps_forts: "tempsForts", comptes: "comptes", publication_medias: "pubMedias", versions: "versions",
     briefs: "briefs", messages: "messages", rapports: "rapports", rapports_mois: "rapportsMois", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
-    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases", agendas_externes: "agendas", whatsapp_contacts: "waContacts" };
+    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases", agendas_externes: "agendas", whatsapp_contacts: "waContacts", liens_utiles: "liens", actualite_notes: "attendus" };
   // Tables sans colonne « cree_le » (la base refuserait une colonne inconnue)
   var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "rapports_mois", "temps", "reglages"];
   function maj(table, id, champs) {
@@ -687,15 +693,8 @@ window.Studio = (function () {
     return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
-  // Validation par la cliente (09/12/2026) : plus aucune cliente ne valide, sauf exception cochée dans sa fiche
-  // (reglages « validation ».avec, que la cliente ne peut pas lire). En ligne, côté cliente, on ne montre donc la
-  // validation que si Lili lui a vraiment envoyé quelque chose à valider. En démonstration ou vu par Lili : le réglage.
-  function validationCliente() {
-    if (estLili()) return true;
-    var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
-    if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
-    return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
-  }
+  // 10/12/2026 (demande d'Antonin : « je suis autonome ») : plus aucune validation, ni chez la cliente ni chez Lili.
+  function validationCliente() { return false; }
   // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
   // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
   // Onglets du menu de gauche qu'on glisse pour les ranger (souris : bouton gardé appuyé, doigt : appui long).
@@ -791,8 +790,9 @@ window.Studio = (function () {
       // Un second clic sur le client ouvert replie ses rubriques ; un clic de plus les rouvre.
       var ouvert = actif && !sousFermes[e.slug];
       if (actif) a.setAttribute("aria-expanded", ouvert ? "true" : "false");
-      if (ouvert) a.appendChild(el("span", { class: "cote-sous" }, rubriquesClient().map(function (x) {
-        return el("a", { href: "#" + e.slug + "/" + x.id, "aria-current": r.rubrique === x.id ? "page" : null, text: x.nom });
+      if (ouvert) a.appendChild(el("span", { class: "cote-sous" }, groupesClient().map(function (g) {
+        var dedans = g.rubriques.some(function (x) { return x.id === r.rubrique; });
+        return el("a", { href: "#" + e.slug + "/" + g.id, "aria-current": dedans ? "page" : null, text: g.nom });
       })));
       a.addEventListener("click", function (ev) {
         if (!actif || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.target.closest(".cote-sous")) return;
@@ -912,10 +912,19 @@ window.Studio = (function () {
     return S.devis.filter(function (d) { return d.espace_id === e && ["envoye", "accepte", "refuse"].indexOf(d.statut) >= 0; });
   }
   function rubriquesClient() {
-    return [{ id: "calendrier", nom: "Calendrier éditorial", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
-      { id: "documents", nom: "Documents", icone: "brief" }, { id: "brief", nom: "Brief", icone: "brief" }, { id: "messages", nom: "Messages", icone: "commentaire" }, { id: "statistiques", nom: "Statistiques", icone: "rapports" }, { id: "rapports", nom: "Rapports", icone: "rapports" },
-      { id: "veille", nom: "Veille", icone: "oeil" }, { id: "partenariats", nom: "Partenariats", icone: "lien" }, { id: "facturation", nom: "Temps et facturation", icone: "euro" },
-      { id: "notes", nom: "Notes internes", icone: "cadenas" }, { id: "equipe", nom: "Équipe", icone: "personnes" }];
+    return [{ id: "calendrier", nom: "Calendrier éditorial", icone: "calendrier", groupe: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications", groupe: "calendrier" }, { id: "planning", nom: "Vue de la cliente", icone: "liste", groupe: "calendrier" },
+      { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque", groupe: "mediatheque" }, { id: "documents", nom: "Documents", icone: "brief", groupe: "mediatheque" },
+      { id: "messages", nom: "Messages", icone: "commentaire", groupe: "messages" },
+      { id: "brief", nom: "Brief", icone: "brief", groupe: "brief" }, { id: "liens", nom: "Liens utiles", icone: "lien", groupe: "brief" }, { id: "notes", nom: "Notes internes", icone: "cadenas", groupe: "brief" }, { id: "equipe", nom: "Équipe", icone: "personnes", groupe: "brief" }, { id: "partenariats", nom: "Partenariats", icone: "lien", groupe: "brief" },
+      { id: "statistiques", nom: "Statistiques", icone: "rapports", groupe: "statistiques" }, { id: "rapports", nom: "Rapports", icone: "rapports", groupe: "statistiques" }, { id: "veille", nom: "Veille", icone: "oeil", groupe: "statistiques" },
+      { id: "facturation", nom: "Temps et facturation", icone: "euro", groupe: "facturation" }];
+  }
+  // Six onglets pour une cliente (10/12/2026, demande d'Antonin : « simple pour mon client et moi ») ; les autres
+  // rubriques sont des sous-onglets de leur groupe (mêmes adresses qu'avant).
+  function groupesClient() {
+    var noms = { calendrier: ["Calendrier éditorial", "calendrier"], mediatheque: ["Médiathèque", "mediatheque"], messages: ["Messages", "commentaire"], brief: ["Infos", "brief"], statistiques: ["Statistiques", "rapports"], facturation: ["Facturation", "euro"] };
+    var rs = rubriquesClient();
+    return Object.keys(noms).map(function (g) { return { id: g, nom: noms[g][0], icone: noms[g][1], rubriques: rs.filter(function (x) { return x.groupe === g; }) }; });
   }
 
   // En démonstration : voir le studio comme Lili, ou comme la cliente d'une des marques
@@ -1084,7 +1093,7 @@ window.Studio = (function () {
     if (X.demo || X.canal) return;
     X.canal = X.db.channel("studio");
     ["publications", "publication_medias", "commentaires", "medias", "versions", "espaces", "taches", "journal", "operations", "notifications", "comptes_mail",
-      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages", "echanges", "whatsapp_contacts", "whatsapp_liaison"] : []).forEach(function (t) {
+      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous", "actualite_notes"].concat(estLili() ? ["propositions_legende", "agents_passages", "echanges", "whatsapp_contacts", "whatsapp_liaison", "liens_utiles"] : []).forEach(function (t) {
       // Les suppressions ne passent pas par les règles de la base (Supabase envoie l'identifiant de toute ligne
       // effacée) : seule Lili les écoute ; chez un client, la corbeille est une modification, et le reste se voit
       // au retour sur l'onglet.
@@ -1140,7 +1149,7 @@ window.Studio = (function () {
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
-    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
+    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient, groupesClient: groupesClient,
     image: image, mosaiqueMedias: mosaiqueMedias, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };

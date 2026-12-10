@@ -265,7 +265,7 @@
   }
   function pretes(s) {
     var l = pubsDe(s).filter(function (x) { return x.statut === "en-creation"; });
-    if (!confirm("Marquer prêtes les " + l.length + " étiquettes de cette semaine, sans validation par la cliente ? Elles pourront ensuite être programmées dans la page Programmation.")) return;
+    if (!confirm("Marquer prêtes les " + l.length + " étiquettes de cette semaine ? Elles pourront ensuite être programmées dans la page Programmation.")) return;
     return Promise.all(l.map(function (x) { return St.maj("publications", x.id, { statut: "valide" }); })).then(function () { St.signaler("Semaine prête à programmer"); rafraichir(); });
   }
   function ecarter(p, s, refaire, i) {
@@ -309,7 +309,7 @@
         })),
         el("div", { class: "rangee" }, [
           idees ? el("button", { type: "button", class: "btn-plein", onclick: function () { garder(s); } }, [St.icone("valider"), "Tout garder"]) : null,
-          creation && St.sansValidation && St.sansValidation(p.espace_id) ? el("button", { type: "button", class: "btn-plein", onclick: function () { pretes(s); } }, [St.icone("valider"), "Marquer prêtes (sans validation)"]) : null,
+          creation && St.sansValidation && St.sansValidation(p.espace_id) ? el("button", { type: "button", class: "btn-plein", onclick: function () { pretes(s); } }, [St.icone("valider"), "Marquer prêtes"]) : null,
           el("a", { class: "btn-texte", href: "#calendrier?vue=semaine&jour=" + s.debut + "&client=" + e.id }, [St.icone("calendrier"), "Voir dans le calendrier"]),
           idees ? el("button", { type: "button", class: "btn-texte", text: "Refaire", onclick: function () { ecarter(p, s, true, i); } }) : null,
           idees ? el("button", { type: "button", class: "btn-texte danger", text: "Écarter", onclick: function () { ecarter(p, s, false); } }) : null])]);

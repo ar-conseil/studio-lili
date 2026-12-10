@@ -95,7 +95,7 @@
   function appel(corps, fonction) {
     if (St.X.demo) return Promise.resolve({});
     return St.X.db.functions.invoke(fonction || "messagerie", { body: corps }).then(function (r) {
-      if (r.error) { return (r.error.context && r.error.context.json ? r.error.context.json() : Promise.resolve({})).then(function (j) { throw new Error((j && j.erreur) || r.error.message); }); }
+      if (r.error) { return (r.error.context && r.error.context.json ? r.error.context.json().catch(function () { return {}; }) : Promise.resolve({})).then(function (j) { throw new Error(messageErreur((j && j.erreur) || r.error.message)); }); }
       return r.data;
     });
   }
@@ -125,9 +125,10 @@
   function libelleCat(c) { var n = nomCat(c); return M.dossiers.filter(function (x) { return x.nom === n || x.id === "tri-" + c; })[0] || null; }
   function enReception() { return M.dossier === "INBOX" && !M.client && !M.q; }
   // Erreurs de Gmail dites simplement (le quota par minute se libère tout seul)
+  var QUOTA_TEXTE = "Gmail demande une courte pause : trop de demandes en une minute. Réessayez dans une minute.";
   function messageErreur(t) {
     t = String(t || "");
-    if (/Gmail 429|Quota exceeded|rateLimitExceeded|RATE_LIMIT/i.test(t)) return "Gmail demande une courte pause : trop de demandes en une minute. La liste se recharge d'elle-même dans une minute, ou cliquez sur Réessayer.";
+    if (/Gmail 4(29|03) *:.*(Quota|rate)|Quota exceeded|rateLimitExceeded|RATE_LIMIT|courte pause/i.test(t)) return QUOTA_TEXTE;
     return t;
   }
   // Recharger la liste. o : "suivante" / "precedente" (pages de 40), "meme" (relire la page en cours), sinon retour en page 1.
@@ -174,16 +175,12 @@
         listes,
         M.dossier === "PROGRAMMES" ? null : avant.then(function () {
           if (enReception() && M.onglet) { var lab = libelleCat(M.onglet); if (lab) { dossier = lab.id; q = (q + " in:inbox").trim(); } }
-          var liste = appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "" });
-          if (!avecNonLus()) return liste;
           // Non lus regroupés en tête (10/12/2026, demande d'Antonin : « regrouper et remonter les mails non lus ») : en
-          // page 1, une seconde lecture va chercher les non lus du dossier ou de l'onglet, même plus anciens que la page.
-          var nonLus = appel({ action: "fils", dossier: dossier, q: (q + " is:unread").trim(), suite: "" }).catch(function () { return null; });
-          return Promise.all([liste, nonLus]).then(function (x) {
-            var r = x[0], n = (x[1] && x[1].fils) || [];
-            if (!n.length) return r;
-            var ids = {}; n.forEach(function (f) { ids[f.id] = true; });
-            return { fils: n.concat((r.fils || []).filter(function (f) { return !ids[f.id]; })), suite: r.suite, estimation: r.estimation, nonLus: ids };
+          // page 1, la fonction lit aussi les non lus du dossier ou de l'onglet (25 au plus), dans la même demande et sans
+          // relire deux fois une conversation (une seconde demande à part faisait dépasser le quota de Gmail par minute).
+          return appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "", non_lus: avecNonLus() }).then(function (r) {
+            var ids = null; (r.non_lus || []).forEach(function (id) { (ids = ids || {})[id] = true; });
+            r.nonLus = ids; return r;
           });
         }).then(function (r) { if (!r) return; M.cache[cle] = { fils: r.fils || [], suite: r.suite, estimation: r.estimation, nonLus: r.nonLus || null };
           if (cle !== cleListe()) return;   // Lili a changé d'onglet entre-temps : cette liste n'est plus celle affichée
@@ -197,7 +194,13 @@
           M.programmes = (r.data || []).map(function (x) { var c = x.contenu || {}; return { id: x.id, envoyer_le: x.envoyer_le, statut: x.statut, erreur: x.erreur, a: c.a, objet: c.objet, html: c.html, cc: c.cc }; });
         })
       ]);
-    }).catch(function (e) { M.erreur = messageErreur(e.message); }).then(function () { M.charge = false; });
+    }).catch(function (e) {
+      var m = messageErreur(e.message), quota = m === QUOTA_TEXTE;
+      // Quota de Gmail : la relecture automatique fait une pause de 2 minutes ; une liste déjà affichée reste à l'écran
+      if (quota) M.pauseJusqu = Date.now() + 120000;
+      if (quota && o === "meme" && M.fils.length) return;
+      M.erreur = quota ? "Gmail demande une courte pause : trop de demandes en une minute. La liste se recharge d'elle-même dans deux minutes, ou cliquez sur Réessayer." : m;
+    }).then(function () { M.charge = false; });
   }
   // Dernière liste lue pour chaque dossier, onglet et page (mémoire de la page seulement, rien n'est enregistré) :
   // un onglet déjà ouvert s'affiche tout de suite, puis Gmail est relu en arrière-plan.
@@ -601,10 +604,9 @@
   function avatar(de) { var e = clientDe(de); return el("span", { class: "avatar", style: { "--c": moi(de) ? "var(--terre)" : e ? e.couleur : "#8B8178" }, text: St.initiales(moi(de) ? (MARQUE.proprietaire || "L R") : nom(de)) }); }
   function carteClient(e) {
     var pubs = St.publicationsVisibles().filter(function (p) { return p.espace_id === e.id; });
-    var aV = pubs.filter(function (p) { return p.statut === "a-valider"; }).length, modifs = pubs.filter(function (p) { return p.statut === "modifs-demandees"; }).length;
     var prochaine = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= new Date(); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); })[0];
     return el("a", { class: "mx-carte-client", href: "#" + e.slug, style: { "--c": e.couleur } }, [St.logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom }),
-      el("small", { text: [aV ? aV + " à valider" : null, modifs ? modifs + " à reprendre" : null, prochaine ? "prochaine : " + (prochaine.titre || "publication") + ", " + St.quand(prochaine.date_prevue) : null].filter(Boolean).join(" · ") || "Rien en attente" })]),
+      el("small", { text: [prochaine ? "prochaine : " + (prochaine.titre || "publication") + ", " + St.quand(prochaine.date_prevue) : null].filter(Boolean).join(" · ") || "Rien en attente" })]),
       St.icone("fleche")]);
   }
   function messageComplet(m) {
@@ -1021,7 +1023,7 @@
   };
   // Nouveaux mails : la liste se met à jour toute seule chaque minute quand la page est ouverte (en page 1)
   setInterval(function () {
-    if (!St.X.demarre || St.X.demo || S.route.nom !== "mails" || M.charge || M.page > 0 || document.hidden || St.enSaisie() || redaction || Object.keys(M.sel).some(function (k) { return M.sel[k]; })) return;
+    if (!St.X.demarre || St.X.demo || S.route.nom !== "mails" || M.charge || Date.now() < (M.pauseJusqu || 0) || M.page > 0 || document.hidden || St.enSaisie() || redaction || Object.keys(M.sel).some(function (k) { return M.sel[k]; })) return;
     var avant = (M.fils[0] || {}).id;
     charger("meme").then(function () { if ((M.fils[0] || {}).id !== avant) redessiner(); });
   }, 60000);
