@@ -20,13 +20,12 @@
 // deno-lint-ignore-file no-explicit-any
 import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
+import { hoteGraph } from "../_partage/meta.ts";
 
-const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
-const GRAPH = `https://graph.facebook.com/${V}`;
 
 async function graph(chemin: string, params: Record<string, string>, jeton: string) {
   const p = new URLSearchParams({ ...params, access_token: jeton });
-  const r = await fetch(`${GRAPH}${chemin}?${p}`);
+  const r = await fetch(`${hoteGraph(jeton)}${chemin}?${p}`);   // graph.instagram.com pour un compte relié sans Facebook
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = new Error(j.error?.error_user_msg || j.error?.message || `Meta a refusé (${r.status})`) as Error & { code?: number };
@@ -355,7 +354,8 @@ async function historique(db: any) {
 
 // ---------- Concurrents (comptes Instagram publics) ----------
 async function releverConcurrent(db: any, k: any) {
-  const { data: c } = await db.from("meta_comptes").select("meta_id, jeton_page").eq("reseau", "instagram").not("jeton_page", "is", null)
+  // business_discovery n'existe que par la connexion Facebook : on interroge depuis un compte relié par Facebook
+  const { data: c } = await db.from("meta_comptes").select("meta_id, jeton_page").eq("reseau", "instagram").eq("connexion", "facebook").not("jeton_page", "is", null)
     .order("espace_id", { ascending: true, nullsFirst: false }).limit(1).maybeSingle();
   if (!c) throw new Error("aucun compte Instagram relié pour interroger Meta");
   const r = await graph(`/${c.meta_id}`, { fields: `business_discovery.username(${k.identifiant}){username,name,profile_picture_url,followers_count,media_count,media.limit(12){like_count,comments_count,timestamp,media_product_type}}` }, c.jeton_page);
