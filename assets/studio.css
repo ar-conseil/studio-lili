@@ -1670,6 +1670,7 @@ button.etat-modifiable small { font-weight: 500; opacity: .8; }
 /* Lien d'une page pour l'agent (10/12/2026) */
 .prop-lien { display: grid; gap: 4px; margin: 8px 0 10px; }
 .prop-lien .aside { font-size: 12px; }
+.prop-lien-rang { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .prop-lien-ligne { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; padding: 0 12px; border: 1px solid var(--filet); border-radius: 10px; background: var(--blanc); color: var(--encre-3); }
 .prop-lien-ligne:focus-within { border-color: var(--terre); }
 .prop-lien-ligne svg { flex: none; width: 16px; height: 16px; }
