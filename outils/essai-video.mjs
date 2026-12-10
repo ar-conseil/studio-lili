@@ -29,22 +29,28 @@ const lire = (fichier, cle) => {
 const dollars = (v) => v.toFixed(3).replace(".", ",") + " $";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Vérification gratuite : on demande l'état d'une demande qui n'existe pas. fal répond « demande introuvable » si le
-// modèle existe, « Application not found » sinon. Rien n'est généré, rien n'est facturé.
+// Vérification gratuite (API publique des modèles de fal, GET https://api.fal.ai/v1/models) : chaque identifiant du
+// registre existe-t-il, est-il actif, et accepte-t-il les paramètres que le studio lui envoie ? Rien n'est généré.
 if (drapeau("verifier")) {
   const cle = lire("fal.env", "FAL_KEY");
-  if (!cle) { console.error("FAL_KEY introuvable (~/.lili/fal.env)."); process.exit(1); }
-  const points = [...new Set([...REGISTRE.videos.flatMap((m) => Object.values(m.points)), ...REGISTRE.images.map((m) => m.point)].filter(Boolean))];
+  const modeles = [...REGISTRE.videos.flatMap((m) => Object.values(m.points).map((p) => ({ p, champs: Object.entries(m.champs ?? {}).filter(([k, v]) => typeof v === "string" && (k !== "image" || p === m.points.image) && (k !== "ratio" || p !== m.points.image || m.champs.ratio_avec_image !== false || m.points.texte === m.points.image)).map(([, v]) => v) }))),
+    ...REGISTRE.images.map((m) => ({ p: m.point, champs: [...Object.values(m.champs ?? {}), ...Object.keys(m.extras ?? {})] }))];
+  const uniques = [...new Map(modeles.map((x) => [x.p, x])).values()];
+  const q = uniques.map((x) => "endpoint_id=" + encodeURIComponent(x.p)).join("&") + "&expand=openapi-3.0&limit=50";
+  const r = await fetch("https://api.fal.ai/v1/models?" + q, { headers: cle ? { Authorization: "Key " + cle } : {} });
+  if (!r.ok) { console.error("fal ne répond pas (" + r.status + ") : " + (await r.text()).slice(0, 200)); process.exit(1); }
+  const j = await r.json(), trouves = new Map((j.models ?? []).map((m) => [m.endpoint_id, m]));
   let ko = 0;
-  for (const p of points) {
-    const app = p.split("/").slice(0, 2).join("/");
-    const r = await fetch(`https://queue.fal.run/${app}/requests/00000000-0000-0000-0000-000000000000/status`, { headers: { Authorization: "Key " + cle } });
-    const t = (await r.text()).slice(0, 160).replace(/\s+/g, " ");
-    const absent = /application\b.{0,80}not found/i.test(t);
-    if (absent) ko++;
-    console.log(`${absent ? "ABSENT " : "ok     "} ${p}   (${r.status} ${t})`);
+  for (const x of uniques) {
+    const m = trouves.get(x.p);
+    if (!m) { ko++; console.log(`ABSENT   ${x.p}`); continue; }
+    const schemas = m.openapi?.components?.schemas ?? {};
+    const props = new Set(Object.entries(schemas).filter(([n]) => /input/i.test(n)).flatMap(([, s]) => Object.keys(s.properties ?? {})));
+    const manquants = props.size ? x.champs.filter((c) => !props.has(c)) : [];
+    if (manquants.length || m.metadata?.status === "deprecated") ko++;
+    console.log(`${manquants.length ? "PARAM?  " : m.metadata?.status === "deprecated" ? "ANCIEN  " : "ok      "} ${x.p}  [${m.metadata?.status ?? "?"}]${manquants.length ? "  paramètres inconnus : " + manquants.join(", ") + "  (acceptés : " + [...props].join(", ") + ")" : props.size ? "" : "  (paramètres non lus)"}`);
   }
-  console.log(ko ? `\n${ko} identifiant(s) introuvable(s) chez fal : envoyez cette liste à Claude.` : "\nTous les modèles du registre existent chez fal.");
+  console.log(ko ? `\n${ko} point(s) à corriger : envoyez cette liste à Claude.` : "\nTous les modèles du registre existent chez fal et acceptent les paramètres du studio.");
   process.exit(0);
 }
 
