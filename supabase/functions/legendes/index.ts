@@ -11,7 +11,8 @@
 //  Session de Lili (avec code) :
 //    { action: "passage" }                         -> lance l'agent tout de suite
 //    { action: "proposer", publication_id, lien? }  -> une nouvelle proposition pour cette étiquette (remplace l'ancienne) ;
-//                                                     avec « lien », la page est lue et la légende écrite d'après elle
+//                                                     avec « lien », la page est lue et la légende écrite d'après elle ;
+//                                                     avec « texte » (collé par Lili), même chose avec ce texte
 //  Réglages : reglages.agents.legendes = { actif (vrai par défaut), jours (10 par défaut) }.
 //  Traitement différé (07/12/2026) : lancés par leur tâche planifiée, les légendes et le calendrier partent en lot chez
 //  Anthropic (moitié prix) ; { action: "suite" } (tâche « ia-differe-legendes », toutes les 15 min) relève les réponses
@@ -48,7 +49,8 @@ Règles :
   idée de son ; story = le texte à poser sur l'image et le sticker conseillé (sondage, question, lien…) ; publication
   photo = le court texte à poser sur le visuel s'il en faut un, sinon null. Mêmes règles : aucun fait inventé.
   Si "besoin_contenu" est faux, "contenu" vaut null.
-- Page donnée par Lili : si une étiquette porte "page_source" (une page web dont Lili a collé le lien), son texte t'est
+- Page donnée par Lili : si une étiquette porte "page_source" (une page web dont Lili a collé le lien, ou un texte
+  qu'elle a collé elle-même, alors "page_source" vaut "texte collé par Lili"), son texte t'est
   donné à part, entre les balises <page_source> et </page_source>. Appuie la légende (et le contenu) sur les faits de
   cette page : modalités, dates, lots, lieu, prix, noms, quand ils y figurent ; ils remplacent alors les [à compléter : …].
   Reformule dans le ton de la cliente, ne recopie pas de longs passages, et garde [à compléter : …] pour ce que la page
@@ -427,12 +429,17 @@ Deno.serve(async (req) => {
         const texte = await texteSite(b.lien.slice(0, 2000));
         if (!texte || texte.length < 80) return json({ erreur: "Cette page n'a pas pu être lue (page privée, protégée ou sans texte). Copiez plutôt le texte utile dans la légende." }, 422);
         (pub as any).page_source = { adresse: b.lien.trim().slice(0, 300), texte };
+      } else if (typeof b.texte === "string" && b.texte.trim()) {
+        // Texte collé par Lili (annonce, règlement, message) : traité exactement comme le texte d'une page
+        const texte = b.texte.replace(/\r/g, "").trim().slice(0, 9000);
+        if (texte.length < 30) return json({ erreur: "Texte trop court : collez le texte de l'annonce, de l'article ou du message." }, 422);
+        (pub as any).page_source = { adresse: "texte collé par Lili", texte };
       }
       const props = await rediger(db, await contexteEspace(db, pub.espace_id), [pub], (pub as any).sans_visuel ? await imagesEspace(db, pub.espace_id) : []);
       if (!props.length) return json({ erreur: "aucune proposition, réessayez" }, 502);
       await enregistrer(db, pub, props[0]);
       const quoi = [props[0].legende ? "légende" : null, props[0].contenu ? "contenu" : null, props[0].visuels.length ? "visuels" : null].filter(Boolean).join(", ");
-      await noterPassage(db, "legendes", debut, "1 publication préparée à la demande (" + quoi + ")" + ((pub as any).page_source ? ", d'après un lien" : ""), { propositions: 1, demande: true, lien: !!(pub as any).page_source });
+      await noterPassage(db, "legendes", debut, "1 publication préparée à la demande (" + quoi + ")" + ((pub as any).page_source ? (typeof b.lien === "string" && b.lien.trim() ? ", d'après un lien" : ", d'après un texte collé") : ""), { propositions: 1, demande: true, lien: !!(pub as any).page_source });
       return json({ ok: true });
     }
     return json({ erreur: "action inconnue" }, 400);

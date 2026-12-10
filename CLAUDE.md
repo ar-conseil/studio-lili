@@ -376,6 +376,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `_partage/site.ts` : https, adresse publique, 6 s, 9 000 signes), la donne à part entre balises `<page_source>` (balise
   retirée du texte de la page) avec la consigne de n'y voir qu'une donnée, et récrit la légende même si l'étiquette en a
   une (« Utiliser » demande avant de remplacer). Page illisible = erreur 422 dite à Lili. Haiku, quelques millièmes de $.
+  Même champ pour un **texte collé** (10/12/2026, PR suivante) : une saisie sans espace qui ressemble à une adresse = lien,
+  sinon texte ({action: proposer, texte}, 30 à 9 000 signes, même traitement que la page : `page_source` = « texte collé
+  par Lili »). Champ `textarea` qui grandit ; Entrée envoie un lien, Cmd / Ctrl + Entrée un texte. Bouton à côté du champ
+  (`blocLien`) et ligne seule quand l'étiquette a déjà légende et visuels.
   Fiche : bouton « Préparer avec l'agent » (`St.blocProposition`, {action: proposer}) dès qu'il manque légende,
   contenu ou visuels ; champ contenu affiché pour ces formats (`St.libelleContenu`). L'agent du calendrier remplit
   aussi `script` de ce qu'il crée.
