@@ -648,6 +648,42 @@ delete from public.labo_projets where id in ('72000000-0000-4000-a000-0000000000
 select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 0, 'Lili efface un projet du Laboratoire');
 reset role;
 
+-- Studio vidéo Reels (10/12/2026) : Lili lit ses projets ; seules les fonctions serveur écrivent statuts et coûts
+reset role;
+insert into public.video_projets (id, espace_id, titre, brief) values ('73000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'Reel d''essai', '{"sujet": "Noël"}');
+insert into public.video_plans (id, projet_id, ordre, prompt, statut, cout) values ('73000000-0000-4000-a000-000000000002', '73000000-0000-4000-a000-000000000001', 1, 'A cozy shop', 'fini', 0.3);
+insert into public.video_depenses (projet_id, plan_id, fournisseur, modele, quoi, cout) values ('73000000-0000-4000-a000-000000000001', '73000000-0000-4000-a000-000000000002', 'fal', 'minimax-h3', 'clip', 0.3);
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets) = 0 and (select count(*) from public.video_plans) = 0, 'Lili sans code lit un projet du studio vidéo');
+select essais.doit_echouer($q$insert into public.video_modeles (espace_id, modele) values ('10000000-0000-4000-a000-00000000000a', '{}')$q$, 'Lili sans code crée un modèle de montage');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets where id = '73000000-0000-4000-a000-000000000001') = 1 and (select count(*) from public.video_plans where projet_id = '73000000-0000-4000-a000-000000000001') = 1 and (select count(*) from public.video_depenses where projet_id = '73000000-0000-4000-a000-000000000001') = 1, 'Lili lit son projet vidéo, ses plans et ses dépenses');
+select essais.doit_echouer($q$insert into public.video_projets (espace_id, titre) values ('10000000-0000-4000-a000-00000000000a', 'par la page')$q$, 'la page crée un projet vidéo sans passer par la fonction');
+select essais.doit_echouer($q$update public.video_plans set cout = 0 where id = '73000000-0000-4000-a000-000000000002'$q$, 'la page réécrit le coût d''un plan');
+select essais.doit_echouer($q$insert into public.video_depenses (fournisseur, quoi, cout) values ('fal', 'clip', -5)$q$, 'la page invente une dépense vidéo');
+select essais.doit_echouer($q$delete from public.video_depenses$q$, 'la page efface les dépenses vidéo');
+select essais.doit_echouer($q$insert into public.agents_passages (agent, resume) values ('video', 'faux passage')$q$, 'la page invente un passage du studio vidéo');
+insert into public.video_modeles (espace_id, modele) values ('10000000-0000-4000-a000-00000000000a', '{"couleur": "#A9553A"}');
+update public.video_modeles set modele = '{"couleur": "#1E1A17"}' where espace_id = '10000000-0000-4000-a000-00000000000a';
+select essais.verifier((select modele ->> 'couleur' from public.video_modeles where espace_id = '10000000-0000-4000-a000-00000000000a') = '#1E1A17', 'Lili crée et corrige le modèle de montage de la marque');
+reset role;
+select essais.verifier((select cout from public.video_plans where id = '73000000-0000-4000-a000-000000000002') = 0.3, 'le coût d''un plan est resté celui noté par la fonction');
+insert into public.agents_passages (agent, resume, details) values ('video', 'Reel monté', '{"cout": 0.2}');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets) = 0 and (select count(*) from public.video_plans) = 0 and (select count(*) from public.video_rendus) = 0 and (select count(*) from public.video_depenses) = 0 and (select count(*) from public.video_modeles) = 0, 'une cliente voit les Reels IA préparés pour sa marque');
+select essais.doit_echouer($q$insert into public.video_modeles (espace_id, modele) values ('10000000-0000-4000-a000-00000000000c', '{}')$q$, 'une cliente crée un modèle de montage');
+update public.video_modeles set modele = '{}';
+reset role;
+select essais.verifier((select modele ->> 'couleur' from public.video_modeles where espace_id = '10000000-0000-4000-a000-00000000000a') = '#1E1A17', 'une cliente modifie le modèle de montage de sa marque');
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets) = 0 and (select count(*) from public.video_modeles) = 0, 'un invité voit les Reels IA');
+reset role;
+
 -- Notion (09/12/2026) : Lili voit l'état et coupe la synchronisation, jamais la clé ; une cliente ne voit rien
 reset role;
 insert into public.notion_liaison (cle, espace_notion) values ('ntn_secret_essai', 'Espace essai')

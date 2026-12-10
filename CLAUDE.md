@@ -458,6 +458,19 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   d'inspiration partent comme images de style (`exemples`, 3 au plus) ; qualité « high » par défaut (environ 0,09 $ la
   photo) ; budget des retouches affiché et modifiable sous le bouton (`budgetRetouche`). Dans l'atelier, l'outil « Agent »
   (Claude) disparaît pour ces retouches ; on enchaîne les demandes dans l'outil ChatGPT, comme dans l'application.
+- **Studio vidéo Reels** (10/12/2026, demande d'Antonin : des Reels « d'une qualité incroyable », moins de 4 $ le Reel) :
+  tout est décrit dans `docs/studio-video.md`. Page `#reels` (`assets/vues/labo-video.js`, lien « Reels IA », Lili seule,
+  chargée par la meta `studio-lili-seule`, classes `rv-*`) ; fonction `video` (storyboard par Claude, agent « video » en
+  Sonnet dans `ia.ts` ; clips par fal.ai derrière `VideoGenerationProvider`, `_partage/video/` ; montage Shotstack ;
+  webhook fal signé, retour Shotstack à jeton, tâche « video » chaque minute ; fichiers rapatriés dans la médiathèque,
+  dossier « Reels IA », interne). Modèles et prix dans `_partage/video/registre.json` (MiniMax H3 par défaut, 480p en brouillon et 768p pour le
+  final ; Boreal retiré le 10/12/2026, absent du catalogue de fal ; existence et paramètres vérifiés par `--verifier`, MiniMax H3 « verifie » (essai réel du 10/12/2026 sur le Mac mini, clip fal + montage Shotstack stage réussis ; Shotstack a deux clés : Sandbox dans SHOTSTACK_STAGE_KEY, Production dans SHOTSTACK_API_KEY), les autres « a-verifier » tant que `outils/essai-video.mjs --oui` n'a pas tourné sur le Mac
+  mini : api.fal.ai et shotstack.io sont bloqués depuis la session cloud). Tables `video_*` (migration
+  `20261222100000_studio_video.sql`, testée) : la page lit, seule la fonction écrit, sauf `video_modeles` (modèle de
+  montage de la marque). Plafonds `reglages.agents.video` {plafond_reel 3, plafond_jour 10, plafond_mois 40, actif},
+  dépenses dans `video_depenses` (hors des 20 $ de Claude). Clés : `~/.lili/fal.env` (FAL_KEY, partagée avec la
+  retouche par fal) et `~/.lili/shotstack.env` (SHOTSTACK_API_KEY, SHOTSTACK_STAGE_KEY, SHOTSTACK_ENV) ; noms dans
+  `.env.example`. Tests sans réseau : `npm run test:video`.
 - **Laboratoire** (04/12/2026, demande d'Antonin : « un onglet pour que je prompte Claude et qu'il monte les réels » ;
   migration `20261206110000_laboratoire.sql`, testée) : Claude Design et Claude Motion n'ont pas d'API (réservés à
   claude.ai), le studio fait donc le montage lui-même. `assets/vues/laboratoire.js`, page `#laboratoire` (touche L,
