@@ -249,7 +249,13 @@
       ["Avance", av.jours == null ? "—" : av.jours + " j", av.jusque ? "jusqu'au " + St.fmt(av.jusque, { day: "numeric", month: "long" }) : "rien de programmé", "a-" + av.niveau]
     ];
     if (pr.forfait_mensuel_ht) chiffres.push(["Forfait", new Intl.NumberFormat("fr-FR").format(pr.forfait_mensuel_ht) + " €", "HT par mois"]);
-    var prochaines = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= St.debutJour(new Date()); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); }).slice(0, 4);
+    // Les idées proposées par l'IA (agent du calendrier, semaines, Laboratoire) restent dans « Idées de l'IA » :
+    // ni dans la prochaine date du sommaire ni dans « À programmer » (10/12/2026, demande d'Antonin).
+    var aVenir = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= St.debutJour(new Date()) && !(St.ideeAgent && St.ideeAgent(p)); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+    var prochaines = aVenir.slice(0, 4);
+    // « À programmer » : les vraies publications datées des 14 prochains jours, pas encore programmées ni publiées.
+    var limite = St.debutJour(new Date()); limite.setDate(limite.getDate() + 15);
+    var aProgrammer = aVenir.filter(function (p) { return new Date(p.date_prevue) < limite && p.statut !== "programme" && p.statut !== "publie"; });
     return el("div", { class: "vue-client", style: { "--c": e.couleur } }, [
       el("div", { class: "couverture" }, [couv ? el("img", { src: couv, alt: "" }) : null]),
       el("header", { class: "entete-client" }, [St.logoEspace(e, "grand"), el("div", {}, [el("p", { class: "surtitre", text: [e.metier, (e.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(" · ")].filter(Boolean).join(" · ") }), el("h1", { class: "titre-page", text: e.nom }),
@@ -259,7 +265,9 @@
           el("button", { type: "button", class: "btn-plein", onclick: function () { St.nouvellePublication(e.id); } }, [St.icone("plus"), "Nouvelle publication"])])]),
       el("div", { class: "chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
       sommaire(e, pubs, prochaines),
-      prochaines.length ? el("section", { class: "a-venir" }, [el("h2", { text: "À venir" }), el("div", { class: "grille-cartes" }, prochaines.map(function (p) { return St.cartePublication(p, { sansClient: true }); }))]) : null
+      el("section", { class: "a-venir" }, [el("h2", { text: "À programmer dans les 14 prochains jours" + (aProgrammer.length ? " (" + aProgrammer.length + ")" : "") }),
+        aProgrammer.length ? el("div", { class: "grille-cartes" }, aProgrammer.map(function (p) { return St.cartePublication(p, { sansClient: true }); }))
+          : el("p", { class: "vide", text: "Tout est programmé pour les 14 prochains jours." })])
     ]);
   };
 
