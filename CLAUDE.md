@@ -689,6 +689,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `{type: "couverture"}` des médias -> `cover_url` ; image de la vidéo -> `offset_ms` sur la vidéo -> `thumb_offset`. Fonction `meta` : couverture
   retirée des médias (Facebook l'ignore), passée en extra du conteneur REELS (Meta refuse : publié sans, `diffusions.erreur` le dit).
   Doc Meta : cover_url l'emporte sur thumb_offset ; JPEG, 8 Mo, 9:16 conseillé (sinon recadré au centre). Changée après programmation = reprogrammer.
+- **« Créer un visuel » vers Canva** (10/12/2026, demande d'Antonin) : bouton du bloc Visuels de la fiche, à côté de « Depuis la médiathèque » (`lienCanva`, publication.js) : simple lien `https://www.canva.com/design?create=true&width=…&height=…&units=px` dans un nouvel onglet, taille tirée de `St.tailleCanva(p)` (cadrage.js, format du premier réseau : story / reel 1080 × 1920, post 1080 × 1350, carré 1080 × 1080, 1,91:1 1200 × 628, couverture Facebook 1640 × 624…). Pas d'API Canva (intégration complète prévue plus tard) ; le visuel fini revient par « Déposer des fichiers ».
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé

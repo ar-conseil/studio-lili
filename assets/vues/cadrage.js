@@ -31,6 +31,13 @@
     }
     return F["45"];   // Instagram : publication et carrousel en 4:5 (le plus grand dans le fil)
   };
+  // Taille en pixels du design vierge ouvert dans Canva (bouton « Créer un visuel » de la fiche).
+  St.tailleCanva = function (p) {
+    var f = St.formatVisuel(p, (p.reseaux || [])[0] || "instagram"), r = f.r;
+    var T = [[9 / 16, 1080, 1920], [4 / 5, 1080, 1350], [1, 1080, 1080], [1.91, 1200, 628], [2 / 3, 1000, 1500], [4 / 3, 1200, 900], [820 / 312, 1640, 624], [1128 / 191, 1128, 191]];
+    for (var i = 0; i < T.length; i++) if (Math.abs(T[i][0] - r) < 0.01) return { l: T[i][1], h: T[i][2], nom: f.nom };
+    return r < 1 ? { l: 1080, h: Math.round(1080 / r), nom: f.nom } : { l: Math.round(1080 * r), h: 1080, nom: f.nom };
+  };
   function cle(r) { return String(Math.round(r * 1000) / 1000); }
 
   // ---------- Lecture et écriture du cadrage (lien publication ↔ visuel) ----------
