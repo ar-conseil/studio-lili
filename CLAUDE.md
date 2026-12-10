@@ -422,6 +422,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Passage en parallèle (06/12/2026 : tout en file, il dépassait les 150 s de pg_cron) : 4 comptes, 5 publications et
   3 clientes à la fois (`parallele`) ; la tâche planifiée reçoit une réponse aussitôt et le passage continue en
   arrière-plan (`EdgeRuntime.waitUntil`).
+  **Réponse automatique de la Page** (10/12/2026) : un message de la Page parti moins d'une minute après celui de la
+  personne (réponse instantanée, message d'absence de Meta) ne compte pas comme une réponse (`AUTO_MS`) : la conversation
+  reste à faire. Les erreurs des passages nomment le réseau (« messages Facebook », « messages Instagram »).
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
