@@ -295,7 +295,9 @@ window.DEMO_DONNEES = function () {
       { id: "mc1", reseau: "instagram", meta_id: "1", nom: "Maison Ondine", identifiant: "maisonondine", espace_id: E.ondine },
       { id: "mc2", reseau: "facebook", meta_id: "2", nom: "Maison Ondine", espace_id: E.ondine },
       { id: "mc3", reseau: "instagram", meta_id: "3", nom: "Café Lumière", identifiant: "cafelumiere", espace_id: E.lumiere },
-      { id: "mc4", reseau: "instagram", meta_id: "4", nom: "Compte à associer", identifiant: "nouvelle_cliente", espace_id: null }],
+      { id: "mc4", reseau: "instagram", meta_id: "4", nom: "Compte à associer", identifiant: "nouvelle_cliente", espace_id: null },
+      { id: "mc5", reseau: "instagram", meta_id: "5", nom: "Atelier Sans Page", identifiant: "atelier_sanspage", espace_id: null, connexion: "instagram", jeton_expire_le: jour(55) }],
+    meta_application: [{ id: true, app_id: "1234567890", config_id: "987654321", ig_app_id: "1122334455" }],
     diffusions: [],
     banque_liaisons: [{ id: "b1", fournisseur: "revolut", nom: "Compte pro (démonstration)", derniere_synchro: jour(0) }],
     banque_operations: [
