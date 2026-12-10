@@ -292,7 +292,7 @@ async function releverRendu(db: any, r: any) {
       const p = await projet(db, r.projet_id);
       try {
         const m = await rapatrier(db, e.url, p.espace_id, `${(p.titre || "reel").slice(0, 60)} - Reel ${r.environnement === "stage" ? "brouillon" : "final"}`, "video",
-          { largeur: r.environnement === "stage" && p.mode !== "final" ? 720 : 1080, hauteur: r.environnement === "stage" && p.mode !== "final" ? 1280 : 1920, duree: r.duree });
+          { largeur: 1080, hauteur: 1920, duree: r.duree });
         // Miniature : l'image d'aperçu de Shotstack, rangée comme vignette du MP4 (apercu_chemin)
         if (e.poster) {
           try {
