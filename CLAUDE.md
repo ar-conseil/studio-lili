@@ -780,6 +780,25 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261216100000_actualites_cliente.sql`, testée (politiques `client_joint_visuel` / `client_retire_visuel` : son fichier,
   une publication qu'elle voit, ni programmée ni publiée ; journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
+- **Agenda** (10/12/2026, demandes d'Antonin : « un onglet agenda avec l'agenda personnel de Lili qui est connecté Apple Calendar », « elle doit pouvoir supprimer, ajouter, tout faire, et tout se synchronise sur ses agendas du téléphone », « inviter tous ses contacts (recherche automatique) pour des visios (lien créé automatiquement) ») :
+  page `#agenda?vue=semaine|mois|liste&jour=` (`assets/vues/agenda.js`, chargée par la meta `studio-lili-seule`, lien « Agenda »
+  du menu de Lili, classes `ag-*`). Le Calendrier de son iPhone affiche en fait son agenda GOOGLE (compte Gmail) : la fonction
+  `agenda` lit et ÉCRIT le calendrier principal avec la boîte Gmail reliée de la propriétaire la plus ancienne (pseudo-agenda
+  « google ») : {action: evenements, du, au} ; {action: creer, rdv} ; {action: modifier, id, rdv} ; {action: supprimer, id, prevenir}.
+  Google renvoie tout seul les changements à l'iPhone et au Mac. Droit `calendar.events` (lecture et écriture, `_partage/google.ts`,
+  depuis le 10/12/2026 ; avant : `calendar.events.readonly`) : Lili doit relier sa boîte une fois de plus, DEPUIS SA SESSION (bandeau
+  `.ag-accord`, `autoriser()` -> `St.relierGmail`) ; sans ce droit la fonction répond 403 {relier: true} et la page reste en lecture.
+  Fenêtre `editer(e, depart)` : titre, début / fin, toute la journée, lieu, invités (`St.champAdresses` de mails.js : clientes,
+  contacts Google, Envoyés), case « lien de visio » = `conferenceData.createRequest` hangoutsMeet (`conferenceDataVersion=1`),
+  notes, réponses des invités. Invitations et annulations envoyées PAR GOOGLE depuis le compte de Lili, seulement à son clic
+  (`sendUpdates=all` s'il y a des invités, sinon `none`). Un rendez-vous où Lili est invitée (organisateur autre) reste en lecture ;
+  un rendez-vous d'une série : seule cette occurrence change. Clic sur un créneau vide de la semaine = nouveau rendez-vous à la demi-heure.
+  En plus, facultatif : agendas iCloud par leur lien public, en lecture seule
+  (table `agendas_externes`, migration `20261223100000_agendas_externes.sql`, testée : lien jamais lisible du navigateur,
+  ajouté seulement par {action: ajouter}, hôtes iCloud / Google / Outlook seulement), lus par `_partage/ics.ts` (répétitions,
+  fuseaux, EXDATE, RECURRENCE-ID ; tests `npm run test:agenda`). Rien des rendez-vous n'est gardé en base
+  (5 min en mémoire de la fonction pour l'iCloud). Rendez-vous du studio (`S.rdv`) mêlés, modifiables. Pastilles = masquer un agenda sur
+  cet appareil (`studio-agenda-masques`). Démonstration : ajouts et suppressions gardés dans la page (`M.demoAjouts`, `M.demoRetires`). Aucun appel à une IA.
 - **Bloc « À programmer » de la page d'une cliente** (10/12/2026, demande d'Antonin : « Lili voudrait simplement les publications à programmer bientôt ») : remplace « À venir » (`V.client`, lili.js) : publications datées des 14 prochains jours, ni programmées ni publiées, sans les idées de l'IA (`St.ideeAgent`, qui restent dans `#idees`) ; la prochaine date du sommaire les exclut aussi.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
