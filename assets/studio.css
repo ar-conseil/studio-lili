@@ -3514,3 +3514,5 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
 /* « Voir son calendrier » en évidence, en rouge (10/12/2026, demande d'Antonin) */
 .ft-carte .ft-voir-cal { background: #C0392B; border-color: #C0392B; color: #fff; }
 .ft-carte .ft-voir-cal:hover, .ft-carte .ft-voir-cal:focus-visible { background: #A93226; border-color: #A93226; color: #fff; }
+/* Bouton « Créer un visuel » (lien vers Canva) : taille du design en petit (10/12/2026) */
+.canva-taille { font: 11.5px var(--mono); color: var(--encre-3); margin-left: 2px; }

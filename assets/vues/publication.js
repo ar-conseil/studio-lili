@@ -296,8 +296,18 @@
       zone.appendChild(el("div", { class: "rangee" }, [
         el("button", { type: "button", class: "btn-texte", onclick: function () { fichier.click(); } }, [St.icone("deposer"), "Déposer des fichiers"]),
         el("button", { type: "button", class: "btn-texte", onclick: function () { choisirDansMediatheque(); } }, [St.icone("mediatheque"), "Depuis la médiathèque"]),
+        lienCanva(),
         ms.length && St.editeurVisuel ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.editeurVisuel(p, 0, { apres: maj }); } }, [St.icone("crayon"), "Éditer comme sur Instagram"]) : null, fichier
       ]));
+      // « Créer un visuel » (10/12/2026, demande d'Antonin) : simple lien vers Canva, dans un nouvel onglet, avec un
+      // design vierge à la taille attendue par le premier réseau et le format de la publication (St.formatVisuel).
+      // Pas d'intégration de l'API de Canva : le visuel fini revient par « Déposer des fichiers ».
+      function lienCanva() {
+        var t = St.tailleCanva(p);
+        return el("a", { class: "btn-texte", href: "https://www.canva.com/design?create=true&width=" + t.l + "&height=" + t.h + "&units=px", target: "_blank", rel: "noopener",
+          title: "Ouvre Canva dans un nouvel onglet, au format " + t.l + " × " + t.h + " px (" + t.nom + "). Déposez ensuite le visuel fini ici." },
+          [St.icone("plume"), "Créer un visuel", el("span", { class: "canva-taille", text: t.l + " × " + t.h })]);
+      }
       // Choix des visuels dans la médiathèque de la cliente (06/12/2026 : des milliers de médias pour certaines
       // clientes) : puces des dossiers, recherche, vignettes légères chargées par paquets de 120.
       function choisirDansMediatheque() {
