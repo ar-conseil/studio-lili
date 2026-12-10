@@ -646,13 +646,15 @@ async function finaliser(db: any, b: any) {
   const p = await projet(db, b.projet_id), plans = await plansDe(db, p.id);
   if (!plans.length) throw new ErreurFournisseur("Ce Reel n'a pas encore de plans.", 400, true);
   if (p.statut === "montage" || plans.some((x: any) => EN_COURS.includes(x.statut))) throw new ErreurFournisseur("Le Reel est encore en fabrication : attendez la fin.", 409, true);
-  const pf = { ...p, mode: "final" }, son = p.brief?.son !== false;
+  // Qualité choisie au clic (10/12/2026) : « haute » = 2K, « standard » = 768p ; sinon celle du brief
+  const qualite = b.qualite === "haute" || b.qualite === "standard" ? b.qualite : (p.brief?.qualite === "haute" ? "haute" : "standard");
+  const pf = { ...p, mode: "final", brief: { ...(p.brief ?? {}), qualite } }, son = p.brief?.son !== false;
   if (enEsquisse(p) && plans.some((x: any) => !x.image_media_id)) throw new ErreurFournisseur("Toutes les images du brouillon ne sont pas encore faites : corrigez ou attendez la fin.", 409, true);
   const { modele } = await modeleMarque(db, p.espace_id);
   const cout = arrondi(plans.reduce((s: number, pl: any) => s + estimerClip(modeleDuPlan(pl, pf), +pl.duree, qualiteDe(pf), son), 0)
     + estimerMontage(dureeTotale({ plans: plans.map((x: any) => ({ url: "", duree: +x.duree })), modele }), envFinal()));
-  if (b.simuler) return { cout, filigrane: envFinal() === "stage" };
-  const p2 = await relancerProjet(db, p, { mode: "final", brief: { ...(p.brief ?? {}), auto: true } });
+  if (b.simuler) return { cout, qualite, filigrane: envFinal() === "stage" };
+  const p2 = await relancerProjet(db, p, { mode: "final", brief: { ...(p.brief ?? {}), qualite, auto: true } });
   // Chaque image validée devient la première image de son clip : la vidéo reprend ce qui a été vu au brouillon
   const l = await lancerPlans(db, p2, plans, debut);
   await majProjet(db, p.id);

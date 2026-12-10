@@ -339,9 +339,10 @@
   function jauges(p, enCoursIci) {
     var e = R.etat || {}, pf = e.plafonds || { reel: 5, mois: 20 }, d = e.depenses || {};
     var reel = +p.cout_total || 0, reste = Math.max(0, pf.reel - reel);
-    var final = p.mode !== "final" ? (R.plans[p.id] || []).reduce(function (t, x) { return t + prixClip({ mode: "final", brief: p.brief || {} }, x); }, 0) : 0;
+    var fq = function (q) { return (R.plans[p.id] || []).reduce(function (t, x) { return t + prixClip({ mode: "final", brief: Object.assign({}, p.brief || {}, { qualite: q }) }, x); }, 0); };
+    var final = p.mode !== "final" ? fq("haute") : 0, finalStd = p.mode !== "final" ? fq("standard") : 0;
     return el("div", { class: "rv-jauges", "data-aide": "jauges" }, [
-      jauge("Ce Reel", reel, pf.reel, (enCoursIci ? "Mise à jour en direct pendant la fabrication. " : "") + "Reste " + dollars(reste) + " sur ce Reel" + (final ? " ; la version finale coûterait environ " + dollars(final) + (final > reste + 1e-9 ? " : relevez le plafond par Reel avant" : "") : "") + "."),
+      jauge("Ce Reel", reel, pf.reel, (enCoursIci ? "Mise à jour en direct pendant la fabrication. " : "") + "Reste " + dollars(reste) + " sur ce Reel" + (final ? " ; la version finale coûterait environ " + dollars(final) + " en 2K ou " + dollars(finalStd) + " en 768p" + (final > reste + 1e-9 ? (finalStd > reste + 1e-9 ? " : relevez le plafond par Reel avant" : " : le 2K dépasse le plafond par Reel") : "") : "") + "."),
       jauge("Ce mois-ci (tous les Reels)", +d.mois || 0, pf.mois, null)
     ]);
   }
@@ -440,7 +441,12 @@
     var mus = choixMusiqueSimple(p, !!occupeIci); if (mus) mus.setAttribute("data-aide", "musique"); droite.appendChild(mus);
     // Version finale, table de montage, téléchargement
     var actions = [];
-    if (p.mode !== "final") actions.push(el("button", { class: "btn-plein", type: "button", "data-aide": "finale", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p); }, text: "Version finale (environ " + dollars(plans.reduce(function (t, x) { return t + prixClip({ mode: "final", brief: b }, x); }, 0)) + ")" }));
+    // Deux boutons (10/12/2026, choix d'Antonin) : Standard 768p ou Haute qualité 2K, prix de chacun sur le bouton
+    var prixQ = function (q) { return plans.reduce(function (t, x) { return t + prixClip({ mode: "final", brief: Object.assign({}, b, { qualite: q }) }, x); }, 0); };
+    if (p.mode !== "final") {
+      actions.push(el("button", { class: "btn-plein", type: "button", "data-aide": "finale", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p, "haute"); }, text: "Version finale 2K (environ " + dollars(prixQ("haute")) + ")" }));
+      actions.push(el("button", { class: "btn-texte rv-standard", type: "button", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p, "standard"); }, text: "Standard 768p (environ " + dollars(prixQ("standard")) + ")" }));
+    }
     actions.push(el("button", { class: "btn-texte", type: "button", "data-aide": "table", disabled: !faits || !!tournent, onclick: function () { versTable(p, plans); }, text: "Ouvrir dans la table de montage" }));
     if (dernier) actions.push(el("button", { class: "btn-texte", type: "button", onclick: function () { telechargerRendu(p, dernier); }, text: "Télécharger le MP4" }));
     droite.appendChild(el("div", { class: "rv-actions" }, actions));
@@ -485,16 +491,31 @@
       return recharger(p.id);
     }).catch(function (e) { erreur(e); recharger(p.id); });
   }
-  function finaliser(p) {
+  // Version finale : Standard (768p) ou Haute qualité (2K), au choix à chaque Reel (10/12/2026, demande d'Antonin :
+  // « ce n'est pas de la full qualité »). Les deux prix sont demandés au serveur avant le clic.
+  function finaliser(p, voulue) {
     if (X.demo) { St.signaler("En démonstration, rien n'est envoyé.", true); return; }
-    appel({ action: "finaliser", projet_id: p.id, simuler: true }).then(function (e) {
-      St.fenetre({ titre: "Passer en version finale", sous: "Coût estimé : " + dollars(e.cout) + ".", corps: [
-        el("p", { class: "rv-note", text: "Chaque plan est refait en haute qualité (768p), avec les mêmes consignes : les images restent proches du brouillon, sans être identiques. Le Reel se remonte tout seul à la fin." }),
-        e.filigrane ? el("p", { class: "rv-alerte", text: "Le montage portera encore le filigrane de Shotstack tant que la clé « Production » n'est pas enregistrée. Vous pouvez aussi l'ouvrir dans la table de montage et l'exporter sans filigrane." }) : null,
+    Promise.all(["standard", "haute"].map(function (q) { return appel({ action: "finaliser", projet_id: p.id, simuler: true, qualite: q }); })).then(function (e) {
+      var choix = voulue === "standard" ? "standard" : "haute";
+      var bouton;
+      var carte = function (q, titre, phrase, c) {
+        return el("label", { class: "rv-qualite" }, [
+          el("input", { type: "radio", name: "rv-qualite", value: q, checked: choix === q, onchange: function () { choix = q; bouton.textContent = "Lancer (" + dollars(q === "haute" ? e[1].cout : e[0].cout) + ")"; } }),
+          el("span", { class: "pile" }, [el("b", { text: titre + " · " + dollars(c) }), el("span", { class: "rv-note", text: phrase })])
+        ]);
+      };
+      var f = St.fenetre({ titre: "Passer en version finale", sous: "Chaque image du brouillon devient une vraie vidéo. Le Reel se remonte tout seul à la fin.", corps: [
+        el("div", { class: "pile rv-qualites" }, [
+          carte("haute", "Haute qualité (2K)", "Image très nette, idéale pour Instagram. Environ 0,13 $ la seconde.", e[1].cout),
+          carte("standard", "Standard (768p)", "Correct sur un téléphone, un peu moins net. Environ 0,06 $ la seconde.", e[0].cout)
+        ]),
+        e[0].filigrane ? el("p", { class: "rv-alerte", text: "Le montage portera encore le filigrane de Shotstack tant que la clé « Production » n'est pas enregistrée." }) : null,
         el("p", { class: "rv-note", text: "Un essai qui échoue chez le fournisseur peut être facturé quand même." })
-      ], actions: [{ texte: "Annuler" }, { texte: "Lancer (" + dollars(e.cout) + ")", principal: true, action: function (f) { f();
-        appel({ action: "finaliser", projet_id: p.id }).then(function (r) { St.signaler("Version finale lancée : " + (r.lances || 0) + " plans (" + dollars(r.cout) + "). Le Reel se monte tout seul à la fin."); return recharger(p.id); }).catch(function (x) { erreur(x); recharger(p.id); });
+      ], actions: [{ texte: "Annuler" }, { texte: "Lancer", principal: true, action: function (fermer) { fermer();
+        appel({ action: "finaliser", projet_id: p.id, qualite: choix }).then(function (r) { St.signaler("Version finale lancée en " + (choix === "haute" ? "2K" : "768p") + " : " + (r.lances || 0) + " plans (" + dollars(r.cout) + "). Le Reel se monte tout seul à la fin."); return recharger(p.id); }).catch(function (x) { erreur(x); recharger(p.id); });
       } }] });
+      bouton = f.querySelector(".fenetre-actions .btn-plein");
+      if (bouton) bouton.textContent = "Lancer (" + dollars(choix === "haute" ? e[1].cout : e[0].cout) + ")";
     }).catch(erreur);
   }
   // Le Reel dans la table de montage du Laboratoire : un projet « reel » dont les plans sont les clips IA
