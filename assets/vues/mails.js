@@ -154,6 +154,8 @@
         return !q || (f.objet + " " + f.extrait + " " + f.de.join(" ")).toLowerCase().indexOf(q) >= 0;
       });
       M.dossiers.forEach(function (d) { if (d.id.indexOf("tri-") === 0 || d.id === "Label_1") { var c = d.id === "Label_1" ? "factures" : d.id.slice(4); d.non_lus = M.demo.filter(function (f) { return !f.lu && !f.corbeille && (M.tries[f.id] || {}).categorie === c; }).length; } });
+      M.nonLus = null;
+      if (avecNonLus()) { var nl = M.fils.filter(function (f) { return !f.lu; }); if (nl.length) { M.nonLus = {}; nl.forEach(function (f) { M.nonLus[f.id] = true; }); M.fils = nl.concat(M.fils.filter(function (f) { return f.lu; })); } }
       M.suite = null; M.estimation = M.fils.length; return Promise.resolve();
     }
     M.charge = true; M.erreur = ""; M.chargeLe = Date.now(); M.hashCharge = location.hash;
