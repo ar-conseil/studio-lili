@@ -136,9 +136,11 @@ window.Studio = (function () {
   };
   function icone(nom, classe) { var s = el("span", { class: "ic " + (classe || ""), "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 16 16">' + (ICONES[nom] || "") + "</svg>"; return s; }
 
+  // Plus de validation par les clientes (10/12/2026) : les anciens statuts « à valider » et « modifs demandées »
+  // s'affichent « En création » partout.
   var STATUTS = {
-    "idee": "Idée", "en-creation": "En création", "a-valider": "À valider", "modifs-demandees": "Modifs demandées",
-    "valide": "Validé", "programme": "Programmé", "publie": "Publié"
+    "idee": "Idée", "en-creation": "En création", "a-valider": "En création", "modifs-demandees": "En création",
+    "valide": "Prêt", "programme": "Programmé", "publie": "Publié"
   };
   var ORDRE_STATUTS = ["idee", "en-creation", "a-valider", "modifs-demandees", "valide", "programme", "publie"];
   var RESEAUX = {
@@ -687,15 +689,8 @@ window.Studio = (function () {
     return el("a", { href: MARQUE.site, target: "_blank", rel: "noopener", class: "cote-lien", title: nom + " (nouvel onglet)" }, [icone("externe"), el("span", { class: "cote-texte", text: nom })]);
   }
   function espacesClient() { return S.espaces.filter(function (e) { return S.membres.some(function (m) { return m.espace_id === e.id && m.personne_id === S.moi.id; }); }); }
-  // Validation par la cliente (09/12/2026) : plus aucune cliente ne valide, sauf exception cochée dans sa fiche
-  // (reglages « validation ».avec, que la cliente ne peut pas lire). En ligne, côté cliente, on ne montre donc la
-  // validation que si Lili lui a vraiment envoyé quelque chose à valider. En démonstration ou vu par Lili : le réglage.
-  function validationCliente() {
-    if (estLili()) return true;
-    var e = S.voirCommeEspace || (espacesClient()[0] || {}).id, r = (S.reglages || []).filter(function (x) { return x.cle === "validation"; })[0];
-    if (r || X.demo) return (((r && r.valeur) || {}).avec || []).indexOf(e) >= 0;
-    return publicationsVisibles().filter(visible).some(function (p) { return p.statut === "a-valider"; });
-  }
+  // 10/12/2026 (demande d'Antonin : « je suis autonome ») : plus aucune validation, ni chez la cliente ni chez Lili.
+  function validationCliente() { return false; }
   // Menu de la cliente dans l'ordre qu'elle a choisi (espaces.menu_client), onglets qu'elle glisse pour les ranger
   // (09/12/2026, demande d'Antonin) ; l'ordre est gardé pour tout son espace par ranger_menu.
   // Onglets du menu de gauche qu'on glisse pour les ranger (souris : bouton gardé appuyé, doigt : appui long).

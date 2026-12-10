@@ -38,11 +38,13 @@
     var toutes = St.publicationsVisibles().filter(function (p) { return !e || p.espace_id === e.id; });
     // Lili dans la rubrique « Planning (vue client) » : exactement ce que voit le client (rien d'interne)
     if (lili && eForce) toutes = toutes.filter(function (p) { return p.visibilite === "partage"; });
+    // Anciens statuts de validation (10/12/2026 : plus de validation) rangés avec « En création »
+    var plie = function (s) { return s === "a-valider" || s === "modifs-demandees" ? "en-creation" : s; };
     var recherche = norm(q.q || "");
     var pubs = toutes.filter(function (p) {
-      return (!q.statut || p.statut === q.statut) && (!recherche || norm([p.titre, p.legende, p.format].join(" ")).indexOf(recherche) >= 0);
+      return (!q.statut || plie(p.statut) === q.statut) && (!recherche || norm([p.titre, p.legende, p.format].join(" ")).indexOf(recherche) >= 0);
     }).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
-    var valid = lili || St.validationCliente(), aValider = valid ? toutes.filter(function (p) { return p.statut === "a-valider"; }) : [];
+    var valid = St.validationCliente(), aValider = valid ? toutes.filter(function (p) { return p.statut === "a-valider"; }) : [];
 
     // ---------- En-tête façon page Notion ----------
     var titre = e ? "Planning " + e.nom : "Planning de tous les clients";
@@ -63,7 +65,7 @@
     var champ = el("input", { type: "search", class: "pl-recherche", placeholder: "Rechercher", value: q.q || "", "aria-label": "Rechercher dans le planning" });
     var minut = null;
     champ.addEventListener("input", function () { clearTimeout(minut); minut = setTimeout(function () { history.replaceState(null, "", lien({ q: champ.value.trim() })); St.S.route.query.q = champ.value.trim(); var pos = champ.selectionStart; St.dessiner(false); var c = document.querySelector(".pl-recherche"); if (c) { c.focus(); try { c.setSelectionRange(pos, pos); } catch (x) {} } }, 250); });
-    var statutsPossibles = St.ORDRE_STATUTS.filter(function (s) { return toutes.some(function (p) { return p.statut === s; }); });
+    var statutsPossibles = St.ORDRE_STATUTS.filter(function (s) { return toutes.some(function (p) { return plie(p.statut) === s; }); });
     var filtre = el("select", { class: "pl-filtre", "aria-label": "Filtrer par statut", onchange: function (ev) { St.aller(lien({ statut: ev.target.value }).slice(1)); } },
       [el("option", { value: "", text: "Tous les statuts" })].concat(statutsPossibles.map(function (s) { return el("option", { value: s, selected: q.statut === s, text: St.STATUTS[s] }); })));
     var choixClient = lili && !eForce ? el("select", { class: "pl-filtre", "aria-label": "Client", onchange: function (ev) { St.aller(lien({ client: ev.target.value }).slice(1)); } },

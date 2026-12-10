@@ -7,7 +7,7 @@
   // des clientes et les trois prochaines semaines. Tout se
   // redessine seul à chaque changement de publication (temps réel) : une story ou un post passé « Publié » s'y voit
   // aussitôt, et une cliente dont tout est en ligne est marquée « Tout est en ligne ».
-  var COURT = { "idee": "Idée", "en-creation": "En création", "a-valider": "À valider", "modifs-demandees": "À reprendre", "valide": "Prête", "programme": "Programmée", "publie": "En ligne" };
+  var COURT = { "idee": "Idée", "en-creation": "En création", "a-valider": "En création", "modifs-demandees": "En création", "valide": "Prête", "programme": "Programmée", "publie": "En ligne" };
 
   function etatFrise(p, maintenant) {
     if (p.statut === "publie") return "ok";
@@ -188,7 +188,9 @@
     ]) : el("div", { class: "som-date vide" }, [el("b", { text: "—" })]), p0 ? (p0.titre || "Sans titre") : "Rien de prévu pour l'instant");
     // Publications : le total et la répartition par statut
     var actives = pubs.filter(function (p) { return !p.corbeille_le; });
-    var parts = St.ORDRE_STATUTS.map(function (st) { return [st, actives.filter(function (p) { return p.statut === st; }).length]; }).filter(function (x) { return x[1]; });
+    // Anciens statuts de validation (« à valider », « modifs demandées ») comptés « en création » (10/12/2026)
+    var plie = function (s) { return s === "a-valider" || s === "modifs-demandees" ? "en-creation" : s; };
+    var parts = St.ORDRE_STATUTS.map(function (st) { return [st, actives.filter(function (p) { return plie(p.statut) === st; }).length]; }).filter(function (x) { return x[1]; });
     var enCours = parts.filter(function (x) { return x[0] !== "publie"; });
     var publications = une("publications", "Publications", el("div", { class: "som-pubs" }, [
       el("b", { class: "som-nombre", text: String(actives.length) }),
@@ -231,12 +233,9 @@
     var couv = St.urlEspace(e, "couverture_path"), membres = S.membres.filter(function (m) { return m.espace_id === e.id; });
     var chiffres = [
       ["Ce mois", duMois.length, "publication" + (duMois.length > 1 ? "s" : "") + " prévues"],
-      ["À valider", pubs.filter(function (p) { return p.statut === "a-valider"; }).length, "chez le client"],
-      ["À reprendre", pubs.filter(function (p) { return p.statut === "modifs-demandees"; }).length, "modifications demandées"],
       ["Avance", av.jours == null ? "—" : av.jours + " j", av.jusque ? "jusqu'au " + St.fmt(av.jusque, { day: "numeric", month: "long" }) : "rien de programmé", "a-" + av.niveau]
     ];
-    // Sans validation (cas de toutes les clientes depuis le 09/12/2026) : « À valider » et « À reprendre » ne servent à rien.
-    if (St.sansValidation && St.sansValidation(e.id)) chiffres = chiffres.filter(function (c) { return (c[0] !== "À valider" && c[0] !== "À reprendre") || c[1] > 0; });
+    // Plus de validation par les clientes (10/12/2026) : ni « À valider » ni « À reprendre ».
     if (pr.forfait_mensuel_ht) chiffres.push(["Forfait", new Intl.NumberFormat("fr-FR").format(pr.forfait_mensuel_ht) + " €", "HT par mois"]);
     // Les idées proposées par l'IA (agent du calendrier, semaines, Laboratoire) restent dans « Idées de l'IA » :
     // ni dans la prochaine date du sommaire ni dans « À programmer » (10/12/2026, demande d'Antonin).
@@ -247,7 +246,6 @@
       el("header", { class: "entete-client" }, [St.logoEspace(e, "grand"), el("div", {}, [el("p", { class: "surtitre", text: [e.metier, (e.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(" · ")].filter(Boolean).join(" · ") }), el("h1", { class: "titre-page", text: e.nom }),
         el("p", { class: "phrase", text: membres.length ? "Avec " + membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return p.nom + (m.fonction ? " (" + m.fonction.toLowerCase() + ")" : ""); }).join(", ") : "Aucun membre invité pour l'instant." }, membres.length ? [] : [" ", el("a", { href: "#" + e.slug + "/equipe", text: "Inviter le client" })])]),
         el("div", { class: "entete-actions" }, [el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerEspace(e); } }, [St.icone("reglages"), "Fiche"]),
-          St.envoiGroupe && !(St.sansValidation && St.sansValidation(e.id)) ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.envoiGroupe(e); } }, [St.icone("envoyer"), "Envoyer à valider"]) : null,
           el("button", { type: "button", class: "btn-plein", onclick: function () { St.nouvellePublication(e.id); } }, [St.icone("plus"), "Nouvelle publication"])])]),
       sommaire(e, pubs, prochaines),
       ficheTravail(e, pubs, membres, chiffres)
@@ -347,8 +345,8 @@
     var debut = St.debutJour(new Date());
     var passee = function (p) { return p.statut !== "publie" && !!p.date_prevue && new Date(p.date_prevue) < debut; };
     var groupes = (St.estLili()
-      ? [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["idee", "Idées"], ["en-creation", "En création"], ["a-valider", "À valider"], ["modifs-demandees", "À reprendre"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"]]
-      : [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["a-valider", "À valider"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]])
+      ? [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["idee", "Idées"], ["en-creation", "En création", function (p) { return ["en-creation", "a-valider", "modifs-demandees"].indexOf(p.statut) >= 0 && !passee(p); }], ["valide", "Prêtes"], ["programme", "Programmées"], ["publie", "Publiées"]]
+      : [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["valide", "Prêtes"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]])
       .map(function (x) { return x[2] ? x : [x[0], x[1], function (p) { return p.statut === x[0] && !passee(p); }]; });
     if (St.estLili() && (filtre === "passees" || compte(passee))) groupes.push(["passees", "Date passée", passee]);
     var g = groupes.filter(function (x) { return x[0] === filtre; })[0] || groupes[0], test = g[2];
@@ -368,7 +366,7 @@
       chips,
       g[0] === "passees" ? el("p", { class: "phrase", text: "Publications dont la date est passée sans être marquées « Publiée », de la plus récente à la plus ancienne. Elles ne sont ni effacées ni modifiées." }) : null,
       liste.length ? el("div", { class: "grille-cartes" }, liste.map(function (p) { return St.cartePublication(p, { sansClient: !!eForce || !St.estLili() }); }))
-        : St.vide(g[0] === "a-valider" ? "Aucune publication n'attend de validation." : "Aucune publication ici.")
+        : St.vide("Aucune publication ici.")
     ]);
   };
   // Un client propose une idée : publication « idée » à son nom, visible de lui et de Lili
