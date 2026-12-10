@@ -754,7 +754,7 @@ window.Studio = (function () {
     // un seul menu pour Lili, que l'on range en glissant les onglets.
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
+      lienCote("#calendrier", "Calendrier éditorial", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#agenda", "Agenda", "horloge", r.nom === "agenda"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire" || r.nom === "reels", null, "L") : lienCote("#reels", "Reels IA", "lecture", r.nom === "reels"),
@@ -771,7 +771,7 @@ window.Studio = (function () {
       (espacesClient()[0] || {}).vue_client === "planning" ? lienCote("#", "Planning", "liste", r.nom === "" || r.nom === "planning") : lienCote("#", "Accueil", "aujourdhui", r.nom === ""),
       validationCliente() ? lienCote("#valider", "À valider", "valider", r.nom === "valider", aValider.length || null) : null,
       (espacesClient()[0] || {}).vue_client === "planning" ? null : lienCote("#planning", "Planning", "liste", r.nom === "planning"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier"),
+      lienCote("#calendrier", "Calendrier éditorial", "calendrier", r.nom === "calendrier"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque"),
       lienCote("#brief", "Brief", "brief", r.nom === "brief"),
@@ -884,7 +884,7 @@ window.Studio = (function () {
   }
   function filAriane() {
     var r = S.route, morceaux = [];
-    var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
+    var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier éditorial", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
       taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", reels: "Reels IA", idees: "Idées de l'IA", agenda: "Agenda", whatsapp: "WhatsApp" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
@@ -912,7 +912,7 @@ window.Studio = (function () {
     return S.devis.filter(function (d) { return d.espace_id === e && ["envoye", "accepte", "refuse"].indexOf(d.statut) >= 0; });
   }
   function rubriquesClient() {
-    return [{ id: "calendrier", nom: "Calendrier", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
+    return [{ id: "calendrier", nom: "Calendrier éditorial", icone: "calendrier" }, { id: "publications", nom: "Publications", icone: "publications" }, { id: "planning", nom: "Planning (vue client)", icone: "liste" }, { id: "mediatheque", nom: "Médiathèque", icone: "mediatheque" },
       { id: "documents", nom: "Documents", icone: "brief" }, { id: "brief", nom: "Brief", icone: "brief" }, { id: "messages", nom: "Messages", icone: "commentaire" }, { id: "statistiques", nom: "Statistiques", icone: "rapports" }, { id: "rapports", nom: "Rapports", icone: "rapports" },
       { id: "veille", nom: "Veille", icone: "oeil" }, { id: "partenariats", nom: "Partenariats", icone: "lien" }, { id: "facturation", nom: "Temps et facturation", icone: "euro" },
       { id: "notes", nom: "Notes internes", icone: "cadenas" }, { id: "equipe", nom: "Équipe", icone: "personnes" }];
