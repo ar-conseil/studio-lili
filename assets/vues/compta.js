@@ -122,8 +122,22 @@
     [auj.getFullYear(), auj.getFullYear() + 1].forEach(function (an) {
       echeancesAnnee(an, c).forEach(function (x) { res.push(Object.assign({ lien: "#compta" }, x)); });
     });
+    // Factures du mois à faire dans Tiime (10/12/2026) : clientes actives au forfait sans facture pour ce mois.
+    // Même règle que rappels_compta() (notification et e-mail 2 jours avant la fin du mois, puis le dernier jour).
+    var reste = aFacturer(moisCourant());
+    if (reste.length) res.push({ date: fin, titre: "Factures de " + MOIS[+moisCourant().slice(5) - 1] + " à faire dans Tiime", montant: null, lien: "#compta",
+      detail: reste.map(function (x) { return x.nom + " (" + euros(x.ht) + " HT)"; }).join(", ") });
     return res.filter(function (x) { return x.date >= auj && x.date <= lim; }).sort(function (a, b) { return a.date - b.date; });
   };
+  function aFacturer(m) {
+    var nom = MOIS[+m.slice(5) - 1], debut = St.iso(St.ajouterJours(new Date(+m.slice(0, 4), +m.slice(5) - 1, 1), -15));
+    return S.prives.map(function (p) { var e = St.espace(p.espace_id); return e && e.statut === "actif" && +p.forfait_mensuel_ht > 0 ? { e: e, nom: e.nom, ht: +p.forfait_mensuel_ht } : null; }).filter(Boolean)
+      .filter(function (x) {
+        return !S.factures.some(function (f) {
+          return f.espace_id === x.e.id && f.statut !== "annulee" && String(f.periode || "").split(" ")[0].toLowerCase() === nom && String(f.date_facture || f.cree_le || "").slice(0, 10) >= debut;
+        });
+      }).sort(function (a, b) { return (a.e.ordre || 0) - (b.e.ordre || 0) || a.nom.localeCompare(b.nom); });
+  }
   // Bloc d'Aujourd'hui : ce qu'il faudra payer dans les 15 jours
   St.blocEcheances = function () {
     if (!St.estLili()) return null;

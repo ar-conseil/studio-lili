@@ -251,6 +251,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `_notes`, `_pdf`, jamais comparées), sinon raison sociale ou nom de la cliente. Viré, Statut et Payée le se modifient dans
   le tableau ; fonction `notion` {action: factures} (Lili) : relit les seules factures et renvoie ces trois colonnes vers
   Notion si le renvoi est allumé (photo `valeurs.studio`, le studio gagne). Notion -> studio reprend aussi Date Facture.
+  **Lili facture sur Tiime** (10/12/2026) : `facture_auto` décochée pour toutes les clientes. Rappel « Factures de <mois> à
+  faire dans Tiime » : `rappels_compta()` 2 jours avant la fin du mois et le dernier jour (migration
+  `20261226100000_rappel_facturer.sql`, testée ; clé `facturer-…`), clientes actives au forfait sans facture dont la période
+  est le mois ; même liste dans « Rappels importants » d'Aujourd'hui (`aFacturer`, compta.js).
   Factures de fin de mois : `espaces_prive.facture_auto` / `facture_libelle` (fiche client), fonction SQL
   `preparer_factures_du_mois()` (pg_cron « factures-du-mois », dernier jour du mois 6 h UTC ; brouillons seulement,
   `factures.auto_mois` unique par client), puis « Émettre et envoyer » : numéro, PDF, envoi par `messagerie` depuis
