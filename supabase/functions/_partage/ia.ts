@@ -21,6 +21,7 @@ const MODELES: Record<string, string> = {
   "tri-mails": HAIKU,        // ranger un mail : une étiquette parmi six
   "brief-du-jour": HAIKU,    // résumé du matin en 3 à 5 phrases
   "reponses": HAIKU,         // brouillon de réponse, toujours relu par Lili
+  "whatsapp": HAIKU,         // réponse WhatsApp proposée sur le clic de Lili, toujours relue (10/12/2026)
   "legendes": HAIKU,         // légendes et contenus proposés la nuit, relus par Lili
   // Passés de Sonnet à Haiku le 07/12/2026 (20 fois moins cher ; MODELE_<AGENT>=claude-sonnet-5-5 pour revenir) :
   "calendrier": HAIKU,       // plan de 3 semaines de publications, relu par Lili (Garder / Écarter)
@@ -40,7 +41,7 @@ const PRIX: Record<string, { e: number; s: number; l: number }> = {
 };
 export const PLAFOND_MOIS = 20;
 // Agents du quotidien : jusqu'au plafond. Les autres : jusqu'à RESERVE du plafond.
-const PRIORITAIRES = new Set(["tri-mails", "brief-du-jour", "reponses", "assistant"]);
+const PRIORITAIRES = new Set(["tri-mails", "brief-du-jour", "reponses", "assistant", "whatsapp"]);
 // Agents de la nuit : en plus, au rythme du mois
 const NUIT = new Set(["legendes", "calendrier", "veille", "statistiques"]);
 const RESERVE = 0.8;

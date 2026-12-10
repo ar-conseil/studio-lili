@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
+<!-- Seule page du studio qui charge un script d'un autre site : le SDK de Meta, nécessaire à la fenêtre officielle
+     « Connecter WhatsApp » (Embedded Signup). Le reste du studio n'en charge jamais. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://*.facebook.com https://*.facebook.net; frame-src https://*.facebook.com https://*.facebook.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Relier WhatsApp · Studio</title>
+<link rel="stylesheet" href="assets/polices/polices.css?v=20261213a">
+<link rel="stylesheet" href="assets/style.css?v=20261207g">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #FBF8F3; color: #1E1A17; font: 16px/1.5 "Geist", system-ui, sans-serif; }
+  main { max-width: 560px; padding: 32px 24px; display: grid; gap: 16px; }
+  h1 { font: 500 34px/1.1 "Bodoni Moda", serif; margin: 0; }
+  p { margin: 0; color: #4A433D; }
+  button, a.bouton { justify-self: start; border: 0; border-radius: 999px; padding: 12px 22px; background: #1F7A5A; color: #fff; font: 600 15px "Geist", system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+  button[disabled] { opacity: .5; cursor: wait; }
+  .etat { min-height: 1.5em; font-size: 14px; } .etat.erreur { color: #C0392B; } .etat.ok { color: #1F7A5A; }
+  ol { margin: 0; padding-left: 20px; color: #4A433D; font-size: 14.5px; display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Relier votre WhatsApp</h1>
+  <p>La fenêtre officielle de Meta va s'ouvrir. Gardez votre téléphone à portée de main.</p>
+  <ol>
+    <li>Choisissez de connecter votre application <b>WhatsApp Business</b> existante.</li>
+    <li>Entrez votre numéro, puis scannez le QR code avec WhatsApp Business (Paramètres › Appareils connectés).</li>
+    <li>Acceptez de partager l'historique de vos conversations : les 6 derniers mois arrivent dans le studio.</li>
+  </ol>
+  <button type="button" id="lancer" disabled>Préparation…</button>
+  <p class="etat" id="etat" role="status"></p>
+  <a class="bouton" id="retour" href="./#whatsapp" hidden>Ouvrir WhatsApp dans le studio</a>
+</main>
+<script src="assets/vendeur/supabase-2.45.4.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/whatsapp-relier.js?v=20261224w"></script>
+</body>
+</html>

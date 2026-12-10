@@ -428,6 +428,26 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **WhatsApp de Lili** (10/12/2026, demande d'Antonin : « un onglet WhatsApp dans le dashboard de Lili » ; migration
+  `20261224100000_whatsapp.sql`, testée) : SON numéro WhatsApp Business relié à la Cloud API de Meta en « coexistence »
+  (l'appli du téléphone continue de marcher avec le même numéro ; messages écrits du téléphone reçus par le webhook
+  `smb_message_echoes` ; historique de 180 jours et carnet repris une fois, à demander dans les 24 h : `smb_app_data`).
+  Liaison : page `whatsapp-relier.html` + `assets/whatsapp-relier.js`, SEULE page qui charge un script tiers (SDK de Meta,
+  Embedded Signup, `featureType: whatsapp_business_app_onboarding`) ; identifiant de configuration « WhatsApp Embedded
+  Signup » collé dans la page WhatsApp (`meta_application.config_whatsapp`). Fonction `whatsapp` : GET = vérification du
+  webhook (mot de passe tiré de CLE_SYNCHRO), POST signé `x-hub-signature-256` (clé secrète de l'appli) = webhook
+  (messages, statuts, échos, historique, carnet, `account_update` PARTNER_REMOVED) ; Lili avec code : etat, config,
+  relier (code -> jeton, `debug_token` si pas de waba_id, abonnement de l'appli `/{app}/subscriptions` et du compte
+  `/{waba}/subscribed_apps`, PAS de `/register` en coexistence), synchro, envoyer, fichier, lu (accusé de lecture), media,
+  proposer (Claude Haiku, agent « whatsapp » dans `ia.ts`, prioritaire), delier. Tables `whatsapp_liaison` (jeton jamais
+  lisible), `whatsapp_contacts` (Lili change alias, cliente, non_lus, archive, epingle), `whatsapp_messages` (lecture
+  seule pour le navigateur). Fichiers rapatriés dans le bucket `medias`, chemin `whatsapp/<numéro>/…` (Lili seule par
+  `peut_lire_fichier`) ; types audio/ogg, aac, amr ajoutés. Page `#whatsapp?c=<numéro>&voir=toutes|non-lues|clientes|archivees&q=`
+  (`assets/vues/whatsapp.js`, Lili seule, chargée par la meta `studio-lili-seule`, classes `wa-*`, `html.page-wa`), lien
+  « WhatsApp » du menu avec le nombre de non-lus (`St.whatsappNonLus`). Envoi seulement sur le clic de Lili et dans les 24 h
+  après le dernier message de la personne (sinon « Écrire depuis WhatsApp » = wa.me) ; pas de modèle payant. Pas de
+  groupes. Coût : réponses gratuites jusqu'à 1 000 par mois et par numéro (puis tarif « utility » depuis le 01/10/2026).
+  Démonstration : conversations fictives dans whatsapp.js. À faire par Lili / Antonin : voir REPRISE.md.
 - **Laboratoire activable** (09/12/2026, demande d'Antonin : certaines personnes ne s'en serviront pas) : Réglages ›
   Apparence, carte « Laboratoire de montage » (`carteLabo`, reglages.js), et interrupteur des cartes Laboratoire et
   Semaines de l'onglet Agents ; `reglages.agents.laboratoire.actif` (vrai par défaut, pour tout le studio), lu par
