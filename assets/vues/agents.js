@@ -198,20 +198,50 @@
   function ecarter(x, apres) {
     return St.maj("propositions_legende", x.id, { statut: "ecartee", traitee_le: new Date().toISOString() }).then(function () { St.signaler("Proposition écartée"); (apres || function () { St.dessiner(false); })(); });
   }
-  function refaire(pid, bouton, apres) {
+  // Lien externe collé par Lili (10/12/2026, demande d'Antonin) : l'agent lit la page et écrit la légende d'après elle.
+  // Gardé le temps de la session, par étiquette, pour le retrouver après « Refaire ».
+  var liensCartes = {};
+  function lienValide(v) {
+    v = String(v || "").trim(); if (!v) return "";
+    if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+    try { var u = new URL(v); return /\./.test(u.hostname) ? u.toString() : null; } catch (e) { return null; }
+  }
+  function champLien(pid, bouton) {
+    var champ = el("input", { type: "url", class: "prop-lien-champ", inputmode: "url", autocomplete: "off", spellcheck: "false", "aria-label": "Lien d'une page pour l'agent",
+      placeholder: "Coller un lien (article, actualité, page du site de la cliente)", value: liensCartes[pid] || "" });
+    function maj() {
+      liensCartes[pid] = champ.value.trim();
+      if (bouton) bouton.lastChild.textContent = champ.value.trim() ? bouton.dataset.avecLien : bouton.dataset.sansLien;
+    }
+    champ.addEventListener("input", maj);
+    champ.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && bouton) { ev.preventDefault(); bouton.click(); } });
+    setTimeout(maj, 0);
+    return champ;
+  }
+  function blocLien(champ) {
+    return el("div", { class: "prop-lien" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]),
+      el("small", { class: "aside", text: "L'agent lit la page et en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente. Seul le texte de la page est lu ; vous relisez avant tout usage." })]);
+  }
+  function refaire(pid, bouton, apres, lien) {
+    if (lien != null) {
+      var l = lienValide(lien);
+      if (l === null) { St.signaler("Ce lien n'est pas une adresse de page web valable", true); return Promise.resolve(); }
+      lien = l || null;
+    }
     if (bouton) { bouton.disabled = true; bouton.classList.add("tourne"); }
     var fin = function () { if (bouton) { bouton.disabled = false; bouton.classList.remove("tourne"); } };
     if (St.X.demo) {
       var p = St.publication(pid), ancienne = propositionDe(pid);
       if (ancienne) ancienne.statut = "ecartee";
       var vis = St.mediasDe(pid).length ? [] : imagesDemo(p, Date.now());
-      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
+      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: lien ? legendeDemoLien(p, lien) : String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
         script: AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? contenuDemo(p) : null,
         media_ids: vis, media_raison: vis.length ? "Lumière douce et sujet au centre : elle colle au titre de l'étiquette." : null, statut: "proposee", cree_le: new Date().toISOString() });
       return new Promise(function (r) { setTimeout(r, 500); }).then(function () { fin(); St.signaler("Nouvelle proposition (démonstration)"); (apres || function () { St.dessiner(false); })(); });
     }
-    return St.appel("legendes", { action: "proposer", publication_id: pid }).then(function () { return St.charger(["propositions_legende", "agents_passages"]); })
-      .then(function () { St.signaler("Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
+    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien;
+    return St.appel("legendes", corps).then(function () { return St.charger(["propositions_legende", "agents_passages"]); })
+      .then(function () { St.signaler(lien ? "Nouvelle proposition prête, d'après la page" : "Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
   }
 
   // Une carte de proposition (page Agents et fiche de l'étiquette)
@@ -245,7 +275,10 @@
     if (zoneContenu) zoneContenu.value = x.script;
     var nbParts = [zone, zoneContenu, visuels].filter(Boolean).length;
     var libelle = nbParts > 1 ? "Utiliser" : zone ? "Utiliser cette légende" : zoneContenu ? "Utiliser ce contenu" : "Utiliser ces visuels";
-    var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres); } }, [St.icone("rafraichir"), "Refaire"]);
+    var lienCarte = null;
+    var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", "data-sans-lien": "Refaire", "data-avec-lien": "Refaire avec ce lien",
+      onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres, lienCarte ? lienCarte.value : null); } }, [St.icone("rafraichir"), el("span", { text: "Refaire" })]);
+    if (o.fiche) lienCarte = champLien(p.id, refaireBtn);
     return el("article", { class: "prop-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
       o.fiche ? null : el("header", { class: "prop-tete" }, [St.logoEspace(e, "petit"), el("a", { href: "#p/" + p.id }, [el("b", { text: p.titre || "Sans titre" }),
         el("small", { text: [e.nom, St.FORMATS[p.format] || p.format, (p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", "), p.date_prevue ? St.quand(p.date_prevue) + " à " + St.hm(p.date_prevue) : null].filter(Boolean).join(" · ") })])]),
@@ -254,6 +287,7 @@
       zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: libelleContenu(p.format) }), zoneContenu]) : null,
       zone ? (zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: "Légende" }), zone]) : zone) : null,
       champTags,
+      lienCarte ? blocLien(lienCarte) : null,
       el("footer", { class: "prop-actions" }, [
         el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null, champTags ? champTags.value : null); } }, [St.icone("valider"), libelle]),
         refaireBtn,
@@ -269,8 +303,12 @@
     var manque = [!String(p.legende || "").trim() ? "la légende" : null, AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? "le " + libelleContenu(p.format).replace(/^./, function (l) { return l.toLowerCase(); }) : null,
       !St.mediasDe(p.id).length ? "les photos de la médiathèque" : null].filter(Boolean);
     if (!manque.length || ["idee", "en-creation"].indexOf(p.statut) < 0) return null;
-    return el("div", { class: "prop-demander" }, [el("button", { type: "button", class: "btn-plein petit", onclick: function (ev) { refaire(p.id, ev.currentTarget, apres); } }, [St.icone("etincelle"), "Préparer avec l'agent"]),
-      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Vous relisez avant ; rien n'est envoyé." })]);
+    var lienDem = null;
+    var prep = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Préparer avec l'agent", "data-avec-lien": "Préparer d'après ce lien",
+      onclick: function (ev) { refaire(p.id, ev.currentTarget, apres, lienDem.value); } }, [St.icone("etincelle"), el("span", { text: "Préparer avec l'agent" })]);
+    lienDem = champLien(p.id, prep);
+    return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienDem]), prep,
+      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Avec un lien, il lit aussi la page (article, actualité, site) et en reprend les informations. Vous relisez avant ; rien n'est envoyé." })]);
   };
 
   // Bloc d'Aujourd'hui
@@ -472,6 +510,11 @@
       (p.titre || "Notre nouveauté") + ", c'est maintenant. Un moment simple, préparé avec soin par toute l'équipe de " + e.nom + ".\n\n[à compléter : horaires ou prix]",
       "On vous montre les coulisses : " + (p.titre || "ce qui se prépare").toLowerCase() + ". Rendez-vous " + (p.date_prevue ? St.fmt(p.date_prevue, { weekday: "long" }) : "très vite") + " pour découvrir la suite."];
     return v[Math.abs(Math.floor(graine / 1000)) % v.length];
+  }
+  function legendeDemoLien(p, lien) {
+    var e = St.espace(p.espace_id) || {}, site = ""; try { site = new URL(lien).hostname.replace(/^www\./, ""); } catch (x) { site = "la page"; }
+    return (p.titre || "Notre actualité") + " : tout est expliqué sur " + site + ". Pour participer, il suffit de suivre les étapes indiquées, jusqu'à la date limite.\n\n"
+      + "Rendez-vous chez " + (e.nom || "nous") + " pour tenter votre chance. (Démonstration : en ligne, l'agent reprend les vraies informations de la page.)";
   }
   St.demoAgents = function () {
     if (!St.X.demo || (S.passages || []).length) return;
