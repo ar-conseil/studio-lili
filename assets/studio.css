@@ -3609,6 +3609,72 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 .att-etiq-titre { font: inherit; font-size: 13px; padding: 3px 7px; height: 28px; box-sizing: border-box; border: 1px solid var(--filet); border-radius: 6px; min-width: 0; }
 .att-etiq-note { color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .att-etiq-ligne { grid-template-columns: 20px 1fr 1fr; } .att-etiq-titre, .att-etiq-note { grid-column: 2 / -1; } }
+
+/* ---------- Démarchage (10/12/2026) : #demarchage, assets/vues/demarchage.js ---------- */
+.vue-demarchage { display: grid; gap: 18px; }
+.dm-onglets { display: flex; gap: 4px; border-bottom: 1px solid var(--filet); overflow-x: auto; }
+.dm-onglet { padding: 8px 12px; font-size: 14px; color: var(--encre-3); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.dm-onglet.actif { color: var(--encre); border-color: var(--encre); font-weight: 500; }
+.dm-semaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); }
+.dm-semaine > div { padding: 14px 18px; border-right: 1px solid var(--filet); min-width: 0; } .dm-semaine > div:last-child { border-right: 0; }
+.dm-semaine small { display: block; color: var(--encre-3); font-size: 12.5px; }
+.dm-semaine b { font: 500 26px/1.25 var(--titres); } .dm-semaine em { font: 400 13px var(--mono); color: var(--encre-3); font-style: normal; }
+.dm-jauge { height: 4px; border-radius: 3px; background: var(--creme); margin-top: 8px; overflow: hidden; } .dm-jauge i { display: block; height: 100%; background: #3E7A52; }
+.dm-deux { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.dm-sous { font: 500 13px var(--mono); color: var(--encre-3); margin: 0 0 10px; }
+.dm-cartes { display: grid; gap: 10px; }
+.dm-carte { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 16px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); }
+.dm-carte.ouvert { border-color: var(--filet-fort); }
+.dm-ini { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font: 500 16px var(--titres); color: #fff; }
+.dm-corps { min-width: 0; }
+.dm-nom { font: inherit; font-weight: 600; font-size: 15px; color: var(--encre); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.dm-nom:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dm-ligne { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 3px; font-size: 13px; color: var(--encre-3); }
+.dm-reseaux { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.dm-reseau { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 5px; border: 1px solid var(--filet); background: transparent; color: var(--encre-2); cursor: pointer; }
+.dm-reseau:hover { border-color: var(--encre-2); }
+.dm-reseau.actif { background: var(--encre); border-color: var(--encre); color: #fff; }
+.dm-canal { font-size: 11.5px; padding: 1px 7px; border-radius: 5px; background: var(--creme); color: var(--encre-2); white-space: nowrap; }
+.dm-puce { font-size: 12px; padding: 1px 8px; border-radius: 20px; border: 1px solid var(--filet); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 700px) { .dm-puce { white-space: normal; } }
+.dm-puce.att { color: #8A6420; border-color: color-mix(in srgb, #A0782E 40%, transparent); } .dm-puce.ko { color: var(--rouge); border-color: color-mix(in srgb, var(--rouge) 35%, transparent); }
+.dm-prio { font: 600 11px var(--mono); color: var(--terre); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.dm-accroche { margin: 6px 0 0; font: italic 400 14px/1.45 var(--titres); color: var(--encre-2); }
+.dm-droite { display: grid; justify-items: end; gap: 6px; }
+.dm-btn { min-height: 34px; font-size: 13px; padding: 0 12px; } .btn-texte.dm-btn { border: 1px solid var(--filet-fort); border-radius: 10px; }
+.dm-brouillon { grid-column: 2 / 4; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--filet); border-radius: 12px; background: var(--papier); }
+.dm-brouillon-haut { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--encre-3); }
+.dm-texte { font-size: 14px; min-height: 96px; }
+.dm-envoi { min-height: 36px; font-size: 13.5px; background: var(--terre); border-color: var(--terre); }
+.dm-rien { margin-left: auto; }
+.dm-cote { display: grid; gap: 14px; }
+.dm-bloc { padding: 16px 18px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); display: grid; gap: 8px; }
+.dm-bloc h2 { font: 500 17px var(--titres); margin: 0; }
+.dm-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.dm-table th { text-align: left; font-weight: 400; color: var(--encre-3); font-size: 12px; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--filet); }
+.dm-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--filet); }
+.dm-table .n { text-align: right; font-family: var(--mono); }
+.dm-table-defile { overflow-x: auto; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 4px 16px; }
+.dm-clic { cursor: pointer; } .dm-clic:hover td { background: var(--survol); }
+.dm-rdv { display: flex; gap: 12px; width: 100%; padding: 7px 0; border: 0; border-bottom: 1px solid var(--filet); background: none; font: inherit; font-size: 13.5px; color: var(--encre); text-align: left; cursor: pointer; }
+.dm-date { font: 12px var(--mono); color: var(--terre); min-width: 56px; }
+.dm-lien input { flex: 1; min-width: 0; }
+.dm-filtres input[type=search] { flex: 1; min-width: 200px; max-width: 420px; }
+.dm-etapes { display: flex; gap: 4px; flex-wrap: wrap; }
+.dm-etapes button { flex: 1; min-width: 92px; font: inherit; font-size: 12.5px; padding: 7px 6px; border-radius: 8px; border: 0; background: var(--creme); color: var(--encre-3); cursor: pointer; }
+.dm-etapes button.fait { background: color-mix(in srgb, #3E7A52 14%, var(--blanc)); color: #2F6B45; }
+.dm-etapes button.ici { background: var(--encre); color: var(--papier); }
+.dm-fiche-bloc { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--filet); }
+.dm-fiche-bloc h3 { font: 500 16px var(--titres); margin: 0; }
+.dm-pre { white-space: pre-wrap; margin: 0; padding: 10px 12px; background: var(--papier); border: 1px solid var(--filet); border-radius: 10px; font-size: 14px; }
+.dm-fil > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--filet); font-size: 13.5px; }
+.dm-suivi { display: grid; gap: 10px; }
+@media (max-width: 1100px) { .dm-deux { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .dm-semaine { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dm-semaine > div:nth-child(2) { border-right: 0; } .dm-semaine > div:nth-child(-n+2) { border-bottom: 1px solid var(--filet); }
+  .dm-carte { grid-template-columns: 36px minmax(0, 1fr); } .dm-ini { width: 36px; height: 36px; font-size: 14px; }
+  .dm-droite { grid-column: 2; justify-items: start; } .dm-brouillon { grid-column: 1 / -1; } .dm-rien { margin-left: 0; }
+}
 /* Réglages › Réseaux sociaux : Instagram sans page Facebook (10/12/2026) */
 .etapes-details > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
 .liste-comptes-meta .meta-nom small.alerte-texte { display: block; }

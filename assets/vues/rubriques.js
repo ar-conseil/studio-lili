@@ -1138,7 +1138,8 @@
     ]);
   };
 
-  St.aides = { champ: champ, texte: texte, choix: choix, confirmer: confirmer, imprimer: imprimer, echapper: echapper, euros: euros, entreprise: entreprise, totaux: totaux, imprimerPiece: function (t, f) { imprimerPiece(t, f); }, tablePieces: tablePieces, editerPiece: editerPiece };
+  St.aides = { champ: champ, texte: texte, choix: choix, confirmer: confirmer, imprimer: imprimer, echapper: echapper, euros: euros, entreprise: entreprise, totaux: totaux, imprimerPiece: function (t, f) { imprimerPiece(t, f); }, tablePieces: tablePieces, editerPiece: editerPiece, colonnes: colonnes };
+  St.prospectSigne = function (p) { creerEspace(p); };
 
   // Résumés des tuiles de la page client
   St.resumes = {
