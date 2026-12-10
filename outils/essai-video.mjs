@@ -36,15 +36,13 @@ if (drapeau("verifier")) {
   const modeles = [...REGISTRE.videos.flatMap((m) => Object.values(m.points).map((p) => ({ p, champs: Object.entries(m.champs ?? {}).filter(([k, v]) => typeof v === "string" && (k !== "image" || p === m.points.image) && (k !== "ratio" || p !== m.points.image || m.champs.ratio_avec_image !== false || m.points.texte === m.points.image)).map(([, v]) => v) }))),
     ...REGISTRE.images.map((m) => ({ p: m.point, champs: [...Object.values(m.champs ?? {}), ...Object.keys(m.extras ?? {})] }))];
   const uniques = [...new Map(modeles.map((x) => [x.p, x])).values()];
-  // fal accepte 10 modèles au plus par demande quand on veut leurs paramètres : on demande par paquets de 10
+  // Un modèle par demande : fal répond 404 pour tout le paquet dès qu'un seul identifiant est inconnu
   const trouves = new Map();
-  for (let i = 0; i < uniques.length; i += 10) {
-    const paquet = uniques.slice(i, i + 10);
-    const q = paquet.map((x) => "endpoint_id=" + encodeURIComponent(x.p)).join("&") + "&expand=openapi-3.0&limit=10";
-    const r = await fetch("https://api.fal.ai/v1/models?" + q, { headers: cle ? { Authorization: "Key " + cle } : {} });
+  for (const x of uniques) {
+    const r = await fetch("https://api.fal.ai/v1/models?endpoint_id=" + encodeURIComponent(x.p) + "&expand=openapi-3.0&limit=1", { headers: cle ? { Authorization: "Key " + cle } : {} });
+    if (r.status === 404) continue;
     if (!r.ok) { console.error("fal ne répond pas (" + r.status + ") : " + (await r.text()).slice(0, 200)); process.exit(1); }
-    const j = await r.json();
-    for (const m of j.models ?? []) trouves.set(m.endpoint_id, m);
+    for (const m of (await r.json()).models ?? []) trouves.set(m.endpoint_id, m);
   }
   let ko = 0;
   for (const x of uniques) {
