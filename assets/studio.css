@@ -3476,3 +3476,25 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
 .nf-proprietes dd { margin: 0; min-height: 34px; display: flex; align-items: center; }
 .nf-vide { color: var(--encre-3); }
 @media (max-width: 700px) { .nf-defile { margin: 0 -16px; padding: 0 16px; } .nf-outils input.nf-recherche { width: 130px; } .nf-galerie { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+/* ---------- Liens utiles d'une cliente (rubriques.js, V.rub_liens ; 10/12/2026) ---------- */
+.lu-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lu-carte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 14px 16px; box-shadow: var(--ombre-douce); }
+.lu-pastille { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-weight: 600; font-size: 15px; color: var(--encre-2); background: color-mix(in srgb, var(--c, var(--encre)) 14%, var(--blanc)); }
+.lu-texte { min-width: 0; display: grid; gap: 2px; }
+.lu-titre { display: inline-flex; align-items: center; gap: 6px; color: var(--encre); text-decoration: none; min-width: 0; }
+.lu-titre b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-titre:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.lu-fleche { width: 14px; height: 14px; color: var(--encre-3); flex: none; }
+.lu-domaine { color: var(--encre-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-note { margin: 6px 0 0; white-space: pre-wrap; font-size: 14px; color: var(--encre-2); }
+.lu-actions { display: flex; align-items: center; gap: 2px; }
+@media (max-width: 640px) {
+  .lu-carte { grid-template-columns: auto minmax(0, 1fr); }
+  .lu-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+/* Liens utiles proposés sous le champ de l'agent, dans la fiche d'une publication (agents.js) */
+.lu-puces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--encre-3); }
+.lu-puce { border: 1px solid var(--filet-fort); background: var(--blanc); color: var(--encre-2); border-radius: 8px; padding: 3px 9px; font: inherit; font-size: 13px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-puce:hover { border-color: var(--encre); color: var(--encre); }
+.prop-demander .lu-puces { flex-basis: 100%; margin-top: 0; }

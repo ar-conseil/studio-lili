@@ -107,6 +107,7 @@
       });
       S.veille.forEach(function (v) { ajouter({ type: "veille", titre: court(v.compte || v.titre || v.note || "Repérage", 80), sous: nomEspace(v.espace_id), texte: texteDe(v), icone: "etoile", espace: St.espace(v.espace_id), lien: "#" + slug(v.espace_id) + "/veille" }); });
       S.partenaires.forEach(function (p) { ajouter({ type: "partenaire", titre: p.nom, sous: [nomEspace(p.espace_id), p.compte, p.statut].filter(Boolean).join(" · "), texte: texteDe(p), icone: "personnes", espace: St.espace(p.espace_id), lien: p.espace_id ? "#" + slug(p.espace_id) + "/partenariats" : "#clients" }); });
+      (S.liens || []).forEach(function (l) { ajouter({ type: "lien utile", titre: l.titre, sous: [nomEspace(l.espace_id), l.adresse.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)].filter(Boolean).join(" · "), texte: [l.adresse, l.note].filter(Boolean).join(" "), icone: "lien", espace: St.espace(l.espace_id), lien: "#" + slug(l.espace_id) + "/liens" }); });
       S.comptes.forEach(function (c) { ajouter({ type: "compte", titre: c.nom_affiche + (c.identifiant ? " (@" + c.identifiant + ")" : ""), sous: [(St.RESEAUX[c.reseau] || {}).nom, nomEspace(c.espace_id)].filter(Boolean).join(" · "), icone: "etiquette", espace: St.espace(c.espace_id), lien: "#" + slug(c.espace_id) }); });
       S.membres.forEach(function (m) {
         var p = St.personne(m.personne_id); if (!p) return;

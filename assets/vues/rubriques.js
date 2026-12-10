@@ -782,6 +782,66 @@
         (sg.ip ? ', adresse IP ' + echapper(sg.ip) : '') + '. Empreinte SHA-256 du devis signé : ' + echapper(sg.empreinte) + '</p></div>' : ''));
   }
 
+
+  // ======================================================================
+  // Liens utiles d'une cliente (10/12/2026, demande d'Antonin) : site, billetterie, règlement, dossier partagé…
+  // Un titre, l'adresse et une note. Lili seule (jamais visible de la cliente). Les agents IA (légendes, lien ou texte
+  // collé, calendrier) les reçoivent avec le brief ; dans la fiche d'une publication, un clic les colle dans le champ.
+  // ======================================================================
+  St.liensUtiles = function (espaceId) {
+    return (S.liens || []).filter(function (l) { return l.espace_id === espaceId; })
+      .sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0) || String(a.cree_le).localeCompare(String(b.cree_le)); });
+  };
+  function domaine(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } }
+  function adresseValide(v) {
+    v = String(v || "").trim(); if (!v || /\s/.test(v)) return null;
+    if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+    try { var u = new URL(v); return /\./.test(u.hostname) ? u.toString() : null; } catch (e) { return null; }
+  }
+  V.rub_liens = function (r, e) {
+    var ls = St.liensUtiles(e.id);
+    var ranger = function (i, d) {
+      var j = i + d; if (j < 0 || j >= ls.length) return;
+      var t = ls.slice(); t.splice(j, 0, t.splice(i, 1)[0]);
+      Promise.all(t.map(function (l, k) { return l.ordre === k ? null : St.maj("liens_utiles", l.id, { ordre: k }); })).then(function () { St.dessiner(false); });
+    };
+    return el("div", { class: "rubrique-etroite lu-page" }, [
+      el("div", { class: "barre-outils" }, [el("p", { class: "phrase", text: "Les adresses à garder sous la main pour " + e.nom + " : site, billetterie, règlement, dossier partagé. Les agents IA s'en servent aussi pour rédiger. Jamais visible de la cliente." }),
+        el("button", { type: "button", class: "btn-plein", onclick: function () { editerLien(e); } }, [St.icone("plus"), "Ajouter un lien"])]),
+      ls.length ? el("ul", { class: "lu-liste" }, ls.map(function (l, i) {
+        return el("li", { class: "lu-carte" }, [
+          el("span", { class: "lu-pastille", "aria-hidden": "true", text: (domaine(l.adresse)[0] || "?").toUpperCase() }),
+          el("div", { class: "lu-texte" }, [
+            el("a", { class: "lu-titre", href: l.adresse, target: "_blank", rel: "noopener noreferrer" }, [el("b", { text: l.titre }), St.icone("fleche", "lu-fleche")]),
+            el("small", { class: "lu-domaine", text: domaine(l.adresse) }),
+            l.note ? el("p", { class: "lu-note", text: l.note }) : null]),
+          el("div", { class: "lu-actions" }, [
+            el("button", { type: "button", class: "btn-texte petit", text: "Copier", title: "Copier l'adresse", onclick: function () {
+              (navigator.clipboard ? navigator.clipboard.writeText(l.adresse) : Promise.reject()).then(function () { St.signaler("Adresse copiée"); }, function () { St.signaler("Copie impossible : sélectionnez l'adresse à la main", true); });
+            } }),
+            el("button", { type: "button", class: "btn-icone petit", "aria-label": "Monter " + l.titre, disabled: i === 0, onclick: function () { ranger(i, -1); } }, ["↑"]),
+            el("button", { type: "button", class: "btn-icone petit", "aria-label": "Descendre " + l.titre, disabled: i === ls.length - 1, onclick: function () { ranger(i, 1); } }, ["↓"]),
+            el("button", { type: "button", class: "btn-icone petit", "aria-label": "Modifier " + l.titre, onclick: function () { editerLien(e, l); } }, [St.icone("crayon")])])]);
+      })) : St.vide("Aucun lien pour " + e.nom + ". Ajoutez le site, la billetterie, un règlement ou un dossier partagé.")
+    ]);
+  };
+  function editerLien(e, x) {
+    x = x || {};
+    var titre = texte(x.titre, { aide: "Billetterie, règlement du jeu, site…", attrs: { maxlength: 200 } });
+    var adresse = texte(x.adresse, { aide: "https://…", attrs: { inputmode: "url", maxlength: 2000, autocomplete: "off", spellcheck: "false" } });
+    var note = texte(x.note, { lignes: 4, aide: "Ce qu'il faut retenir : dates, conditions, à qui s'adresser…", attrs: { maxlength: 4000 } });
+    adresse.addEventListener("change", function () { var u = adresseValide(adresse.value); if (u && !titre.value.trim()) titre.value = domaine(u); });
+    St.fenetre({ titre: x.id ? x.titre : "Nouveau lien utile", sous: e.nom,
+      corps: [champ("Adresse", adresse), champ("Titre", titre), champ("Note", note, "Facultatif. Les agents IA la lisent aussi : écrivez-y les informations sûres.")],
+      actions: [x.id ? { texte: "Supprimer", danger: true, action: function (fermer) { fermer(); confirmer("Supprimer « " + x.titre + " » ?", "Le lien disparaît de la liste.", "Supprimer", function () { St.supprimer("liens_utiles", { id: x.id }).then(function () { St.dessiner(false); }); }); } } : null,
+        { texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
+          var u = adresseValide(adresse.value);
+          if (!u) { St.signaler("Cette adresse n'est pas une adresse web valable", true); adresse.focus(); return; }
+          var champs = { titre: (titre.value.trim() || domaine(u)).slice(0, 200), adresse: u, note: note.value.trim() || null };
+          (x.id ? St.maj("liens_utiles", x.id, champs) : St.creer("liens_utiles", Object.assign({ espace_id: e.id, ordre: St.liensUtiles(e.id).length }, champs))).then(function () { fermer(); St.dessiner(false); });
+        } }].filter(Boolean) });
+  }
+
   // ======================================================================
   // Notes internes : ce que Lili garde pour elle sur un client (jamais visible du client)
   // ======================================================================
