@@ -106,11 +106,57 @@
       (p.date_prevue ? "Vous recevrez une notification sur votre téléphone 15 minutes avant l'heure prévue : un bouton ouvre Instagram avec le visuel prêt et le texte du sticker copié." : "Choisissez une date : vous recevrez une notification sur votre téléphone un peu avant."), " ",
       el("a", { href: "#publier?id=" + p.id, text: "Voir la page À publier" })]) : null;
     var futur = p.date_prevue && new Date(p.date_prevue) > new Date();
-    return el("div", { class: "bloc-diffusion" }, [noteTel, el("ul", { class: "liste-diffusion" }, lignes),
+    return el("div", { class: "bloc-diffusion" }, [lienStory(p, cibles, ds), noteTel, el("ul", { class: "liste-diffusion" }, lignes),
       possibles.length ? el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [
         futur && possibles.some(function (r) { var d = ds.filter(function (x) { return x.reseau === r[0]; })[0]; return !d || d.etat !== "programmee"; }) ? el("button", { type: "button", class: "btn-plein", onclick: function () { lancer(p, possibles, "prevu"); } }, [St.icone("horloge"), "Programmer le " + St.fmt(p.date_prevue, { day: "numeric", month: "short" }) + " à " + St.hm(p.date_prevue)]) : null,
         el("button", { type: "button", class: futur ? "btn-texte" : "btn-plein", onclick: function () { lancer(p, possibles, "maintenant"); } }, [St.icone("envoyer"), "Publier maintenant"])]) : null]);
   };
+  // Lien d'une story (10/12/2026, Lili ne trouvait pas comment mettre un lien, ce que faisait Meta Business Suite).
+  // L'API de Meta refuse tout sticker de story, lien compris (« Publishing stickers (i.e., link, poll, location) is not
+  // supported », doc IG User Media, vérifié le 10/12/2026) : Business Suite est l'outil de Meta lui-même. Le champ pose
+  // un sticker « Lien » sur le premier visuel (même rangement que l'éditeur, editeur-visuel.js) : la story passe alors
+  // par le téléphone (notification 15 min avant, page « À publier » qui copie le lien). Une programmation Instagram
+  // déjà faite par le studio (qui partirait sans le lien) est annulée.
+  function lienStory(p, cibles, ds) {
+    if (p.format !== "story" || !cibles.some(function (r) { return r[0] === "instagram"; }) || !St.habillageDe || !St.ecrireCadrage) return null;
+    var ms = St.mediasDe(p.id), m = ms[0];
+    var trouve = null;
+    ms.forEach(function (x) { if (trouve) return; St.habillageDe(p.id, x.id).calques.forEach(function (c, i) { if (!trouve && c && c.t === "interactif" && c.genre === "lien") trouve = { m: x, i: i, c: c }; }); });
+    var dIg = ds.filter(function (x) { return x.reseau === "instagram"; })[0];
+    if (dIg && ["en-cours", "publiee"].indexOf(dIg.etat) >= 0) return trouve ? el("p", { class: "aide", text: "Lien de la story : " + (trouve.c.url || "") }) : null;
+    if (!m) return el("p", { class: "aide bloc-lien-story", text: "Pour mettre un lien dans cette story, ajoutez d'abord son visuel (plus bas, « Visuels »)." });
+    var url = el("input", { type: "url", class: "champ", placeholder: "https://… (le lien de la story)", value: trouve ? trouve.c.url || "" : "" });
+    var texte = el("input", { type: "text", class: "champ", placeholder: "Texte du sticker (facultatif, ex. Réserver)", maxlength: "40", value: trouve ? trouve.c.texte || "" : "" });
+    function ecrire(c) {
+      var cible = trouve ? trouve.m : m, h = St.habillageDe(p.id, cible.id), cad = Object.assign({}, St.cadrageDe(p.id, cible.id));
+      var calques = h.calques.slice();
+      if (trouve) { if (c) calques[trouve.i] = Object.assign({}, calques[trouve.i], c); else calques.splice(trouve.i, 1); }
+      else if (c) calques.push(Object.assign({ t: "interactif", genre: "lien", x: .5, y: .78, taille: 1 }, c));
+      var hab = { calques: calques, reglages: h.reglages || {} }; if (h.source) hab.source = h.source; if (h.grave) hab.grave = true;
+      if (!calques.length && !Object.keys(hab.reglages).length && !hab.source) delete cad.habillage; else cad.habillage = hab;
+      return St.ecrireCadrage(p.id, cible.id, cad);
+    }
+    function enregistrer() {
+      var u = url.value.trim();
+      if (!u) { St.signaler("Collez d'abord le lien de la story.", true); url.focus(); return; }
+      if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+      ecrire({ url: u, texte: texte.value.trim() }).then(function () {
+        var annuler = dIg && (dIg.etat === "programmee" || dIg.etat === "erreur");
+        if (annuler) annulerDiffusion(p, "instagram");
+        St.signaler(p.date_prevue ? "Lien gardé. Vous serez prévenue sur votre téléphone 15 minutes avant l'heure, avec le lien prêt à coller." : "Lien gardé. Choisissez une date : vous serez prévenue sur votre téléphone un peu avant.");
+        St.dessiner(false);
+      });
+    }
+    function retirer() { ecrire(null).then(function () { St.signaler("Lien retiré : la story peut de nouveau être programmée par le studio."); St.dessiner(false); }); }
+    return el("div", { class: "bloc-lien-story" }, [
+      el("b", { text: trouve ? "Lien de la story" : "Ajouter un lien à la story" }),
+      el("div", { class: "rangee" }, [url, texte]),
+      el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [
+        el("button", { type: "button", class: trouve ? "btn-texte" : "btn-plein", onclick: enregistrer }, [St.icone("valider"), trouve ? "Enregistrer le lien" : "Ajouter le lien"]),
+        trouve ? el("button", { type: "button", class: "btn-texte", text: "Retirer le lien", onclick: retirer }) : null,
+        trouve ? el("a", { class: "btn-texte", href: "#publier?id=" + p.id, text: "Voir la page À publier" }) : null]),
+      trouve ? null : el("p", { class: "aide", text: "Instagram n'autorise aucun logiciel à poser le sticker « Lien » (seul Meta Business Suite, l'outil de Meta, le peut). Avec un lien, la story se publie donc depuis votre téléphone : une notification arrive 15 minutes avant l'heure, un bouton ouvre Instagram avec le visuel prêt et le lien déjà copié ; il reste à toucher l'icône des stickers, « Lien », et à coller." })]);
+  }
   function annulerDiffusion(p, reseau) {
     if (St.X.demo) { S.diffusions = S.diffusions.filter(function (d) { return !(d.publication_id === p.id && d.reseau === reseau); }); St.dessiner(false); return; }
     St.appel("meta", { action: "annuler", publication_id: p.id, reseau: reseau }).then(recharger, function (e) { St.signaler(e.message, true); });

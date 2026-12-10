@@ -2497,6 +2497,10 @@ html.editeur-ouvert { overflow: hidden; }
 .ap-habillage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .visuels-habille { position: absolute; right: 6px; top: 6px; height: 22px; padding: 0 7px; display: grid; place-items: center; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; font: 700 11px var(--sans); }
 .bloc-telephone { margin: 0 0 8px; }
+.bloc-lien-story { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin: 0 0 10px; border: 1px solid var(--filet, #E7E0D5); border-radius: 12px; background: #fff; }
+.bloc-lien-story .rangee { display: flex; gap: 8px; flex-wrap: wrap; }
+.bloc-lien-story .rangee .champ:first-child { flex: 2 1 240px; }
+.bloc-lien-story .rangee .champ:last-child { flex: 1 1 160px; }
 /* Page « À publier » (depuis le téléphone) */
 .vue-a-publier .etape-publier { display: flex; flex-direction: column; gap: 12px; }
 .vue-a-publier h2 { font-size: 20px; margin: 0; }
