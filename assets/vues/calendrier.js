@@ -245,7 +245,7 @@
     var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), ]);
     allerAujourdhui();
     return el("div", { class: "vue-calendrier" }, [
-      eForce || opts.lien ? null : St.entete(null, "Calendrier", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
+      eForce || opts.lien ? null : St.entete(null, "Calendrier éditorial", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
       outils, legende, corps,
       sansDate.length && liliCal() ? el("section", { class: "sans-date" }, [el("h2", { text: "Sans date" }), el("p", { class: "aside", text: "Glissez-les sur un jour pour les programmer." }),
         el("div", { class: "sans-date-liste" }, sansDate.map(function (p) { return puceCal(p, !eId); }))]) : null
