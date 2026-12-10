@@ -681,6 +681,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Édition directe** (06/12/2026, demande d'Antonin) : la barre d'outils de l'éditeur est posée à côté de l'aperçu de la
   fiche (`St.outilsEditeur(p, index, apres)`, classe `.ev-barre` ; Lili seule) et un clic sur le visuel de l'aperçu ouvre
   l'éditeur (hors mode « Commenter le visuel ») ; `St.editeurVisuel(p, i, {lancer})` ouvre directement un outil.
+  Outil « Texte » seulement pour une story ou un reel (`outilsDe`, 10/12/2026, demande d'Antonin : pas de texte sur le visuel d'une publication).
 - **Couverture d'un Reel** (10/12/2026, demande d'Antonin : « je ne peux pas mettre de photo de couverture ») : `assets/vues/couverture.js`.
   Bloc « Couverture du Reel » de la fiche (Lili seule, format reel dont le 1er visuel est une vidéo ; `St.blocCouverture`, classes `couv-*`) :
   « Choisir dans la vidéo » (curseur, image par image), « Déposer une image » (dossier « Couvertures »), « Depuis la médiathèque », « Retirer ».

@@ -502,9 +502,15 @@
     if (apres) apres(); else St.dessiner(false);
   }
 
+  // Outils proposés pour une publication : « Texte » seulement pour une story ou un reel (demande d'Antonin, 10/12/2026 :
+  // pas de texte à poser sur le visuel d'une publication) ; « Texte prévu » seulement s'il y a un contenu écrit
+  function outilsDe(p) {
+    var texte = p.format === "story" || p.format === "reel";
+    return OUTILS.filter(function (x) { return (x[0] !== "prevu" || p.script) && (x[0] !== "texte" || texte); });
+  }
   // La barre d'outils de l'éditeur, posée à côté de l'aperçu d'une publication : un outil = l'éditeur ouvert sur cet outil
   St.outilsEditeur = function (p, index, apres) {
-    return el("nav", { class: "ev-barre", "aria-label": "Éditer le visuel" }, OUTILS.filter(function (x) { return x[0] !== "prevu" || p.script; }).map(function (x) {
+    return el("nav", { class: "ev-barre", "aria-label": "Éditer le visuel" }, outilsDe(p).map(function (x) {
       return el("button", { type: "button", class: "lp-outil", title: x[1], onclick: function () {
         if (x[0] === "cadrer") { var m = St.mediasDe(p.id)[index || 0]; if (m && m.type === "image") return St.ouvrirCadrage(p, m, apres); }
         St.editeurVisuel(p, index || 0, ["texte", "telecharger"].indexOf(x[0]) >= 0 ? { lancer: x[0], apres: apres } : { outil: x[0] === "plus" ? "plus" : x[0], apres: apres });
@@ -525,7 +531,7 @@
       el("div", { class: "lp-scene" }, [
         el("button", { type: "button", class: "lp-rond lp-fermer", "aria-label": "Fermer", title: "Fermer (Échap)", onclick: fermer }, [St.icone("fermer")]),
         el("div", { class: "lp-centre" }, [photo, info]),
-        el("nav", { class: "lp-outils", "aria-label": "Outils" }, OUTILS.filter(function (x) { return x[0] !== "prevu" || p.script; }).map(function (x) {
+        el("nav", { class: "lp-outils", "aria-label": "Outils" }, outilsDe(p).map(function (x) {
           return el("button", { type: "button", class: "lp-outil", "data-outil": x[0], onclick: function () { outil(x[0]); } }, [el("span", { text: x[1] }), el("i", { class: "lp-rond" }, [x[2] === "aa" ? el("b", { text: "Aa" }) : St.icone(x[2])])]);
         })),
         tiroirEl]),
