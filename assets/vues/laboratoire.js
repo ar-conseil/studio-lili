@@ -1044,9 +1044,9 @@
         .then(function (p) { L.brouillon = { type: b.type, espace: b.espace, medias: [], consigne: "", format: "", duree: "", musique: "", inspis: [], lien: "", moteur: b.moteur }; St.aller("laboratoire?projet=" + p.id); if (p.type === "photo" && parChatGPT()) retoucherProjet(p); else demander(p, null); }, function () { lancer.disabled = false; });
     } }, [St.icone("etincelle"), serie ? "Préparer la série" : b.type === "reel" ? "Monter la vidéo" : parChatGPT() ? "Retoucher avec " + (b.moteur === "mai" ? "MAI-Image" : "ChatGPT") : "Retoucher les photos"]);
     page.appendChild(el("section", { class: "labo-compo" }, [
-      photoSeule() ? null : el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["serie", "Série de stories", "copier"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
+      photoSeule() ? ongletsLabo("photo") : el("div", { class: "labo-types", role: "tablist" }, [["reel", "Monter un réel", "lecture"], ["serie", "Série de stories", "copier"], ["photo", "Retoucher des photos", "publications"], ["campagne", "Programmer des semaines", "calendrier"]].map(function (t) {
         return el("button", { type: "button", role: "tab", "aria-selected": b.type === t[0] ? "true" : "false", class: "labo-type" + (b.type === t[0] ? " actif" : ""), onclick: function () { b.type = t[0]; b.medias = b.medias.filter(function (id) { return t[0] !== "photo" || St.media(id).type === "image"; }); redessiner(); } }, [St.icone(t[2]), t[1]]);
-      })),
+      }).concat([el("a", { href: "#reels", role: "tab", "aria-selected": "false", class: "labo-type", text: "" }, [St.icone("lecture"), "Reels IA"])])),
       b.type === "campagne" ? el("div", { class: "labo-rangee" }, [champ("Cliente", cliente)]) : null].concat(b.type === "campagne" ? St.laboSemaines.compo(b, redessiner, micro) : [
       el("div", { class: "labo-rangee" }, [champ("Cliente", cliente), serie || (b.type === "photo" && parChatGPT()) ? null : champ("Format", format), b.type === "reel" ? champ("Durée", duree) : null, video ? el("label", { class: "labo-champ labo-champ-lien" }, [el("span", { text: "Lien de l'actualité (facultatif)" }), lien]) : null]),
       el("div", {}, [el("p", { class: "labo-etiquette", text: serie ? "Vidéos et photos : une story pour chacune, dans cet ordre" : b.type === "reel" ? "Vidéos et photos à monter" : "Photos à retoucher" }), bande]),
@@ -1189,6 +1189,14 @@
     return id && !p ? el("div", { class: "vue-labo pile" }, [St.entete(null, "Laboratoire", "Cette création n'existe plus."), el("a", { class: "btn-texte", href: "#laboratoire", text: "Revenir au Laboratoire" })]) : p ? vueProjet(p) : accueil();
   }
   function plein() { var id = /^#laboratoire\?projet=([^&]+)/.exec(location.hash), p = id && S.route && S.route.nom === "laboratoire" ? projet(decodeURIComponent(id[1])) : null; document.documentElement.classList.toggle("labo-plein", !!(p && p.recette && p.type !== "campagne" && !(L.travail[p.id] && L.travail[p.id] !== "export"))); }
+  // Reels IA rangés dans le Laboratoire (10/12/2026, demande d'Antonin : « je ne veux pas un onglet de plus ») :
+  // onglets Retoucher des photos / Reels IA, en tête du Laboratoire et de la page #reels.
+  function ongletsLabo(actif) {
+    return el("nav", { class: "labo-types", "aria-label": "Laboratoire" }, [["photo", "#laboratoire", "Retoucher des photos", "publications"], ["reels", "#reels", "Reels IA", "lecture"]].map(function (t) {
+      return el("a", { href: t[1], class: "labo-type" + (actif === t[0] ? " actif" : ""), "aria-current": actif === t[0] ? "page" : null }, [St.icone(t[3]), t[2]]);
+    }));
+  }
+  St.laboOnglets = ongletsLabo;
   V.laboratoire = function (r) { L.racine = construire(r); plein(); return L.racine; };
   window.addEventListener("hashchange", function () { if (!/^#laboratoire\?projet=/.test(location.hash)) document.documentElement.classList.remove("labo-plein"); if (L.moteur && !/^#laboratoire\?projet=/.test(location.hash)) { if (L.annulerExport) L.annulerExport(); L.moteur.detruire(); L.moteur = null; L.cle = null; } });
   document.addEventListener("visibilitychange", function () { if (document.hidden && L.moteur && L.moteur.etat.export) St.signaler("L'export s'arrête quand la page est cachée : revenez dessus.", true); });

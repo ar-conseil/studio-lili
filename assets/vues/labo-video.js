@@ -180,7 +180,9 @@
     if (!f.espace && espaces[0]) f.espace = espaces[0].id;
     var page = el("div", { class: "vue-reels pile" });
     page.appendChild(St.entete("Laboratoire", "Reels IA", "Écrivez ce que vous voulez : le studio écrit les plans, l'IA les tourne et le Reel se monte tout seul aux couleurs de la cliente. Vous corrigez ensuite en écrivant, puis vous passez en version finale. Rien n'est publié.",
-      [boutonBudget()].concat(St.laboActif() ? [el("a", { class: "btn-texte", href: "#laboratoire", text: "Laboratoire" })] : [])));
+      [aide(), boutonBudget()]));
+    if (St.laboActif() && St.laboOnglets) page.appendChild(St.laboOnglets("reels"));
+    if (St.reelsAide) St.reelsAide.premiereFois();
     page.appendChild(etatServices() || el("p", { class: "rv-note", text: "Lecture des réglages…" }));
     var maj = function (k) { return function (ev) { var t = ev.target; f[k] = t.type === "checkbox" ? t.checked : t.value; }; };
     var cout = function () { return arrondi(prixImage() * f.nb_plans); };
@@ -194,7 +196,7 @@
       bouton.textContent = R.occupe.creer ? "Le studio écrit les plans et lance les clips…" : "Créer le brouillon (environ " + dollars(c) + ")";
     };
     var avec = function (k) { return function (ev) { maj(k)(ev); recal(); }; };
-    var sujet = el("textarea", { rows: 5, required: true, placeholder: "Ex. : un Reel de Noël pour le centre commercial : des familles qui se promènent sous les illuminations, des enfants émerveillés devant les vitrines, ambiance chaleureuse, et à la fin « Rendez-vous samedi dès 10 h ».", oninput: maj("sujet") }, [f.sujet]);
+    var sujet = el("textarea", { rows: 5, required: true, "data-aide": "ecrire", placeholder: "Ex. : un Reel de Noël pour le centre commercial : des familles qui se promènent sous les illuminations, des enfants émerveillés devant les vitrines, ambiance chaleureuse, et à la fin « Rendez-vous samedi dès 10 h ».", oninput: maj("sujet") }, [f.sujet]);
     var dicter = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(sujet, function (v) { f.sujet = v; }) : null;
     recal();
     page.appendChild(St.bloc("Nouveau Reel", null, el("form", { class: "rv-form", onsubmit: function (ev) { ev.preventDefault(); creerBrouillon(); } }, [
@@ -270,6 +272,7 @@
     var plans = R.plans[id] || [], rendus = R.rendus[id] || [], b = p.brief || {};
     var page = el("div", { class: "vue-reels pile" });
     page.appendChild(St.entete(espaceNom(p.espace_id), p.titre || "Reel sans titre", b.sujet || "", [
+      aide(),
       boutonBudget(),
       el("a", { class: "btn-texte", href: "#reels", text: "Tous les Reels" }),
       el("button", { class: "btn-texte danger", type: "button", onclick: function () { supprimerProjet(p); }, text: "Supprimer" })
@@ -335,7 +338,7 @@
     var e = R.etat || {}, pf = e.plafonds || { reel: 5, mois: 20 }, d = e.depenses || {};
     var reel = +p.cout_total || 0, reste = Math.max(0, pf.reel - reel);
     var final = p.mode !== "final" ? (R.plans[p.id] || []).reduce(function (t, x) { return t + prixClip({ mode: "final", brief: p.brief || {} }, x); }, 0) : 0;
-    return el("div", { class: "rv-jauges" }, [
+    return el("div", { class: "rv-jauges", "data-aide": "jauges" }, [
       jauge("Ce Reel", reel, pf.reel, (enCoursIci ? "Mise à jour en direct pendant la fabrication. " : "") + "Reste " + dollars(reste) + " sur ce Reel" + (final ? " ; la version finale coûterait environ " + dollars(final) + (final > reste + 1e-9 ? " : relevez le plafond par Reel avant" : "") : "") + "."),
       jauge("Ce mois-ci (tous les Reels)", +d.mois || 0, pf.mois, null)
     ]);
@@ -344,6 +347,8 @@
   // ---------- Budget Reels du mois (10/12/2026, demande d'Antonin : « 20 $ max », en haut à droite) ----------
   var MONTANTS = [10, 15, 20, 25, 30, 40, 50];
   function reglageAgents() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (r && r.valeur) || {}; }
+  // Bouton « Aide » : fenêtre des étapes animées (reels-aide.js)
+  function aide() { return St.reelsAide ? St.reelsAide.bouton() : null; }
   function boutonBudget() {
     var e = R.etat, pf = e ? e.plafonds.mois : 20, d = e ? e.depenses.mois : null, part = d == null ? 0 : pf > 0 ? Math.min(1, d / pf) : 1;
     return el("button", { type: "button", class: "rv-budget" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : ""), title: "Budget des Reels pour le mois : un clic pour le changer", "aria-haspopup": "dialog",
@@ -392,7 +397,7 @@
       : rendEnCours || p.statut === "montage" ? "Montage en cours : le Reel arrive en une à deux minutes."
       : p.statut === "livre" ? (p.mode === "final" ? "Version finale prête." : esquisse ? "Brouillon prêt : des images fixes pour juger l'histoire, les textes et la musique. Corrigez en écrivant, puis passez en version finale pour en faire de vraies vidéos." : "Brouillon prêt. Corrigez en écrivant, ou passez en version finale.")
       : !plans.length ? "Pas encore de plans." : "";
-    var gauche = el("div", { class: "rv-ecran" }, [
+    var gauche = el("div", { class: "rv-ecran", "data-aide": "brouillon" }, [
       dernier ? media(dernier.media_id, "video", "rv-final") : el("div", { class: "rv-attente" }, [el("span", { class: tournent || rendEnCours ? "rv-roue" : "" }), el("p", { text: tournent || rendEnCours ? "Votre Reel se prépare…" : "Le Reel apparaîtra ici." })]),
       dernier ? el("p", { class: "rv-note", text: (dernier.environnement === "v1" ? "Montage final" : "Montage d'essai (filigrane)") + (St.ilya ? ", " + St.ilya(dernier.cree_le) : "") + "." }) : null
     ]);
@@ -406,7 +411,7 @@
     if (p.erreur) droite.appendChild(el("p", { class: "rv-alerte", text: p.erreur }));
     // La correction écrite
     var occupeIci = tournent || rendEnCours || p.statut === "montage" || R.occupe.corriger;
-    var zone = el("textarea", { rows: 3, placeholder: "Ex. : le texte de la fin doit dire « Ouvert dimanche ». Mets une musique plus douce. Refais le 2e plan avec des enfants qui rient.", oninput: function (ev) { R.correction[id] = ev.target.value; } }, [R.correction[id] || ""]);
+    var zone = el("textarea", { rows: 3, "data-aide": "corriger", placeholder: "Ex. : le texte de la fin doit dire « Ouvert dimanche ». Mets une musique plus douce. Refais le 2e plan avec des enfants qui rient.", oninput: function (ev) { R.correction[id] = ev.target.value; } }, [R.correction[id] || ""]);
     var dicter = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(zone, function (v) { R.correction[id] = v; }) : null;
     droite.appendChild(el("form", { class: "rv-corriger pile", onsubmit: function (ev) { ev.preventDefault(); corriger(p, zone.value); } }, [
       el("span", { class: "rv-libelle", text: "Corriger en écrivant" }),
@@ -418,11 +423,11 @@
       ])
     ]));
     // Musique
-    droite.appendChild(choixMusiqueSimple(p, !!occupeIci));
+    var mus = choixMusiqueSimple(p, !!occupeIci); if (mus) mus.setAttribute("data-aide", "musique"); droite.appendChild(mus);
     // Version finale, table de montage, téléchargement
     var actions = [];
-    if (p.mode !== "final") actions.push(el("button", { class: "btn-plein", type: "button", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p); }, text: "Version finale (environ " + dollars(plans.reduce(function (t, x) { return t + prixClip({ mode: "final", brief: b }, x); }, 0)) + ")" }));
-    actions.push(el("button", { class: "btn-texte", type: "button", disabled: !faits || !!tournent, onclick: function () { versTable(p, plans); }, text: "Ouvrir dans la table de montage" }));
+    if (p.mode !== "final") actions.push(el("button", { class: "btn-plein", type: "button", "data-aide": "finale", disabled: !!occupeIci || !plans.length, onclick: function () { finaliser(p); }, text: "Version finale (environ " + dollars(plans.reduce(function (t, x) { return t + prixClip({ mode: "final", brief: b }, x); }, 0)) + ")" }));
+    actions.push(el("button", { class: "btn-texte", type: "button", "data-aide": "table", disabled: !faits || !!tournent, onclick: function () { versTable(p, plans); }, text: "Ouvrir dans la table de montage" }));
     if (dernier) actions.push(el("button", { class: "btn-texte", type: "button", onclick: function () { telechargerRendu(p, dernier); }, text: "Télécharger le MP4" }));
     droite.appendChild(el("div", { class: "rv-actions" }, actions));
     // Ce qui a été demandé

@@ -2160,6 +2160,7 @@ a.tuto-compte:hover { color: var(--terre); }
 .vue-labo .ic.tourne-haut { transform: rotate(90deg); }
 .labo-compo { display: grid; gap: 22px; background: var(--blanc); border: 1px solid var(--filet); border-radius: var(--rayon); padding: 24px; box-shadow: var(--ombre-douce); }
 .labo-types { display: inline-flex; gap: 4px; padding: 4px; background: var(--creme); border-radius: 14px; justify-self: start; }
+a.labo-type { text-decoration: none; }
 .labo-type { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--encre-2); padding: 9px 16px; border-radius: 10px; cursor: pointer; }
 .labo-type.actif { background: var(--blanc); color: var(--encre); box-shadow: 0 1px 3px rgb(30 26 23 / .12); }
 .labo-rangee { display: flex; gap: 14px; flex-wrap: wrap; }
@@ -3014,7 +3015,7 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 .rv-budget.haut .rv-budget-jauge span { background: #c98a1b; }
 .rv-budget.plein .rv-budget-jauge span { background: var(--rouge); }
 @media (max-width: 760px) { .rv-simple { grid-template-columns: 1fr; } }
-.rv-prix { border: 1px solid #ecd3a5; background: #fdf7ec; border-radius: 16px; padding: 12px 16px; }
+.rv-prix { border: 1px solid color-mix(in srgb, var(--terre) 35%, var(--filet)); background: color-mix(in srgb, var(--terre) 6%, var(--blanc)); color: var(--encre); border-radius: 16px; padding: 12px 16px; }
 .rv-prix > summary { cursor: pointer; font-weight: 600; }
 .rv-prix[open] > summary { margin-bottom: 10px; }
 .rv-prix p { margin: 0; font-size: 14px; }
@@ -3032,3 +3033,107 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 .rv-jauge.plein .rv-jauge-barre span { background: var(--rouge); }
 .rv-jauge small { color: var(--encre-2); font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .rv-jauge-barre span { transition: none; } }
+
+/* ---------- Aide des Reels IA (reels-aide.js, 10/12/2026) : fenêtre d'étapes, scènes animées en boucle ---------- */
+.ra-aide { display: inline-flex; align-items: center; gap: 7px; }
+.ra-rond { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; font-weight: 700; line-height: 1; }
+.fenetre.ra-fenetre { width: min(760px, calc(100vw - 24px)); }
+.ra-zone { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 22px; align-items: center; min-height: 300px; }
+.ra-texte h3 { font-family: var(--titres); font-weight: 500; font-size: 22px; margin: 0 0 8px; color: var(--encre); }
+.ra-texte p { margin: 0 0 10px; color: var(--encre); font-size: 15px; line-height: 1.55; }
+.ra-texte .rv-note { color: var(--encre-2); }
+.ra-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--filet); }
+.ra-points { display: flex; gap: 8px; }
+.ra-point { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 0; background: var(--filet-fort); cursor: pointer; transition: width .25s var(--doux), background .25s; }
+.ra-point.actif { width: 26px; border-radius: 6px; background: var(--terre); }
+@media (max-width: 640px) { .ra-zone { grid-template-columns: 1fr; } .ra-scene { justify-self: center; } }
+
+/* Repère sur le vrai bouton de la page (« Me montrer dans la page ») */
+.ra-repere { animation: ra-repere 1s ease 3; border-radius: 12px; }
+@keyframes ra-repere { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--terre) 0%, transparent); } 40% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--terre) 55%, transparent); } }
+
+/* La scène : un cadre doux, tout boucle en 6 s comme un GIF */
+.ra-scene { position: relative; height: 280px; width: 100%; max-width: 300px; border-radius: 16px; background: var(--creme); border: 1px solid var(--filet); overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 16px; color: var(--encre); font-size: 12.5px; }
+.ra-scene * { animation-duration: 6s; animation-iteration-count: infinite; animation-timing-function: ease; }
+.ra-tel { position: relative; width: 120px; aspect-ratio: 9 / 16; border-radius: 14px; background: #1b1714; border: 3px solid #0d0b0a; overflow: hidden; flex: none; }
+.ra-img { position: absolute; inset: 0; background-size: cover; opacity: 0; }
+.ra-i1 { background: linear-gradient(160deg, #f3c58a, #c9743f 55%, #5b2c1b); }
+.ra-i2 { background: linear-gradient(200deg, #9fc3d9, #476f93 55%, #1f2e45); }
+.ra-i3 { background: radial-gradient(circle at 30% 30%, #ffe7a6 0 8%, transparent 9%), radial-gradient(circle at 70% 25%, #ffd27a 0 6%, transparent 7%), linear-gradient(170deg, #7d2f3a, #3a1820); }
+.ra-fixe { opacity: 1; }
+.ra-txt { position: absolute; left: 8px; right: 8px; bottom: 26px; text-align: center; font-weight: 700; font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.ra-filigrane { position: absolute; top: 6px; right: 6px; font-size: 9px; color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.5); border-radius: 4px; padding: 0 4px; }
+.ra-btn { display: inline-block; padding: 7px 12px; border-radius: 10px; background: var(--encre); color: var(--papier); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.ra-cout { font-family: var(--mono); font-size: 12px; color: var(--terre); font-weight: 600; }
+.ra-champ { width: 100%; min-height: 70px; border: 1px solid var(--filet-fort); border-radius: 10px; background: var(--blanc); color: var(--encre); padding: 8px 10px; text-align: left; line-height: 1.45; }
+.ra-champ.petit { min-height: 52px; }
+.ra-tape { display: block; clip-path: inset(0 100% 0 0); animation-name: ra-tape; }
+@keyframes ra-tape { 0% { clip-path: inset(0 100% 100% 0); } 45%, 92% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+.ra-ligne { display: flex; gap: 6px; }
+.ra-puce { padding: 3px 9px; border-radius: 8px; border: 1px solid var(--filet-fort); background: var(--blanc); font-size: 11.5px; }
+.ra-puce:first-child { background: var(--encre); color: var(--papier); border-color: var(--encre); }
+.ra-clic { animation-name: ra-clic; }
+@keyframes ra-clic { 0%, 55% { transform: scale(1); } 60% { transform: scale(.93); } 66%, 100% { transform: scale(1); } }
+.ra-curseur { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--terre) 70%, transparent); animation-name: ra-curseur; }
+@keyframes ra-curseur { 0%, 40% { transform: translate(90px, 90px); opacity: 0; } 50% { opacity: 1; } 58%, 66% { transform: translate(10px, 62px); opacity: 1; } 80%, 100% { transform: translate(10px, 62px); opacity: 0; } }
+/* Brouillon : la roue, puis les images qui défilent avec un léger zoom */
+.ra-roue { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: ra-roue-tour .8s linear infinite, ra-roue-va 6s ease infinite; }
+@keyframes ra-roue-tour { to { transform: rotate(360deg); } }
+@keyframes ra-roue-va { 0%, 22% { opacity: 1; } 26%, 100% { opacity: 0; } }
+.ra-s-brouillon .ra-i1 { animation-name: ra-im1; } .ra-s-brouillon .ra-i2 { animation-name: ra-im2; } .ra-s-brouillon .ra-i3 { animation-name: ra-im3; }
+@keyframes ra-im1 { 0%, 25% { opacity: 0; transform: scale(1); } 28% { opacity: 1; } 50% { opacity: 1; transform: scale(1.12); } 53%, 100% { opacity: 0; } }
+@keyframes ra-im2 { 0%, 50% { opacity: 0; transform: scale(1.12) translateX(0); } 53% { opacity: 1; } 75% { opacity: 1; transform: scale(1.12) translateX(-8px); } 78%, 100% { opacity: 0; } }
+@keyframes ra-im3 { 0%, 75% { opacity: 0; transform: scale(1); } 78% { opacity: 1; } 97% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; } }
+.ra-apparait { opacity: 0; animation-name: ra-apparait; }
+@keyframes ra-apparait { 0%, 80% { opacity: 0; transform: translateY(6px); } 85%, 97% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+/* Corriger : le texte tapé, puis le texte du Reel qui change */
+.ra-cote { display: grid; gap: 8px; justify-items: start; width: 100%; }
+.ra-s-corriger, .ra-s-musique { flex-direction: row; align-items: center; }
+.ra-s-corriger .ra-tel, .ra-s-musique .ra-tel { width: 96px; }
+.ra-tape2 { animation-name: ra-tape2; }
+@keyframes ra-tape2 { 0% { clip-path: inset(0 100% 100% 0); } 40%, 95% { clip-path: inset(0 0 0 0); } 100% { opacity: 0; } }
+.ra-clic2 { animation-name: ra-clic2; }
+@keyframes ra-clic2 { 0%, 45% { transform: scale(1); } 50% { transform: scale(.92); } 56%, 100% { transform: scale(1); } }
+.ra-avant { animation-name: ra-avant; } .ra-apres { opacity: 0; animation-name: ra-apres; color: #ffe08a; }
+@keyframes ra-avant { 0%, 55% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes ra-apres { 0%, 58% { opacity: 0; transform: scale(.9); } 64%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.ra-s-corriger .ra-cout { opacity: 0; animation-name: ra-apres; }
+/* Musique : le menu qui choisit, les ondes qui battent */
+.ra-menu { display: grid; width: 100%; border: 1px solid var(--filet-fort); border-radius: 10px; background: var(--blanc); overflow: hidden; }
+.ra-opt { padding: 5px 10px; font-size: 11.5px; }
+.ra-choisie { animation-name: ra-choisie; }
+@keyframes ra-choisie { 0%, 30% { background: transparent; color: inherit; } 36%, 100% { background: var(--terre); color: #fff; } }
+.ra-ondes { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; align-items: flex-end; gap: 3px; height: 30px; }
+.ra-ondes span { width: 4px; height: 6px; border-radius: 2px; background: #fff; animation: ra-onde .7s ease-in-out infinite alternate; }
+@keyframes ra-onde { to { height: 28px; } }
+/* Version finale : de l'image fixe à la vraie vidéo */
+.ra-s-finale { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.ra-s-finale .ra-tel { width: 92px; }
+.ra-fleche { font-size: 22px; color: var(--terre); animation-name: ra-fleche; }
+@keyframes ra-fleche { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+.ra-vivant { opacity: 1; animation-name: ra-vivant; }
+@keyframes ra-vivant { 0% { transform: scale(1.05) translate(0, 0); filter: saturate(1); } 33% { transform: scale(1.18) translate(-6px, 4px); } 66% { transform: scale(1.1) translate(5px, -3px); filter: saturate(1.3); } 100% { transform: scale(1.05) translate(0, 0); } }
+.ra-lecture { position: absolute; left: 50%; top: 50%; margin: -12px; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.85); clip-path: polygon(30% 20%, 30% 80%, 80% 50%); animation-name: ra-pouls; }
+@keyframes ra-pouls { 0%, 100% { opacity: .9; } 50% { opacity: .4; } }
+.ra-hd { position: absolute; left: 6px; bottom: 6px; font-size: 9px; font-weight: 700; color: #fff; background: var(--terre); border-radius: 4px; padding: 1px 5px; }
+.ra-bas { flex-basis: auto; }
+/* Table de montage : pistes, tête de lecture, texte glissé */
+.ra-table { position: relative; width: 100%; display: grid; gap: 6px; padding: 10px 8px; border-radius: 10px; background: #1b1714; }
+.ra-piste { position: relative; height: 20px; border-radius: 5px; background: rgba(255,255,255,.06); }
+.ra-bloc { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; }
+.ra-bloc.t { background: #d98b6e; } .ra-bloc.v { background: #6f8fb0; } .ra-bloc.m { background: #6fa37b; }
+.ra-glisse { animation-name: ra-glisse; }
+@keyframes ra-glisse { 0%, 20% { transform: translateX(0); } 45%, 80% { transform: translateX(-34px); } 100% { transform: translateX(0); } }
+.ra-tete { position: absolute; top: 4px; bottom: 4px; left: 8px; width: 2px; background: #fff; animation-name: ra-tete; animation-timing-function: linear; }
+@keyframes ra-tete { from { transform: translateX(0); } to { transform: translateX(260px); } }
+.ra-telecharger { animation-name: ra-clic; }
+/* Jauges : elles se remplissent, vert puis orange puis rouge */
+.ra-jauges { width: 100%; display: grid; gap: 16px; }
+.ra-jauges > div { display: grid; gap: 6px; }
+.ra-j-lib { font-weight: 600; }
+.ra-j { height: 10px; border-radius: 10px; background: var(--filet); overflow: hidden; }
+.ra-j i { display: block; height: 100%; border-radius: 10px; animation-name: ra-jauge; }
+.ra-j2 { animation-name: ra-jauge2 !important; }
+@keyframes ra-jauge { 0% { width: 4%; background: #3d8b4f; } 50% { width: 70%; background: #3d8b4f; } 70% { width: 86%; background: #c98a1b; } 88%, 100% { width: 100%; background: var(--rouge); } }
+@keyframes ra-jauge2 { 0% { width: 10%; background: #3d8b4f; } 100% { width: 38%; background: #3d8b4f; } }
+@media (prefers-reduced-motion: reduce) { .ra-scene *, .ra-repere { animation: none !important; } .ra-scene .ra-img:not(.ra-i2):not(.ra-i3) { opacity: 1; } .ra-apres, .ra-apparait { opacity: 1; } .ra-avant, .ra-roue, .ra-curseur { opacity: 0; } .ra-tape { clip-path: none; } }
