@@ -601,10 +601,9 @@
   function avatar(de) { var e = clientDe(de); return el("span", { class: "avatar", style: { "--c": moi(de) ? "var(--terre)" : e ? e.couleur : "#8B8178" }, text: St.initiales(moi(de) ? (MARQUE.proprietaire || "L R") : nom(de)) }); }
   function carteClient(e) {
     var pubs = St.publicationsVisibles().filter(function (p) { return p.espace_id === e.id; });
-    var aV = pubs.filter(function (p) { return p.statut === "a-valider"; }).length, modifs = pubs.filter(function (p) { return p.statut === "modifs-demandees"; }).length;
     var prochaine = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= new Date(); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); })[0];
     return el("a", { class: "mx-carte-client", href: "#" + e.slug, style: { "--c": e.couleur } }, [St.logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom }),
-      el("small", { text: [aV ? aV + " à valider" : null, modifs ? modifs + " à reprendre" : null, prochaine ? "prochaine : " + (prochaine.titre || "publication") + ", " + St.quand(prochaine.date_prevue) : null].filter(Boolean).join(" · ") || "Rien en attente" })]),
+      el("small", { text: [prochaine ? "prochaine : " + (prochaine.titre || "publication") + ", " + St.quand(prochaine.date_prevue) : null].filter(Boolean).join(" · ") || "Rien en attente" })]),
       St.icone("fleche")]);
   }
   function messageComplet(m) {
