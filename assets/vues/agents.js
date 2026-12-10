@@ -198,54 +198,73 @@
   function ecarter(x, apres) {
     return St.maj("propositions_legende", x.id, { statut: "ecartee", traitee_le: new Date().toISOString() }).then(function () { St.signaler("Proposition écartée"); (apres || function () { St.dessiner(false); })(); });
   }
-  // Lien externe collé par Lili (10/12/2026, demande d'Antonin) : l'agent lit la page et écrit la légende d'après elle.
+  // Lien externe ou texte collé par Lili (10/12/2026, demandes d'Antonin) : l'agent lit la page, ou le texte, et écrit
+  // la légende d'après lui. Un seul champ : une adresse sans espace = un lien, le reste = un texte.
   // Gardé le temps de la session, par étiquette, pour le retrouver après « Refaire ».
   var liensCartes = {};
+  function estLien(v) { v = String(v || "").trim(); return !!v && !/\s/.test(v) && (/^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)); }
   function lienValide(v) {
     v = String(v || "").trim(); if (!v) return "";
     if (!/^https?:\/\//i.test(v)) v = "https://" + v;
     try { var u = new URL(v); return /\./.test(u.hostname) ? u.toString() : null; } catch (e) { return null; }
   }
-  function champLien(pid, bouton) {
-    var champ = el("input", { type: "url", class: "prop-lien-champ", inputmode: "url", autocomplete: "off", spellcheck: "false", "aria-label": "Lien d'une page pour l'agent",
-      placeholder: "Coller un lien (article, actualité, page du site de la cliente)", value: liensCartes[pid] || "" });
+  // Ce que le champ donne à l'agent : {lien}, {texte}, {} (vide) ou {erreur}
+  function sourceDe(v) {
+    v = String(v || "").trim(); if (!v) return {};
+    if (estLien(v)) { var l = lienValide(v); return l ? { lien: l } : { erreur: "Ce lien n'est pas une adresse de page web valable" }; }
+    if (v.length < 30) return { erreur: "Texte trop court : collez le texte de l'annonce, de l'article ou du message" };
+    return { texte: v.slice(0, 12000) };
+  }
+  var LIBELLES = { vide: "Rédiger la légende", lien: "Rédiger la légende d'après ce lien", texte: "Rédiger la légende d'après ce texte" };
+  function champLien(pid, bouton, aussi) {
+    var champ = el("textarea", { class: "prop-lien-champ", rows: "1", autocomplete: "off", spellcheck: "false", "aria-label": "Lien ou texte pour l'agent",
+      placeholder: "Coller un lien (article, actualité, site de la cliente) ou un texte" });
+    champ.value = liensCartes[pid] || "";
     function maj() {
-      liensCartes[pid] = champ.value.trim();
-      if (bouton) bouton.lastChild.textContent = champ.value.trim() ? bouton.dataset.avecLien : bouton.dataset.sansLien;
+      var v = champ.value.trim(); liensCartes[pid] = v;
+      champ.style.height = "auto"; champ.style.height = Math.min(220, champ.scrollHeight) + "px";
+      champ.classList.toggle("texte", !!v && !estLien(v));
+      if (bouton) bouton.lastChild.textContent = !v ? bouton.dataset.sansLien : estLien(v) ? bouton.dataset.avecLien : bouton.dataset.avecTexte;
+      (aussi || []).forEach(function (b) { b.lastChild.textContent = !v ? LIBELLES.vide : estLien(v) ? LIBELLES.lien : LIBELLES.texte; });
     }
     champ.addEventListener("input", maj);
-    champ.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && bouton) { ev.preventDefault(); bouton.click(); } });
+    champ.addEventListener("keydown", function (ev) {
+      // Entrée envoie un lien ; dans un texte, Entrée va à la ligne et Cmd / Ctrl + Entrée envoie
+      if (ev.key === "Enter" && bouton && (ev.metaKey || ev.ctrlKey || estLien(champ.value))) { ev.preventDefault(); bouton.click(); }
+    });
     setTimeout(maj, 0);
+    champ.majLibelles = maj;
     return champ;
   }
   function blocLien(champ, agir) {
     var go = el("button", { type: "button", class: "btn-plein petit", onclick: function (ev) {
-      if (!champ.value.trim()) { St.signaler("Collez d'abord le lien de la page", true); champ.focus(); return; }
+      if (!champ.value.trim()) { St.signaler("Collez d'abord un lien ou un texte", true); champ.focus(); return; }
       agir(ev.currentTarget);
-    } }, [St.icone("etincelle"), "Rédiger la légende d'après ce lien"]);
+    } }, [St.icone("etincelle"), el("span", { text: LIBELLES.vide })]);
+    if (champ.majLibelles) { champ.addEventListener("input", function () { majGo(); }); }
+    function majGo() { var v = champ.value.trim(); go.lastChild.textContent = !v ? LIBELLES.vide : estLien(v) ? LIBELLES.lien : LIBELLES.texte; }
+    setTimeout(majGo, 0);
     return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]),
-      el("small", { class: "aside", text: "L'agent lit la page et en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente. Seul le texte de la page est lu ; vous relisez avant tout usage." })]);
+      el("small", { class: "aside", text: "Collez un lien : l'agent lit la page. Ou collez un texte (annonce, règlement, message de la cliente). Il en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente ; vous relisez avant tout usage." })]);
   }
-  function refaire(pid, bouton, apres, lien) {
-    if (lien != null) {
-      var l = lienValide(lien);
-      if (l === null) { St.signaler("Ce lien n'est pas une adresse de page web valable", true); return Promise.resolve(); }
-      lien = l || null;
-    }
+  function refaire(pid, bouton, apres, saisie) {
+    var src = sourceDe(saisie);
+    if (src.erreur) { St.signaler(src.erreur, true); return Promise.resolve(); }
+    var lien = src.lien || null, texte = src.texte || null;
     if (bouton) { bouton.disabled = true; bouton.classList.add("tourne"); }
     var fin = function () { if (bouton) { bouton.disabled = false; bouton.classList.remove("tourne"); } };
     if (St.X.demo) {
       var p = St.publication(pid), ancienne = propositionDe(pid);
       if (ancienne) ancienne.statut = "ecartee";
       var vis = St.mediasDe(pid).length ? [] : imagesDemo(p, Date.now());
-      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: lien ? legendeDemoLien(p, lien) : String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
+      S.propositions.push({ id: St.uuid(), publication_id: pid, espace_id: p.espace_id, texte: lien || texte ? legendeDemoLien(p, lien) : String(p.legende || "").trim() ? null : legendeDemo(p, Date.now()), hashtags: ancienne ? ancienne.hashtags : [],
         script: AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? contenuDemo(p) : null,
         media_ids: vis, media_raison: vis.length ? "Lumière douce et sujet au centre : elle colle au titre de l'étiquette." : null, statut: "proposee", cree_le: new Date().toISOString() });
       return new Promise(function (r) { setTimeout(r, 500); }).then(function () { fin(); St.signaler("Nouvelle proposition (démonstration)"); (apres || function () { St.dessiner(false); })(); });
     }
-    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien;
+    var corps = { action: "proposer", publication_id: pid }; if (lien) corps.lien = lien; if (texte) corps.texte = texte;
     return St.appel("legendes", corps).then(function () { return St.charger(["propositions_legende", "agents_passages"]); })
-      .then(function () { St.signaler(lien ? "Nouvelle proposition prête, d'après la page" : "Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
+      .then(function () { St.signaler(lien ? "Nouvelle proposition prête, d'après la page" : texte ? "Nouvelle proposition prête, d'après le texte" : "Nouvelle proposition prête"); }, function (e) { St.signaler(e.message, true); }).then(function () { fin(); (apres || function () { St.dessiner(false); })(); });
   }
 
   // Une carte de proposition (page Agents et fiche de l'étiquette)
@@ -280,7 +299,7 @@
     var nbParts = [zone, zoneContenu, visuels].filter(Boolean).length;
     var libelle = nbParts > 1 ? "Utiliser" : zone ? "Utiliser cette légende" : zoneContenu ? "Utiliser ce contenu" : "Utiliser ces visuels";
     var lienCarte = null;
-    var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", "data-sans-lien": "Refaire", "data-avec-lien": "Refaire avec ce lien",
+    var refaireBtn = el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", "data-sans-lien": "Refaire", "data-avec-lien": "Refaire avec ce lien", "data-avec-texte": "Refaire avec ce texte",
       onclick: function (ev) { refaire(p.id, ev.currentTarget, o.apres, lienCarte ? lienCarte.value : null); } }, [St.icone("rafraichir"), el("span", { text: "Refaire" })]);
     if (o.fiche) lienCarte = champLien(p.id, refaireBtn);
     return el("article", { class: "prop-carte", style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [
@@ -311,21 +330,21 @@
     if (!manque.length || ["idee", "en-creation"].indexOf(p.statut) < 0) {
       if (p.statut === "publie") return null;
       var lienSeul = null;
-      var recrire = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Rédiger la légende d'après un lien", "data-avec-lien": "Rédiger la légende d'après ce lien",
+      var recrire = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Rédiger la légende d'après un lien ou un texte", "data-avec-lien": "Rédiger la légende d'après ce lien", "data-avec-texte": "Rédiger la légende d'après ce texte",
         onclick: function (ev) {
-          if (!lienSeul.value.trim()) { St.signaler("Collez d'abord le lien de la page", true); lienSeul.focus(); return; }
+          if (!lienSeul.value.trim()) { St.signaler("Collez d'abord un lien ou un texte", true); lienSeul.focus(); return; }
           refaire(p.id, ev.currentTarget, apres, lienSeul.value);
-        } }, [St.icone("etincelle"), el("span", { text: "Rédiger la légende d'après un lien" })]);
+        } }, [St.icone("etincelle"), el("span", { text: "Rédiger la légende d'après un lien ou un texte" })]);
       lienSeul = champLien(p.id, recrire);
       return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienSeul]), recrire,
-        el("small", { class: "aside", text: "Collez le lien d'un article, d'une actualité ou du site de la cliente : l'agent lit la page et propose une nouvelle légende. La légende actuelle ne change que si vous cliquez sur « Utiliser »." })]);
+        el("small", { class: "aside", text: "Collez le lien d'un article, d'une actualité ou du site de la cliente, ou directement un texte (annonce, règlement, message) : l'agent en tire une nouvelle légende. La légende actuelle ne change que si vous cliquez sur « Utiliser »." })]);
     }
     var lienDem = null;
-    var prep = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Préparer avec l'agent", "data-avec-lien": "Préparer d'après ce lien",
+    var prep = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Préparer avec l'agent", "data-avec-lien": "Préparer d'après ce lien", "data-avec-texte": "Préparer d'après ce texte",
       onclick: function (ev) { refaire(p.id, ev.currentTarget, apres, lienDem.value); } }, [St.icone("etincelle"), el("span", { text: "Préparer avec l'agent" })]);
     lienDem = champLien(p.id, prep);
     return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienDem]), prep,
-      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Avec un lien, il lit aussi la page (article, actualité, site) et en reprend les informations. Vous relisez avant ; rien n'est envoyé." })]);
+      el("small", { class: "aside", text: "À partir du titre, l'agent prépare " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ", dans le ton de la cliente. Avec un lien, il lit aussi la page (article, actualité, site) ; avec un texte collé, il s'en sert de la même façon. Vous relisez avant ; rien n'est envoyé." })]);
   };
 
   // Bloc d'Aujourd'hui
@@ -529,8 +548,8 @@
     return v[Math.abs(Math.floor(graine / 1000)) % v.length];
   }
   function legendeDemoLien(p, lien) {
-    var e = St.espace(p.espace_id) || {}, site = ""; try { site = new URL(lien).hostname.replace(/^www\./, ""); } catch (x) { site = "la page"; }
-    return (p.titre || "Notre actualité") + " : tout est expliqué sur " + site + ". Pour participer, il suffit de suivre les étapes indiquées, jusqu'à la date limite.\n\n"
+    var e = St.espace(p.espace_id) || {}, site = ""; try { if (lien) site = new URL(lien).hostname.replace(/^www\./, ""); } catch (x) { site = "la page"; }
+    return (p.titre || "Notre actualité") + (site ? " : tout est expliqué sur " + site + "." : " : c'est le moment d'en profiter.") + " Pour participer, il suffit de suivre les étapes indiquées, jusqu'à la date limite.\n\n"
       + "Rendez-vous chez " + (e.nom || "nous") + " pour tenter votre chance. (Démonstration : en ligne, l'agent reprend les vraies informations de la page.)";
   }
   St.demoAgents = function () {
