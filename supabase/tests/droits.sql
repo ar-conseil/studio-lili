@@ -619,6 +619,7 @@ select essais.doit_echouer($q$update public.echanges set statut = 'envoyee' wher
 select essais.doit_echouer($q$update public.echanges set texte = 'réécrit' where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur réécrit le commentaire reçu');
 select essais.doit_echouer($q$insert into public.echanges (espace_id, reseau, type, meta_id) values ('10000000-0000-4000-a000-00000000000a', 'instagram', 'commentaire', 'faux')$q$, 'le navigateur invente un commentaire');
 select essais.doit_echouer($q$delete from public.echanges where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur efface un échange');
+select essais.doit_echouer($q$update public.echanges set aime_le = now() where id = '71000000-0000-4000-a000-000000000001'$q$, 'le navigateur note un « J''aime » sans passer par Meta');
 reset role;
 update public.echanges set statut = 'envoyee', envoyee_le = now() where id = '71000000-0000-4000-a000-000000000001';
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
