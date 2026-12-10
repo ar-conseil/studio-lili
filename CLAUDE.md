@@ -149,7 +149,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   glissées, brouillon auto (Gmail), annulation d'envoi (délai réglable), envoi programmé (table `mails_programmes`,
   cron « mails-programmes » chaque minute -> `messagerie` {action: programmes}), « Créer une tâche », raccourcis
   façon Gmail (`V.toucheMails`, prioritaire sur la page Mails ; ? pour la liste ; G puis I/S/T/D/A, [ et ], !, L) ;
-  bouton « Actualiser » (flèche qui tourne) au-dessus de la liste.
+  bouton « Actualiser » (flèche qui tourne) au-dessus de la liste. Marge gauche d'une ligne (bord, case et 6 px à sa droite, sur toute la hauteur) = cocher, jamais ouvrir (10/12/2026, retour d'Antonin : trop sensible).
   Destinataires (03/12/2026) : propositions dès la première lettre (`champAdresses`), tirées du carnet `M.carnet`
   (clientes du studio, destinataires des 120 dernières conversations du dossier Envoyés chargées en arrière-plan par
   `chargerCarnet`, expéditeurs de la boîte), classées comme Gmail ; flèches, Entrée ou Tab. Gardé en mémoire seulement.
@@ -483,7 +483,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   haut, `contexte.avant` = le fil, montré sur la carte) ; envoi Instagram sous le commentaire du haut, Facebook sous la
   relance (repli sur le haut). Limites connues : commentaires des publicités non lus (droit Meta manquant) ; messages
   Instagram d'Aushopping refusés par Meta (« Timeout ») tant que l'accès avancé n'est pas accordé.
-  **« J'aime » et cœur** (10/12/2026, demande d'Antonin) : bouton sur la carte (`boutonAimer`, reponses.js ; {action: aimer, id, retirer}) seulement là où Meta le permet : la Page aime un commentaire Facebook (`/{commentaire}/likes`, POST ou DELETE) ; cœur sur un message privé Instagram (`sender_action` react / unreact, `reaction: "love"`). Meta n'offre rien pour aimer un commentaire Instagram ni pour réagir à un message Messenger. Date dans `echanges.aime_le` (migration `20261228100000_echanges_aime.sql`, testée : écrite par la fonction seule).
+  **« J'aime » et cœur** (10/12/2026, demande d'Antonin) : bouton sur la carte (`boutonAimer`, reponses.js ; {action: aimer, id, retirer}) seulement là où Meta le permet : la Page aime un commentaire Facebook (`/{commentaire}/likes`, POST ou DELETE) ; cœur sur un message privé Instagram (`sender_action` react / unreact, `reaction: "love"`). Meta n'offre rien pour aimer un commentaire Instagram ni pour réagir à un message Messenger. Date dans `echanges.aime_le` (migration `20261229110000_echanges_aime.sql`, testée : écrite par la fonction seule).
   **Réponses variées** (10/12/2026, demande d'Antonin : réponses trop redondantes) : l'agent reçoit les 15 dernières réponses envoyées et les 15 réponses proposées en attente de la cliente (`reponses_deja_proposees`) et la consigne de ne jamais répéter une formule, dans le lot comme d'un passage à l'autre, en rebondissant sur un détail du commentaire. « Refaire » donne donc une autre tournure. Coût : quelques centaines de jetons de plus par lot (Haiku).
   « Refaire » envoie la proposition en cours (`reponse_a_remplacer`) : l'agent doit en proposer une nettement différente.
   **Écran à jour pendant un clic dans une case vide** (10/12/2026 : réponses préparées pas affichées tant que le curseur était dans une case vide) : `rafraichir` (studio.js) redessine quand le champ actif de la page est vide et non tapé (`saisieVide`), puis y remet le curseur (`remettreCurseur`). Un champ où l'on a tapé bloque toujours le rendu.
@@ -699,6 +699,21 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   photo, `entier: true` ; `St.peindreCadre` pour l'image publiée et l'éditeur ; classe `.fond-flou` dans les aperçus) ;
   bouton « Photo entière (fond flou) » / « Remplir le cadre » du cadrage (`formats[k] = {entier: true}`). Sans
   visage, le sujet estimé ne décale le cadre que de moitié. Signature : même détecteur (`St.trouverVisage`).
+- **Instagram sans Page Facebook** (10/12/2026, demande d'Antonin : clientes dont Lili ne gère que l'Instagram ; identifiant +
+  mot de passe refusé, interdit par Meta) : « connexion Instagram » officielle (graph.instagram.com, jeton d'utilisateur
+  Instagram « IG… », 60 jours, renouvelé seul par le passage « meta » de 5 min quand il reste moins de 50 jours). Meta
+  n'admet qu'UN type de connexion par application : seconde appli Meta « Studio Lili Instagram » (connexion Instagram),
+  l'appli « Studio Lili » (Facebook Login, examen du 09/12) n'est pas touchée. Identifiants dans `meta_application.ig_app_id`
+  / `ig_app_secret` (clé illisible du navigateur), colonnes `meta_comptes.connexion` (facebook | instagram),
+  `jeton_expire_le`, `jeton_renouvele_le`, `jeton_erreur` (migration `20261229100000_instagram_direct.sql`, testée). Fonction
+  `meta` : {action: identifiants_instagram | connecter_instagram (fenêtre instagram.com/oauth/authorize, `force_reauth`,
+  état préfixé `ig.`) | retirer_instagram (jeton effacé, statistiques gardées)} ; retour GET sur la même adresse. Adresse de
+  l'API choisie par le jeton (`_partage/meta.ts`, `hoteGraph`) dans meta, statistiques et reponses : publication, stats et
+  commentaires inchangés. Pas par cette connexion : concurrents (business_discovery passe par un compte relié par
+  Facebook), messages privés (`MESSAGES_SANS_FACEBOOK = false` dans reponses, accès avancé de la seconde appli requis).
+  Accès standard suffisant pour les comptes ajoutés à l'appli (tableau de bord Meta › Générer des jetons d'accès › Ajouter
+  un compte). Un compte déjà relié par Facebook le reste. Interface : carte « Instagram sans page Facebook » de Réglages ›
+  Réseaux sociaux (`carteInstagramDirect`, diffusion.js), « Déconnecter » dans « Comptes et clients ».
 - **Synchronisation Notion -> studio** (09/12/2026, demande d'Antonin : Lili travaille encore dans Notion ; « une option
   dans les réglages pour l'arrêter » ; « je ne veux pas de doublon de photo »). Fonction `notion` (API Notion version
   2025-09-03, clé d'intégration interne en LECTURE SEULE créée depuis le compte Notion de Lili, collée dans Réglages ›
@@ -802,8 +817,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   le X ») posée au jour du DERNIER contenu programmé ou en ligne (`jusquOu` ; précision d'Antonin du 09/12 : « si Aushopping
   est programmé jusqu'au 10 décembre, l'icône au 10 décembre »), avec « · n à programmer avant » s'il reste des trous
   à venir avant cette date ; sans rien de programmé : « rien de programmé », la veille du jour J. Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en
-  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance » DANS l'étiquette (09/12 : posé à côté du point il était coupé par les bords). Clic = calendrier du mois de
-  la cliente. Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance » DANS l'étiquette (09/12 : posé à côté du point il était coupé par les bords). Clic = espace de
+  la cliente (`#<slug>`, depuis le 10/12/2026 ; avant : son calendrier du mois). Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
   semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.

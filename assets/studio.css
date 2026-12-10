@@ -3613,3 +3613,6 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 /* « J'aime » / cœur sur un échange (Réponses, 10/12/2026) */
 .rep-aime.actif { color: #C0392B; }
 .rep-aime.actif .ic svg path { fill: currentColor; }
+/* Réglages › Réseaux sociaux : Instagram sans page Facebook (10/12/2026) */
+.etapes-details > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.liste-comptes-meta .meta-nom small.alerte-texte { display: block; }
