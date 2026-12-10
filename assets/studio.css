@@ -3546,3 +3546,7 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
   .cal-grille .cal-stories-ko, .cal-grille .cal-stories-client { display: none; } .cal-grille .cal-story { width: 16px; height: 27px; border-width: 1.5px; padding: 0; }
   .cal-onglets button { padding: 8px 10px; }
 }
+
+/* « J'aime » / cœur sur un échange (Réponses, 10/12/2026) */
+.rep-aime.actif { color: #C0392B; }
+.rep-aime.actif .ic svg path { fill: currentColor; }

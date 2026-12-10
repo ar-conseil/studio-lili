@@ -30,8 +30,8 @@ const CATEGORIES = ["merci", "question", "horaires", "prix", "reservation", "pla
 async function graph(chemin: string, o: { method?: string; params?: Record<string, string>; jeton: string }) {
   const p = new URLSearchParams(o.params ?? {});
   p.set("access_token", o.jeton);
-  const post = (o.method ?? "GET") === "POST";
-  const r = await fetch(`${GRAPH}${chemin}${post ? "" : `?${p}`}`, post ? { method: "POST", body: p } : {});
+  const m = o.method ?? "GET", post = m === "POST";
+  const r = await fetch(`${GRAPH}${chemin}${post ? "" : `?${p}`}`, post ? { method: "POST", body: p } : m === "DELETE" ? { method: "DELETE" } : {});
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = j.error ?? {};
@@ -357,6 +357,31 @@ async function envoyer(db: any, a: any, id: string, texte: string) {
   }
 }
 
+// ---------- « J'aime » (seulement sur le clic de Lili) ----------
+// Ce que Meta permet (vérifié le 10/12/2026) : la Page aime un commentaire Facebook (POST/DELETE /{commentaire}/likes,
+// pages_manage_engagement) ; un cœur sur un message privé Instagram (sender_action react / unreact, reaction "love",
+// instagram_manage_messages). Rien pour un commentaire Instagram ni pour un message Messenger.
+const peutAimer = (x: any) => (x.type === "commentaire" && x.reseau === "facebook") || (x.type === "message" && x.reseau === "instagram");
+async function aimer(db: any, id: string, retirer: boolean) {
+  const { data: x } = await db.from("echanges").select("*").eq("id", id).maybeSingle();
+  if (!x) return json({ erreur: "échange introuvable" }, 404);
+  if (!peutAimer(x)) return json({ erreur: "Meta ne permet pas de liker ceci depuis le studio : faites-le dans l'application" }, 400);
+  const { data: c } = await db.from("meta_comptes").select("*").eq("id", x.compte_id).maybeSingle();
+  if (!c?.jeton_page) return json({ erreur: "compte non relié : Réglages › Réseaux sociaux" }, 400);
+  try {
+    if (x.type === "commentaire") await graph(`/${x.meta_id}/likes`, { method: retirer ? "DELETE" : "POST", jeton: c.jeton_page });
+    else await graph(`/${c.page_id || c.meta_id}/messages`, { method: "POST", jeton: c.jeton_page, params: {
+      recipient: JSON.stringify({ id: x.auteur_id }), sender_action: retirer ? "unreact" : "react",
+      payload: JSON.stringify(retirer ? { message_id: x.meta_id } : { message_id: x.meta_id, reaction: "love" }) } });
+  } catch (e) {
+    const msg = (e as Error).message;
+    // Déjà aimé (ou déjà retiré) : on aligne le studio sur Meta
+    if (!/already|déjà/i.test(msg)) return json({ erreur: msg.slice(0, 300) }, 502);
+  }
+  await db.from("echanges").update({ aime_le: retirer ? null : new Date().toISOString() }).eq("id", x.id);
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
@@ -378,6 +403,7 @@ Deno.serve(async (req) => {
       return n ? json({ ok: true }) : json({ erreur: "aucune proposition, réessayez" }, 502);
     }
     if (b.action === "envoyer" && id) return await envoyer(db, a, id, String(b.texte ?? ""));
+    if (b.action === "aimer" && id) return await aimer(db, id, b.retirer === true);
     return json({ erreur: "action inconnue" }, 400);
   } catch (e) {
     console.error("reponses", (e as Error).message);

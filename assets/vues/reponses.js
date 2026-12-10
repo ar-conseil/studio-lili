@@ -53,6 +53,26 @@
       .then(function () { St.signaler("Réponse envoyée"); }, function (e) { x.erreur = e.message; St.signaler(e.message, true); })
       .then(function () { return St.charger(["echanges"]); }).then(fini, fini);
   }
+  // « J'aime » de la Page (commentaire Facebook) ou cœur (message privé Instagram) : ce que Meta permet (10/12/2026)
+  function peutAimer(x) { return (x.type === "commentaire" && x.reseau === "facebook") || (x.type === "message" && x.reseau === "instagram"); }
+  function boutonAimer(x) {
+    if (!peutAimer(x)) return null;
+    var fait = !!x.aime_le, coeur = x.type === "message";
+    return el("button", { type: "button", class: "btn-texte petit rep-aime" + (fait ? " actif" : ""), "aria-pressed": fait ? "true" : "false",
+      title: fait ? "Retirer" : (coeur ? "Mettre un cœur sur ce message (la personne le voit)" : "Aimer ce commentaire au nom de la Page (tout le monde le voit)"),
+      onclick: function (ev) { aimer(x, ev.currentTarget); } }, [St.icone("coeur"), coeur ? (fait ? "Cœur mis" : "Cœur") : (fait ? "Aimé" : "J'aime")]);
+  }
+  function aimer(x, bouton) {
+    var retirer = !!x.aime_le;
+    bouton.disabled = true;
+    var fini = function () { bouton.disabled = false; St.dessiner(false); };
+    if (St.X.demo) return new Promise(function (r) { setTimeout(r, 300); }).then(function () {
+      x.aime_le = retirer ? null : new Date().toISOString(); St.signaler((retirer ? "Retiré" : "C'est fait") + " (démonstration : rien n'est parti)"); fini(); });
+    return St.appel("reponses", { action: "aimer", id: x.id, retirer: retirer })
+      .then(function () { x.aime_le = retirer ? null : new Date().toISOString(); St.signaler(retirer ? "Retiré" : (x.type === "message" ? "Cœur envoyé" : "Commentaire aimé")); },
+        function (e) { St.signaler(e.message, true); })
+      .then(function () { return St.charger(["echanges"]); }).then(fini, fini);
+  }
   function ignorer(x) {
     return St.maj("echanges", x.id, { statut: "ignoree" }).then(function () { St.signaler("Mis de côté"); St.dessiner(false); });
   }
@@ -165,12 +185,14 @@
       x.statut === "envoyee" ? el("span", { class: "rep-etat ok" }, [St.icone("valider"), "Envoyée " + St.ilya(x.envoyee_le || x.modifie_le)]) : null,
       x.statut === "deja-repondu" ? el("span", { class: "rep-etat" }, [St.icone("lu"), "Répondu depuis l'application"]) : null,
       x.statut === "ignoree" ? el("button", { type: "button", class: "btn-texte petit", text: "Remettre à faire", onclick: function () { reprendre(x); } }) : null,
+      boutonAimer(x),
       lien ? el("a", { class: "btn-texte petit", href: lien, target: "_blank", rel: "noopener", text: "Voir sur " + St.RESEAUX[x.reseau].nom }) : null
     ] : [
       tard ? el("button", { type: "button", class: "btn-plein petit", onclick: function () { copier(zone.value).then(function () { if (lien) window.open(lien, "_blank", "noopener"); }); } }, [St.icone("copier"), "Copier et ouvrir " + St.RESEAUX[x.reseau].nom])
         : el("button", { type: "button", class: "btn-plein petit", disabled: x.statut === "a-traiter" && !zone.value ? true : null, onclick: function (ev) { envoyer(x, zone.value, ev.currentTarget); } }, [St.icone("envoyer"), "Envoyer"]),
       el("button", { type: "button", class: "btn-texte petit mx-actualiser", title: "Demander une autre proposition", onclick: function (ev) { refaire(x, ev.currentTarget); } }, [St.icone("rafraichir"), "Refaire"]),
       tard ? null : el("button", { type: "button", class: "btn-texte petit", title: "Copier la réponse", onclick: function () { copier(zone.value); } }, [St.icone("copier"), "Copier"]),
+      boutonAimer(x),
       el("button", { type: "button", class: "btn-texte petit", text: x.categorie === "spam" ? "Ne pas répondre" : "Ignorer", onclick: function () { ignorer(x); } })
     ];
     return el("article", { class: "prop-carte rep-carte" + (fait ? " fait" : ""), style: { "--c": e.couleur || "#1E1A17", "--cf": St.foncee(e.couleur || "#1E1A17") } }, [

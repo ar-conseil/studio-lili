@@ -479,6 +479,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   haut, `contexte.avant` = le fil, montré sur la carte) ; envoi Instagram sous le commentaire du haut, Facebook sous la
   relance (repli sur le haut). Limites connues : commentaires des publicités non lus (droit Meta manquant) ; messages
   Instagram d'Aushopping refusés par Meta (« Timeout ») tant que l'accès avancé n'est pas accordé.
+  **« J'aime » et cœur** (10/12/2026, demande d'Antonin) : bouton sur la carte (`boutonAimer`, reponses.js ; {action: aimer, id, retirer}) seulement là où Meta le permet : la Page aime un commentaire Facebook (`/{commentaire}/likes`, POST ou DELETE) ; cœur sur un message privé Instagram (`sender_action` react / unreact, `reaction: "love"`). Meta n'offre rien pour aimer un commentaire Instagram ni pour réagir à un message Messenger. Date dans `echanges.aime_le` (migration `20261228100000_echanges_aime.sql`, testée : écrite par la fonction seule).
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
