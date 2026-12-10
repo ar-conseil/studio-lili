@@ -278,9 +278,12 @@
     page.addEventListener("dragleave", function (ev) { if (!page.contains(ev.relatedTarget)) page.classList.remove("depot"); });
     page.addEventListener("drop", function (ev) { if (ev.dataTransfer.files.length) { ev.preventDefault(); page.classList.remove("depot"); deposer(ev.dataTransfer.files); } });
 
-    var deposerBtn = el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), lili ? "Déposer" : "Déposer des photos"]);
-    if (!eForce) page.appendChild(St.entete(null, "Médiathèque", lili ? "Glissez des fichiers n'importe où sur la page." : "Vos photos et vidéos, et celles que prépare Lili. Glissez-en ici ou choisissez-les sur votre téléphone.", [deposerBtn, fichier]));
-    else page.appendChild(el("div", { class: "barre-outils" }, [deposerBtn, fichier]));
+    var deposerBtn = el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), lili ? "Déposer un média" : "Déposer des photos"]);
+    // Bouton bien visible à côté de « Déposer un média » (demande d'Antonin, 10/12/2026 : l'icône était trop discrète)
+    var dossierBtn = D ? el("button", { type: "button", class: "btn-ligne fx-nouveau", onclick: function () { D.nouveau(eId, function (n, e) { aller({ dossier: n, client: eForce ? "" : (e || eId), vue: "" }); }); } }, [St.icone("dossier"), "Créer un nouveau dossier"]) : null;
+    var actionsHaut = [dossierBtn, deposerBtn, fichier].filter(Boolean);
+    if (!eForce) page.appendChild(St.entete(null, "Médiathèque", lili ? "Glissez des fichiers n'importe où sur la page." : "Vos photos et vidéos, et celles que prépare Lili. Glissez-en ici ou choisissez-les sur votre téléphone.", actionsHaut));
+    else page.appendChild(el("div", { class: "barre-outils" }, actionsHaut));
 
     // ------------------------------------------------ barre façon Finder : retour, fil d'Ariane, actions
     var e0 = St.espace(eId);
@@ -316,7 +319,6 @@
       el("div", { class: "fx-gauche" }, [
         retour ? el("a", { class: "fx-bouton", href: lien(retour), title: "Revenir", "aria-label": "Revenir" }, [St.icone("retour")]) : null, fil]),
       el("div", { class: "fx-droite" }, [
-        D ? el("button", { type: "button", class: "fx-bouton", title: "Nouveau dossier", "aria-label": "Nouveau dossier", onclick: function () { D.nouveau(eId, function (n, e) { aller({ dossier: n, client: eForce ? "" : (e || eId), vue: "" }); }); } }, [St.icone("dossier"), el("b", { class: "fx-plus", text: "+" })]) : null,
         plusMenu, recherche])]));
     page.appendChild(el("div", { class: "fx-filtres" }, [
       genres.length > 2 ? el("div", { class: "fx-segments", role: "group", "aria-label": "Genre" }, genres.map(function (g) { return el("a", { href: lien({ type: g[0] }), class: genre === g[0] ? "actif" : "", "aria-current": genre === g[0] ? "true" : null, text: g[1] }); })) : el("span"),
