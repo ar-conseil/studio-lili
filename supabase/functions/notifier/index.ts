@@ -52,6 +52,7 @@ function phrase(j: any, acteur: string, titre: string, pourClient: boolean) {
     case "media.depose": return `${acteur} a déposé ${j.details?.nom ? "« " + j.details.nom + " »" : "un fichier"}`;
     case "publication.visuel": return `${acteur} a ajouté ${j.details?.nom ? "« " + j.details.nom + " »" : "un visuel"} à ${t}`;
     case "publication.idee": return `${acteur} propose une idée : ${titre || ""}`;
+    case "actualite.attendu": return `${acteur} a écrit sur l'actualité ${titre ? "« " + titre + " »" : ""}${j.details?.extrait ? " : " + j.details.extrait : ""}`;
     case "devis.envoye": return `Un devis vous attend${j.details?.objet ? " : " + j.details.objet : ""}, à signer en ligne`;
     case "devis.signe": return `${acteur} a signé le devis ${j.details?.numero || ""}${j.details?.objet ? " (" + j.details.objet + ")" : ""}`;
     case "compta.rappel": return j.details?.texte || "Rappel URSSAF ou TVA";
@@ -145,7 +146,7 @@ Deno.serve(async (req) => {
       const acteur = ((P.get(j.acteur_id) as any)?.nom || "Quelqu'un").split(" ")[0];
       const titre = (T.get(j.objet_id) as string) || j.details?.titre || "";
       const esp: any = E.get(j.espace_id);
-      const lien = j.action === "compta.rappel" ? `${SITE}#compta` : j.action === "publication.a_publier" ? `${SITE}#publier?id=${j.objet_id}` : j.action === "agent.legendes" ? `${SITE}#agents` : j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
+      const lien = j.action === "actualite.attendu" ? `${SITE}#calendrier?vue=kanban&attendu=${j.objet_id}${pourClient ? "" : "&client=" + j.espace_id}` : j.action === "compta.rappel" ? `${SITE}#compta` : j.action === "publication.a_publier" ? `${SITE}#publier?id=${j.objet_id}` : j.action === "agent.legendes" ? `${SITE}#agents` : j.objet_type === "publication" ? `${SITE}#p/${j.objet_id}` : j.objet_type === "devis" ? (pourClient ? `${SITE}#devis` : `${SITE}#${esp?.slug ?? ""}/documents`)
         : j.objet_type === "rapport" ? (pourClient ? `${SITE}#rapports` : `${SITE}#${esp?.slug ?? ""}/rapports`) : j.action === "agent.rapports" ? `${SITE}#statistiques`
         : j.objet_type === "message" ? (pourClient ? `${SITE}#messages` : `${SITE}#${esp?.slug ?? ""}/messages`) : esp && !pourClient ? `${SITE}#${esp.slug}` : SITE;
       return { n, j, texte: phrase(j, pourClient ? (acteur === "Lili" ? "Lili" : acteur) : acteur, titre, pourClient), lien };

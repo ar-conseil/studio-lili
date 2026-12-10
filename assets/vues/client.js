@@ -221,6 +221,9 @@
     var estSon = function (m) { return (m.mime || "").indexOf("audio/") === 0; };
     var tous = tousGenres.filter(function (m) { return !genre || (genre === "son" ? estSon(m) : m.type === genre && !estSon(m)); });
     var D = lili && St.medDossiers;
+    // La cliente range seulement ce qu'elle a déposé elle-même, dans les dossiers qui existent (la base refuse le reste)
+    var C = !lili && St.medDossiers && S.moi ? St.medDossiers : null;
+    var bougeable = function (m) { return D ? true : !!C && m.depose_par === S.moi.id; };
     var dossier = q.dossier || "", racine = lili && !eId && !eForce, toutVoir = q.vue === "tout";
     var base = eForce ? "#" + eForce.slug + "/mediatheque" : "#mediatheque";
     var lien = function (o) {
@@ -275,9 +278,12 @@
     page.addEventListener("dragleave", function (ev) { if (!page.contains(ev.relatedTarget)) page.classList.remove("depot"); });
     page.addEventListener("drop", function (ev) { if (ev.dataTransfer.files.length) { ev.preventDefault(); page.classList.remove("depot"); deposer(ev.dataTransfer.files); } });
 
-    var deposerBtn = el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), lili ? "Déposer" : "Déposer des photos"]);
-    if (!eForce) page.appendChild(St.entete(null, "Médiathèque", lili ? "Glissez des fichiers n'importe où sur la page." : "Vos photos et vidéos, et celles que prépare Lili. Glissez-en ici ou choisissez-les sur votre téléphone.", [deposerBtn, fichier]));
-    else page.appendChild(el("div", { class: "barre-outils" }, [deposerBtn, fichier]));
+    var deposerBtn = el("button", { type: "button", class: "btn-plein", onclick: function () { fichier.click(); } }, [St.icone("deposer"), lili ? "Déposer un média" : "Déposer des photos"]);
+    // Bouton bien visible à côté de « Déposer un média » (demande d'Antonin, 10/12/2026 : l'icône était trop discrète)
+    var dossierBtn = D ? el("button", { type: "button", class: "btn-ligne fx-nouveau", onclick: function () { D.nouveau(eId, function (n, e) { aller({ dossier: n, client: eForce ? "" : (e || eId), vue: "" }); }); } }, [St.icone("dossier"), "Créer un nouveau dossier"]) : null;
+    var actionsHaut = [dossierBtn, deposerBtn, fichier].filter(Boolean);
+    if (!eForce) page.appendChild(St.entete(null, "Médiathèque", lili ? "Glissez des fichiers n'importe où sur la page." : "Vos photos et vidéos, et celles que prépare Lili. Glissez-en ici ou choisissez-les sur votre téléphone.", actionsHaut));
+    else page.appendChild(el("div", { class: "barre-outils" }, actionsHaut));
 
     // ------------------------------------------------ barre façon Finder : retour, fil d'Ariane, actions
     var e0 = St.espace(eId);
@@ -291,7 +297,7 @@
       var dernier = i === chemin.length - 1;
       var n = el(dernier ? "span" : "a", { class: "fx-etape" + (dernier ? " ici" : ""), href: dernier ? null : lien(c[1]), "aria-current": dernier ? "page" : null },
         [i === 0 && lili && !eForce ? St.icone("mediatheque") : c[3] ? el("i", { class: "pastille-client", style: { "--c": c[3] } }) : el("span", { class: "fx-mini", html: DOSSIER_SVG }), el("span", { text: c[0] })]);
-      if (!dernier && i > 0 && c[2] !== undefined && D && e0) cible(n, c[2] === "Sans dossier" ? "" : c[2]);
+      if (!dernier && i > 0 && c[2] !== undefined && (D || C) && e0) cible(n, c[2] === "Sans dossier" ? "" : c[2]);
       return dernier ? n : el("span", { class: "fx-etape-l" }, [n, el("span", { class: "fx-sep", "aria-hidden": "true", text: "›" })]);
     }));
     var norm = function (t) { return String(t == null ? "" : t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
@@ -313,7 +319,6 @@
       el("div", { class: "fx-gauche" }, [
         retour ? el("a", { class: "fx-bouton", href: lien(retour), title: "Revenir", "aria-label": "Revenir" }, [St.icone("retour")]) : null, fil]),
       el("div", { class: "fx-droite" }, [
-        D ? el("button", { type: "button", class: "fx-bouton", title: "Nouveau dossier", "aria-label": "Nouveau dossier", onclick: function () { D.nouveau(eId, function (n, e) { aller({ dossier: n, client: eForce ? "" : (e || eId), vue: "" }); }); } }, [St.icone("dossier"), el("b", { class: "fx-plus", text: "+" })]) : null,
         plusMenu, recherche])]));
     page.appendChild(el("div", { class: "fx-filtres" }, [
       genres.length > 2 ? el("div", { class: "fx-segments", role: "group", "aria-label": "Genre" }, genres.map(function (g) { return el("a", { href: lien({ type: g[0] }), class: genre === g[0] ? "actif" : "", "aria-current": genre === g[0] ? "true" : null, text: g[1] }); })) : el("span"),
@@ -370,6 +375,7 @@
           el("span", { class: "fx-dos-face", html: DOSSIER_FACE })]),
         el("span", { class: "fx-nom" }, [couleur ? el("i", { class: "pastille-client", style: { "--c": couleur } }) : null, el("span", { text: nom })]),
         el("small", { class: "fx-compte", text: n ? n + " élément" + (n > 1 ? "s" : "") : "Vide" })]);
+      if (C && d) cible(a, d);
       if (D && d) {
         cible(a, d);
         a.addEventListener("contextmenu", function (ev) {
@@ -394,7 +400,7 @@
       return n;
     }
     function rangerDans(ids, d) {
-      D.ranger(ids, d).then(function (k) { SEL.ids = {}; St.signaler(k ? k + " fichier" + (k > 1 ? "s rangés" : " rangé") + (d ? " dans « " + d + " »" : " hors dossier") : "Déjà dans ce dossier"); St.dessiner(false); }, function () {});
+      St.medDossiers.ranger(ids, d).then(function (k) { SEL.ids = {}; St.signaler(k ? k + " fichier" + (k > 1 ? "s rangés" : " rangé") + (d ? " dans « " + d + " »" : " hors dossier") : "Déjà dans ce dossier"); St.dessiner(false); }, function () {});
     }
     function grilleFichiers(l, court) {
       var g = el("div", { class: "fx-fichiers" }), plus = el("button", { type: "button", class: "btn-texte fx-encore" }), montres = 0;
@@ -443,9 +449,9 @@
         if (D && (ev.metaKey || ev.ctrlKey || ev.shiftKey || choisis().length)) { ev.preventDefault(); basculer(m); return; }
         ouvrir();
       });
+      if (bougeable(m)) { prendre(t, m); t.classList.add("fx-bouge"); }
       t.addEventListener("keydown", function (ev) { if (ev.key === "Enter") ouvrir(); else if (ev.key === " " && D) { ev.preventDefault(); basculer(m); } });
       if (D) {
-        prendre(t, m);
         t.addEventListener("contextmenu", function (ev) {
           ev.preventDefault();
           var ids = SEL.ids[m.id] ? choisis() : [m.id];
@@ -494,7 +500,7 @@
         var b = el("span", { class: "fx-plateau-dos" + (d ? "" : " hors"), "data-cible": d }, [el("span", { class: "fx-mini", html: DOSSIER_SVG }), el("span", { text: d || "Hors dossier" })]);
         p.appendChild(b);
       });
-      p.appendChild(el("span", { class: "fx-plateau-dos nouveau", "data-nouveau": "1" }, [St.icone("plus"), el("span", { text: "Nouveau dossier…" })]));
+      if (D) p.appendChild(el("span", { class: "fx-plateau-dos nouveau", "data-nouveau": "1" }, [St.icone("plus"), el("span", { text: "Nouveau dossier…" })]));
       return p;
     }
     function prendre(t, m) {
@@ -518,8 +524,8 @@
           if (!g) {
             if (Math.abs(px - x0) + Math.abs(py - y0) < 6) return;
             g = true; GL.actif = true;
-            if (!SEL.ids[m.id]) { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) SEL.ids = {}; SEL.ids[m.id] = true; majSel(); }
-            ids = choisis();
+            if (!D) ids = [m.id];
+            else { if (!SEL.ids[m.id]) { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) SEL.ids = {}; SEL.ids[m.id] = true; majSel(); } ids = choisis(); }
             var vues = ids.slice(0, 3).map(function (id) { var n = page.querySelector('.fx-fichier[data-id="' + id + '"] .fx-vignette'); return n ? n.cloneNode(true) : null; });
             fantome = el("div", { class: "fx-fantome", "aria-hidden": "true" }, vues.map(function (v, i) { var c = el("span", { class: "fx-fantome-carte c" + i }); if (v) { Array.prototype.forEach.call(v.querySelectorAll(".fx-coche, .fx-prive"), function (x) { x.remove(); }); c.appendChild(v); } return c; }).reverse());
             fantome.appendChild(el("b", { class: "fx-fantome-n", text: String(ids.length) }));
