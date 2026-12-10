@@ -5,6 +5,7 @@
 #   shotstack.env SHOTSTACK_API_KEY, SHOTSTACK_STAGE_KEY, SHOTSTACK_ENV (facultatif : montage des Reels IA ; la clé fal est FAL_KEY dans fal.env)
 #   oauth.env     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MS_CLIENT_ID, MS_CLIENT_SECRET (facultatif : boutons Google / Microsoft)
 #   openai.env    OPENAI_API_KEY (facultatif : retouche des photos par ChatGPT, fonction retouche)
+#   fal.env       FAL_KEY (facultatif : retouche par MAI-Image, fonction retouche ; studio vidéo, fonction video)
 #
 #   outils/deployer.sh                               tests locaux, schéma, tests des droits en ligne, connexion, fonctions, config.js
 #   outils/deployer.sh --proprietaire <e-mail>       en plus : compte de Lili (rôle propriétaire) et lien d'invitation dans ~/.lili/invitation.txt
@@ -87,7 +88,8 @@ fi
   [ -f ~/.lili/anthropic.env ] && grep -E '^ANTHROPIC_API_KEY=.+' ~/.lili/anthropic.env >> "$PRIVE/secrets.env" || true
   [ -f ~/.lili/shotstack.env ] && grep -E '^SHOTSTACK_(API_KEY|STAGE_KEY|ENV)=.+' ~/.lili/shotstack.env >> "$PRIVE/secrets.env" || true
   [ -f ~/.lili/meta.env ] && grep -E '^META_(APP_ID|APP_SECRET|CONFIG_ID)=.+' ~/.lili/meta.env >> "$PRIVE/secrets.env" || true
-  [ -f ~/.lili/openai.env ] && grep -E '^OPENAI_API_KEY=.+' ~/.lili/openai.env >> "$PRIVE/secrets.env" || true )
+  [ -f ~/.lili/openai.env ] && grep -E '^OPENAI_API_KEY=.+' ~/.lili/openai.env >> "$PRIVE/secrets.env" || true
+  [ -f ~/.lili/fal.env ] && grep -E '^FAL_KEY=.+' ~/.lili/fal.env >> "$PRIVE/secrets.env" || true )
 "${SB[@]}" secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$PRIVE/secrets.env" >/dev/null && echo "   secrets à jour"
 fonctions=(supabase/functions/*/index.ts(N))
 for f in $fonctions; do f=${f:h:t}
