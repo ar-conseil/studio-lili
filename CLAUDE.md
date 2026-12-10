@@ -99,6 +99,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Calendrier allégé** (10/12/2026, demande d'Antonin : 3 à 5 stories par jour noyaient les posts) : vues Mois et Semaine, posts en cartes ; stories d'une cliente un même jour en rangée de petites vignettes verticales bordées de vert (programmée ou publiée) ou de rouge, « n stories · n à programmer » au-dessus (`groupeStories`, `vignetteStory`, calendrier.js ; classes `cal-stories`, `cal-story`) ; pas de menu dépliant (refusé : « pas assez visuel »). Filtres Tout / Posts / Stories et Tous / Instagram / Facebook (`cal-filtres`, gardés sur l'appareil : `studio-cal-filtre`, `studio-cal-filtre-cliente`) ; côté cliente, réseaux en onglets (`cal-onglets`), comme ses calendriers Notion (rien changé à Notion). Bandeaux d'opérations plus fins, 3 par case.
 - **Onglet « Calendrier éditorial »** (10/12/2026, demande d'Antonin) : nouveau nom de l'onglet Calendrier (menu de Lili et des clientes, titre de la page, fil d'Ariane, rubrique d'une cliente, recherche, ordre du menu client) ; la barre du bas du téléphone garde « Calendrier » (place). Adresse `#calendrier` inchangée.
 - **Onglets Publications et Prospects retirés du menu de Lili** (10/12/2026, demande d'Antonin) : Prospects de la barre latérale ; Publications ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; les pages `#publications` et `#prospects` restent ouvertes par leur adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
 - **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
@@ -234,8 +235,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   commande) à l'identité Papier. Champs : `reglages.entreprise.nom_legal`, `.naf` ; `espaces_prive.tva_intra`,
   `factures.reference`, `devis.reference` (migration `20261122200000_factures_mentions.sql`). Les factures importées
   de Notion gardent leur PDF d'origine (`pdf_path`). Vérifier un rendu : node + `sips` (voir l'historique du 22/11).
-- **Comptabilité** (`#compta?mois=AAAA-MM`, Lili seule, 22/11/2026) : `assets/vues/compta.js`. URSSAF du mois (chiffre
-  encaissé HT = factures `payee_le` du mois ; taux 2026 : 25,6 % + CFP 0,2 %, versement libératoire 2,2 % en option,
+- **Comptabilité** (`#compta?mois=AAAA-MM`, Lili seule, 22/11/2026) : `assets/vues/compta.js`. URSSAF à déclarer (déclaration mensuelle : la carte du mois M montre le chiffre
+  encaissé HT du mois M-1, à déclarer avant la fin du mois M ; corrigé le 10/12/2026 ; chiffre = factures `payee_le` du mois ; taux 2026 : 25,6 % + CFP 0,2 %, versement libératoire 2,2 % en option,
   plafond 83 600 €), TVA à mettre de côté (collectée sur encaissements − déductible notée), total à mettre de côté,
   chiffre de l'année. Chiffre de l'année (05/12/2026) : `caAnnee()`, mois par mois le chiffre HT noté par Lili
   (`reglages.compta.ca_saisi` {"AAAA-MM": montant}, bouton « Chiffre par mois ») sinon les factures payées ; sert aux mois

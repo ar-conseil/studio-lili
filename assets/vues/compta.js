@@ -174,10 +174,11 @@
       el("button", { type: "button", class: "btn-texte", onclick: reglagesCompta }, [St.icone("reglages"), "Taux, TVA et CFE"])]));
 
     // Les quatre chiffres
-    var echeanceUrssaf = dernierJour(decaler(m, 1));
+    // Déclaration mensuelle : à la fin du mois affiché, on déclare le chiffre encaissé le mois d'avant (10/12/2026).
+    var mUrssaf = decaler(m, -1), kU = chiffres(mUrssaf), echeanceUrssaf = dernierJour(m);
     var part = k.plafond ? Math.min(100, Math.round(k.caAnnee / k.plafond * 100)) : 0;
     page.appendChild(el("div", { class: "compta-cartes" }, [
-      carteChiffre("URSSAF · à déclarer", euros(k.ht), "Chiffre encaissé HT en " + nomMois(m, true) + ". Cotisations estimées : " + euros(k.cotisations) + " (" + String(arrondi(k.taux)).replace(".", ",") + " %).",
+      carteChiffre("URSSAF · à déclarer", euros(kU.ht), "Chiffre encaissé HT en " + nomMois(mUrssaf, true) + ". Cotisations estimées : " + euros(kU.cotisations) + " (" + String(arrondi(kU.taux)).replace(".", ",") + " %).",
         "Déclaration avant le " + St.fmt(echeanceUrssaf, { day: "numeric", month: "long" }), "https://autoentrepreneur.urssaf.fr", "terre"),
       carteChiffre("TVA à mettre de côté", euros(k.tvaNette), "Collectée sur vos encaissements : " + euros(k.tva) + (k.deductible ? " · déductible notée : " + euros(k.deductible) : "") + ".",
         prochaineTva(), null, "encre",

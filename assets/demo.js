@@ -80,6 +80,7 @@ window.DEMO_DONNEES = function () {
       description: "Trois samedis matin, 9 h - 10 h 30 : huit places par atelier, inscription au comptoir. Les photos des ateliers servent aux stories du jour." },
     { id: "o4", espace_id: E.lumiere, libelle: "Brunch du Nouvel An", debut: jour(24).slice(0, 10), fin: jour(26).slice(0, 10), couleur: "#A0573E", visibilite: "partage",
       description: "Brunch sur réservation le 1er janvier, de 11 h à 15 h. Menu dévoilé le 26 décembre." },
+    { id: "o6", espace_id: E.lumiere, libelle: "Jeu concours brunch", debut: jour(5).slice(0, 10), fin: jour(9).slice(0, 10), couleur: "#B0703C", visibilite: "partage" },
     { id: "o5", espace_id: E.lumiere, libelle: "Anniversaire du café", debut: jour(-40).slice(0, 10), fin: jour(-33).slice(0, 10), couleur: "#7A6A4F", visibilite: "partage" }
   ];
   var tempsForts = [
@@ -125,6 +126,18 @@ window.DEMO_DONNEES = function () {
   pub({ espace_id: E.lumiere, titre: "Réservez votre table", format: "post", date_prevue: jour(20, 12, 30), statut: "en-creation", visibilite: "partage", operation_id: "o4" }, []);
   pub({ espace_id: E.lumiere, titre: "Un an déjà", format: "post", date_prevue: jour(-38, 12, 30), statut: "publie", operation_id: "o5", legende: "Merci pour cette première année." }, [M.cafe]);
   pub({ espace_id: E.lumiere, titre: "Le gâteau d'anniversaire", format: "story", date_prevue: jour(-36, 9), statut: "publie", operation_id: "o5" }, [M.cafes]);
+  // Café Lumière publie 3 à 5 stories par jour, sur Instagram et Facebook (pour montrer les stories regroupées du calendrier)
+  var SUJETS = ["Le café du jour", "Coulisses du comptoir", "Sondage : chaud ou glacé ?", "La pâtisserie du jour", "Ouverture des portes", "Le sourire de l'équipe", "Quiz : d'où vient ce grain ?", "Dernières places", "Rappel de l'atelier", "Merci pour vos messages"];
+  for (var dj = -12; dj <= 24; dj++) {
+    var nb = 3 + ((dj + 40) * 7) % 3;
+    for (var s = 0; s < nb; s++) {
+      var fut = dj > 0, prog = dj <= 2 || (dj <= 9 && (s + dj) % 4 !== 0);
+      pub({ espace_id: E.lumiere, titre: SUJETS[(dj + 30 + s * 3) % SUJETS.length], format: "story", reseaux: [s % 3 === 2 ? "facebook" : "instagram"], date_prevue: jour(dj, 8 + s * 2, 15),
+        statut: !fut ? "publie" : prog ? "programme" : "en-creation", visibilite: "partage" }, (s + dj) % 2 ? [M.cafes] : [M.latte]);
+    }
+  }
+  pub({ espace_id: E.lumiere, titre: "Jeu concours : un brunch pour deux", format: "post", reseaux: ["facebook"], date_prevue: jour(6, 18), statut: "programme", legende: "Commentez et identifiez la personne qui vous accompagne." }, [M.cafe]);
+  pub({ espace_id: E.lumiere, titre: "Les horaires des fêtes", format: "post", reseaux: ["facebook"], date_prevue: jour(13, 12), statut: "en-creation", visibilite: "partage" }, []);
   // Atelier Sable
   pub({ espace_id: E.sable, titre: "Les mains dans la terre", format: "article", reseaux: ["linkedin"], compte_id: "c5", date_prevue: jour(0, 8, 30), statut: "en-creation", etapes: ["rediger"],
     legende: "Vingt ans de tournage : ce que la terre m'a appris sur la patience et sur le métier." }, [M.poterie]);
