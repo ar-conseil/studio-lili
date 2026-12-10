@@ -3599,3 +3599,13 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 .att-texte { margin: 6px 0 0; white-space: pre-line; line-height: 1.5; }
 .att-ecrire { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--gris); }
 .att-champ { width: 100%; box-sizing: border-box; font: inherit; color: var(--encre); padding: 9px 11px; border: 1px solid var(--filet-fort, var(--filet)); border-radius: 8px; resize: vertical; }
+.att-creer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #FFF7DE; border: 1px dashed #E6C770; }
+.att-creer small { color: var(--gris); flex: 1; min-width: 220px; }
+.fenetre-etiq { width: min(860px, 96vw); }
+.att-etiq { display: flex; flex-direction: column; gap: 4px; max-height: 56vh; overflow: auto; margin: 8px 0 14px; }
+.att-etiq-ligne { display: grid; grid-template-columns: 20px 92px 78px 84px minmax(160px, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--filet); background: var(--blanc); font-size: 13px; }
+.att-etiq-jour { font-family: var(--mono, inherit); font-size: 12px; }
+.att-etiq-res { color: var(--gris); }
+.att-etiq-titre { font: inherit; font-size: 13px; padding: 3px 7px; height: 28px; box-sizing: border-box; border: 1px solid var(--filet); border-radius: 6px; min-width: 0; }
+.att-etiq-note { color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .att-etiq-ligne { grid-template-columns: 20px 1fr 1fr; } .att-etiq-titre, .att-etiq-note { grid-column: 2 / -1; } }

@@ -450,6 +450,72 @@
       el("span", { class: "kb-attendu-tete" }, [el("b", { text: "Attendu" }), el("small", { text: notes.length > 1 ? notes.length + " messages" : (auteur.split(" ")[0] + " · " + St.ilya(n.cree_le)) })]),
       el("span", { class: "kb-attendu-texte", text: n.contenu })]);
   }
+  // Les consignes « Attendu » deviennent des étiquettes rangées dans la colonne de l'actualité (10/12/2026, demande
+  // d'Antonin : « créer les étiquettes en question sur chaque tableau, ensuite on viendra les remplir »). L'agent (fonction
+  // legendes, {action: attendu}, Haiku) rend la liste ; Lili la relit et coche ; rien n'est créé sans son clic.
+  // Étiquettes créées : « en création », internes, à la date et à l'heure habituelle du réseau, rouges tant qu'elles ne
+  // sont pas programmées ; la consigne de la cliente devient une note interne de l'étiquette.
+  function etiquettesDemo(o) {
+    // Démonstration seulement : lecture simple des dates « 26/12 » de chaque ligne « RÉSEAU : … »
+    var res = [], auj = St.iso(new Date()).slice(0, 10), an = +auj.slice(0, 4);
+    St.notesActualite(o.id).forEach(function (n) {
+      if ((St.personne(n.auteur_id) || {}).role !== "client") return;
+      n.contenu.split("\n").forEach(function (l) {
+        var m = /^\s*(facebook|instagram|linkedin|tiktok)\s*:(.*)$/i.exec(l); if (!m) return;
+        var reseau = m[1].toLowerCase();
+        m[2].split(",").forEach(function (bout) {
+          var d = /(\d{1,2})\/(\d{1,2})/.exec(bout); if (!d) return;
+          var j = an + "-" + ("0" + d[2]).slice(-2) + "-" + ("0" + d[1]).slice(-2); if (j < auj) j = (an + 1) + j.slice(4);
+          var f = /event|événement/i.test(bout) ? "evenement" : /story/i.test(bout) ? "story" : /reel/i.test(bout) ? "reel" : "post";
+          if (/fois par semaine/i.test(bout)) {   // rythme : lundi, mercredi, vendredi jusqu'à la date
+            for (var k = new Date(auj + "T12:00:00"); St.iso(k).slice(0, 10) <= j; k = St.ajouterJours(k, 1))
+              if ([1, 3, 5].indexOf(k.getDay()) >= 0) res.push({ jour: St.iso(k).slice(0, 10), reseau: reseau, format: f, titre: "Story " + o.libelle.toLowerCase(), note: bout.trim() });
+            return;
+          }
+          res.push({ jour: j, reseau: reseau, format: f, titre: (/relance/i.test(bout) ? "Relance " : f === "evenement" ? "Événement " : f === "story" ? "Story " : "Post ") + o.libelle.toLowerCase(), note: bout.trim() });
+        });
+      });
+    });
+    return Promise.resolve({ etiquettes: res });
+  }
+  St.creerEtiquettesAttendu = function (o, apres) {
+    var attente = St.fenetre({ titre: "Lecture des consignes…", sous: "L'agent lit ce que la cliente attend pour « " + o.libelle + " ».", corps: [], actions: [{ texte: "Fermer" }] });
+    (St.X.demo ? etiquettesDemo(o) : St.appel("legendes", { action: "attendu", operation_id: o.id })).then(function (r) {
+      attente.close();
+      var liste = ((r && r.etiquettes) || []).sort(function (a, b) { return a.jour.localeCompare(b.jour) || a.reseau.localeCompare(b.reseau); });
+      if (!liste.length) { St.signaler("Aucune étiquette à créer : les consignes ne donnent ni date ni réseau, ou tout existe déjà."); return; }
+      var coches = liste.map(function () { return true; });
+      var FMT = { post: "Post", story: "Story", reel: "Reel", carrousel: "Carrousel", evenement: "Événement", couverture: "Couverture", video: "Vidéo" };
+      var lignes = el("div", { class: "att-etiq" }, liste.map(function (x, i) {
+        var titre = el("input", { type: "text", class: "att-etiq-titre", value: x.titre, "aria-label": "Titre de l'étiquette", oninput: function () { x.titre = titre.value; } });
+        return el("label", { class: "att-etiq-ligne" }, [
+          el("input", { type: "checkbox", checked: true, onchange: function (ev) { coches[i] = ev.target.checked; compter(); } }),
+          el("span", { class: "att-etiq-jour", text: St.fmt(x.jour + "T12:00:00", { weekday: "short", day: "numeric", month: "short" }) }),
+          el("span", { class: "att-etiq-res", text: (St.RESEAUX[x.reseau] || {}).nom || x.reseau }),
+          el("b", { class: "att-etiq-fmt", text: FMT[x.format] || x.format }),
+          titre,
+          x.note ? el("small", { class: "att-etiq-note", text: x.note, title: x.note }) : null]);
+      }));
+      var bouton;
+      function compter() { var n = coches.filter(Boolean).length; if (bouton) { bouton.textContent = "Créer " + n + " étiquette" + (n > 1 ? "s" : ""); bouton.disabled = !n; } }
+      var f = St.fenetre({ titre: "Étiquettes à créer · " + o.libelle, classe: "fenetre-attendu fenetre-etiq",
+        sous: "Tirées des consignes de la cliente. Décochez ce qui ne convient pas ; vous les remplirez ensuite dans la colonne.",
+        corps: [lignes], actions: [{ texte: "Annuler" }, { texte: "Créer", principal: true, action: function (fermer) { creer(fermer); } }] });
+      bouton = f.querySelector(".fenetre-actions .btn-plein"); compter();
+      function creer(fermer) {
+        var e = St.espace(o.espace_id) || {}, choix = liste.filter(function (x, i) { return coches[i]; });
+        Promise.all(choix.map(function (x) {
+          var h = (e.heures_defaut || {})[x.format === "story" ? "story" : x.reseau] || St.HEURES[x.format === "story" ? "story" : x.reseau] || "12:30";
+          var d = new Date(x.jour + "T12:00:00"); d.setHours(+h.slice(0, 2), +h.slice(3, 5), 0, 0);
+          return St.creer("publications", { espace_id: o.espace_id, titre: x.titre, reseaux: [x.reseau], format: x.format, statut: "en-creation", visibilite: "interne",
+            date_prevue: d.toISOString(), operation_id: o.id, legende: "", hashtags: [], mentions: [], etapes: [], etiquettes: ["attendu-cliente"] })
+            .then(function (p) { if (p && x.note) return St.creer("notes_internes", { espace_id: o.espace_id, publication_id: p.id, contenu: "Consigne de la cliente : " + x.note }); });
+        })).then(function () {
+          fermer(); St.signaler(choix.length + " étiquette" + (choix.length > 1 ? "s créées" : " créée") + " dans « " + o.libelle + " »."); St.dessiner(false); if (apres) apres();
+        }, function () { St.dessiner(false); });
+      }
+    }, function (err) { attente.close(); St.signaler("Lecture impossible : " + err.message, true); });
+  };
   St.ouvrirAttendu = function (o) {
     var lili = St.estLili(), moi = S.moi ? S.moi.id : null;
     var liste = el("div", { class: "att-fil" });
@@ -487,7 +553,10 @@
     champ.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); envoyer(); } });
     var dates = o.debut ? St.fmt(o.debut + "T12:00:00", { day: "numeric", month: "long" }) + (o.fin && o.fin !== o.debut ? " au " + St.fmt(o.fin + "T12:00:00", { day: "numeric", month: "long" }) : "") : "";
     St.fenetre({ titre: "Attendu · " + o.libelle, sous: (dates ? "Du " + dates + ". " : "") + (lili ? "Ce que la cliente attend pour cette actualité." : "Ce que vous attendez de Lili pour cette actualité."), classe: "fenetre-attendu",
-      corps: [liste, el("label", { class: "att-ecrire" }, [el("span", { text: lili ? "Répondre" : "Ajouter un message" }), champ])],
+      corps: [liste, lili && St.notesActualite(o.id).length ? el("div", { class: "att-creer" }, [
+          el("button", { type: "button", class: "btn-plein petit", onclick: function () { St.creerEtiquettesAttendu(o); } }, [St.icone("plus"), "Créer les étiquettes dans la colonne"]),
+          el("small", { text: "L'agent lit les consignes et propose les posts, stories et événements datés. Vous cochez, puis vous les remplissez." })]) : null,
+        el("label", { class: "att-ecrire" }, [el("span", { text: lili ? "Répondre" : "Ajouter un message" }), champ])],
       actions: [{ texte: "Fermer" }, { texte: "Envoyer", principal: true, action: envoyer }] });
     peindre(); setTimeout(function () { champ.focus(); }, 50);
   };

@@ -280,7 +280,7 @@ window.DEMO_DONNEES = function () {
     temps_forts: tempsForts, taches: taches, rendez_vous: rendezVous, journal: journal, notes_internes: [{ id: "n1", espace_id: E.ondine, publication_id: pubs[0].id, contenu: "Inès préfère les visuels sans texte." }],
     // « Attendu » : consignes de la cliente sur ses actualités (marque fictive)
     actualite_notes: [
-      { id: "an1", operation_id: "o4", espace_id: E.lumiere, auteur_id: P.claire, cree_le: jour(-3, 10, 12), contenu: "Lancement de la communication le 26 décembre.\nFACEBOOK : événement le 26/12, post le 26/12, relance le 30/12.\nINSTAGRAM : story 3 fois par semaine jusqu'au 1er janvier, identifier le compte du chef." },
+      { id: "an1", operation_id: "o4", espace_id: E.lumiere, auteur_id: P.claire, cree_le: jour(-3, 10, 12), contenu: "Lancement de la communication le 26 décembre.\nFACEBOOK : événement le 26/12, post le 26/12, relance le 30/12.\nINSTAGRAM : story 3 fois par semaine jusqu'au 01/01, identifier le compte du chef." },
       { id: "an2", operation_id: "o4", espace_id: E.lumiere, auteur_id: LILI, cree_le: jour(-3, 11, 40), contenu: "Bien noté. Je prépare l'événement Facebook et le post pour le 26 ; envoyez-moi le menu dès qu'il est prêt." },
       { id: "an3", operation_id: "o3", espace_id: E.lumiere, auteur_id: P.claire, cree_le: jour(-1, 17, 5), contenu: "Une story le matin de chaque atelier avec le nombre de places restantes, puis les photos des participants le midi." }],
     liens_utiles: [

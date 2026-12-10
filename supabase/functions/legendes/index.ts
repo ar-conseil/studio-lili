@@ -13,6 +13,9 @@
 //    { action: "proposer", publication_id, lien? }  -> une nouvelle proposition pour cette étiquette (remplace l'ancienne) ;
 //                                                     avec « lien », la page est lue et la légende écrite d'après elle ;
 //                                                     avec « texte » (collé par Lili), même chose avec ce texte
+//    { action: "attendu", operation_id }          -> lit les consignes « Attendu » de la cliente sur cette actualité et
+//                                                     rend la liste des étiquettes à créer (jour, réseau, format, titre) ;
+//                                                     n'écrit RIEN : Lili coche puis le navigateur crée les étiquettes
 //  Réglages : reglages.agents.legendes = { actif (vrai par défaut), jours (10 par défaut) }.
 //  Traitement différé (07/12/2026) : lancés par leur tâche planifiée, les légendes et le calendrier partent en lot chez
 //  Anthropic (moitié prix) ; { action: "suite" } (tâche « ia-differe-legendes », toutes les 15 min) relève les réponses
@@ -428,6 +431,56 @@ async function suite(db: any) {
   return { traitees: finis.length, propositions: n, crees };
 }
 
+// « Attendu » (10/12/2026, demande d'Antonin : « créer les étiquettes en question sur chaque tableau, ensuite on viendra
+// les remplir ») : les consignes de la cliente sur une actualité deviennent une liste d'étiquettes datées. Rien n'est écrit ici.
+const CONSIGNES_ATTENDU = `Tu aides Lili, community manager. Une cliente a écrit, sur une actualité (opération commerciale), ce
+qu'elle attend sur les réseaux. Tu en tires la liste COMPLÈTE des étiquettes à créer dans le calendrier : une étiquette = une
+action sur un réseau un jour donné (post, story, reel, carrousel, événement Facebook, photo de couverture).
+Règles :
+- Seulement ce que la cliente demande vraiment ; n'invente aucune action. Les messages de Lili (role "lili") précisent ou
+  corrigent ceux de la cliente.
+- Développe les rythmes en dates réelles : « story 3 fois par semaine jusqu'au 11 janvier » = lundi, mercredi et vendredi
+  de chaque semaine, du début de la communication (ou d'aujourd'hui si c'est plus tard) jusqu'à la date de fin incluse.
+  « Relance » = un post sur le même réseau, sauf mention contraire. « Event » = format "evenement" (Facebook).
+- Dates au format AAAA-MM-JJ ; l'année se déduit d'aujourd'hui et des dates de l'actualité (une date passée de plus d'un
+  mois est l'année suivante). Jamais de date passée.
+- reseau parmi : instagram, facebook, linkedin, tiktok, pinterest, google. format parmi : post, story, reel, carrousel,
+  evenement, couverture, video.
+- titre : court (6 mots au plus), concret, en français, sans émoji (ex. « Événement brunch », « Relance réservations »,
+  « Story compte à rebours »). note : la consigne utile de la cliente pour cette étiquette (comptes à identifier, heure,
+  texte imposé), sinon "".
+- Ne reprends pas une étiquette déjà présente dans "deja" (même jour, même réseau, même format).
+- 80 étiquettes au plus.
+Réponds UNIQUEMENT par un tableau JSON : [{"jour":"AAAA-MM-JJ","reseau":"…","format":"…","titre":"…","note":"…"}].`;
+
+async function attendu(db: any, opId: string) {
+  const { data: o } = await db.from("operations").select("id, espace_id, libelle, debut, fin, description").eq("id", opId).maybeSingle();
+  if (!o) return json({ erreur: "actualité introuvable" }, 404);
+  const { data: notes } = await db.from("actualite_notes").select("contenu, cree_le, auteur_id").eq("operation_id", o.id).order("cree_le");
+  if (!notes?.length) return json({ erreur: "la cliente n'a encore rien écrit sur cette actualité" }, 422);
+  const ids = [...new Set(notes.map((n: any) => n.auteur_id).filter(Boolean))];
+  const { data: pers } = ids.length ? await db.from("personnes").select("id, role").in("id", ids) : { data: [] };
+  const roles = new Map((pers ?? []).map((x: any) => [x.id, x.role]));
+  const { data: e } = await db.from("espaces").select("nom, reseaux").eq("id", o.espace_id).maybeSingle();
+  const { data: deja } = await db.from("publications").select("date_prevue, reseaux, format, titre").eq("operation_id", o.id).is("corbeille_le", null);
+  const jourParis = (s: string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(s));
+  const donnees = {
+    aujourd_hui: jourParis(new Date().toISOString()), cliente: e?.nom ?? "", reseaux_de_la_cliente: e?.reseaux ?? [],
+    actualite: { nom: o.libelle, debut: o.debut, fin: o.fin, description: o.description ?? "" },
+    messages: notes.map((n: any) => ({ role: roles.get(n.auteur_id) === "client" ? "cliente" : "lili", texte: String(n.contenu).slice(0, 4000) })),
+    deja: (deja ?? []).filter((p: any) => p.date_prevue).map((p: any) => ({ jour: jourParis(p.date_prevue), reseaux: p.reseaux, format: p.format, titre: p.titre })),
+  };
+  const r = await claude(db, "attendu", { max_tokens: 6000, thinking: { type: "disabled" }, output_config: { effort: "low" }, system: CONSIGNES_ATTENDU,
+    messages: [{ role: "user", content: JSON.stringify(donnees) }] });
+  const t = (r.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("");
+  let tab: any[] = [];
+  try { tab = t.includes("[") ? JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1)) : []; } catch { tab = []; }
+  const auj = donnees.aujourd_hui, FMT = ["post", "story", "reel", "carrousel", "evenement", "couverture", "video"];
+  const etiquettes = (Array.isArray(tab) ? tab : []).filter((x: any) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.jour)) && x.jour >= auj && RESEAUX[x.reseau] && FMT.includes(x.format))
+    .slice(0, 80).map((x: any) => ({ jour: x.jour, reseau: x.reseau, format: x.format, titre: String(x.titre ?? "").slice(0, 80) || "Étiquette", note: String(x.note ?? "").slice(0, 500) }));
+  return json({ etiquettes, cout: (r as any)._cout ?? 0 });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const db = base(), b = await req.json().catch(() => ({}));
@@ -438,6 +491,10 @@ Deno.serve(async (req) => {
     if (!estLili(a)) return json({ erreur: "réservé à Lili, avec son code à 6 chiffres" }, 403);
     if (b.action === "passage") return json(await passage(db));
     if (b.action === "planifier") return json(await planifier(db, typeof b.espace_id === "string" && /^[0-9a-f-]{36}$/.test(b.espace_id) ? b.espace_id : undefined));
+    if (b.action === "attendu") {
+      if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ erreur: "clé Anthropic absente" }, 503);
+      return await attendu(db, String(b.operation_id ?? ""));
+    }
     if (b.action === "proposer") {
       if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ erreur: "clé Anthropic absente" }, 503);
       const { data: pub } = await db.from("publications").select("id, espace_id, titre, format, reseaux, date_prevue, fin, legende, hashtags, lien, script, statut").eq("id", String(b.publication_id ?? "")).is("corbeille_le", null).maybeSingle();
