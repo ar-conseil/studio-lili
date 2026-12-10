@@ -40,9 +40,7 @@
       el("span", {}, [el("i", { text: St.fmt(d0, { weekday: "long" }) }), el("em", { text: St.fmt(d0, { month: "long" }) + " · " + St.hm(p0.date_prevue) })])])
       : el("div", { class: "som-date vide" }, [el("b", { text: "—" })]), p0 ? (p0.titre || "Sans titre") : "Rien de prévu pour l'instant", { href: "#calendrier" });
     var medias = S.medias.filter(function (m) { return (!e.id || m.espace_id === e.id) && !m.corbeille_le; });
-    var derniers = medias.filter(function (m) { return m.type !== "video" || m.apercu_chemin; }).sort(function (x, y) { return String(y.cree_le).localeCompare(String(x.cree_le)); }).slice(0, 4);
-    var photos = une("som-mediatheque", "Vos photos", el("div", { class: "som-mosaique n" + derniers.length }, derniers.length ? derniers.map(function (m) { return St.image(m, { classe: "som-img" }); })
-      : [el("p", { class: "som-rien", text: "Vos photos arrivent ici" })]), "Déposer des photos, directement depuis votre téléphone", { href: "#mediatheque" });
+    var photos = une("som-mediatheque", "Vos photos", St.mosaiqueMedias(medias, "Vos photos arrivent ici"), "Déposer des photos, directement depuis votre téléphone", { href: "#mediatheque" });
     var idee = une("som-idee", "Une idée ?", el("p", { class: "som-invite" }, ["Une actualité, un produit, une envie", el("i", { text: "…" })]),
       "Proposez-la à " + (((window.MARQUE || {}).proprietaire || "Lili").split(" ")[0]) + " en deux lignes", { action: function () { St.proposerIdee(); } });
     idee.appendChild(el("span", { class: "som-plus", "aria-hidden": "true" }, [St.icone("plus")]));

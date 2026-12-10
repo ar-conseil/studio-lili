@@ -17,6 +17,7 @@
   var COUT_SEMAINE = 0.3, COUT_PLAN = 0.03;      // estimations en dollars, affichées à Lili (non mesurées avant la mise en ligne)
   var E = { travail: {}, arret: {}, budget: null, attenteBudget: false };
   var Sm = St.laboSemaines = {};
+  St.laboReformuler = function (champ, sur, ctx, o) { return boutonReformuler(champ, sur, ctx, o); };
 
   function regAgents() { return ((S.reglages.filter(function (r) { return r.cle === "agents"; })[0] || {}).valeur) || {}; }
   function plafond() { var v = +((regAgents().semaine || {}).plafond); return isFinite(v) && v >= 0 && (regAgents().semaine || {}).plafond != null ? Math.min(50, v) : 8; }
@@ -127,25 +128,36 @@
     return "Objectif : " + t.split(/[.!?\n]/)[0].trim() + ".\nCe qu'on met en avant : [à préciser : le produit ou le service principal].\nOffre et dates : reprendre l'offre et les dates citées, sinon [à préciser : dates].\n" +
       "Public visé : les clients habituels de la marque et leurs proches.\nTon : chaleureux, simple, qui donne envie.\nMessages clés : une idée forte par publication, un appel à réserver à la fin.\nFormats souhaités : stories chaque jour, reels et carrousels pour les temps forts.";
   }
-  function boutonReformuler(champ, sur, ctx) {
+  // o (facultatif) : {genre: "reel" | "retouche", libelle} = « Transformer mon prompt » (10/12/2026) : l'IA en fait un
+  // prompt de professionnel ; ctx() donne aussi {duree, plans} pour un Reel.
+  function promptDemo(t, genre, c) {
+    if (genre === "retouche") return "Garder intacts le sujet, les visages, les produits et le cadrage.\nChangement demandé : " + t.split(/[.!?\n]/)[0].trim() + ", avec un rendu naturel.\nLumière douce et chaude, couleurs fidèles, netteté soignée, prête pour Instagram.\nÀ éviter : texte inventé dans l'image, peau plastique, déformations.";
+    var n = Math.max(1, +(c && c.plans) || 3), l = ["Reel vertical, " + t.split(/[.!?\n]/)[0].trim() + ", ambiance chaleureuse, rythme doux, style photo réaliste, lumière dorée."];
+    for (var i = 1; i <= n; i++) l.push("Plan " + i + " : " + (i === 1 ? "plan large accrocheur du décor, travelling lent vers l'avant" : i === n ? "gros plan émouvant, léger ralenti" : "plan moyen sur l'action, caméra qui glisse sur le côté") + ". Texte à l'écran : « [à préciser : texte du plan " + i + "] ».");
+    l.push("Fin : carton aux couleurs de la cliente avec son nom et « [à préciser : appel à l'action] ».", "Musique : douce et entraînante.", "À éviter : marques et logos réels, texte dans les images, foule, visages déformés.");
+    return l.join("\n");
+  }
+  function boutonReformuler(champ, sur, ctx, o) {
+    o = o || {};
+    var nom = o.libelle || "Reformuler avec l'IA";
     var avant = null;
     var annuler = el("button", { type: "button", class: "labo-micro", hidden: true, title: "Remettre mon texte d'avant", onclick: function () {
       if (avant == null) return; champ.value = avant; sur(avant); avant = null; annuler.hidden = true; champ.focus();
     } }, [St.icone("gauche"), el("span", { text: "Annuler" })]);
-    var b = el("button", { type: "button", class: "labo-micro", title: "L'IA réécrit votre texte plus clair et plus détaillé, sans rien inventer", onclick: function () {
+    var b = el("button", { type: "button", class: "labo-micro" + (o.genre ? " labo-pro" : ""), title: o.genre ? "L'IA transforme votre idée en prompt de professionnel, sans rien inventer (environ 1 centime)" : "L'IA réécrit votre texte plus clair et plus détaillé, sans rien inventer", onclick: function () {
       var t = champ.value.trim();
       if (t.length < 3) { St.signaler("Écrivez ou dictez d'abord votre idée.", true); champ.focus(); return; }
       var c = typeof ctx === "function" ? ctx() : (ctx || {});
-      b.disabled = true; libelle.textContent = "Je reformule…"; champ.setAttribute("aria-busy", "true");
-      var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 700); }).then(function () { return { texte: reformulerDemo(t) }; })
-        : St.appel("semaine", { action: "reformuler", texte: t, espace_id: c.espace || null, du: c.du || null, au: c.au || null });
+      b.disabled = true; libelle.textContent = o.genre ? "Je transforme…" : "Je reformule…"; champ.setAttribute("aria-busy", "true");
+      var appel = St.X.demo ? new Promise(function (r) { setTimeout(r, 700); }).then(function () { return { texte: o.genre ? promptDemo(t, o.genre, c) : reformulerDemo(t) }; })
+        : St.appel("semaine", { action: "reformuler", genre: o.genre || null, texte: t, espace_id: c.espace || null, du: c.du || null, au: c.au || null, duree: c.duree || null, plans: c.plans || null });
       appel.then(function (r) {
         if (!r || !r.texte) throw new Error("rien reçu");
         avant = champ.value; champ.value = r.texte; sur(r.texte); annuler.hidden = false;
-        St.signaler("Texte reformulé : relisez-le et corrigez ce qui ne va pas.");
+        St.signaler(o.genre ? "Prompt transformé : relisez-le, remplacez les [à préciser], puis lancez." : "Texte reformulé : relisez-le et corrigez ce qui ne va pas.");
       }).catch(function (x) { St.signaler("Reformulation impossible : " + x.message, true); })
-        .then(function () { b.disabled = false; libelle.textContent = "Reformuler avec l'IA"; champ.removeAttribute("aria-busy"); });
-    } }, [St.icone("etincelle"), (libelle = el("span", { text: "Reformuler avec l'IA" }))]);
+        .then(function () { b.disabled = false; libelle.textContent = nom; champ.removeAttribute("aria-busy"); });
+    } }, [St.icone("etincelle"), (libelle = el("span", { text: nom }))]);
     var libelle;
     return el("span", { class: "sem-reformuler" }, [b, annuler]);
   }

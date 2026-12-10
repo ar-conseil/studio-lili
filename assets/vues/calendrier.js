@@ -135,10 +135,12 @@
     var eId = eForce ? eForce.id : (!liliCal() ? (St.espacesClient()[0] || {}).id : q.client || "");
     var base = eForce ? eForce.slug + "/calendrier" : "calendrier";
     var lien = function (o) { var x = Object.assign({ vue: vue, jour: St.iso(ref), client: eForce ? "" : eId }, o); return opts.lien ? opts.lien(x.vue, x.jour) : base + "?vue=" + x.vue + "&jour=" + x.jour + (x.client && liliCal() && !eForce ? "&client=" + x.client : ""); };
-    var pubs = St.publicationsVisibles().filter(function (p) { return p.date_prevue && (!eId || p.espace_id === eId) && (!opts.filtre || opts.filtre(p)); });
+    var garder = function (p) { return eId ? p.espace_id === eId : !St.archivee(p.espace_id); };
+    if (liliCal()) St.arreterNotionArchives && St.arreterNotionArchives();
+    var pubs = St.publicationsVisibles().filter(function (p) { return p.date_prevue && garder(p) && (!opts.filtre || opts.filtre(p)); });
     var parJour = {}; pubs.forEach(function (p) { var k = St.iso(p.date_prevue); (parJour[k] = parJour[k] || []).push(p); });
     Object.keys(parJour).forEach(function (k) { parJour[k].sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); }); });
-    var sansDate = St.publicationsVisibles().filter(function (p) { return !p.date_prevue && (!eId || p.espace_id === eId) && p.statut !== "publie"; });
+    var sansDate = St.publicationsVisibles().filter(function (p) { return !p.date_prevue && garder(p) && p.statut !== "publie"; });
 
     lienJour = function (k) { return lien({ vue: "jour", jour: k }); };
     var titre, corps, precedent, suivant;
@@ -286,7 +288,7 @@
   // Rendez-vous de Lili dans une case du calendrier (filtrés par client si un client est choisi)
   function rdvJour(j, eId) {
     if (!liliCal()) return [];
-    return St.rdvDu(j).filter(function (r) { return !eId || r.espace_id === eId; }).map(function (r) {
+    return St.rdvDu(j).filter(function (r) { return eId ? r.espace_id === eId : !St.archivee(r.espace_id); }).map(function (r) {
       var e = St.espace(r.espace_id);
       return glisserRdv(el("button", { type: "button", class: "cal-rdv", style: e ? { "--c": e.couleur } : null, title: [r.titre, St.libelleRdv(r), r.lieu, e && e.nom].filter(Boolean).join(" · "),
         onclick: function () { St.editerRdv(r); } }, [el("b", { text: St.libelleRdv(r).split("–")[0] }), " " + r.titre]), r);

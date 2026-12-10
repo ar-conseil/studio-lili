@@ -3,7 +3,7 @@
    9 semaines, puis trois semaines en colonnes, chaque publication avec son visuel ou une case « Déposer », et « Vos
    dépôts » (photos de la cliente pas encore rattachées) à glisser sur une publication. Les fichiers vont dans la
    médiathèque (dossier de l'actualité) ; Lili est prévenue (journal « publication.visuel ») et écrit le texte des
-   actualités. Adresse : #planning?vue=actualites&sem=<décalage en semaines>&op=<actualité choisie> */
+   actualités. Adresse : #planning?vue=actualites&mois=AAAA-MM&op=<actualité choisie> (frise au mois depuis le 09/12/2026) */
 (function (St) {
   "use strict";
   var el = St.el, S = St.S;
@@ -125,20 +125,36 @@
   };
 
   // ---------- La frise et les semaines (piste B, choisie par Antonin le 09/12/2026) ----------
-  // Paramètres d'adresse : sem = décalage en semaines (0 = cette semaine), op = une actualité choisie sur la frise
+  // Paramètres d'adresse : mois = AAAA-MM (mois de la frise, ce mois-ci par défaut), op = une actualité choisie sur la frise
   var ajoute = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
   var cleJour = function (d) { return St.iso(d).slice(0, 10); };
+  // Graduations d'une frise au mois : le 1er et chaque lundi (partagé avec la frise d'Aujourd'hui, lili.js)
+  St.graduationsMois = function (debut, fin) {
+    var duree = fin - debut, L = [], d = new Date(debut);
+    while (d < fin) {
+      if (d.getDate() === 1 || d.getDay() === 1) {
+        var x = (d - debut) / duree;
+        if (d.getDate() === 1 || x > .05) L.push(el("span", { style: "left:" + (x * 100) + "%", text: d.getDate() === 1 ? St.fmt(d, { day: "numeric", month: "short" }) : "lun. " + d.getDate() }));
+      }
+      d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    }
+    return el("div", { class: "fr-mois" }, L);
+  };
   St.murActualites = function (ctx) {
     var e = ctx.e, lili = ctx.lili, q = ctx.q || {};
-    var sem = parseInt(q.sem, 10) || 0, opChoisie = q.op || "";
+    var auj0 = new Date(), moisAuj = St.iso(auj0).slice(0, 7), opChoisie = q.op || "";
+    var mois = /^\d{4}-\d{2}$/.test(q.mois || "") ? q.mois : moisAuj, moisParam = mois === moisAuj ? "" : mois;
     var ouvrir = function (p) { return function (ev) { if (ev && (ev.metaKey || ev.ctrlKey)) return; if (ev) ev.preventDefault(); St.ouvrirCote(p); }; };
     var ops = S.operations.filter(function (o) { return (!e || o.espace_id === e.id) && (!ctx.commeClient || o.visibilite !== "interne"); });
     var parId = {}; ops.forEach(function (o) { parId[o.id] = o; });
     var couleurOp = function (o) { return o && o.couleur || "#8C8276"; };
     var espaceDepot = e ? e.id : null;
 
-    // Fenêtre de la frise : 9 semaines, de la semaine d'avant jusqu'à 7 semaines après
-    var lun0 = ajoute(St.lundi(new Date()), sem * 7), debutF = ajoute(lun0, -7), finF = ajoute(lun0, 9 * 7 - 7);
+    // Fenêtre de la frise : le mois choisi (demande d'Antonin du 09/12/2026 : « au mois et pas à la semaine »)
+    var debutF = new Date(+mois.slice(0, 4), +mois.slice(5, 7) - 1, 1), finF = new Date(debutF.getFullYear(), debutF.getMonth() + 1, 1);
+    // Colonnes : à partir de cette semaine pour le mois en cours, sinon de la première semaine du mois
+    var lun0 = St.lundi(mois === moisAuj ? auj0 : debutF);
+    var moisVoisin = function (n) { var d = new Date(debutF.getFullYear(), debutF.getMonth() + n, 1); return St.iso(d).slice(0, 7); };
     var jours = Math.round((finF - debutF) / JOUR);
     var pos = function (d) { return Math.max(0, Math.min(1, (new Date(d + "T12:00:00") - debutF) / JOUR / jours)); };
     var bandes = ops.map(function (o) {
@@ -148,11 +164,13 @@
       return { o: o, per: per, ps: ps, manque: ps.filter(manque).length };
     }).filter(Boolean).sort(function (a, b) { return a.per.du.localeCompare(b.per.du) || b.per.au.localeCompare(a.per.au); });
 
-    var lienSem = function (n) { return ctx.lien({ sem: n ? String(n) : "", op: opChoisie }); };
+    var lienMois = function (m) { return ctx.lien({ mois: m === moisAuj ? "" : m, op: opChoisie }); };
+    var nomMois = function (m) { return St.fmt(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1), { month: "long" }); };
     var nav = el("div", { class: "fr-nav" }, [
-      el("a", { class: "btn-texte petit", href: lienSem(sem - 3), "aria-label": "Semaines précédentes" }, ["‹ Avant"]),
-      sem ? el("a", { class: "btn-texte petit", href: lienSem(0) }, ["Aujourd'hui"]) : null,
-      el("a", { class: "btn-texte petit", href: lienSem(sem + 3), "aria-label": "Semaines suivantes" }, ["Après ›"])].filter(Boolean));
+      el("a", { class: "btn-texte petit", href: lienMois(moisVoisin(-1)), "aria-label": "Mois précédent" }, ["‹ " + nomMois(moisVoisin(-1))]),
+      el("b", { class: "fr-mois-nom", text: St.fmt(debutF, { month: "long", year: "numeric" }) }),
+      mois !== moisAuj ? el("a", { class: "btn-texte petit", href: lienMois(moisAuj) }, ["Ce mois-ci"]) : null,
+      el("a", { class: "btn-texte petit", href: lienMois(moisVoisin(1)), "aria-label": "Mois suivant" }, [nomMois(moisVoisin(1)) + " ›"])].filter(Boolean));
     var outils = el("div", { class: "act-outils" }, [nav,
       el("div", { class: "act-actions" }, [
         lili && e ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.editerActualite(null, e.id); } }, [St.icone("plus"), "Nouvelle actualité"]) : null,
@@ -160,32 +178,43 @@
       ].filter(Boolean))]);
 
     // ---- La frise ----
-    var graduations = el("div", { class: "fr-mois" }, Array.apply(null, Array(9)).map(function (x, i) {
-      var d = ajoute(debutF, i * 7);
-      return el("span", { style: "left:" + (i / 9 * 100) + "%", text: d.getDate() === 1 || i === 0 || d.getDate() <= 7 ? St.fmt(d, { day: "numeric", month: "short" }) : String(d.getDate()) });
-    }));
-    var aujPos = pos(aujourdhui());
+    // Même style que l'avancement d'Aujourd'hui (09/12/2026, demande d'Antonin : « pareil pour les clients ») :
+    // un jour par colonne (initiale et numéro), week-ends grisés, jour J dans un rond rouge et trait rouge.
+    var aujPos = pos(aujourdhui()), joursEnt = [], fonds = [];
+    for (var i = 0; i < jours; i++) {
+      var dj = ajoute(debutF, i), we = dj.getDay() === 0 || dj.getDay() === 6, cJ = cleJour(dj) === cleJour(auj0);
+      joursEnt.push(el("span", { class: "av-jour" + (we ? " we" : "") + (cJ ? " auj" : ""), style: "left:" + ((i + .5) / jours * 100) + "%" },
+        [el("small", { text: "dlmmjvs"[dj.getDay()].toUpperCase() }), el("b", { text: String(dj.getDate()) })]));
+      if (we) fonds.push(el("i", { class: "av-we", style: "left:" + (i / jours * 100) + "%;width:" + (100 / jours) + "%" }));
+    }
+    var graduations = el("div", { class: "av-jours fr-jours" }, joursEnt);
     var rangs = el("div", { class: "fr-rangs" }, bandes.map(function (b) {
-      var g = pos(b.per.du), dr = pos(cleJour(ajoute(new Date(b.per.au + "T12:00:00"), 1))), l = Math.max(dr - g, .012);
-      var esp = !e ? St.espace(b.o.espace_id) : null, court = l < .16;
+      // Une étiquette à point par actualité (09/12/2026, demande d'Antonin : « je veux ce style », celui de l'avancement
+      // d'Aujourd'hui) : trait du début à la fin de l'actualité, point au dernier jour, étiquette courte à côté.
+      var g = pos(b.per.du), x = pos(b.per.au);
+      var esp = !e ? St.espace(b.o.espace_id) : null, aDroite = x > .66;
       var dates = fmtJour(b.per.du) + (b.per.au !== b.per.du ? " – " + fmtJour(b.per.au) : "");
       var choisie = opChoisie === b.o.id;
-      return el("a", { href: ctx.lien({ sem: sem ? String(sem) : "", op: choisie ? "" : b.o.id }), class: "fr-bande" + (court ? " court" : "") + (choisie ? " choisie" : "") + (opChoisie && !choisie ? " estompee" : ""),
-        style: "--c:" + couleurOp(b.o) + ";--g:" + (g * 100) + "%;--l:" + (l * 100) + "%", title: (b.o.description || b.o.libelle) + (b.manque ? "\n" + b.manque + " visuel(s) attendu(s)" : "") },
-        [el("span", { class: "fr-barre" }, court ? [] : [el("b", { text: b.o.libelle }), el("small", { text: dates })]),
-          court ? el("span", { class: "fr-hors" }, [el("b", { text: b.o.libelle }), el("small", { text: dates })]) : null,
-          b.manque ? el("span", { class: "fr-alerte", title: b.manque + " visuel(s) attendu(s)", text: String(b.manque) }) : null,
-          esp ? el("span", { class: "fr-esp", text: esp.nom }) : null].filter(Boolean));
-    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune actualité sur ces semaines." + (lili && e ? " « Nouvelle actualité » pour en ajouter une." : "") })]));
-    var frise = el("div", { class: "fr-frise" }, [graduations, el("div", { class: "fr-corps" }, [
-      aujPos > 0 && aujPos < 1 ? el("i", { class: "fr-auj", style: "left:" + (aujPos * 100) + "%" }, [el("span", { text: "Aujourd'hui" })]) : null, rangs].filter(Boolean))]);
+      var carte = el("span", { class: "av-carte" }, [
+        el("span", { class: "av-nom" }, [el("i", { class: "av-pastille" }), el("b", { text: b.o.libelle }),
+          el("small", { text: "→ " + fmtJour(b.per.au) + (b.per.au >= cleJour(finF) ? " ›" : "") }),
+          b.manque ? el("span", { class: "av-retard", title: b.manque + " visuel(s) attendu(s)", text: String(b.manque) }) : null,
+          esp ? el("span", { class: "fr-esp", text: esp.nom }) : null].filter(Boolean))]);
+      return el("a", { href: ctx.lien({ mois: moisParam, op: choisie ? "" : b.o.id }),
+        class: "av-ligne fr-op" + (aDroite ? " a-droite" : "") + (b.per.au >= cleJour(finF) ? " dehors" : "") + (choisie ? " choisie" : "") + (opChoisie && !choisie ? " estompee" : ""),
+        style: "--c:" + couleurOp(b.o) + ";--g:" + (g * 100) + "%;--x:" + (x * 100) + "%",
+        title: b.o.libelle + " (" + dates + ")" + (b.o.description ? "\n" + b.o.description : "") + (b.manque ? "\n" + b.manque + " visuel(s) attendu(s)" : "") },
+        [el("i", { class: "av-fil" }), el("i", { class: "av-point" }), carte]);
+    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune actualité ce mois-ci." + (lili && e ? " « Nouvelle actualité » pour en ajouter une." : "") })]));
+    var frise = el("div", { class: "fr-frise" }, [graduations, el("div", { class: "fr-corps" }, fonds.concat([
+      aujPos > 0 && aujPos < 1 ? el("i", { class: "av-auj", style: "left:" + (aujPos * 100) + "%" }) : null, rangs].filter(Boolean)))]);
     // Actualité choisie : ce qui se passe, en clair
     var oc = parId[opChoisie];
     var detail = oc ? el("div", { class: "fr-detail", style: "--c:" + couleurOp(oc) }, [
       el("div", {}, [el("h2", { text: oc.libelle }), el("p", { class: "act-desc", text: oc.description || (lili ? "" : "") })]
         .concat(!oc.description && lili && !ctx.commeClient ? [el("button", { type: "button", class: "act-desc-vide", onclick: function () { St.editerActualite(oc); }, text: "Ajouter ce qui se passe en galerie (lu par la cliente)" })] : [])),
       el("div", { class: "fr-detail-fin" }, [lili ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { St.editerActualite(oc); } }, [St.icone("crayon"), "Modifier"]) : null,
-        el("a", { class: "btn-texte petit", href: ctx.lien({ sem: sem ? String(sem) : "", op: "" }) }, [St.icone("fermer"), "Toutes les actualités"])].filter(Boolean))]) : null;
+        el("a", { class: "btn-texte petit", href: ctx.lien({ mois: moisParam, op: "" }) }, [St.icone("fermer"), "Toutes les actualités"])].filter(Boolean))]) : null;
 
     // ---- Les trois semaines ----
     var carte = function (p) {
@@ -218,7 +247,7 @@
       var ps = ctx.pubs.filter(function (p) { var j = jourDe(p.date_prevue && St.iso(p.date_prevue)); return j && j >= d && j < f && (!opChoisie || p.operation_id === opChoisie); })
         .sort(function (a, b) { return String(a.date_prevue).localeCompare(String(b.date_prevue)); });
       var nm = ps.filter(manque).length;
-      return el("section", { class: "fr-col" }, [el("header", {}, [el("b", { text: titreSemaine(sem + k, l) }),
+      return el("section", { class: "fr-col" }, [el("header", {}, [el("b", { text: titreSemaine(Math.round((l - St.lundi(auj0)) / (7 * JOUR)), l) }),
         el("small", { text: St.fmt(l, { day: "numeric" }) + " – " + St.fmt(ajoute(l, 6), { day: "numeric", month: "short" }) })]),
         nm ? el("p", { class: "fr-col-manque", text: nm + " visuel" + (nm > 1 ? "s" : "") + " attendu" + (nm > 1 ? "s" : "") }) : null]
         .concat(ps.length ? ps.map(carte) : [el("p", { class: "act-rien", text: "Rien de prévu." })]).filter(Boolean));
