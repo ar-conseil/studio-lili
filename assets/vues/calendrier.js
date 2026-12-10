@@ -130,29 +130,26 @@
   function cleFiltre() { return liliCal() ? "studio-cal-filtre" : "studio-cal-filtre-cliente"; }
   function lireFiltre() { try { return JSON.parse(localStorage.getItem(cleFiltre()) || "{}") || {}; } catch (x) { return {}; } }
   function ecrireFiltre(f) { try { localStorage.setItem(cleFiltre(), JSON.stringify(f)); } catch (x) { /* stockage indisponible */ } St.dessiner(false); }
-  // Stories d'une cliente un même jour : une seule ligne « 4 stories », pastille verte si toutes sont programmées ou
-  // publiées, rouge sinon ; un clic déplie la liste (gardé ouvert d'un dessin à l'autre).
-  var deplies = {};
-  function groupeStories(liste, avecClient, cle) {
+  // Stories d'une cliente un même jour (retour d'Antonin du 10/12 : un menu dépliant n'est pas assez visuel) : une rangée
+  // de petites vignettes verticales, bordées de vert si programmée ou publiée, de rouge sinon ; un clic ouvre la story,
+  // on la glisse sur un autre jour comme une carte. Le nombre et ce qui reste à programmer sont écrits au-dessus.
+  function vignetteStory(p) {
+    var m = St.mediasDe(p.id)[0], e = St.espace(p.espace_id) || {};
+    var a = el("a", { class: "cal-story" + etatCal(p), href: "#p/" + p.id, draggable: "false", style: { "--c": e.couleur },
+      title: (p.date_prevue ? St.hm(p.date_prevue) + " · " : "") + (p.titre || "Sans titre") + " · " + ((p.reseaux || []).map(function (r) { return (St.RESEAUX[r] || {}).nom || r; }).join(", ")) + " · " + (St.STATUTS[p.statut] || p.statut) },
+      [m ? St.image(m, { classe: "cal-story-img" }) : el("span", { class: "cal-story-img vide" })]);
+    if (opts.ouvrir) a.addEventListener("click", function (ev) { opts.ouvrir(p, ev); });
+    activerGlisser(a, p);
+    return a;
+  }
+  function groupeStories(liste, avecClient) {
     var e = St.espace(liste[0].espace_id) || {}, n = liste.length;
     var ko = liste.filter(function (p) { return p.statut !== "programme" && p.statut !== "publie"; }).length;
-    var reseaux = []; liste.forEach(function (p) { (p.reseaux || []).forEach(function (r) { if (reseaux.indexOf(r) < 0) reseaux.push(r); }); });
-    var contenu = el("div", { class: "cal-stories-liste", hidden: !deplies[cle] }, liste.map(function (p) { return puceCal(p, false); }));
-    var boite;
-    var bouton = el("button", { type: "button", class: "cal-stories" + (ko ? " cal-ko" : " cal-ok"), "aria-expanded": deplies[cle] ? "true" : "false", style: { "--c": e.couleur },
-      title: (e.nom ? e.nom + " · " : "") + n + " stor" + (n > 1 ? "ies" : "y") + (ko ? " · " + ko + " pas encore programmée" + (ko > 1 ? "s" : "") : " · toutes programmées ou publiées"),
-      onclick: function () {
-        deplies[cle] = !deplies[cle]; contenu.hidden = !deplies[cle];
-        bouton.setAttribute("aria-expanded", deplies[cle] ? "true" : "false"); boite.classList.toggle("ouvert", !!deplies[cle]);
-      } }, [
-      el("i", { class: "cal-stories-point" }),
-      el("b", {}, [String(n), el("span", { class: "cal-stories-mot", text: " stor" + (n > 1 ? "ies" : "y") })]),
-      ko ? el("span", { class: "cal-stories-ko", text: ko + " à programmer" }) : null,
-      St.pastillesReseaux(reseaux),
-      avecClient && e.nom ? el("span", { class: "cal-stories-client", text: e.nom }) : null,
-      el("span", { class: "cal-stories-fleche", "aria-hidden": "true" })]);
-    boite = el("div", { class: "cal-stories-groupe" + (deplies[cle] ? " ouvert" : "") }, [bouton, contenu]);
-    return boite;
+    return el("div", { class: "cal-stories" + (ko ? " cal-ko" : " cal-ok"), style: { "--c": e.couleur } }, [
+      el("small", { class: "cal-stories-tete" }, [el("b", { text: n + " stor" + (n > 1 ? "ies" : "y") }),
+        ko ? el("span", { class: "cal-stories-ko", text: ko + " à programmer" }) : null,
+        avecClient && e.nom ? el("span", { class: "cal-stories-client", text: e.nom }) : null]),
+      el("div", { class: "cal-stories-rang" }, liste.map(vignetteStory))]);
   }
   // Publications d'une case : les posts en cartes, puis les stories regroupées par cliente
   function contenuCase(ps, k, avecClient, max) {
@@ -160,7 +157,7 @@
     var visibles = autres.slice(0, max), parEspace = {}, ordre = [];
     stories.forEach(function (p) { if (!parEspace[p.espace_id]) { parEspace[p.espace_id] = []; ordre.push(p.espace_id); } parEspace[p.espace_id].push(p); });
     return { cartes: visibles.map(function (p) { return puceCal(p, avecClient); }), reste: autres.length - visibles.length,
-      groupes: ordre.map(function (id) { return groupeStories(parEspace[id], avecClient, k + ":" + id); }) };
+      groupes: ordre.map(function (id) { return groupeStories(parEspace[id], avecClient); }) };
   }
 
   // ---------- La page ----------
