@@ -402,6 +402,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   sinon texte ({action: proposer, texte}, 30 à 9 000 signes, même traitement que la page : `page_source` = « texte collé
   par Lili »). Champ `textarea` qui grandit ; Entrée envoie un lien, Cmd / Ctrl + Entrée un texte. Bouton à côté du champ
   (`blocLien`) et ligne seule quand l'étiquette a déjà légende et visuels.
+  **Consigne de Lili** (10/12/2026, demande d'Antonin : « préciser à l'IA là où je veux en venir ») : second champ facultatif
+  sous le lien ou texte (`champConsigne`, `ligneConsigne`, agents.js ; gardé par étiquette dans `consignesCartes`), envoyé en
+  {consigne} (1 500 signes) ; la fonction le passe en `consigne_lili` de l'étiquette, que l'agent suit en priorité (règle dans
+  `CONSIGNES`), et récrit la légende comme pour un lien. Une consigne seule suffit pour relancer l'agent.
   **Émojis** (10/12/2026, demande d'Antonin) : consignes `CONSIGNES` et `CONSIGNES_CAL` : 2 à 4 émojis par légende, adaptés
   au sujet, sauf si le brief de la cliente les refuse ; jamais dans le contenu posé sur les visuels.
   Fiche : bouton « Préparer avec l'agent » (`St.blocProposition`, {action: proposer}) dès qu'il manque légende,
