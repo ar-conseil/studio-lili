@@ -29,6 +29,7 @@ const MODELES: Record<string, string> = {
   "semaine": SONNET,         // semaine programmée par thème
   "video": SONNET,           // storyboard des Reels IA
   "reformuler": HAIKU,       // consigne d'une campagne reformulée avant les semaines programmées (bouton de Lili)
+  "prompt-pro": SONNET,      // « Transformer mon prompt » du Laboratoire (Reel IA, retouche photo) : environ 1 centime
   "assistant": SONNET,       // assistant de la recherche (touche /)
   "laboratoire": OPUS,       // montage, séries de stories, retouche : ce que Lili compare à Claude (07/12/2026 : Sonnet ne suffisait pas)
 };

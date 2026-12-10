@@ -3137,3 +3137,6 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 @keyframes ra-jauge { 0% { width: 4%; background: #3d8b4f; } 50% { width: 70%; background: #3d8b4f; } 70% { width: 86%; background: #c98a1b; } 88%, 100% { width: 100%; background: var(--rouge); } }
 @keyframes ra-jauge2 { 0% { width: 10%; background: #3d8b4f; } 100% { width: 38%; background: #3d8b4f; } }
 @media (prefers-reduced-motion: reduce) { .ra-scene *, .ra-repere { animation: none !important; } .ra-scene .ra-img:not(.ra-i2):not(.ra-i3) { opacity: 1; } .ra-apres, .ra-apparait { opacity: 1; } .ra-avant, .ra-roue, .ra-curseur { opacity: 0; } .ra-tape { clip-path: none; } }
+/* « Transformer mon prompt » (10/12/2026) : bouton mis en avant, terre cuite */
+.labo-micro.labo-pro { border-color: color-mix(in srgb, var(--terre) 45%, var(--filet)); color: var(--terre); background: color-mix(in srgb, var(--terre) 7%, var(--blanc)); font-weight: 600; }
+.labo-micro.labo-pro:hover { background: color-mix(in srgb, var(--terre) 14%, var(--blanc)); }

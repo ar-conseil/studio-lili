@@ -175,7 +175,7 @@
     ]);
   }
   function accueil() {
-    var f = R.form || (R.form = { espace: "", sujet: "", duree: 30, nb_plans: 5, son: true, ton: "", cta: "", details: "" });
+    var f = R.form || (R.form = { espace: "", sujet: "", duree: 15, nb_plans: 3, son: true, ton: "", cta: "", details: "" });
     var espaces = St.espacesActifs();
     if (!f.espace && espaces[0]) f.espace = espaces[0].id;
     var page = el("div", { class: "vue-reels pile" });
@@ -198,13 +198,15 @@
     var avec = function (k) { return function (ev) { maj(k)(ev); recal(); }; };
     var sujet = el("textarea", { rows: 5, required: true, "data-aide": "ecrire", placeholder: "Ex. : un Reel de Noël pour le centre commercial : des familles qui se promènent sous les illuminations, des enfants émerveillés devant les vitrines, ambiance chaleureuse, et à la fin « Rendez-vous samedi dès 10 h ».", oninput: maj("sujet") }, [f.sujet]);
     var dicter = St.laboratoire && St.laboratoire.micro ? St.laboratoire.micro(sujet, function (v) { f.sujet = v; }) : null;
+    // « Transformer mon prompt » (10/12/2026, demande d'Antonin) : l'IA en fait une consigne de réalisateur (Sonnet, environ 1 centime)
+    var pro = St.laboReformuler ? St.laboReformuler(sujet, function (v) { f.sujet = v; }, function () { return { espace: f.espace, duree: +f.duree, plans: +f.nb_plans }; }, { genre: "reel", libelle: "Transformer mon prompt" }) : null;
     recal();
     page.appendChild(St.bloc("Nouveau Reel", null, el("form", { class: "rv-form", onsubmit: function (ev) { ev.preventDefault(); creerBrouillon(); } }, [
       champ("Cliente", choix(espaces.reduce(function (o, e) { o[e.id] = e.nom; return o; }, {}), f.espace, maj("espace"))),
-      el("label", { class: "rv-champ" }, [el("span", { class: "rv-libelle", text: "Ce que vous voulez" }), sujet, dicter ? el("div", { class: "rv-actions" }, [dicter]) : null]),
+      el("label", { class: "rv-champ" }, [el("span", { class: "rv-libelle", text: "Ce que vous voulez" }), sujet, dicter || pro ? el("div", { class: "rv-actions" }, [dicter, pro]) : null]),
       el("div", { class: "rv-ligne" }, [
-        champ("Durée", choix({ 15: "15 s", 30: "30 s", 45: "45 s", 60: "60 s" }, f.duree, avec("duree"))),
-        champ("Nombre de plans", choix({ 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8" }, f.nb_plans, avec("nb_plans"))),
+        champ("Durée", choix({ 10: "10 s", 15: "15 s", 20: "20 s", 30: "30 s", 45: "45 s", 60: "60 s" }, f.duree, function (ev) { maj("duree")(ev); f.nb_plans = Math.max(2, Math.min(8, Math.round(+f.duree / 5))); var np = ev.target.closest("form").querySelector("[data-plans]"); if (np) np.value = String(f.nb_plans); recal(); })),
+        champ("Nombre de plans", (function () { var c = choix({ 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8" }, f.nb_plans, avec("nb_plans")); c.setAttribute("data-plans", ""); return c; })()),
         el("label", { class: "rv-case" }, [el("input", { type: "checkbox", checked: f.son, onchange: avec("son") }), " Son d'ambiance des clips"])
       ]),
       el("details", { class: "rv-plus" }, [el("summary", { text: "Précisions (facultatif)" }),
