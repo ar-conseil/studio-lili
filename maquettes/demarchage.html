@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, noarchive, noai, noimageai">
+<title>Onglet Démarchage (maquette, prospects fictifs)</title>
+<link rel="stylesheet" href="../assets/polices/polices.css">
+<style>
+:root { --papier:#FBF8F3; --cote:#F4EFE7; --encre:#1E1A17; --doux:#6F665D; --filet:#E7E0D5; --accent:#A9553A; --vert:#3E7A52; --rouge:#B0433A; --jaune:#A0782E;
+  --mono:'Geist Mono', ui-monospace, monospace; --titre:'Bodoni Moda', serif; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font:14px/1.45 'Geist', system-ui, sans-serif; color:var(--encre); background:var(--papier); width:1440px; height:900px; overflow:hidden; display:flex; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+.cote { width:220px; flex:none; background:var(--cote); border-right:1px solid var(--filet); padding:18px 12px; display:flex; flex-direction:column; gap:2px; }
+.cote .marque { display:flex; align-items:center; gap:10px; padding:4px 8px 18px; }
+.cote .logo { width:32px; height:32px; border-radius:8px; background:var(--encre); color:#fff; display:grid; place-items:center; font:500 14px var(--titre); }
+.cote .marque b { font:500 15px var(--titre); }
+.cote a { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; color:var(--encre); text-decoration:none; font-size:13.5px; }
+.cote a.actif { background:#fff; box-shadow:0 0 0 1px var(--filet); font-weight:500; }
+.cote a i { width:15px; height:15px; border:1.5px solid currentColor; border-radius:4px; opacity:.5; flex:none; }
+.cote a .n { margin-left:auto; font:11px var(--mono); color:#fff; background:var(--accent); border-radius:9px; padding:0 6px; }
+.cote .sep { height:1px; background:var(--filet); margin:10px 8px; }
+main { flex:1; min-width:0; display:flex; flex-direction:column; }
+.barre { height:48px; flex:none; border-bottom:1px solid var(--filet); display:flex; align-items:center; padding:0 28px; gap:8px; color:var(--doux); font-size:13px; }
+.barre b { color:var(--encre); font-weight:500; }
+.barre .rech { margin-left:auto; border:1px solid var(--filet); background:#fff; border-radius:8px; padding:5px 12px; width:240px; }
+.page { flex:1; min-height:0; padding:26px 32px; display:flex; flex-direction:column; gap:20px; overflow:hidden; }
+h1 { font:500 34px/1.1 var(--titre); letter-spacing:-.01em; }
+h2 { font:500 21px/1.15 var(--titre); }
+.tete { display:flex; align-items:flex-end; gap:12px; }
+.tete p { color:var(--doux); margin-top:6px; }
+.tete .actions { margin-left:auto; display:flex; gap:8px; }
+.btn { display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border-radius:9px; background:var(--encre); color:#fff; font-size:13px; white-space:nowrap; }
+.btn.clair { background:#fff; color:var(--encre); border:1px solid var(--filet); }
+.btn.petit { padding:5px 10px; font-size:12.5px; }
+.btn.accent { background:var(--accent); }
+.onglets { display:flex; gap:4px; border-bottom:1px solid var(--filet); }
+.onglets span { padding:8px 12px; font-size:13.5px; color:var(--doux); border-bottom:2px solid transparent; margin-bottom:-1px; }
+.onglets span.actif { color:var(--encre); border-color:var(--encre); font-weight:500; }
+.carte { background:#fff; border:1px solid var(--filet); border-radius:16px; }
+.mono { font-family:var(--mono); }
+.doux { color:var(--doux); }
+.citation { font:italic 400 14px/1.45 var(--titre); color:#4A423B; }
+.puce { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:2px 8px; border-radius:20px; border:1px solid var(--filet); background:#fff; white-space:nowrap; }
+.puce i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.canal { font-size:11px; padding:2px 7px; border-radius:5px; background:#F1ECE4; color:#5B5249; white-space:nowrap; }
+.ok { color:var(--vert); } .ko { color:var(--rouge); } .att { color:var(--jaune); }
+
+/* Semaine */
+.semaine { display:flex; gap:0; }
+.semaine > div { flex:1; padding:14px 18px; border-right:1px solid var(--filet); }
+.semaine > div:last-child { border-right:0; }
+.semaine small { color:var(--doux); font-size:12px; display:block; }
+.semaine b { font:500 26px/1.2 var(--titre); }
+.semaine b em { font:400 14px var(--mono); color:var(--doux); font-style:normal; }
+.jauge { height:4px; border-radius:3px; background:#EEE7DC; margin-top:8px; overflow:hidden; }
+.jauge i { display:block; height:100%; background:var(--vert); }
+
+/* Aujourd'hui */
+.deux { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:20px; flex:1; min-height:0; }
+.liste { display:flex; flex-direction:column; gap:10px; min-height:0; }
+.liste h3 { font:500 12px var(--mono); color:var(--doux); padding:4px 2px; }
+.pr { padding:14px 16px; display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:14px; align-items:start; }
+.pr .ini { width:44px; height:44px; border-radius:10px; display:grid; place-items:center; font:500 16px var(--titre); color:#fff; }
+.pr b { font-weight:500; font-size:14.5px; }
+.pr .ligne { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:3px; font-size:12.5px; color:var(--doux); }
+.pr .citation { margin-top:6px; font-size:13.5px; }
+.pr .droite { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+.pr.ouvert { border-color:#D8CCBA; box-shadow:0 1px 0 rgba(0,0,0,.03); }
+.brouillon { grid-column:2 / 4; border:1px solid var(--filet); border-radius:12px; background:#FFFDF9; padding:12px 14px; }
+.brouillon .haut { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--doux); margin-bottom:6px; }
+.brouillon .haut .mono { margin-left:auto; font-size:11px; }
+.brouillon p { font-size:13.5px; line-height:1.5; }
+.brouillon .bas { display:flex; gap:8px; margin-top:10px; align-items:center; }
+.brouillon .bas .doux { margin-left:auto; font-size:11.5px; }
+.cote-droit { display:flex; flex-direction:column; gap:14px; min-height:0; }
+.bloc { padding:16px 18px; }
+.bloc h4 { font:500 16px var(--titre); margin-bottom:10px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th { text-align:left; font-weight:400; color:var(--doux); font-size:11.5px; padding:4px 0; border-bottom:1px solid var(--filet); }
+td { padding:6px 0; border-bottom:1px solid #F2ECE3; }
+td.n, th.n { text-align:right; font-family:var(--mono); }
+.rdv { display:flex; gap:12px; padding:6px 0; border-bottom:1px solid #F2ECE3; font-size:13px; }
+.rdv:last-child { border-bottom:0; }
+.rdv .d { font:12px var(--mono); color:var(--accent); width:64px; flex:none; }
+.note { font-size:12px; color:var(--doux); line-height:1.45; }
+
+/* Suivi en colonnes */
+.cols { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:12px; flex:1; min-height:0; }
+.col { background:#F6F1EA; border-radius:14px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+.col h5 { font-weight:500; font-size:13px; display:flex; gap:6px; padding:2px 4px 4px; }
+.col h5 span { margin-left:auto; font:12px var(--mono); color:var(--doux); }
+.mini { background:#fff; border:1px solid var(--filet); border-radius:10px; padding:9px 10px; font-size:12.5px; }
+.mini b { font-weight:500; display:block; font-size:13px; }
+.mini .ligne { display:flex; gap:6px; align-items:center; margin-top:5px; color:var(--doux); font-size:11.5px; flex-wrap:wrap; }
+.mini.retard { border-color:#E7B9B3; }
+.mini.retard .q { color:var(--rouge); }
+.col.pale { opacity:.75; }
+
+/* Fiche */
+.fond { position:absolute; inset:0; background:rgba(30,26,23,.18); }
+.fiche { position:absolute; top:0; right:0; bottom:0; width:640px; background:var(--papier); border-left:1px solid var(--filet); box-shadow:-10px 0 30px rgba(0,0,0,.06); padding:24px 28px; display:flex; flex-direction:column; gap:16px; overflow:hidden; }
+.fiche .t { display:flex; align-items:center; gap:12px; }
+.fiche .t .x { margin-left:auto; color:var(--doux); font-size:18px; }
+.infos { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px 18px; font-size:13px; }
+.infos small { display:block; color:var(--doux); font-size:11.5px; }
+.etapes { display:flex; gap:4px; }
+.etapes span { flex:1; text-align:center; font-size:11.5px; padding:6px 0; border-radius:7px; background:#EFE9E0; color:var(--doux); }
+.etapes span.fait { background:#E3EDE5; color:var(--vert); }
+.etapes span.ici { background:var(--encre); color:#fff; }
+.fil { display:flex; flex-direction:column; gap:0; font-size:13px; }
+.fil div { display:grid; grid-template-columns:84px minmax(0,1fr); gap:10px; padding:7px 0; border-bottom:1px solid #F2ECE3; }
+.fil .d { font:12px var(--mono); color:var(--doux); }
+.diag { padding:14px 16px; }
+.diag ol { padding-left:18px; font-size:13px; display:flex; flex-direction:column; gap:4px; margin-top:6px; }
+body.ecran-liste .e-suivi, body.ecran-liste .e-fiche { display:none; }
+body.ecran-suivi .e-liste, body.ecran-suivi .e-fiche { display:none; }
+main { position:relative; }
+body.ecran-fiche .e-suivi { display:none; }
+</style>
+</head>
+<body class="ecran-liste">
+<nav class="cote">
+  <div class="marque"><div class="logo">LR</div><b>Studio</b></div>
+  <a><i></i>Aujourd'hui</a>
+  <a><i></i>Calendrier éditorial</a>
+  <a><i></i>Mails</a>
+  <a><i></i>Agenda</a>
+  <a><i></i>WhatsApp</a>
+  <a class="actif"><i></i>Démarchage<span class="n">6</span></a>
+  <a><i></i>Comptabilité</a>
+  <div class="sep"></div>
+  <a><i></i>Clients</a>
+  <a><i></i>Réglages</a>
+</nav>
+<main>
+  <div class="barre">Studio › <b>Démarchage</b><span class="rech">Rechercher</span></div>
+
+  <!-- ============ Écran 1 : aujourd'hui ============ -->
+  <div class="page e-liste">
+    <div class="tete">
+      <div><h1>Démarchage</h1><p>Semaine du 14 décembre · prospects fictifs pour la maquette</p></div>
+      <div class="actions"><button class="btn clair">Importer une liste</button><button class="btn">+ Nouveau prospect</button></div>
+    </div>
+    <div class="onglets"><span class="actif">Aujourd'hui</span><span>Suivi</span><span>Tous les prospects · 64</span><span>Ne plus contacter · 3</span></div>
+    <div class="carte semaine">
+      <div><small>Nouveaux contacts cette semaine</small><b>23 <em>/ 40</em></b><div class="jauge"><i style="width:57%"></i></div></div>
+      <div><small>Réponses</small><b>4 <em>17 %</em></b></div>
+      <div><small>Rendez-vous en décembre</small><b>2</b></div>
+      <div><small>Relances du jour</small><b>4 <em>dont 1 en retard</em></b></div>
+    </div>
+    <div class="deux">
+      <div class="liste">
+        <h3>À faire aujourd'hui · 6</h3>
+        <div class="carte pr ouvert">
+          <div class="ini" style="background:#8E5B6B">AF</div>
+          <div><b>Atelier Félicie (fictif)</b><div class="ligne">Institut de beauté · Marcq-en-Barœul <span class="canal">Instagram</span><span class="puce att"><i></i>Relance J+3</span></div>
+            <p class="citation">« Avant / après des poses de cils très réussis, mais dernière publication il y a 5 semaines. »</p></div>
+          <div class="droite"><span class="mono doux" style="font-size:11.5px">contacté le 11 déc.</span></div>
+          <div class="brouillon">
+            <div class="haut">Message préparé, à relire<span class="mono">Haiku · 0,002 $</span></div>
+            <p>Bonjour Félicie, je reviens vers vous après mon message de jeudi. En passant devant chez vous, j'ai pensé à une idée pour la Saint-Valentin : une série de stories « avant / après » en trois temps, avec un code à montrer en institut. Je vous l'envoie en quelques lignes ?</p>
+            <div class="bas"><button class="btn petit accent">Copier et ouvrir Instagram</button><button class="btn petit clair">Refaire</button><button class="btn petit clair">J'ai envoyé</button><span class="doux">Rien ne part tout seul : c'est vous qui envoyez.</span></div>
+          </div>
+        </div>
+        <div class="carte pr">
+          <div class="ini" style="background:#2F5D50">GC</div>
+          <div><b>Galerie du Canal (fictive)</b><div class="ligne">Centre commercial · Roubaix <span class="canal">LinkedIn</span><span class="puce"><i></i>Invitation acceptée</span></div>
+            <p class="citation">« Direction du centre : page LinkedIn active, Instagram du centre sans stories. »</p></div>
+          <div class="droite"><button class="btn petit">Préparer le message</button></div>
+        </div>
+        <div class="carte pr">
+          <div class="ini" style="background:#A9553A">MB</div>
+          <div><b>Maison Brunelle (fictive)</b><div class="ligne">Boulangerie qui ouvre le 8 janvier · Lambersart <span class="canal">Terrain</span><span class="puce"><i></i>À contacter</span></div>
+            <p class="citation">« Vitrine en travaux, compte Instagram créé il y a 10 jours, 0 publication. »</p></div>
+          <div class="droite"><button class="btn petit clair">Préparer le diagnostic</button></div>
+        </div>
+        <div class="carte pr">
+          <div class="ini" style="background:#5B6B8E">SN</div>
+          <div><b>Studio Nuance (fictif)</b><div class="ligne">Salon de coiffure · Croix <span class="canal">Téléphone</span><span class="puce ko"><i></i>Relance en retard d'un jour</span></div>
+            <p class="citation">« 4,8 sur Google avec 212 avis, Instagram à 380 abonnés. »</p></div>
+          <div class="droite"><button class="btn petit">Préparer l'appel</button></div>
+        </div>
+      </div>
+      <div class="cote-droit">
+        <div class="carte bloc">
+          <h4>Ce qui marche</h4>
+          <table><tr><th>Canal</th><th class="n">Contacts</th><th class="n">Réponses</th><th class="n">Rendez-vous</th></tr>
+            <tr><td>Recommandations</td><td class="n">4</td><td class="n">3</td><td class="n">1</td></tr>
+            <tr><td>Terrain</td><td class="n">18</td><td class="n">5</td><td class="n">1</td></tr>
+            <tr><td>Instagram</td><td class="n">26</td><td class="n">3</td><td class="n">0</td></tr>
+            <tr><td>LinkedIn</td><td class="n">31</td><td class="n">2</td><td class="n">0</td></tr>
+            <tr><td>Téléphone</td><td class="n">9</td><td class="n">2</td><td class="n">0</td></tr>
+          </table>
+          <p class="note" style="margin-top:8px">Depuis le 1er décembre. Le studio compte, il n'invente aucun chiffre.</p>
+        </div>
+        <div class="carte bloc">
+          <h4>Prochains rendez-vous</h4>
+          <div class="rdv"><span class="d">mar. 15</span><span>Atelier Rosée (fictif) · diagnostic au salon, 10 h</span></div>
+          <div class="rdv"><span class="d">jeu. 17</span><span>Cave Margaux (fictive) · visio, 14 h 30</span></div>
+        </div>
+        <div class="carte bloc">
+          <h4>Repérer de nouveaux prospects</h4>
+          <p class="note">Collez le lien d'un site, d'une fiche Google ou d'un compte Instagram : le studio remplit la fiche et propose l'accroche. Il ne visite aucun site à votre place sans ce lien.</p>
+          <div style="display:flex;gap:8px;margin-top:10px"><span class="puce" style="flex:1;padding:6px 10px;color:var(--doux)">https://…</span><button class="btn petit">Ajouter</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Écran 2 : suivi ============ -->
+  <div class="page e-suivi">
+    <div class="tete">
+      <div><h1>Démarchage</h1><p>64 prospects · 1 200 € HT par mois en discussion · prospects fictifs</p></div>
+      <div class="actions"><button class="btn clair">Tous les canaux</button><button class="btn">+ Nouveau prospect</button></div>
+    </div>
+    <div class="onglets"><span>Aujourd'hui</span><span class="actif">Suivi</span><span>Tous les prospects · 64</span><span>Ne plus contacter · 3</span></div>
+    <div class="cols">
+      <div class="col"><h5>À contacter<span>38</span></h5>
+        <div class="mini"><b>Maison Brunelle</b><div class="ligne"><span class="canal">Terrain</span>Lambersart</div></div>
+        <div class="mini"><b>Fleurs de Cour</b><div class="ligne"><span class="canal">Instagram</span>Lille</div></div>
+        <div class="mini"><b>Le Comptoir 9</b><div class="ligne"><span class="canal">Google Maps</span>Hem</div></div>
+        <div class="mini"><b>Union des commerçants de Croix</b><div class="ligne"><span class="canal">LinkedIn</span></div></div>
+        <div class="mini doux" style="text-align:center">+ 34</div></div>
+      <div class="col"><h5>Contacté<span>14</span></h5>
+        <div class="mini"><b>Atelier Félicie</b><div class="ligne"><span class="canal">Instagram</span><span class="q">relance aujourd'hui</span></div></div>
+        <div class="mini retard"><b>Studio Nuance</b><div class="ligne"><span class="canal">Téléphone</span><span class="q">relance d'hier</span></div></div>
+        <div class="mini"><b>Galerie du Canal</b><div class="ligne"><span class="canal">LinkedIn</span>relance le 16</div></div>
+        <div class="mini doux" style="text-align:center">+ 11</div></div>
+      <div class="col"><h5>En discussion<span>4</span></h5>
+        <div class="mini"><b>Yoga Rivage</b><div class="ligne"><span class="canal">Recommandation</span></div></div>
+        <div class="mini"><b>Optique du Beffroi</b><div class="ligne"><span class="canal">Terrain</span></div></div></div>
+      <div class="col"><h5>Rendez-vous<span>2</span></h5>
+        <div class="mini"><b>Atelier Rosée</b><div class="ligne">mar. 15, 10 h · diagnostic prêt</div></div>
+        <div class="mini"><b>Cave Margaux</b><div class="ligne">jeu. 17 · diagnostic à préparer</div></div></div>
+      <div class="col"><h5>Proposition<span>1</span></h5>
+        <div class="mini"><b>Boulangerie Fournil</b><div class="ligne">450 € HT / mois · devis D2026-004</div></div></div>
+      <div class="col"><h5>Signé<span>0</span></h5></div>
+      <div class="col pale"><h5>Pas maintenant<span>5</span></h5>
+        <div class="mini"><b>Garage Vintage</b><div class="ligne">à recontacter le 10 mars</div></div></div>
+    </div>
+    <p class="note">Toutes les marques de cette maquette sont fictives. On glisse une carte d'une colonne à l'autre ; « Signé » crée l'espace de la cliente.</p>
+  </div>
+
+  <!-- ============ Écran 3 : fiche d'un prospect ============ -->
+  <div class="fond e-fiche"></div>
+  <aside class="fiche e-fiche">
+    <div class="t"><div class="pr" style="padding:0;display:block"><div class="ini" style="background:#2F5D50">GC</div></div>
+      <div><h2>Galerie du Canal (fictive)</h2><p class="doux" style="font-size:13px">Centre commercial · Roubaix · priorité A</p></div><span class="x">×</span></div>
+    <div class="etapes"><span class="fait">À contacter</span><span class="ici">Contacté</span><span>En discussion</span><span>Rendez-vous</span><span>Proposition</span><span>Signé</span></div>
+    <div class="infos">
+      <div><small>Interlocutrice</small>Directrice du centre (prénom à noter)</div>
+      <div><small>Trouvé par</small>LinkedIn, page du centre</div>
+      <div><small>Accroche</small>Instagram sans stories depuis la rentrée</div>
+      <div><small>Prochaine action</small>Message LinkedIn, aujourd'hui</div>
+    </div>
+    <div class="carte diag">
+      <h4 style="font:500 16px var(--titre)">Diagnostic offert, brouillon</h4>
+      <p class="note">Préparé d'après le site du centre (lien collé par Lili). À relire et compléter avant le rendez-vous.</p>
+      <ol>
+        <li>Ce qui marche : animations du mercredi bien photographiées, ton chaleureux.</li>
+        <li>À changer : aucune story depuis septembre, les enseignes ne sont jamais citées.</li>
+        <li>À changer : pas de calendrier des temps forts visible (soldes, Saint-Valentin).</li>
+        <li>Idée offerte : une série « Une enseigne, un visage » chaque mardi.</li>
+      </ol>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn petit">Ouvrir en PDF</button><button class="btn petit clair">Refaire</button><span class="mono doux" style="margin-left:auto;font-size:11px;align-self:center">Sonnet · 0,02 $</span></div>
+    </div>
+    <div>
+      <h4 style="font:500 16px var(--titre);margin-bottom:6px">Historique</h4>
+      <div class="fil">
+        <div><span class="d">12 déc.</span><span>Invitation LinkedIn acceptée</span></div>
+        <div><span class="d">9 déc.</span><span>Invitation LinkedIn envoyée par Lili (sans note)</span></div>
+        <div><span class="d">8 déc.</span><span>Ajouté depuis le lien de la page du centre</span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:auto"><button class="btn clair">Ne plus contacter</button><button class="btn clair">Pas maintenant</button><button class="btn" style="margin-left:auto">Préparer le devis</button></div>
+  </aside>
+</main>
+<script>
+var e = (location.search.match(/ecran=(\w+)/) || [])[1] || "liste";
+document.body.className = "ecran-" + e;
+</script>
+</body>
+</html>
