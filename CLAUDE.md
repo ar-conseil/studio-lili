@@ -798,8 +798,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   le X ») posée au jour du DERNIER contenu programmé ou en ligne (`jusquOu` ; précision d'Antonin du 09/12 : « si Aushopping
   est programmé jusqu'au 10 décembre, l'icône au 10 décembre »), avec « · n à programmer avant » s'il reste des trous
   à venir avant cette date ; sans rien de programmé : « rien de programmé », la veille du jour J. Couleur (`ton-vert` 7 jours d'avance ou plus, `ton-orange` moins, `ton-rouge` en
-  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance » DANS l'étiquette (09/12 : posé à côté du point il était coupé par les bords). Clic = calendrier du mois de
-  la cliente. Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
+  retard), pastille rouge = heure passée sans être en ligne ; au survol « n jours d'avance » DANS l'étiquette (09/12 : posé à côté du point il était coupé par les bords). Clic = espace de
+  la cliente (`#<slug>`, depuis le 10/12/2026 ; avant : son calendrier du mois). Classes `av-*` (les `fr-*` restent à actualites.js); puis trois colonnes `fr-col` Cette semaine / Semaine prochaine / Dans deux
   semaines (`semaines`, 8 cartes puis lien vers le calendrier). Idées de l'IA non gardées exclues. Mise à jour
   seule par le temps réel (statut « publie » posé par la diffusion Meta ou la synchro Notion). Retirés : À faire en
   priorité, rangée des 7 jours, blocs agents, publications du jour, cartes des clients, agenda, tâches, commentaires.
