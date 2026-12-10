@@ -6,6 +6,7 @@
   var el = St.el, S = St.S, V = St.V;
   var LIMITES = { instagram: 2200, facebook: 63206, linkedin: 3000, tiktok: 2200, pinterest: 500, google: 1500 };
   var etat = { id: null, reseau: null, index: 0, commenter: false, bulle: null };
+  St.dateEnregistree = {};   // publication id -> enregistrement de la date en cours (attendu par « Programmer », diffusion.js)
 
   // Liens publication ↔ visuels (clé double : écriture directe)
   function lierMedias(p, ids) {
@@ -162,12 +163,37 @@
       if (!lili) return dessinerFicheClient();
       var date = el("input", { type: "date", value: p.date_prevue ? St.iso(p.date_prevue) : "", "aria-label": "Jour" });
       var heure = el("input", { type: "time", step: 300, value: p.date_prevue ? St.hm(p.date_prevue) : "", "aria-label": "Heure" });
-      function majDate() {
-        if (!date.value) return enregistrer({ date_prevue: null });
-        var h = heure.value || ((e.heures_defaut || {})[(p.reseaux || [])[0]] || St.HEURES[p.format === "story" ? "story" : (p.reseaux || [])[0]] || "12:30");
-        heure.value = h; enregistrer({ date_prevue: new Date(date.value + "T" + h + ":00").toISOString() });
+      // Dès la saisie : jour affiché et bouton « Programmer le … » changent tout de suite ; l'enregistrement suit
+      // (300 ms), et « Programmer » attend qu'il soit fait (St.dateEnregistree) : la base lit la date au moment d'envoyer.
+      var minutDate = null;
+      function majDate(ev) {
+        var nv = null;
+        if (!date.value && ev && ev.type === "input") return;   // jour en cours de frappe : on attend qu'il soit complet
+        if (date.value) {
+          var h = heure.value || ((e.heures_defaut || {})[(p.reseaux || [])[0]] || St.HEURES[p.format === "story" ? "story" : (p.reseaux || [])[0]] || "12:30");
+          if (!heure.value) heure.value = h;
+          var d = new Date(date.value + "T" + h + ":00");
+          if (isNaN(d.getTime())) return;
+          nv = d.toISOString();
+        }
+        if (nv === (p.date_prevue ? new Date(p.date_prevue).toISOString() : null)) return;
+        p.date_prevue = nv;
+        quandTexte.textContent = nv ? St.quand(nv) : "";
+        diffusion.textContent = ""; if (St.blocDiffusion) diffusion.appendChild(St.blocDiffusion(p));
+        clearTimeout(minutDate);
+        if (!finDate) St.dateEnregistree[p.id] = new Promise(function (ok) { finDate = ok; });
+        var envoyer = function () {
+          var fin = finDate; finDate = null;
+          enregistrer({ date_prevue: nv }).catch(function () {}).then(function () { fin(); });
+        };
+        if (ev && ev.type === "change") envoyer(); else minutDate = setTimeout(envoyer, 300);
       }
+      var finDate = null;
+      date.addEventListener("input", majDate); heure.addEventListener("input", majDate);
       date.addEventListener("change", majDate); heure.addEventListener("change", majDate);
+      date.dataset.auto = "1"; heure.dataset.auto = "1";
+      var quandTexte = el("span", { class: "aside", text: p.date_prevue ? St.quand(p.date_prevue) : "" });
+      var diffusion = el("div", {}, St.blocDiffusion ? [St.blocDiffusion(p)] : []);
       var compteur = el("span", { class: "compteur" });
       function majCompteur() {
         var n = (p.legende || "").length + (p.hashtags || []).reduce(function (t, h) { return t + h.length + 2; }, 0);
@@ -214,9 +240,9 @@
         St.bandeauIdee ? St.bandeauIdee(p, function () { St.dessiner(false); }) : null,
         titre,
         actionsStatut(),
-        groupe("Quand", el("div", { class: "rangee" }, [date, heure, p.date_prevue ? el("span", { class: "aside", text: St.quand(p.date_prevue) }) : null])),
+        groupe("Quand", el("div", { class: "rangee" }, [date, heure, quandTexte])),
         groupe("Réseaux", reseaux), groupe("Format", formats),
-        St.blocDiffusion ? groupe("Publication en ligne", St.blocDiffusion(p)) : null,
+        St.blocDiffusion ? groupe("Publication en ligne", diffusion) : null,
         groupe("Visuels", editeurVisuels()),
         St.blocProposition ? St.blocProposition(p, function () { dessinerFiche(); dessinerApercu(); }) : null,
         groupe("Légende", el("div", {}, [legende, el("div", { class: "sous-champ" }, [compteur])])),
