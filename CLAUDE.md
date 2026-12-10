@@ -239,6 +239,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   chiffre de l'année. Chiffre de l'année (05/12/2026) : `caAnnee()`, mois par mois le chiffre HT noté par Lili
   (`reglages.compta.ca_saisi` {"AAAA-MM": montant}, bouton « Chiffre par mois ») sinon les factures payées ; sert aux mois
   d'avant le studio (factures absentes de l'export Notion). URSSAF et TVA du mois restent sur les factures. Réglages dans `reglages.compta` (taux, plafond). **Calendrier fiscal** (10/12/2026 ; l'ancien calendrier « semestre mai / décembre, validation en février » était faux) : `echeancesAnnee` (compta.js) et la fonction SQL `echeances_fiscales(c, année)` (migration `20261221100000_echeances_fiscales.sql`, testée) : régime simplifié jusqu'en 2026 (acompte de juillet 55 % et de décembre 40 % de la TVA due l'année d'avant, rien sous 1 000 € ; CA12 début mai = TVA de l'année moins les acomptes), supprimé au 1er janvier 2027 (dernière CA12 le 4 mai 2027, puis CA3 par trimestre en janvier, avril, juillet, octobre) ; CFE chaque 15 décembre. `reglages.compta.fiscal` {jour_tva, jour_ca12, passage_trimestriel, jour_cfe, cfe, montants {clé: €}, tva_due {année: €}} : un montant noté (demandé par les impôts) l'emporte sur l'estimation (TVA d'un mois = `ca_saisi` × 20 % sinon factures payées). Montants réels : en base seulement, jamais dans le dépôt. Rappels `rappels_compta` 7 jours puis 1 jour avant (clés `tva-…`, `cfe-…`). Fenêtre « Taux, TVA et CFE ». `echeances_tva` n'est plus lu.
+  **Tableau « Factures » façon Notion** (10/12/2026, demande d'Antonin : « strictement similaire » à la base Factures de
+  « Mon espace CM › Facturation ») : `assets/vues/factures-notion.js` (`St.tableauFactures`, classes `nf-*`, couleurs des choix
+  en variables `--nf-*` avec mode sombre), premier bloc de la Comptabilité. Mêmes 13 colonnes et types (Notes masquée), mêmes
+  formules (TVA = HT × 0,2 ; URSSAF = HT × 0,2694 ; À virer sur CJ = (TTC − HT × 0,2) − HT × 0,2694, nombres bruts comme
+  Notion), mêmes vues : Default view, Toutes les factures (date décroissante), À encaisser (Statut En attente, date
+  croissante ; Notion a deux vues identiques, une seule ici), Par mois (colonnes par Période, mois dans l'ordre et non par
+  ordre alphabétique comme Notion), Vue cartes ; vue gardée dans `studio-compta-vue`. Client, Période, Statut exact
+  (« En retard »), Notes et nom du PDF : `notion_pages.valeurs` des factures (clés `_client`, `_periode`, `_statut`,
+  `_notes`, `_pdf`, jamais comparées), sinon raison sociale ou nom de la cliente. Viré, Statut et Payée le se modifient dans
+  le tableau ; fonction `notion` {action: factures} (Lili) : relit les seules factures et renvoie ces trois colonnes vers
+  Notion si le renvoi est allumé (photo `valeurs.studio`, le studio gagne). Notion -> studio reprend aussi Date Facture.
   Factures de fin de mois : `espaces_prive.facture_auto` / `facture_libelle` (fiche client), fonction SQL
   `preparer_factures_du_mois()` (pg_cron « factures-du-mois », dernier jour du mois 6 h UTC ; brouillons seulement,
   `factures.auto_mois` unique par client), puis « Émettre et envoyer » : numéro, PDF, envoi par `messagerie` depuis
