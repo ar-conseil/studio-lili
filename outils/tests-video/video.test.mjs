@@ -260,7 +260,7 @@ test("timeline : sous-titres et logo dans les zones sûres des Reels", () => {
   const { edit } = construireEdit({ plans, modele: modeleParDefaut(), logoUrl: "https://s.test/l.png", brouillon: true });
   const st = edit.timeline.tracks[1].clips[0];
   assert.ok(st.width <= 1080 * (1 - 2 * ZONES_SURES.cotes));
-  assert.deepEqual(edit.output.size, { width: 720, height: 1280 });
+  assert.deepEqual(edit.output.size, { width: 1080, height: 1920 });
 });
 
 test("timeline : sans logo, sans carton, sans musique", () => {
@@ -292,4 +292,14 @@ test("brouillon en images : un plan image devient une image animée, sans volume
   assert.equal(clips.length, 2);
   assert.ok(clips.every((c) => typeof c.effect === "string" && !("volume" in c.asset)));
   assert.notEqual(clips[0].effect, clips[1].effect);
+});
+
+test("timeline : jamais de crochets « [à préciser] » à l'écran", async () => {
+  const { sansCrochets } = await import("../../supabase/functions/_partage/video/timeline.ts");
+  assert.equal(sansCrochets("[Ouvert le dimanche 21 décembre]"), "Ouvert le dimanche 21 décembre");
+  assert.equal(sansCrochets("Venez [à préciser : samedi]"), "Venez samedi");
+  const m = modeleParDefaut(); m.carton.sous_titre = "[Rendez-vous ce week-end]";
+  const { edit } = construireEdit({ plans: [{ url: "https://s.test/a.png", duree: 5, texte: "[Noël]", image: true }], modele: m, brouillon: true });
+  const textes = JSON.stringify(edit);
+  assert.ok(!/\[Noël\]|\[Rendez/.test(textes));
 });

@@ -26,6 +26,9 @@ const ANIMATIONS = ["aucune", "fadeIn", "slideIn", "typewriter", "ascend", "shif
 const borne = (x: unknown, min: number, max: number, d: number) => { const n = Number(x); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 const couleur = (x: unknown, d: string) => (typeof x === "string" && COULEUR.test(x) ? x : d);
 const texte = (x: unknown, max: number, d = "") => (typeof x === "string" ? x.trim().slice(0, max) : d);
+// Texte affiché à l'écran : les crochets d'un « [à préciser] » ne doivent jamais apparaître dans la vidéo
+// (10/12/2026 : « [Ouvert le dimanche 21 décembre] » montré tel quel). On garde le contenu, sans « à préciser : ».
+export const sansCrochets = (x: string) => x.replace(/\[\s*(?:à|a) préciser\s*:?\s*/gi, "").replace(/[\[\]]/g, "").replace(/\s{2,}/g, " ").trim();
 
 /** Modèle de départ d'une marque : sa couleur, un texte blanc, police Roboto (police par défaut de Shotstack). */
 export function modeleParDefaut(couleurMarque = "#A9553A", nomMarque = ""): ModeleMarque {
@@ -100,7 +103,7 @@ export function construireEdit(d: DemandeMontage) {
       : { asset: { type: "video", src: p.url, volume: m.volume_clips }, start: t, length: longueur, fit: "cover" };
     if (m.transitions && i > 0) clip.transition = { in: "fadeFast" };
     plans.push(clip);
-    const ecrit = texte(p.texte, 160);
+    const ecrit = sansCrochets(texte(p.texte, 160));
     if (m.sous_titres.actif && ecrit) {
       const st = m.sous_titres, largeur = Math.round(LARGEUR * (1 - 2 * ZONES_SURES.cotes - 0.04));
       const asset: any = {
@@ -123,9 +126,10 @@ export function construireEdit(d: DemandeMontage) {
       position: l.position === "haut-gauche" ? "topLeft" : "topRight", offset: { x: Math.round(x * 1000) / 1000, y: -(ZONES_SURES.haut - 0.04) } });
   }
   if (m.carton.actif) {
-    const c = m.carton;
+    const c = { ...m.carton };
     // Le fond : un texte vide dont le fond remplit tout le cadre (sans « wrap », le fond prend toute la boîte du clip)
     fondCarton.push({ asset: { type: "rich-text", text: " ", font: { family: m.police.famille, size: 20, color: c.fond }, background: { color: c.fond, opacity: 1 } }, start: finPlans, length: c.duree, width: LARGEUR, height: HAUTEUR, position: "center", transition: m.transitions ? { in: "fade" } : undefined });
+    c.titre = sansCrochets(c.titre || ""); c.sous_titre = sansCrochets(c.sous_titre || "");
     const lignes = [c.titre, c.sous_titre].filter(Boolean);
     if (lignes.length) texteCarton.push({
       asset: { type: "rich-text", text: c.titre || c.sous_titre, font: { family: m.police.famille, size: 84, weight: m.graisse, color: c.couleur_texte }, align: { horizontal: "center", vertical: "middle" }, animation: { preset: "fadeIn", duration: 0.6 } },
@@ -144,7 +148,9 @@ export function construireEdit(d: DemandeMontage) {
   const policeSrc = d.policeUrl || m.police.url;
   const edit: any = {
     timeline: { background: "#000000", tracks, ...(policeSrc ? { fonts: [{ src: policeSrc }] } : {}) },
-    output: { format: "mp4", size: d.brouillon ? { width: 720, height: 1280 } : { width: LARGEUR, height: HAUTEUR }, fps: 30, poster: { capture: Math.min(1, finPlans / 2) } },
+    // Brouillon et final au même format : positions et tailles sont en pixels 1080 x 1920 ; un rendu en 720 x 1280
+    // coupait les textes et le titre du carton (10/12/2026, premier essai réel)
+    output: { format: "mp4", size: { width: LARGEUR, height: HAUTEUR }, fps: 30, poster: { capture: Math.min(1, finPlans / 2) } },
   };
   if (d.callback) edit.callback = d.callback;
   return { edit, duree: t };
