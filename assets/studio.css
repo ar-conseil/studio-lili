@@ -3612,5 +3612,20 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 /* Réglages › Réseaux sociaux : Instagram sans page Facebook (10/12/2026) */
 .etapes-details > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
 .liste-comptes-meta .meta-nom small.alerte-texte { display: block; }
+
+/* Couverture d'un Reel (couverture.js, 10/12/2026) */
+.couv-reel { display: flex; gap: 16px; align-items: flex-start; }
+.couv-apercu { flex: none; width: 86px; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--filet); }
+.couv-apercu img, .couv-apercu video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.couv-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.couv-corps .aide { margin: 0; }
+.couv-boutons { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.couv-note { font-size: 12px; opacity: .8; }
+.couv-fenetre .couv-cadre { width: min(300px, 70vw); aspect-ratio: 9 / 16; margin: 8px auto 12px; border-radius: 12px; overflow: hidden; background: #000; }
+.couv-fenetre .couv-video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.couv-reglage { display: flex; align-items: center; gap: 8px; }
+.couv-reglage input[type=range] { flex: 1; accent-color: var(--terre); }
+.couv-reglage .btn-texte { font-size: 20px; padding: 2px 10px; }
+.couv-temps { font-family: var(--mono, monospace); font-size: 13px; min-width: 52px; text-align: right; }
 /* Bouton « Créer un visuel » (lien vers Canva) : taille du design en petit (10/12/2026) */
 .canva-taille { font: 11.5px var(--mono); color: var(--encre-3); margin-left: 2px; }

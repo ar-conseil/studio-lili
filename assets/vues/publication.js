@@ -218,6 +218,7 @@
         groupe("Réseaux", reseaux), groupe("Format", formats),
         St.blocDiffusion ? groupe("Publication en ligne", St.blocDiffusion(p)) : null,
         groupe("Visuels", editeurVisuels()),
+        St.blocCouverture && St.blocCouverture(p) ? groupe("Couverture du Reel", St.blocCouverture(p, function () { dessinerFiche(); dessinerApercu(); })) : null,
         St.blocProposition ? St.blocProposition(p, function () { dessinerFiche(); dessinerApercu(); }) : null,
         groupe("Légende", el("div", {}, [legende, el("div", { class: "sous-champ" }, [compteur])])),
         groupe("Hashtags et mentions", el("div", { class: "pile-serree" }, [tags, mentions])),
