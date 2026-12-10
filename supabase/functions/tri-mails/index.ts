@@ -1,5 +1,5 @@
 // L'agent de tri des mails de Lili (03/12/2026). Il range, il n'efface jamais.
-//  Tâche planifiée (x-cle-synchro), toutes les 15 minutes : regarde les conversations arrivées depuis 3 jours dans la
+//  Tâche planifiée (x-cle-synchro), toutes les 5 minutes (15 avant le 10/12/2026) : regarde les conversations arrivées depuis 3 jours dans la
 //  boîte de réception Gmail de Lili (propriétaire la plus ancienne) et leur pose un libellé :
 //    Clientes · Factures · Administratif · Réseaux sociaux · Publicités
 //  Les autres mails RESTENT dans la boîte de réception (libellé en couleur), pour que Lili s'y retrouve ; factures,
@@ -106,11 +106,22 @@ async function libelles(g: any) {
 }
 
 async function passage(db: any) {
-  const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "tri_mails").maybeSingle();
+  let { data: rg } = await db.from("reglages").select("valeur").eq("cle", "tri_mails").maybeSingle();
   if (rg?.valeur?.actif === false) return { coupe: true };
   const ctx = await contexte(db); if (!ctx) return { boite: false };
   const { g } = ctx;
   const ids = await libelles(g);
+  // Rattrapage, une seule fois (10/12/2026) : les mails triés avant le 10/12 n'étaient pas marqués comme lus
+  if (!rg?.valeur?.rattrapage_lus) {
+    const { data: anciens } = await db.from("mails_tries").select("fil_id").in("categorie", ["factures", "administratif", "reseaux"]).is("annule_le", null).gte("trie_le", new Date(Date.now() - 14 * 864e5).toISOString()).limit(300);
+    let lus = 0;
+    for (const a of anciens ?? []) {
+      try { await g(`/threads/${a.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [], removeLabelIds: ["UNREAD"] }) }); lus++; }
+      catch (e) { console.error("tri-mails : rattrapage", (e as Error).message); }
+    }
+    rg = { valeur: { ...(rg?.valeur ?? {}), rattrapage_lus: new Date().toISOString(), rattrapage_nombre: lus } };
+    await db.from("reglages").upsert({ cle: "tri_mails", valeur: rg.valeur, modifie_le: new Date().toISOString() }, { onConflict: "cle" });
+  }
   const l = await g(`/threads?maxResults=60&labelIds=INBOX&q=${encodeURIComponent("newer_than:3d")}`);
   const fils = (l.threads ?? []).map((t: any) => t.id as string);
   if (!fils.length) return { tries: 0 };

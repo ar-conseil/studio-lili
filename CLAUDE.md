@@ -292,7 +292,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `share_target` du manifeste -> `partage.html` -> `#actualites?partage=1&lien&titre&note` (prérempli, rien n'est
   gardé sans « Garder ce lien ») ; Android et Chrome seulement (Safari iPhone n'a pas de cible de partage).
 - **Tri des mails** (03/12/2026, plan des besoins de Lili, étape 2) : fonction `tri-mails` (pg_cron « tri-mails »
-  toutes les 15 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
+  toutes les 5 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
   répondues ; règles (`regle()` : corrections `mails_regles`, adresses des clientes, domaines connus, objet « facture »,
   onglet Promotions), puis Claude Haiku pour le doute (expéditeur, objet, extrait). Libellés Gmail Clientes, Factures,
   Administratif, Réseaux sociaux, Publicités ; **les mails triés restent dans la boîte de réception, les publicités
@@ -301,7 +301,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   publicités archivées)}. **Tri visible** (09/12/2026, Lili trouvait le tri invisible) : libellés en couleur dans Gmail
   (`COULEURS` : Clientes rouge, Factures vert, Administratif bleu, Réseaux violet, Publicités gris ; recolorés au besoin à
   chaque passage) ; factures, administratif, réseaux et publicités marqués comme lus (`MARQUES_LUS`), clientes et
-  non classés restent non lus. Tables `mails_tries`,
+  non classés restent non lus. Depuis le 10/12/2026 : passage toutes les 5 minutes (cron `2-59/5`, deployer.sh) et
+  rattrapage unique des mails triés avant (14 jours, `reglages.tri_mails.rattrapage_lus`). Tables `mails_tries`,
   `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
   `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
   (`reglages.tri_mails.actif`, `dernier_passage`).
