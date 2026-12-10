@@ -2162,6 +2162,11 @@ a.tuto-compte:hover { color: var(--terre); }
 .rep-legende { font-size: 13px; color: var(--encre-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rep-fil { list-style: none; margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--papier); display: grid; gap: 4px; font-size: 13px; color: var(--encre-2); }
 .rep-fil li.marque { color: var(--encre-3); }
+.rep-fil li .rep-medias { margin-top: 4px; }
+.rep-fil li .rep-media { width: 72px; height: 72px; }
+.rep-fil li .rep-media.autocollant { width: 56px; height: 56px; }
+.rep-fil a, .rep-recu a { color: inherit; text-decoration: underline; word-break: break-all; }
+.rep-media-lien small { color: var(--encre-3); }
 .rep-recu { margin: 0; font: italic 18px/1.4 var(--titres); color: var(--encre); white-space: pre-line; }
 .rep-conseil { margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--encre-2); }
 .rep-conseil svg { flex: none; margin-top: 2px; color: var(--terre); }

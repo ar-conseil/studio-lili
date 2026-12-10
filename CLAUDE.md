@@ -432,6 +432,15 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Réponse automatique de la Page** (10/12/2026) : un message de la Page parti moins d'une minute après celui de la
   personne (réponse instantanée, message d'absence de Meta) ne compte pas comme une réponse (`AUTO_MS`) : la conversation
   reste à faire. Les erreurs des passages nomment le réseau (« messages Facebook », « messages Instagram »).
+  **Pièces jointes des messages précédents** (10/12/2026, retour d'Antonin : « on ne voit pas les liens, images ») : chaque
+  ligne de `contexte.avant` garde ses `medias` (4 au plus) ; le fil les montre (`blocMedias(x, liste)`), le libellé « [un autocollant…] »
+  disparaît quand ils sont là ; adresses écrites dans les messages cliquables (`avecLiens`) ; lien partagé : nom + site.
+  **Relances sous une réponse** (10/12/2026, retour d'Antonin : commentaires manquants) : un commentaire déjà répondu par
+  le compte n'est plus clos pour de bon ; les réponses de la personne APRÈS la dernière réponse du compte (Facebook :
+  `comments.limit(25)` du commentaire ; Instagram : `replies`) deviennent des échanges (`contexte.parent` = commentaire du
+  haut, `contexte.avant` = le fil, montré sur la carte) ; envoi Instagram sous le commentaire du haut, Facebook sous la
+  relance (repli sur le haut). Limites connues : commentaires des publicités non lus (droit Meta manquant) ; messages
+  Instagram d'Aushopping refusés par Meta (« Timeout ») tant que l'accès avancé n'est pas accordé.
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
@@ -828,6 +837,10 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   notes, réponses des invités. Invitations et annulations envoyées PAR GOOGLE depuis le compte de Lili, seulement à son clic
   (`sendUpdates=all` s'il y a des invités, sinon `none`). Un rendez-vous où Lili est invitée (organisateur autre) reste en lecture ;
   un rendez-vous d'une série : seule cette occurrence change. Clic sur un créneau vide de la semaine = nouveau rendez-vous à la demi-heure.
+  **Agendas partagés avec Lili** (10/12/2026, demande d'Antonin : « les autres agendas d'Antonin son mari qu'elle voit sur iPhone ») :
+  droit `calendar.calendarlist.readonly` ajouté ; la fonction lit la liste des agendas du compte (`listeGoogle`, hors principal, 25 au plus)
+  et leurs rendez-vous (`agendaGoogle(…, cal, "g:<id>")`), renvoyés dans `google.agendas` [{id, nom, couleur, affiche}] et
+  `google.liste` (droit accordé ou non). Lecture seule (`partage: true` dans `tous()`), masquables par pastille. Même accord unique de Lili.
   En plus, facultatif : agendas iCloud par leur lien public, en lecture seule
   (table `agendas_externes`, migration `20261223100000_agendas_externes.sql`, testée : lien jamais lisible du navigateur,
   ajouté seulement par {action: ajouter}, hôtes iCloud / Google / Outlook seulement), lus par `_partage/ics.ts` (répétitions,
