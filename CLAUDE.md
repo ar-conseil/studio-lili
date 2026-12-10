@@ -751,6 +751,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   d'espaces qui valident (l'ancienne liste `sans` du 05/12 n'est plus lue). Ni envoi à valider ni relance, bouton
   « Marquer prête (sans validation) » dans la fiche ; « Envoyer à valider » de Programmation caché si aucune exception.
   Commentaires et messages avec les clientes inchangés.
+  **Validation retirée partout** (10/12/2026, demande d'Antonin : « je suis autonome, enlève cette option partout ») :
+  `St.sansValidation()` toujours vrai, `St.validationCliente()` toujours faux, case de la fiche retirée (la liste
+  `reglages.validation.avec` n'est plus lue). Plus d'avertissement « Le client n'a pas validé » en programmant
+  (diffusion.js), plus de chiffres ni de puces « À valider » / « À reprendre », statut proposé « Marquer prête » ; les
+  anciens statuts `a-valider` et `modifs-demandees` s'affichent « En création » (`STATUTS`, puces, filtres). Brief du jour
+  (fonction) : plus de publications « attendent le client » ni « à reprendre ». Base inchangée.
   Entrées : priorités d'Aujourd'hui (`St.pretesAEnvoyer`, `St.aRelancer`), page d'un client et Programmation
   (« Envoyer à valider »). Rien de nouveau côté base. Toutes les fenêtres (`St.fenetre`) ont une croix ;
   `fermerDehors` ferme au clic à côté (fiche d'une publication des statistiques).

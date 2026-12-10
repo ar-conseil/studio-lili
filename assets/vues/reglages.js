@@ -116,7 +116,7 @@
     var enreg = function (liste) { return sauver("modeles_mail", { liste: liste }).then(function () { St.dessiner(false); }); };
     var editer = function (m) {
       m = m || {};
-      var n = A.texte(m.nom, { aide: "Relance validation, Envoi du planning…" }), obj = A.texte(m.objet, { aide: "Facultatif" });
+      var n = A.texte(m.nom, { aide: "Envoi du planning, demande de photos…" }), obj = A.texte(m.objet, { aide: "Facultatif" });
       var ed = St.editeurRiche(m.html || "", { label: "Texte", aide: "Bonjour,…" });
       St.fenetre({ titre: m.id ? "Modifier la réponse type" : "Nouvelle réponse type", classe: "large", corps: [el("div", { class: "deux-colonnes" }, [A.champ("Nom", n), A.champ("Objet proposé", obj)]), ed.el],
         actions: [{ texte: "Annuler" }, { texte: "Enregistrer", principal: true, action: function (fermer) {
@@ -127,7 +127,6 @@
         } }] });
     };
     var exemples = [
-      { nom: "Relance de validation", objet: "Vos publications attendent votre feu vert", html: "<p>Bonjour,</p><p>Petit rappel : quelques publications attendent votre validation dans votre espace. Deux gestes suffisent : <b>Valider</b>, ou dire ce qu'il faut changer.</p><p>Merci !</p>" },
       { nom: "Envoi du planning du mois", objet: "Votre planning du mois", html: "<p>Bonjour,</p><p>Le planning du mois est prêt dans votre espace, rubrique Calendrier. Dites-moi si une date ou un sujet ne vous convient pas.</p><p>Belle journée,</p>" },
       { nom: "Demande de photos", objet: "Des photos pour la semaine prochaine ?", html: "<p>Bonjour,</p><p>Pour les publications de la semaine prochaine, pourriez-vous déposer quelques photos dans votre médiathèque (bouton « Déposer des photos ») ?</p><p>Merci beaucoup,</p>" }];
     return carte("plume", "Réponses types", "Les messages que vous écrivez souvent : insérés en un clic dans la rédaction (menu « Réponses types… »).", [

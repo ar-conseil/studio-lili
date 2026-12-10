@@ -70,7 +70,7 @@
   // Le menu : les vidéos rangées par thème, dans l'ordre où on les découvre
   var THEMES = [
     { id: "demarrer", titre: "Pour commencer", texte: "Le tour du studio : la journée, les clientes, le calendrier, les fichiers.", videos: ["matin", "clientes", "calendrier", "mediatheque", "taches"] },
-    { id: "publier", titre: "Publier", texte: "De l'idée à la mise en ligne, validation de la cliente comprise.", videos: ["publication", "programmation", "espace-cliente"] },
+    { id: "publier", titre: "Publier", texte: "De l'idée à la mise en ligne.", videos: ["publication", "programmation", "espace-cliente"] },
     { id: "laboratoire", titre: "Le Laboratoire", texte: "Monter les réels et retoucher les photos.", videos: ["laboratoire", "labo-pro", "labo-photo"] },
     { id: "echanger", titre: "Échanger", texte: "Les mails, les commentaires et les messages privés.", videos: ["mails", "reponses"] },
     { id: "agents", titre: "Les agents", texte: "Ce qui se prépare tout seul, et où le relire.", videos: ["agents", "veille"] },
