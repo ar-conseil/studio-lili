@@ -205,8 +205,8 @@ async function relever(db: any) {
   let nouveaux = 0;
   const problemes: string[] = [];
   await parallele(comptes ?? [], 4, async (c: any) => {
-    // Compte relié sans Facebook (connexion Instagram) : commentaires seulement. Ses messages privés demandent l'accès
-    // avancé de la seconde application Meta (examen) : passer MESSAGES_SANS_FACEBOOK à true quand il sera accordé.
+    // Compte relié sans Facebook (connexion unifiée) : commentaires seulement. Ses messages privés passent par la Page
+    // dans ce code ; à brancher sur /{compte}/conversations avec l'accès avancé, puis MESSAGES_SANS_FACEBOOK à true.
     const lots = [c.reseau === "instagram" ? commentairesInstagram : commentairesFacebook, ...(c.connexion !== "instagram" || MESSAGES_SANS_FACEBOOK ? [messages] : [])];
     for (const f of lots) {
       try {
