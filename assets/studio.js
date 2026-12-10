@@ -709,6 +709,8 @@ window.Studio = (function () {
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
+    // Publications et Prospects retirés du menu de Lili (10/12/2026, demande d'Antonin) : les pages #publications et #prospects restent
+    // ouvertes par leur adresse (touche P) et la recherche ; la cliente garde son onglet.
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
     // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
     // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
@@ -717,12 +719,10 @@ window.Studio = (function () {
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire" || r.nom === "reels", null, "L") : lienCote("#reels", "Reels IA", "lecture", r.nom === "reels"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
-      lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
@@ -797,7 +797,7 @@ window.Studio = (function () {
     ]);
     var basTel = el("nav", { class: "nav-bas", "aria-label": "Navigation principale" }, (lili ? [
       ["#", "aujourdhui", "Aujourd'hui", r.nom === ""], ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"],
-      ["#publications", "publications", "Publications", r.nom === "publications"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
+      ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"], ["#mails", "mail", "Mails", r.nom === "mails"]
     ] : [
       ["#", "aujourdhui", "Accueil", r.nom === ""], validationCliente() ? ["#valider", "valider", "À valider", r.nom === "valider"] : ["#publications", "publications", "Publications", r.nom === "publications"],
       ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
