@@ -456,7 +456,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Sonnet dans `ia.ts` ; clips par fal.ai derrière `VideoGenerationProvider`, `_partage/video/` ; montage Shotstack ;
   webhook fal signé, retour Shotstack à jeton, tâche « video » chaque minute ; fichiers rapatriés dans la médiathèque,
   dossier « Reels IA », interne). Modèles et prix dans `_partage/video/registre.json` (MiniMax H3 par défaut, 480p en brouillon et 768p pour le
-  final ; Boreal retiré le 10/12/2026, absent du catalogue de fal ; existence et paramètres vérifiés par `--verifier`, mais tous « a-verifier » tant que `outils/essai-video.mjs --oui` n'a pas tourné sur le Mac
+  final ; Boreal retiré le 10/12/2026, absent du catalogue de fal ; existence et paramètres vérifiés par `--verifier`, MiniMax H3 « verifie » (essai réel du 10/12/2026 sur le Mac mini, clip fal + montage Shotstack stage réussis ; Shotstack a deux clés : Sandbox dans SHOTSTACK_STAGE_KEY, Production dans SHOTSTACK_API_KEY), les autres « a-verifier » tant que `outils/essai-video.mjs --oui` n'a pas tourné sur le Mac
   mini : api.fal.ai et shotstack.io sont bloqués depuis la session cloud). Tables `video_*` (migration
   `20261222100000_studio_video.sql`, testée) : la page lit, seule la fonction écrit, sauf `video_modeles` (modèle de
   montage de la marque). Plafonds `reglages.agents.video` {plafond_reel 3, plafond_jour 10, plafond_mois 40, actif},

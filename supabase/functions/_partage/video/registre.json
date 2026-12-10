@@ -14,8 +14,9 @@
       "son": "toujours",
       "prix": { "480P": { "sans_son": 0.05, "avec_son": 0.05 }, "768P": { "sans_son": 0.06, "avec_son": 0.06 }, "2K": { "sans_son": 0.13, "avec_son": 0.13 }, "4K": { "sans_son": 0.16, "avec_son": 0.16 } },
       "usage": "final",
+      "verifie": "10/12/2026 : texte vers vidéo 480P, 5 s, essai réel réussi (61 à 110 s de calcul), monté par Shotstack stage.",
       "conseil": "Le meilleur rapport qualité / prix (top 10 du classement Artificial Analysis, décembre 2026), son compris. En image vers vidéo, le format suit l'image de départ. 2K = 768P agrandi par le modèle.",
-      "statut": "a-verifier",
+      "statut": "verifie",
       "doc": "https://fal.ai/models/minimax/h3/text-to-video/llms.txt"
     },
     {
