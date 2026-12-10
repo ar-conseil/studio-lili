@@ -213,6 +213,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
+  10/12/2026 (Lili ne trouvait pas le bouton pour valider) : fenêtre `choix-fenetre` en colonne, grille dans la place qui reste, barre du bas toujours visible (nombre choisi, Annuler, « Valider (n) ») ; chaque vignette cochée porte son numéro d'ordre ; Entrée dans la recherche ne valide plus.
 - **Vignettes illisibles** (10/12/2026, retour d'Antonin : « c'est moche », 3 vignettes cassées sur 4 dans le bloc Médiathèque d'une cliente) : `St.image` ne montre plus jamais l'icône d'image cassée : aperçu en erreur = fichier d'origine, puis `o.repli` ou une case propre (`.image-illisible` : icône et extension). Mosaïques des sommaires (page d'une cliente et accueil de la cliente) : `St.mosaiqueMedias(medias, vide)` (studio.js) ne prend que des photos lisibles (pas HEIC, TIFF, RAW) et des vidéos avec aperçu, et remplace une image qui échoue par la suivante.
 - **Aperçu des documents** (09/12/2026, demande d'Antonin : « pour les PDF, Word, Excel ») : `assets/vues/apercu.js`,
   sans bibliothèque ni site tiers. `St.apercuFichier(m, {liste, details})` = fenêtre en grand (flèches ← → entre les
@@ -422,6 +423,9 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Passage en parallèle (06/12/2026 : tout en file, il dépassait les 150 s de pg_cron) : 4 comptes, 5 publications et
   3 clientes à la fois (`parallele`) ; la tâche planifiée reçoit une réponse aussitôt et le passage continue en
   arrière-plan (`EdgeRuntime.waitUntil`).
+  **Réponse automatique de la Page** (10/12/2026) : un message de la Page parti moins d'une minute après celui de la
+  personne (réponse instantanée, message d'absence de Meta) ne compte pas comme une réponse (`AUTO_MS`) : la conversation
+  reste à faire. Les erreurs des passages nomment le réseau (« messages Facebook », « messages Instagram »).
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
