@@ -418,7 +418,7 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
 // studio est renvoyé dans la page Notion, puis la photo est reprise. Interrupteur éteint : la photo suit le studio sans
 // rien renvoyer (en l'allumant, seules les retouches faites ensuite partent). Photos : seulement ajoutées dans Notion,
 // jamais retirées ; un média du studio venu de Notion (notion_fichier) n'y repart pas.
-const ETIQ_AGENTS = ["agent-calendrier", "agent-semaine", "laboratoire"];
+const ETIQ_AGENTS = ["agent-calendrier", "agent-semaine", "laboratoire", "assistant"];
 const NOTION_MAX = 20 * 1024 * 1024;        // envoi d'un fichier en une fois
 function studioDe(pub: any, medias: string[]) {
   return { titre: pub.titre ?? "", date_prevue: isoOuNul(pub.date_prevue), legende: pub.legende ?? "", script: pub.script ?? null,
