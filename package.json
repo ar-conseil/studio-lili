@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node outils/tester-droits.mjs",
     "import-apercu": "node outils/import-notion.mjs",
-    "recette": "node outils/recette.mjs"
+    "recette": "node outils/recette.mjs",
+    "test:video": "node --test outils/tests-video/*.test.mjs",
+    "essai-video": "node outils/essai-video.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.17",

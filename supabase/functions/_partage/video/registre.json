@@ -1,0 +1,112 @@
+{
+  "_lisez_moi": "Registre des modèles du studio vidéo. Ajouter un modèle = ajouter une entrée ici (voir docs/studio-video.md), sans toucher au code. Prix en dollars par seconde de vidéo produite (par image pour les images), relevés sur la page « doc » de chaque modèle. statut « a-verifier » : identifiant ou paramètre lu dans la documentation mais pas encore essayé pour de vrai (outils/essai-video.mjs).",
+  "verifie_le": "2026-12-10",
+  "defauts": { "brouillon": "boreal", "final": "minimax-h3", "image": "seedream-5.5" },
+  "videos": [
+    {
+      "id": "minimax-h3",
+      "nom": "MiniMax H3",
+      "fournisseur": "fal",
+      "points": { "texte": "minimax/h3/text-to-video", "image": "minimax/h3/image-to-video" },
+      "duree": { "min": 5, "max": 15, "type": "entier" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": false, "resolution": "resolution", "seed": "seed" },
+      "resolutions": { "brouillon": "480P", "final": "768P", "haute": "2K" },
+      "son": "toujours",
+      "prix": { "480P": { "sans_son": 0.05, "avec_son": 0.05 }, "768P": { "sans_son": 0.06, "avec_son": 0.06 }, "2K": { "sans_son": 0.13, "avec_son": 0.13 }, "4K": { "sans_son": 0.16, "avec_son": 0.16 } },
+      "usage": "final",
+      "conseil": "Le meilleur rapport qualité / prix (top 10 du classement Artificial Analysis, décembre 2026), son compris. En image vers vidéo, le format suit l'image de départ. 2K = 768P agrandi par le modèle.",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/models/minimax/h3/text-to-video/llms.txt"
+    },
+    {
+      "id": "boreal",
+      "nom": "Boreal (Creatify)",
+      "fournisseur": "fal",
+      "points": { "texte": "creatify/boreal", "image": "creatify/boreal" },
+      "duree": { "min": 1, "max": 20, "type": "decimal" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "negatif": "negative_prompt" },
+      "resolutions": { "brouillon": "720p", "final": "1080p", "haute": "2k" },
+      "son": "toujours",
+      "prix": { "720p": { "sans_son": 0.01, "avec_son": 0.01 }, "1080p": { "sans_son": 0.03, "avec_son": 0.03 }, "2k": { "sans_son": 0.12, "avec_son": 0.12 } },
+      "usage": "brouillon",
+      "conseil": "Modèle publicitaire très bon marché, son compris : idéal pour les brouillons. Qualité à juger au premier essai avant de s'en servir pour un Reel final.",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/models/creatify/boreal/llms.txt"
+    },
+    {
+      "id": "kling-3",
+      "nom": "Kling 3.0 Standard",
+      "fournisseur": "fal",
+      "points": { "texte": "fal-ai/kling-video/v3/standard/text-to-video", "image": "fal-ai/kling-video/v3/standard/image-to-video" },
+      "duree": { "min": 3, "max": 15, "type": "texte" },
+      "champs": { "prompt": "prompt", "image": "start_image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": false, "son": "generate_audio", "negatif": "negative_prompt" },
+      "resolutions": null,
+      "son": "option",
+      "prix": { "tout": { "sans_son": 0.084, "avec_son": 0.126 } },
+      "usage": "final",
+      "conseil": "Choix d'origine du cahier des charges. Plus cher que MiniMax H3 avec le son, et absent du top 20 du classement de décembre 2026.",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/docs/model-api-reference/video-generation-api/kling-video-v3-standard.md"
+    },
+    {
+      "id": "veo-3.1-fast",
+      "nom": "Google Veo 3.1 Fast",
+      "fournisseur": "fal",
+      "points": { "texte": "fal-ai/veo3.1/fast", "image": "fal-ai/veo3.1/fast/image-to-video" },
+      "duree": { "valeurs": [4, 6, 8], "type": "texte_s" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio", "seed": "seed", "negatif": "negative_prompt" },
+      "resolutions": { "brouillon": "720p", "final": "1080p", "haute": "1080p" },
+      "son": "option",
+      "prix": { "720p": { "sans_son": 0.10, "avec_son": 0.15 }, "1080p": { "sans_son": 0.10, "avec_son": 0.15 } },
+      "usage": "final",
+      "conseil": "Le son natif le plus soigné (voix, ambiances). fal avait annoncé l'arrêt de Veo 3.1 au 17/11/2026 puis retiré l'annonce : disponibilité à vérifier. Veo 3.1 Lite n'existe pas sur fal.",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/docs/model-api-reference/video-generation-api/veo3.1-fast"
+    },
+    {
+      "id": "seedance-2-fast",
+      "nom": "Seedance 2.0 Fast",
+      "fournisseur": "fal",
+      "points": { "texte": "bytedance/seedance-2.0/fast/text-to-video", "image": "bytedance/seedance-2.0/fast/image-to-video" },
+      "duree": { "min": 4, "max": 15, "type": "texte" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio", "seed": "seed" },
+      "resolutions": { "brouillon": "720p", "final": "720p", "haute": "720p" },
+      "son": "option",
+      "prix": { "720p": { "sans_son": 0.2419, "avec_son": 0.2419 } },
+      "usage": "essai",
+      "conseil": "À tester. Le plus cher de la liste ; le son est au même prix. Les anciens identifiants sans « fast » ont disparu du catalogue de fal en novembre 2026.",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/docs/model-api-reference/video-generation-api/bytedance-seedance-2.0-fast.md"
+    },
+    {
+      "id": "ltx-2.3-fast",
+      "nom": "LTX 2.3 Fast",
+      "fournisseur": "fal",
+      "points": { "texte": "fal-ai/ltx-2.3/text-to-video/fast", "image": "fal-ai/ltx-2.3/image-to-video/fast" },
+      "duree": { "valeurs": [6, 8, 10], "type": "texte" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio" },
+      "resolutions": { "brouillon": "1080p", "final": "1080p", "haute": "1440p" },
+      "son": "option",
+      "prix": { "1080p": { "sans_son": 0.06, "avec_son": 0.06 }, "1440p": { "sans_son": 0.12, "avec_son": 0.12 } },
+      "usage": "brouillon",
+      "conseil": "Solution de secours bon marché en vraie 1080p, plans de 6 s au moins.",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/models/fal-ai/ltx-2.3/image-to-video/fast/llms.txt"
+    }
+  ],
+  "images": [
+    {
+      "id": "seedream-5.5",
+      "nom": "Seedream 5.5",
+      "fournisseur": "fal",
+      "point": "bytedance/seedream/v5.5/text-to-image",
+      "champs": { "prompt": "prompt", "taille": "image_size" },
+      "taille": { "width": 1080, "height": 1920 },
+      "extras": { "num_images": 1, "output_format": "jpeg" },
+      "prix_image": 0.03,
+      "conseil": "Image de départ d'un plan, à valider avant de payer la vidéo. 1080 x 1920 = tarif « 1K » (0,03 $).",
+      "statut": "a-verifier",
+      "doc": "https://fal.ai/models/bytedance/seedream/v5.5/text-to-image/llms.txt"
+    }
+  ]
+}
