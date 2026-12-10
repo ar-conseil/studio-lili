@@ -691,6 +691,24 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Notion de la cliente (`creerDansNotion`). Conflit (même champ changé des deux côtés entre deux passages) : le studio
   gagne. Éteint, la photo suit le studio sans rien envoyer. L'intégration doit avoir « Modifier le contenu » et
   « Insérer du contenu » ; sinon le passage le dit (`derniere_erreur`) et ne renvoie rien.
+  **Presque instantané** (09/12/2026, demande d'Antonin ; migration `20261225100000_notion_direct.sql`, testée) :
+  studio -> Notion : déclencheur `notion_pousser` (publications, publication_medias ; gestes d'une personne connectée,
+  renvoi allumé) -> file `notion_a_pousser` + appel `net.http_post` de la fonction ({action: file}, adresse dans le
+  coffre « url_notion » posé par deployer.sh) ; `traiterFile` attend 4 s que la saisie se calme, prend ce qui n'a pas
+  bougé depuis 3 s. Verrou `notion_liaison.verrou` (un seul envoi à la fois : pas de photo envoyée deux fois). Notion ->
+  studio : webhook de Notion (onglet Webhooks de l'intégration, événements regroupés par minute) sur la même fonction ;
+  jeton de vérification gardé dans `notion_liaison.webhook_jeton` (une seule fois), signature HMAC vérifiée, puis un
+  passage en arrière-plan (`relire` si un passage tourne déjà). Le passage des 15 minutes reste le filet. Photos et
+  vidéos collées dans le corps d'une page Notion (blocs image / vidéo) reprises comme la colonne VISUEL. Notion arrondit
+  `last_edited_time` à la minute : une page lue moins de 70 s après sa modification est relue (`valeurs.lu_le`).
+  Tâche supprimée dans Notion (page de Deadlines ou case de NOTES & TO DO) = supprimée du studio (demande d'Antonin du
+  09/12/2026) ; cochée ou « Terminé » = faite. Le 09/12/2026, 19 tâches absentes de Notion supprimées (copie privée
+  dans `~/.lili/sauvegardes/`).
+  **Notion = studio en permanence** (10/12/2026, demande d'Antonin) : page archivée dans Notion (`is_archived`, sortie des
+  vues et de l'API des bases) traitée comme supprimée ; publication du premier import (`notion_id` « pub:… ») jamais reliée
+  à une page = absente de Notion -> corbeille du studio ; page renommée avant d'être reliée : rapprochée d'une publication
+  de l'import du même jour et du même format si elle est seule. Publications déjà en ligne gardées dans le studio
+  (`GARDER_PUBLIEES`).
 - **Idées de l'IA modifiables avant de les garder** (09/12/2026, demande d'Antonin) : `St.modifierIdee(p, apres)` (agents.js),
   fenêtre « Modifier l'idée » (titre, jour et heure, format, réseaux, visuels de la médiathèque, légende, contenu,
   hashtags ; rien n'est écrit avant « Enregistrer » ; « Enregistrer et garder » = `St.garderIdee`). Ouverte depuis
