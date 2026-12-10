@@ -43,7 +43,7 @@ export class FalProvider implements VideoGenerationProvider {
       const m = String(j?.detail?.[0]?.msg ?? j?.detail ?? j?.error ?? j?.message ?? texte ?? r.statusText).slice(0, 300);
       // 4xx (sauf 408 et 429) : demande refusée, inutile de recommencer à l'identique
       const definitive = r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429;
-      throw new ErreurFournisseur(r.status === 401 || r.status === 403 ? "fal refuse la clé (FAL_KEY) : vérifiez-la." : r.status === 402 ? "fal : crédit épuisé sur le compte." : "fal : " + m, r.status, definitive);
+      throw new ErreurFournisseur(r.status === 401 || r.status === 403 ? (/balance|locked|credit|billing/i.test(m) ? "fal : plus de crédit sur le compte (" + m + ")." : "fal refuse la clé (FAL_KEY) : vérifiez-la (" + m + ").") : r.status === 402 ? "fal : crédit épuisé sur le compte." : "fal : " + m, r.status, definitive);
     }
     return j;
   }
