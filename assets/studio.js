@@ -1084,11 +1084,29 @@ window.Studio = (function () {
     });
   }
   document.addEventListener("input", function (ev) { if (ev.target && ev.target.dataset) ev.target.dataset.tape = "1"; }, true);
+  // Case de la page où le curseur est posé sans que rien n'y ait été tapé (10/12/2026 : sur la page Réponses, un clic
+  // dans une case vide bloquait l'affichage des réponses préparées entre-temps) : on peut redessiner, puis on y remet le curseur.
+  function saisieVide() {
+    var a = document.activeElement, page = document.getElementById("page");
+    if (!a || !page || !page.contains(a) || !(a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && a.type === "text"))) return null;
+    if (a.dataset.tape || String(a.value).trim() !== "") return null;
+    return { tag: a.tagName, rang: Array.prototype.indexOf.call(page.querySelectorAll(a.tagName), a) };
+  }
+  function remettreCurseur(c) {
+    var page = document.getElementById("page"), n = c && page && page.querySelectorAll(c.tag)[c.rang];
+    if (n && String(n.value).trim() === "") n.focus({ preventScroll: true });
+  }
   function rafraichir() {
     if (!X.demarre || X.demo) return;
-    if (enSaisie() || saisieNonEnvoyee() || document.querySelector("dialog[open]") || X.glisse) { enAttente = true; return; }
+    var vide = enSaisie() ? saisieVide() : null;
+    if ((enSaisie() && !vide) || saisieNonEnvoyee() || document.querySelector("dialog[open]") || X.glisse) { enAttente = true; return; }
     var tables = Object.keys(aRecharger); aRecharger = {}; enAttente = false;
-    charger(tables.length ? tables : null).then(function () { if (X.demarre) dessiner(false); }, function () { /* nouvel essai au prochain événement */ });
+    charger(tables.length ? tables : null).then(function () {
+      if (!X.demarre) return;
+      var v = enSaisie() ? saisieVide() : null;
+      if (enSaisie() && !v) { enAttente = true; return; }
+      dessiner(false); if (v) remettreCurseur(v);
+    }, function () { /* nouvel essai au prochain événement */ });
   }
   function abonner() {
     if (X.demo || X.canal) return;
