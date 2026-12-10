@@ -165,7 +165,7 @@ async function conteneurAvec(ig: string, jeton: string, params: Record<string, s
   if (!Object.keys(extras).length) return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
   try { return (await graph(`/${ig}/media`, { method: "POST", jeton, params: { ...params, ...extras } })).id; }
   catch (e) {
-    avert.push(`publiée sans ${Object.keys(extras).map((k) => k === "user_tags" ? "les identifications" : k === "poll_attachment" ? "le sondage" : "l'invitation à commenter").join(" ni ")} (Meta : ${(e as Error).message.slice(0, 160)})`);
+    avert.push(`publiée sans ${Object.keys(extras).map((k) => k === "user_tags" ? "les identifications" : k === "poll_attachment" ? "le sondage" : k === "cover_url" || k === "thumb_offset" ? "la couverture choisie" : "l'invitation à commenter").join(" ni ")} (Meta : ${(e as Error).message.slice(0, 160)})`);
     return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
   }
 }
@@ -199,8 +199,15 @@ async function publierStories(db: any, d: any, urls: string[], types: string[], 
 }
 async function publierInstagram(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, ig = c.meta_id, legende = legendeDe(p);
-  const urls = await urlsSignees(db, (d.medias ?? []).map((m: any) => m.chemin));
-  const types = (d.medias ?? []).map((m: any) => m.type);
+  // Couverture d'un Reel (10/12/2026) : photo préparée en JPEG 9:16 ({ type: "couverture" }) -> cover_url, ou image de
+  // la vidéo ({ offset_ms } sur la vidéo) -> thumb_offset. Meta : cover_url l'emporte sur thumb_offset.
+  const tous = (d.medias ?? []) as any[], couv = tous.find((m) => m.type === "couverture");
+  const medias = tous.filter((m) => m.type !== "couverture");
+  const urls = await urlsSignees(db, medias.map((m: any) => m.chemin));
+  const types = medias.map((m: any) => m.type);
+  const couverture: Record<string, string> = {};
+  if (couv) couverture.cover_url = (await urlsSignees(db, [couv.chemin]))[0];
+  else if (Number.isFinite(Number(medias[0]?.offset_ms)) && Number(medias[0].offset_ms) > 0) couverture.thumb_offset = String(Math.round(Number(medias[0].offset_ms)));
   const ex = await extrasInstagram(db, p), avert: string[] = [];
   const avecTags = (t: any[]) => t.length ? { user_tags: JSON.stringify(t) } : {};
   if (p.format === "story") return await publierStories(db, d, urls, types, ex, jeton, ig);
@@ -208,7 +215,7 @@ async function publierInstagram(db: any, d: any, p: any, c: any) {
   if (!conteneur) {
     if (!urls.length) throw new Error("Instagram demande au moins un visuel");
     if (types[0] === "video" && urls.length === 1) {
-      conteneur = await conteneurAvec(ig, jeton, { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" }, { ...avecTags(ex.tags(0, false)), ...ex.ajout }, avert);
+      conteneur = await conteneurAvec(ig, jeton, { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" }, { ...avecTags(ex.tags(0, false)), ...ex.ajout, ...couverture }, avert);
     } else if (urls.length === 1) {
       conteneur = await conteneurAvec(ig, jeton, { image_url: urls[0], caption: legende }, { ...avecTags(ex.tags(0, true)), ...ex.ajout }, avert);
     } else {
@@ -231,8 +238,9 @@ async function publierInstagram(db: any, d: any, p: any, c: any) {
 }
 async function publierFacebook(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, page = c.meta_id, message = legendeDe(p);
-  const urls = await urlsSignees(db, (d.medias ?? []).map((m: any) => m.chemin));
-  const types = (d.medias ?? []).map((m: any) => m.type);
+  const medias = ((d.medias ?? []) as any[]).filter((m) => m.type !== "couverture");   // couverture : Instagram seulement
+  const urls = await urlsSignees(db, medias.map((m: any) => m.chemin));
+  const types = medias.map((m: any) => m.type);
   let id: string;
   if (types[0] === "video") {
     id = (await graph(`/${page}/videos`, { method: "POST", jeton, params: { file_url: urls[0], description: message } })).id;
