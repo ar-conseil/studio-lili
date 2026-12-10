@@ -14,11 +14,18 @@ export const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&
 // En-tête encodé (accents, émojis) : RFC 2047
 export const enteteUtf8 = (t: string) => /^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${b64(new TextEncoder().encode(t))}?=`;
 
+// Gmail limite le nombre de demandes par minute et par boîte (quota « Units per minute per user ») :
+// une demande refusée pour cette raison est refaite après une pause (2, 5 puis 12 s), au lieu d'afficher l'erreur.
+export const limiteGmail = (statut: number, t: string) => statut === 429 || (statut === 403 && /rateLimitExceeded|userRateLimitExceeded|Quota exceeded|RATE_LIMIT/i.test(t));
+const PAUSES = [2000, 5000, 12000];
 async function appel(jeton: string, url: string, init: RequestInit = {}) {
-  const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
-  const t = await r.text();
-  if (!r.ok) throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
-  return t ? JSON.parse(t) : {};
+  for (let essai = 0; ; essai++) {
+    const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
+    const t = await r.text();
+    if (r.ok) return t ? JSON.parse(t) : {};
+    if (limiteGmail(r.status, t) && essai < PAUSES.length) { await new Promise((ok) => setTimeout(ok, PAUSES[essai] + Math.random() * 1000)); continue; }
+    throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
+  }
 }
 
 export type PieceJointe = { nom: string; type: string; octets: Uint8Array };
@@ -90,7 +97,8 @@ export function gmail(c: CompteMail, jeton: string) {
     async dossiers() {
       const l = (await g("/labels")).labels ?? [];
       const voulus = l.filter((x: any) => SYSTEME[x.id] || x.type === "user");
-      const infos = await Promise.all(voulus.map((x: any) => g(`/labels/${x.id}`).catch(() => x)));
+      const infos: any[] = [];
+      for (let i = 0; i < voulus.length; i += 10) infos.push(...await Promise.all(voulus.slice(i, i + 10).map((x: any) => g(`/labels/${x.id}`).catch(() => x))));
       return infos.map((x: any) => ({ id: x.id, nom: SYSTEME[x.id]?.[1] ?? x.name, type: SYSTEME[x.id]?.[0] ?? "perso",
         non_lus: x.id === "DRAFT" || x.id === "SENT" ? 0 : x.messagesUnread ?? 0 }))
         .sort((a: any, b: any) => (Object.keys(SYSTEME).indexOf(a.id) + 1 || 99) - (Object.keys(SYSTEME).indexOf(b.id) + 1 || 99) || a.nom.localeCompare(b.nom, "fr"));
@@ -100,7 +108,7 @@ export function gmail(c: CompteMail, jeton: string) {
       const l = await g(`/messages?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
       const ids = (l.messages ?? []).map((m: any) => m.id) as string[];
       const mails: any[] = [];
-      for (let i = 0; i < ids.length; i += 10) mails.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
+      for (let i = 0; i < ids.length; i += 5) mails.push(...await Promise.all(ids.slice(i, i + 5).map(async (id) => {
         const d = await g(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`);
         const h = (k: string) => (d.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";
         const lab: string[] = d.labelIds ?? [];
@@ -143,7 +151,7 @@ export function gmail(c: CompteMail, jeton: string) {
       const l = await g(`/threads?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
       const ids = (l.threads ?? []).map((t: any) => t.id) as string[];
       const fils: any[] = [];
-      for (let i = 0; i < ids.length; i += 10) fils.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
+      for (let i = 0; i < ids.length; i += 5) fils.push(...await Promise.all(ids.slice(i, i + 5).map(async (id) => {
         const t = await g(`/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`);
         const ms = t.messages ?? [], dernier = ms[ms.length - 1] ?? {};
         const h = (m: any, k: string) => (m.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";

@@ -18,6 +18,7 @@
 import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 import { jetonAcces } from "../_partage/google.ts";
+import { limiteGmail } from "../_partage/gmail.ts";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const LIBELLES: Record<string, string> = { clientes: "Clientes", factures: "Factures", administratif: "Administratif", reseaux: "Réseaux sociaux", publicites: "Publicités" };
@@ -79,11 +80,15 @@ async function contexte(db: any) {
   const { data: c } = await db.from("comptes_mail").select("*").eq("personne_id", lili.id).order("cree_le").limit(1).maybeSingle();
   if (!c) return null;
   const jeton = await jetonAcces(db, c);
-  const g = async (chemin: string, init: RequestInit = {}) => {
-    const r = await fetch(API + chemin, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
-    const t = await r.text();
-    if (!r.ok) throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
-    return t ? JSON.parse(t) : {};
+  const g = async (chemin: string, init: RequestInit = {}): Promise<any> => {
+    for (let essai = 0; ; essai++) {
+      const r = await fetch(API + chemin, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
+      const t = await r.text();
+      if (r.ok) return t ? JSON.parse(t) : {};
+      // Quota de Gmail par minute : pause puis nouvel essai (la page Mails de Lili partage ce quota)
+      if (limiteGmail(r.status, t) && essai < 3) { await new Promise((ok) => setTimeout(ok, [2000, 5000, 12000][essai])); continue; }
+      throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
+    }
   };
   return { c, g };
 }
