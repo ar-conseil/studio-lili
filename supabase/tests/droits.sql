@@ -187,6 +187,17 @@ insert into public.meta_application (app_id, app_secret, config_id) values ('123
 set local role authenticated;
 select essais.verifier((select app_id from public.meta_application) = '123', 'Lili voit l''App ID de son application Meta');
 select essais.doit_echouer('select app_secret from public.meta_application', 'le navigateur de Lili lit la clé secrète Meta');
+-- Instagram sans Page Facebook (connexion Instagram, seconde application) : clé et autorisation illisibles du navigateur
+reset role;
+update public.meta_application set ig_app_id = '789', ig_app_secret = 'secret-appli-instagram';
+insert into public.meta_comptes (id, reseau, meta_id, nom, connexion, jeton_page, jeton_expire_le) values ('50000000-0000-4000-a000-0000000000a2', 'instagram', '1795', 'compte_direct', 'instagram', 'IGAA-jeton-secret', now() + interval '60 days');
+set local role authenticated;
+select essais.verifier((select ig_app_id from public.meta_application) = '789', 'Lili voit l''identifiant de son application Instagram');
+select essais.doit_echouer('select ig_app_secret from public.meta_application', 'le navigateur de Lili lit la clé secrète Instagram');
+select essais.verifier((select connexion from public.meta_comptes where meta_id = '1795') = 'instagram' and (select jeton_expire_le from public.meta_comptes where meta_id = '1795') > now(), 'Lili voit qu''un compte passe par la connexion Instagram et jusqu''à quand');
+select essais.doit_echouer($$update public.meta_comptes set connexion = 'facebook' where meta_id = '1795'$$, 'le navigateur change la connexion d''un compte');
+select essais.doit_echouer($$update public.meta_comptes set jeton_expire_le = now() + interval '1 year' where meta_id = '1795'$$, 'le navigateur prolonge une autorisation Instagram');
+select essais.doit_echouer($$delete from public.meta_comptes where meta_id = '1795'$$, 'le navigateur efface un compte relié');
 update public.meta_comptes set espace_id = '10000000-0000-4000-a000-00000000000a' where meta_id = '1789';
 select essais.verifier((select espace_id from public.meta_comptes where meta_id = '1789') = '10000000-0000-4000-a000-00000000000a', 'Lili associe un compte Instagram à un client');
 insert into public.diffusions (publication_id, reseau, compte_id) values ('20000000-0000-4000-a000-000000000001', 'instagram', '50000000-0000-4000-a000-0000000000a1');
