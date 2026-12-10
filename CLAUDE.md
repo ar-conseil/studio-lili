@@ -780,6 +780,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261216100000_actualites_cliente.sql`, testée (politiques `client_joint_visuel` / `client_retire_visuel` : son fichier,
   une publication qu'elle voit, ni programmée ni publiée ; journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
+- **Agenda** (10/12/2026, demande d'Antonin : « un onglet agenda avec l'agenda personnel de Lili qui est connecté Apple Calendar ») :
+  page `#agenda?vue=semaine|mois|liste&jour=` (`assets/vues/agenda.js`, chargée par la meta `studio-lili-seule`, lien « Agenda »
+  du menu de Lili, classes `ag-*`). Le Calendrier de son iPhone affiche en fait son agenda GOOGLE (compte Gmail) : la fonction
+  `agenda` {action: evenements, du, au} lit le calendrier principal avec la boîte Gmail reliée (droit `calendar.events.readonly`
+  déjà accordé pour le résumé du matin ; pseudo-agenda « google »). En plus, facultatif : agendas iCloud par leur lien public
+  (table `agendas_externes`, migration `20261223100000_agendas_externes.sql`, testée : lien jamais lisible du navigateur,
+  ajouté seulement par {action: ajouter}, hôtes iCloud / Google / Outlook seulement), lus par `_partage/ics.ts` (répétitions,
+  fuseaux, EXDATE, RECURRENCE-ID ; tests `npm run test:agenda`). Lecture seule, rien des rendez-vous n'est gardé en base
+  (5 min en mémoire de la fonction). Rendez-vous du studio (`S.rdv`) mêlés, modifiables. Pastilles = masquer un agenda sur
+  cet appareil (`studio-agenda-masques`). Aucun appel à une IA.
 - **Bloc « À programmer » de la page d'une cliente** (10/12/2026, demande d'Antonin : « Lili voudrait simplement les publications à programmer bientôt ») : remplace « À venir » (`V.client`, lili.js) : publications datées des 14 prochains jours, ni programmées ni publiées, sans les idées de l'IA (`St.ideeAgent`, qui restent dans `#idees`) ; la prochaine date du sommaire les exclut aussi.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
