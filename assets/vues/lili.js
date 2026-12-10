@@ -233,14 +233,13 @@
       ["À reprendre", pubs.filter(function (p) { return p.statut === "modifs-demandees"; }).length, "modifications demandées"],
       ["Avance", av.jours == null ? "—" : av.jours + " j", av.jusque ? "jusqu'au " + St.fmt(av.jusque, { day: "numeric", month: "long" }) : "rien de programmé", "a-" + av.niveau]
     ];
+    // Sans validation (cas de toutes les clientes depuis le 09/12/2026) : « À valider » et « À reprendre » ne servent à rien.
+    if (St.sansValidation && St.sansValidation(e.id)) chiffres = chiffres.filter(function (c) { return (c[0] !== "À valider" && c[0] !== "À reprendre") || c[1] > 0; });
     if (pr.forfait_mensuel_ht) chiffres.push(["Forfait", new Intl.NumberFormat("fr-FR").format(pr.forfait_mensuel_ht) + " €", "HT par mois"]);
     // Les idées proposées par l'IA (agent du calendrier, semaines, Laboratoire) restent dans « Idées de l'IA » :
     // ni dans la prochaine date du sommaire ni dans « À programmer » (10/12/2026, demande d'Antonin).
     var aVenir = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= St.debutJour(new Date()) && !(St.ideeAgent && St.ideeAgent(p)); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
     var prochaines = aVenir.slice(0, 4);
-    // « À programmer » : les vraies publications datées des 14 prochains jours, pas encore programmées ni publiées.
-    var limite = St.debutJour(new Date()); limite.setDate(limite.getDate() + 15);
-    var aProgrammer = aVenir.filter(function (p) { return new Date(p.date_prevue) < limite && p.statut !== "programme" && p.statut !== "publie"; });
     return el("div", { class: "vue-client", style: { "--c": e.couleur } }, [
       el("div", { class: "couverture" }, [couv ? el("img", { src: couv, alt: "" }) : null]),
       el("header", { class: "entete-client" }, [St.logoEspace(e, "grand"), el("div", {}, [el("p", { class: "surtitre", text: [e.metier, (e.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(" · ")].filter(Boolean).join(" · ") }), el("h1", { class: "titre-page", text: e.nom }),
@@ -248,13 +247,93 @@
         el("div", { class: "entete-actions" }, [el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerEspace(e); } }, [St.icone("reglages"), "Fiche"]),
           St.envoiGroupe && !(St.sansValidation && St.sansValidation(e.id)) ? el("button", { type: "button", class: "btn-texte", onclick: function () { St.envoiGroupe(e); } }, [St.icone("envoyer"), "Envoyer à valider"]) : null,
           el("button", { type: "button", class: "btn-plein", onclick: function () { St.nouvellePublication(e.id); } }, [St.icone("plus"), "Nouvelle publication"])])]),
-      el("div", { class: "chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
       sommaire(e, pubs, prochaines),
-      el("section", { class: "a-venir" }, [el("h2", { text: "À programmer dans les 14 prochains jours" + (aProgrammer.length ? " (" + aProgrammer.length + ")" : "") }),
-        aProgrammer.length ? el("div", { class: "grille-cartes" }, aProgrammer.map(function (p) { return St.cartePublication(p, { sansClient: true }); }))
-          : el("p", { class: "vide", text: "Tout est programmé pour les 14 prochains jours." })])
+      ficheTravail(e, pubs, membres, chiffres)
     ]);
   };
+
+  // Bas de la page d'une cliente (10/12/2026, avis demandé par Antonin pour ne pas doubler la page Calendrier) :
+  // à gauche ce qu'il reste à faire cette semaine (et un lien vers son calendrier), à droite ce qui attend une réponse,
+  // le brief en bref et le suivi (chiffres du mois, factures en attente). Les idées de l'IA non gardées n'y sont pas.
+  function ficheTravail(e, pubs, membres, chiffres) {
+    var base = "#" + e.slug + "/", auj = St.debutJour(new Date()), fin = St.ajouterJours(auj, 7);
+    var deLili = function (id) { var p = St.personne(id); return !!p && p.role === "proprietaire"; };
+    var carte = function (titre, lien, corps, classe) {
+      return el("section", { class: "ft-carte " + (classe || "") }, [el("header", {}, [el("h2", { text: titre }), lien]), corps]);
+    };
+    // À faire : les 7 prochains jours, ce qui n'est pas prêt
+    var aFaire = pubs.filter(function (p) {
+      if (!p.date_prevue || p.statut === "programme" || p.statut === "publie" || (St.ideeAgent && St.ideeAgent(p))) return false;
+      var d = new Date(p.date_prevue); return d >= auj && d < fin;
+    }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+    var manques = function (p) {
+      var m = [];
+      if (!St.mediasDe(p.id).length) m.push("sans visuel");
+      if (!String(p.legende || "").trim()) m.push("sans légende");
+      m.push("pas programmée");
+      return m;
+    };
+    var lignesAFaire = aFaire.length ? el("ul", { class: "ft-liste" }, aFaire.map(function (p) {
+      var d = new Date(p.date_prevue);
+      return el("li", {}, [el("a", { href: "#p/" + p.id, class: "ft-ligne" }, [
+        el("span", { class: "ft-date" }, [el("b", { text: String(d.getDate()) }), el("small", { text: St.fmt(d, { weekday: "short" }) })]),
+        el("span", { class: "ft-texte" }, [el("b", { text: p.titre || "Sans titre" }),
+          el("small", {}, [St.pastillesReseaux(p.reseaux), " " + [St.FORMATS[p.format] || p.format, St.hm(p.date_prevue)].filter(Boolean).join(" · ")])]),
+        el("span", { class: "ft-manques" }, manques(p).map(function (x) { return el("span", { class: "ft-manque", text: x }); }))])]);
+    })) : el("p", { class: "vide", text: "Tout est prêt pour les 7 prochains jours." });
+    var voirCal = el("a", { class: "btn-texte petit", href: "#calendrier?client=" + e.id }, [St.icone("calendrier"), "Voir son calendrier"]);
+    var gauche = carte("À faire cette semaine" + (aFaire.length ? " (" + aFaire.length + ")" : ""), voirCal, lignesAFaire, "ft-afaire");
+
+    // À répondre : dernier message de la cliente resté sans réponse, commentaires de la cliente sans réponse de Lili
+    var ms = S.messages.filter(function (m) { return m.espace_id === e.id; }).sort(function (a, b) { return String(a.cree_le).localeCompare(String(b.cree_le)); });
+    var dernier = ms[ms.length - 1], attente = [];
+    if (dernier && !deLili(dernier.auteur_id)) attente.push({ lien: base + "messages", qui: (St.personne(dernier.auteur_id) || {}).nom || "La cliente", texte: dernier.contenu, quand: dernier.cree_le, type: "Message" });
+    var idsPubs = {}; pubs.forEach(function (p) { idsPubs[p.id] = p; });
+    S.commentaires.filter(function (c) { return idsPubs[c.publication_id] && !c.parent_id && !c.resolu && !deLili(c.auteur_id); }).forEach(function (c) {
+      var repondu = S.commentaires.some(function (x) { return x.parent_id === c.id && deLili(x.auteur_id); });
+      if (!repondu) attente.push({ lien: "#p/" + c.publication_id, qui: (St.personne(c.auteur_id) || {}).nom || "La cliente", texte: c.contenu, quand: c.cree_le, type: "Commentaire sur « " + (idsPubs[c.publication_id].titre || "Sans titre") + " »" });
+    });
+    attente.sort(function (a, b) { return String(b.quand).localeCompare(String(a.quand)); });
+    var repondre = carte("À répondre" + (attente.length ? " (" + attente.length + ")" : ""), el("a", { class: "btn-texte petit", href: base + "messages" }, [St.icone("commentaire"), "Messages"]),
+      attente.length ? el("ul", { class: "ft-liste" }, attente.slice(0, 5).map(function (x) {
+        return el("li", {}, [el("a", { href: x.lien, class: "ft-attente" }, [el("small", { text: x.type + " · " + x.qui + " · " + St.ilya(x.quand) }), el("span", { class: "ft-extrait", text: String(x.texte || "").slice(0, 160) })])]);
+      })) : el("p", { class: "vide", text: "Rien n'attend de réponse." }));
+
+    // Brief et infos clés
+    var b = S.briefs.filter(function (x) { return x.espace_id === e.id; })[0] || {}, pr = St.prive(e.id);
+    var lignesBrief = [];
+    if (b.ton) lignesBrief.push(["Ton", b.ton]);
+    if (b.cible) lignesBrief.push(["Cible", b.cible]);
+    if ((b.mots_non || []).length) lignesBrief.push(["À éviter", b.mots_non.join(", ")]);
+    if (b.objectifs) lignesBrief.push(["Objectifs", b.objectifs]);
+    if (pr.note_interne) lignesBrief.push(["Note", pr.note_interne]);
+    var contacts = membres.map(function (m) { var p = St.personne(m.personne_id) || {}; return [p.nom, m.fonction, p.email].filter(Boolean).join(" · "); }).filter(Boolean);
+    if (contacts.length) lignesBrief.push(["Contacts", contacts.join("\n")]);
+    var URLS = { instagram: "https://www.instagram.com/", facebook: "https://www.facebook.com/", tiktok: "https://www.tiktok.com/@", pinterest: "https://www.pinterest.com/" };
+    var liens = S.comptes.filter(function (c) { return c.espace_id === e.id && c.identifiant; }).map(function (c) {
+      var id = String(c.identifiant).replace(/^@/, ""), url = /^https?:\/\//.test(id) ? id : URLS[c.reseau] ? URLS[c.reseau] + id : null;
+      var nom = (St.RESEAUX[c.reseau] || {}).nom || c.reseau;
+      return url ? el("a", { href: url, target: "_blank", rel: "noopener", text: nom + " : " + (c.nom_affiche || id) }) : el("span", { text: nom + " : " + (c.nom_affiche || id) });
+    });
+    var brief = carte("Brief et infos clés", el("a", { class: "btn-texte petit", href: base + "brief" }, [St.icone("crayon"), "Brief complet"]),
+      lignesBrief.length || liens.length ? el("dl", { class: "ft-brief" }, lignesBrief.map(function (x) { return [el("dt", { text: x[0] }), el("dd", { text: x[1] })]; })
+        .concat(liens.length ? [[el("dt", { text: "Liens" }), el("dd", { class: "ft-liens" }, liens)]] : []).reduce(function (a, x) { return a.concat(x); }, []))
+        : el("p", { class: "vide", text: "Pas encore de brief." }));
+
+    // Suivi : chiffres du mois et factures en attente
+    var factures = St.estLili() ? S.factures.filter(function (f) { return f.espace_id === e.id && f.statut === "emise"; }) : [];
+    var euros = function (n) { return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(+n || 0); };
+    var suivi = carte("Suivi", el("a", { class: "btn-texte petit", href: base + "facturation" }, [St.icone("euro"), "Facturation"]), el("div", {}, [
+      el("div", { class: "ft-chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
+      factures.length ? el("ul", { class: "ft-liste ft-factures" }, factures.map(function (f) {
+        var retard = f.echeance && new Date(f.echeance + "T23:59:59") < new Date();
+        return el("li", {}, [el("a", { href: base + "facturation", class: "ft-facture" + (retard ? " retard" : "") }, [
+          el("span", { text: "Facture " + (f.numero || "") + (f.periode ? " · " + f.periode : "") }), el("b", { text: euros(f.total_ttc) }),
+          el("small", { text: retard ? "en retard depuis le " + St.fmt(f.echeance, { day: "numeric", month: "short" }) : f.echeance ? "à régler avant le " + St.fmt(f.echeance, { day: "numeric", month: "short" }) : "à encaisser" })])]);
+      })) : el("p", { class: "vide", text: "Aucune facture en attente." })]), "ft-suivi");
+
+    return el("div", { class: "ft-grille" }, [gauche, el("div", { class: "ft-cote" }, [repondre, brief, suivi])]);
+  }
 
   // ---------- Publications : toutes, ou celles d'un client ----------
   V.publications = function (r, eForce) {
