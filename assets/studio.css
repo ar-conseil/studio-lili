@@ -3511,3 +3511,6 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
 .sous-onglets a { padding: 8px 12px 9px; color: var(--encre-2); text-decoration: none; font-size: 13.5px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .sous-onglets a:hover { color: var(--encre); } .sous-onglets a[aria-current="page"] { color: var(--encre); border-bottom-color: var(--c, var(--terre)); }
 @media (max-width: 640px) { .sous-onglets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .sous-onglets a { flex: none; } }
+/* « Voir son calendrier » en évidence, en rouge (10/12/2026, demande d'Antonin) */
+.ft-carte .ft-voir-cal { background: #C0392B; border-color: #C0392B; color: #fff; }
+.ft-carte .ft-voir-cal:hover, .ft-carte .ft-voir-cal:focus-visible { background: #A93226; border-color: #A93226; color: #fff; }

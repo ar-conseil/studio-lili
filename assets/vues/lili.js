@@ -309,7 +309,7 @@
           el("small", {}, [St.pastillesReseaux(p.reseaux), " " + [St.FORMATS[p.format] || p.format, St.hm(p.date_prevue)].filter(Boolean).join(" · ")])]),
         el("span", { class: "ft-manques" }, manques(p).map(function (x) { return el("span", { class: "ft-manque", text: x }); }))])]);
     })) : el("p", { class: "vide", text: "Tout est prêt pour les 7 prochains jours." });
-    var voirCal = el("a", { class: "btn-texte petit", href: "#calendrier?client=" + e.id }, [St.icone("calendrier"), "Voir son calendrier"]);
+    var voirCal = el("a", { class: "btn-plein petit ft-voir-cal", href: "#calendrier?client=" + e.id }, [St.icone("calendrier"), "Voir son calendrier"]);
     var gauche = carte("À faire cette semaine" + (aFaire.length ? " (" + aFaire.length + ")" : ""), voirCal, lignesAFaire, "ft-afaire");
 
     // À répondre : dernier message de la cliente resté sans réponse, commentaires de la cliente sans réponse de Lili
