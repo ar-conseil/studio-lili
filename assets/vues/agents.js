@@ -13,6 +13,7 @@
     { id: "actus", nom: "Les actus des réseaux", quand: "Chaque semaine, la nuit", fait: "Lit les derniers épisodes du Super Daily (l'actualité des réseaux sociaux) et cherche les tendances du moment sur Instagram, TikTok et les autres réseaux : nouveautés des plateformes, formats, sons, sujets qui marchent. Pour chacune, ce que vous pouvez en faire et les clientes à qui elle irait. À relire dans Idées de l'IA, puis gardées dans Actualités.", icone: "etincelle", lancer: function () { return St.appel("veille", { action: "actus" }); }, reglage: ["agents", "actus"], lien: "#actualites", passages: "veille" },
     { id: "reponses", nom: "Les réponses", quand: "Toutes les 15 minutes", fait: "Relève les commentaires et messages privés reçus sur Instagram et Facebook par chaque cliente, et prépare une réponse dans le ton de sa marque. Vous relisez et envoyez d'un clic ; rien ne part sans vous.", icone: "commentaire", lancer: function () { return St.appel("reponses", { action: "passage" }); }, reglage: ["agents", "reponses"], lien: "#reponses" },
     { id: "laboratoire", nom: "Le Laboratoire", quand: "À votre demande", fait: "Monte vos réels et retouche vos photos à partir de votre consigne et de la médiathèque de la cliente : choix des plans, rythme, accroche, textes à l'écran, lumière, cadrage par réseau, légende. Vous corrigez puis vous exportez ; rien n'est publié sans vous.", icone: "fiole", lien: "#laboratoire", reglage: ["agents", "laboratoire"] },
+    { id: "retouche", nom: "La retouche par IA", quand: "À votre demande", fait: "Dans le Laboratoire, outil « Retouche IA » : vous écrivez ce qu'il faut changer (retirer un objet, changer le fond, éclairer un visage) et l'IA redessine la photo, avec ChatGPT (environ 0,09 $) ou MAI-Image de Microsoft (environ 0,05 $). Le résultat est rangé dans la médiathèque, l'original ne bouge pas. 4 $ par mois au plus, dans le budget IA du studio. La photo part chez OpenAI ou chez fal.ai le temps de la retouche.", icone: "mediatheque", lien: "#laboratoire", reglage: ["agents", "retouche"] },
     { id: "semaine", nom: "Les semaines programmées", quand: "À votre demande", fait: "Dans le Laboratoire, vous donnez un thème : il prépare une semaine complète pour une cliente (stories chaque jour, publications du fil) avec légendes, contenu et photos de sa médiathèque, ou un plan de campagne d'un thème par semaine. Tout arrive en idées, invisibles pour la cliente, jusqu'à ce que vous gardiez la semaine.", icone: "calendrier", lien: "#laboratoire", reglage: ["agents", "laboratoire"] },
     { id: "tri-mails", nom: "Le tri des mails", quand: "Toutes les 15 minutes", fait: "Range vos nouveaux mails avec des libellés (Clientes, Factures, Administratif, Réseaux sociaux). Ils restent dans la boîte de réception ; les publicités vont à la corbeille de Gmail (30 jours).", icone: "etiquette", lancer: function () { return St.appel("tri-mails", { action: "trier" }); }, reglage: ["tri_mails"] },
     { id: "statistiques", nom: "Les statistiques", quand: "Toutes les heures", fait: "Relève les chiffres Instagram et Facebook de chaque cliente, et prépare le rapport du mois le 1er (il reste privé tant que vous ne le partagez pas).", icone: "rapports", lancer: function () { return St.appel("statistiques", { action: "actualiser" }); }, lien: "#statistiques" },
@@ -298,7 +299,7 @@
   // Dépenses d'IA du mois (table ia_depenses, écrite par les fonctions à chaque appel à Claude) et plafond du mois :
   // au-delà, les agents s'arrêtent jusqu'au 1er (audit du 07/12/2026). Lu à l'ouverture de la page, sans temps réel.
   var NOMS_IA = { reformuler: "Consignes reformulées", "tri-mails": "Tri des mails", "brief-du-jour": "Résumé du matin", reponses: "Réponses", legendes: "Légendes", calendrier: "Calendrier",
-    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire" };
+    statistiques: "Rapport du mois", veille: "Veille", semaine: "Semaines programmées", assistant: "Assistant", laboratoire: "Laboratoire", retouche: "Retouches par IA" };
   var budgetIa = null, budgetLu = 0;
   function lireBudget() {
     if (St.X.demo) { budgetIa = { total: 3.42, parAgent: { legendes: 0.61, veille: 1.12, reponses: 0.18, laboratoire: 1.31, "tri-mails": 0.03, "brief-du-jour": 0.02, assistant: 0.15 } }; return; }
@@ -314,7 +315,7 @@
       majBoutonIa();
     });
   }
-  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 14; }
+  function plafondIa() { var p = +((reglage("agents").ia || {}).plafond); return isFinite(p) && p >= 0 && (reglage("agents").ia || {}).plafond != null ? p : 20; }
   function reglerPlafond(v) {
     v = Math.max(0, Math.min(200, Math.round(+v || 0)));
     var r = Object.assign({}, reglage("agents")); r.ia = Object.assign({}, r.ia || {}, { plafond: v });

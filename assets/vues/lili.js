@@ -40,52 +40,96 @@
     })) : St.vide("Rien à signaler pour les quinze prochains jours."), { classe: "bloc-rappels" });
   }
 
-  // La frise (09/12/2026, retour d'Antonin : même présentation que la frise des actualités de l'espace des clientes,
-  // classes fr-* d'actualites.js) : neuf semaines, une bande pleine par cliente, de sa première à sa dernière
-  // publication, avec son nom, les dates et le compte « n sur m en ligne » ; pastille rouge = publications en retard.
-  var decalageSem = 0;   // décalage en semaines, gardé le temps de la visite
+  // La frise (09/12/2026, retours d'Antonin : même présentation que la frise des actualités de l'espace des clientes,
+  // classes fr-* d'actualites.js ; puis « au mois et pas à la semaine », pour savoir où Lili en est de la
+  // programmation de chaque cliente). Un mois, une bande par cliente, de sa première à sa dernière publication du mois.
+  // Partie foncée = déjà programmé ou en ligne, jusqu'à la première publication à venir qui ne l'est pas encore ;
+  // partie claire = reste à programmer. Pastille rouge = publications dont l'heure est passée sans être en ligne.
+  var decalageMois = 0;   // décalage en mois, gardé le temps de la visite
   var ACT = { ok: "act-ok", prog: "act-ok", prete: "act-prep", afaire: "act-pub", manque: "act-manque" };
   function etiquetteEtat(p, et) { return et === "manque" ? "Pas en ligne" : COURT[p.statut] || p.statut; }
   function jourCourt(d) { return St.fmt(d, { day: "numeric", month: "short" }); }
+  var calee = function (p) { return p.statut === "programme" || p.statut === "publie"; };
+
+  // « Avancement des publications » (09/12/2026, retour d'Antonin : « la même chose » que la chronologie de son Notion,
+  // « en plus beau ») : un jour par colonne, le jour J entouré de rouge et un trait rouge, week-ends grisés ; une
+  // étiquette par cliente posée au jour jusqu'où sa programmation va. À gauche du trait = en retard, à droite = d'avance.
+  function jusquOu(ps, maintenant) {
+    // ps : publications de la cliente, dans l'ordre. Jour du DERNIER contenu programmé (ou en ligne) : demande d'Antonin
+    // du 09/12/2026 (« si Aushopping est programmé jusqu'au 10 décembre, l'icône au 10 décembre »).
+    var auj = St.debutJour(maintenant), cal = ps.filter(calee), der = cal[cal.length - 1];
+    if (!der) return { jour: null, avant: 0 };
+    var jour = St.debutJour(new Date(der.date_prevue));
+    // Publications pas encore programmées avant cette date (à venir) : un trou à combler
+    var avant = ps.filter(function (p) { var d = new Date(p.date_prevue); return !calee(p) && d >= auj && d < St.ajouterJours(jour, 1); }).length;
+    return { jour: jour, avant: avant };
+  }
 
   function frise(pubs, maintenant) {
-    var lun0 = St.ajouterJours(St.lundi(maintenant), decalageSem * 7), debut = St.ajouterJours(lun0, -7), fin = St.ajouterJours(lun0, 56);
-    var duree = fin - debut, pos = function (d) { return Math.max(0, Math.min(1, (new Date(d) - debut) / duree)); };
-    var dedans = pubs.filter(function (p) { var d = p.date_prevue && new Date(p.date_prevue); return d && d >= debut && d < fin && !(St.ideeAgent && St.ideeAgent(p)); })
-      .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
-    var bandes = St.espacesActifs().map(function (e) {
-      var ps = dedans.filter(function (p) { return p.espace_id === e.id; }); if (!ps.length) return null;
-      return { e: e, ps: ps, ok: ps.filter(function (p) { return p.statut === "publie"; }).length, manque: ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length };
-    }).filter(Boolean).sort(function (a, b) { return a.ps[0].date_prevue.localeCompare(b.ps[0].date_prevue) || b.ps[b.ps.length - 1].date_prevue.localeCompare(a.ps[a.ps.length - 1].date_prevue); });
-    var graduations = el("div", { class: "fr-mois" }, Array.apply(null, Array(9)).map(function (x, i) {
-      var d = St.ajouterJours(debut, i * 7);
-      return el("span", { style: "left:" + (i / 9 * 100) + "%", text: i === 0 || d.getDate() <= 7 ? jourCourt(d) : String(d.getDate()) });
-    }));
-    var rangs = el("div", { class: "fr-rangs" }, bandes.map(function (b) {
-      var p0 = b.ps[0].date_prevue, p1 = b.ps[b.ps.length - 1].date_prevue;
-      var fini = b.ok === b.ps.length;
-      var texte = (St.memeJour(p0, p1) ? jourCourt(p0) : jourCourt(p0) + " – " + jourCourt(p1)) + " · " + (fini ? "tout est en ligne" : b.ok + " sur " + b.ps.length + " en ligne");
-      // Texte dans la bande seulement s'il y tient (largeur estimée sur une frise d'environ 1 300 px)
-      var g = pos(St.debutJour(new Date(p0))), l = Math.max(pos(St.ajouterJours(St.debutJour(new Date(p1)), 1)) - g, .012), court = l < (b.e.nom.length * 7.5 + texte.length * 7 + 40) / 1300;
-      var contenu = [el("b", { text: b.e.nom }), el("small", { class: fini ? "fini" : "", text: texte })];
-      return el("a", { href: "#" + b.e.slug + "/calendrier", class: "fr-bande" + (court ? " court" : ""),
-        style: "--c:" + St.foncee(b.e.couleur || "#8C8276") + ";--g:" + (g * 100) + "%;--l:" + (l * 100) + "%",
-        title: b.e.nom + " : " + b.ok + " publication(s) en ligne sur " + b.ps.length + (b.manque ? ", " + b.manque + " dont l'heure est passée sans être en ligne" : "") },
-        [el("span", { class: "fr-barre" }, court ? [] : contenu), court ? el("span", { class: "fr-hors" }, contenu) : null,
-          b.manque ? el("span", { class: "fr-alerte", title: b.manque + " en retard", text: String(b.manque) }) : null].filter(Boolean));
-    }).concat(bandes.length ? [] : [el("p", { class: "act-rien", text: "Aucune publication sur ces semaines." })]));
-    var aujPos = pos(maintenant);
-    var total = dedans.length, enLigne = dedans.filter(function (p) { return p.statut === "publie"; }).length, retard = dedans.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
-    var aller = function (n) { decalageSem = n; St.dessiner(false); };
-    return el("div", { class: "fr-frise-auj" }, [
-      el("header", {}, [el("h2", { text: "Où en sont mes clientes" }),
-        el("small", { text: total ? enLigne + " en ligne sur " + total + (retard ? " · " + retard + " en retard" : "") : "" }),
+    var debut = new Date(maintenant.getFullYear(), maintenant.getMonth() + decalageMois, 1), fin = new Date(debut.getFullYear(), debut.getMonth() + 1, 1);
+    var nbJours = Math.round((fin - debut) / 864e5), auj = St.debutJour(maintenant);
+    var colonne = function (d) { return Math.round((St.debutJour(d) - debut) / 864e5); };   // 0 = 1er du mois
+    var gauche = function (i) { return ((i + .5) / nbJours * 100) + "%"; };
+    var depuis = St.ajouterJours(auj, -60);
+    var lignes = St.espacesActifs().map(function (e) {
+      var ps = pubs.filter(function (p) { return p.espace_id === e.id && p.date_prevue && new Date(p.date_prevue) >= depuis && !(St.ideeAgent && St.ideeAgent(p)); })
+        .sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
+      if (!ps.length) return null;
+      var j = jusquOu(ps, maintenant);
+      if (!j.jour) j = { jour: St.ajouterJours(auj, -1), avant: 0, rien: true };
+      var ecart = Math.round((j.jour - auj) / 864e5);
+      var retard = ps.filter(function (p) { return etatFrise(p, maintenant) === "manque"; }).length;
+      return { e: e, j: j, ecart: ecart, retard: retard, ton: ecart < 0 ? "rouge" : ecart < 7 ? "orange" : "vert" };
+    }).filter(Boolean).sort(function (a, b) { return a.j.jour - b.j.jour; });
+
+    // Les jours : numéros, initiale du jour, week-ends grisés, jour J entouré
+    var jours = [], fonds = [];
+    for (var i = 0; i < nbJours; i++) {
+      var d = St.ajouterJours(debut, i), we = d.getDay() === 0 || d.getDay() === 6, cJ = St.memeJour(d, auj);
+      jours.push(el("span", { class: "av-jour" + (we ? " we" : "") + (cJ ? " auj" : ""), style: "left:" + gauche(i) },
+        [el("small", { text: "dlmmjvs"[d.getDay()].toUpperCase() }), el("b", { text: String(d.getDate()) })]));
+      if (we) fonds.push(el("i", { class: "av-we", style: "left:" + (i / nbJours * 100) + "%;width:" + (100 / nbJours) + "%" }));
+    }
+    var cAuj = colonne(auj), aujDedans = cAuj >= 0 && cAuj < nbJours;
+
+    var rangs = lignes.map(function (x) {
+      var c = colonne(x.j.jour), dehors = c < 0 ? "avant" : c >= nbJours ? "apres" : "";
+      var cc = Math.max(0, Math.min(nbJours - 1, c)), aDroite = cc / nbJours > .66;
+      // Étiquettes courtes (09/12/2026, demande d'Antonin) : la phrase entière reste dans l'infobulle.
+      var quand = x.j.rien ? "rien de programmé" : x.ecart === 0 ? "programmé jusqu'à aujourd'hui" : "programmé jusqu'au " + jourCourt(x.j.jour);
+      if (x.j.avant) quand += " · " + x.j.avant + " à programmer avant";
+      var court = x.j.rien ? "rien" : x.ecart === 0 ? "auj." : "→ " + jourCourt(x.j.jour);
+      var sous = x.ecart < 0 ? "en retard" : x.ecart === 0 ? "à faire aujourd'hui" : x.ecart + " jour" + (x.ecart > 1 ? "s" : "") + " d'avance";
+      var carte = el("span", { class: "av-carte" }, [
+        el("span", { class: "av-nom" }, [el("i", { class: "av-pastille" }), el("b", { text: x.e.nom }),
+          el("small", { text: (dehors === "avant" ? "‹ " : "") + court + (dehors === "apres" ? " ›" : "") }),
+          x.j.avant ? el("span", { class: "av-trous", title: x.j.avant + " à programmer avant", text: "+" + x.j.avant }) : null,
+          x.retard ? el("span", { class: "av-retard", title: x.retard + " publication(s) dont l'heure est passée sans être en ligne", text: String(x.retard) }) : null].filter(Boolean)),
+        // L'avance s'affiche DANS l'étiquette au survol (09/12/2026 : posée à côté du point, elle était coupée par les bords)
+        el("em", { class: "av-ecart", text: sous })]);
+      return el("a", { href: "#calendrier?vue=mois&client=" + x.e.slug + "&jour=" + St.iso(x.j.jour).slice(0, 10),
+        class: "av-ligne ton-" + x.ton + (aDroite ? " a-droite" : "") + (dehors ? " dehors" : ""),
+        style: "--c:" + St.foncee(x.e.couleur || "#8C8276") + ";--x:" + gauche(cc),
+        title: x.e.nom + " : " + quand + " (" + sous + ")" + (x.retard ? ", " + x.retard + " en retard" : "") },
+        [el("i", { class: "av-fil" }), el("i", { class: "av-point" }), carte]);
+    });
+
+    var enRetard = lignes.filter(function (x) { return x.ecart < 0; }).length, bientot = lignes.filter(function (x) { return x.ecart >= 0 && x.ecart < 7; }).length;
+    var aller = function (n) { decalageMois = n; St.dessiner(false); };
+    var nomMois = function (n) { return St.fmt(new Date(debut.getFullYear(), debut.getMonth() + n, 1), { month: "long" }); };
+    return el("div", { class: "fr-frise-auj av" }, [
+      el("header", {}, [el("h2", { text: "Avancement des publications" }),
+        el("small", { text: lignes.length ? (enRetard ? enRetard + " en retard" : "aucune en retard") + (bientot ? " · " + bientot + " à compléter cette semaine" : "") : "" }),
         el("div", { class: "fr-nav" }, [
-          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageSem - 3); } }, ["‹ Avant"]),
-          decalageSem ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(0); } }, ["Aujourd'hui"]) : null,
-          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageSem + 3); } }, ["Après ›"])].filter(Boolean))]),
-      el("div", { class: "fr-frise" }, [graduations, el("div", { class: "fr-corps" }, [
-        aujPos > 0 && aujPos < 1 ? el("i", { class: "fr-auj", style: "left:" + (aujPos * 100) + "%" }, [el("span", { text: "Aujourd'hui" })]) : null, rangs].filter(Boolean))])
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois - 1); } }, ["‹ " + nomMois(-1)]),
+          el("b", { class: "fr-mois-nom", text: St.fmt(debut, { month: "long", year: "numeric" }) }),
+          decalageMois ? el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(0); } }, ["Aujourd'hui"]) : null,
+          el("button", { type: "button", class: "btn-texte petit", onclick: function () { aller(decalageMois + 1); } }, [nomMois(1) + " ›"])].filter(Boolean))]),
+      el("div", { class: "av-cadre" }, [el("div", { class: "av-piste" }, [
+        el("div", { class: "av-jours" }, jours),
+        el("div", { class: "av-corps" }, fonds.concat(aujDedans ? [el("i", { class: "av-auj", style: "left:" + gauche(cAuj) })] : [])
+          .concat(rangs.length ? rangs : [el("p", { class: "act-rien", text: "Aucune publication prévue." })]))])]),
+      el("p", { class: "fr-legende" }, [el("i", { class: "av-l vert" }), "7 jours d'avance ou plus", el("i", { class: "av-l orange" }), "moins de 7 jours", el("i", { class: "av-l rouge" }), "en retard : à programmer"])
     ]);
   }
 
@@ -156,9 +200,7 @@
     }) : [el("p", { class: "som-rien", text: "Rien de partagé à venir" })]), "Ce que voit le client") : null;
     // Médiathèque : les derniers visuels
     var medias = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le; });
-    var derniers = medias.filter(function (m) { return m.type !== "video" || m.apercu_chemin; }).sort(function (x, y) { return String(y.cree_le).localeCompare(String(x.cree_le)); }).slice(0, 4);
-    var mediatheque = une("mediatheque", "Médiathèque", el("div", { class: "som-mosaique n" + derniers.length }, derniers.length ? derniers.map(function (m) { return St.image(m, { classe: "som-img" }); })
-      : [el("p", { class: "som-rien", text: "Aucun fichier" })]), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
+    var mediatheque = une("mediatheque", "Médiathèque", St.mosaiqueMedias(medias, medias.length ? "Aucun aperçu disponible" : "Aucun fichier"), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
     // Le dossier : table des matières numérotée
     var dossier = rubs.filter(function (x) { return ["calendrier", "publications", "planning", "mediatheque"].indexOf(x.id) < 0; });
     var AFAIRE = { "À rédiger": 1, "Inviter le client": 1 }, INTERNES = { facturation: 1, notes: 1 };
@@ -226,14 +268,20 @@
     var filtre = (r.query && r.query.statut) || "actives", eId = eForce ? eForce.id : (r.query && r.query.client) || "";
     var pubs = St.publicationsVisibles().filter(function (p) { return !eId || p.espace_id === eId; });
     var compte = function (f) { return pubs.filter(f).length; };
-    var groupes = St.estLili()
-      ? [["actives", "En cours", function (p) { return p.statut !== "publie"; }], ["idee", "Idées"], ["en-creation", "En création"], ["a-valider", "À valider"], ["modifs-demandees", "À reprendre"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"]]
-      : [["actives", "En cours", function (p) { return p.statut !== "publie"; }], ["a-valider", "À valider"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]];
-    var g = groupes.filter(function (x) { return x[0] === filtre; })[0] || groupes[0], test = g[2] || function (p) { return p.statut === g[0]; };
-    var liste = pubs.filter(test).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
+    // Une publication non publiée dont le jour est passé (souvent reprise de Notion sans la case « Done ») ne reste pas
+    // dans « En cours » ni dans les statuts : elle va dans « Date passée ». Rien n'est effacé ni modifié, rien ne part vers Notion.
+    var debut = St.debutJour(new Date());
+    var passee = function (p) { return p.statut !== "publie" && !!p.date_prevue && new Date(p.date_prevue) < debut; };
+    var groupes = (St.estLili()
+      ? [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["idee", "Idées"], ["en-creation", "En création"], ["a-valider", "À valider"], ["modifs-demandees", "À reprendre"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"]]
+      : [["actives", "En cours", function (p) { return p.statut !== "publie" && !passee(p); }], ["a-valider", "À valider"], ["valide", "Validées"], ["programme", "Programmées"], ["publie", "Publiées"], ["idee", "Mes idées"]])
+      .map(function (x) { return x[2] ? x : [x[0], x[1], function (p) { return p.statut === x[0] && !passee(p); }]; });
+    if (St.estLili() && (filtre === "passees" || compte(passee))) groupes.push(["passees", "Date passée", passee]);
+    var g = groupes.filter(function (x) { return x[0] === filtre; })[0] || groupes[0], test = g[2];
+    var liste = pubs.filter(test).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")) * (g[0] === "passees" ? -1 : 1); });
     var base = eForce ? "#" + eForce.slug + "/publications" : "#publications";
     var chips = el("nav", { class: "puces-filtre", "aria-label": "Filtrer par statut" }, groupes.map(function (x) {
-      var n = compte(x[2] || function (p) { return p.statut === x[0]; });
+      var n = compte(x[2]);
       return el("a", { href: base + "?statut=" + x[0] + (eId && !eForce ? "&client=" + eId : ""), class: "puce" + (x[0] === g[0] ? " active" : ""), "aria-current": x[0] === g[0] ? "true" : null }, [x[1], el("span", { text: String(n) })]);
     }));
     var choixClient = !eForce && St.estLili() ? el("select", { class: "choix-client", "aria-label": "Client", onchange: function (ev) { St.aller("publications?statut=" + g[0] + (ev.target.value ? "&client=" + ev.target.value : "")); } },
@@ -244,6 +292,7 @@
       eForce ? null : St.entete(null, "Publications", null, actions),
       eForce ? el("div", { class: "barre-outils" }, actions) : null,
       chips,
+      g[0] === "passees" ? el("p", { class: "phrase", text: "Publications dont la date est passée sans être marquées « Publiée », de la plus récente à la plus ancienne. Elles ne sont ni effacées ni modifiées." }) : null,
       liste.length ? el("div", { class: "grille-cartes" }, liste.map(function (p) { return St.cartePublication(p, { sansClient: !!eForce || !St.estLili() }); }))
         : St.vide(g[0] === "a-valider" ? "Aucune publication n'attend de validation." : "Aucune publication ici.")
     ]);

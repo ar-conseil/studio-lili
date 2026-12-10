@@ -3,8 +3,8 @@
 //  · le modèle de chaque agent : le moins cher qui suffit (Haiku pour trier et résumer, Sonnet pour écrire et
 //    chercher). Un secret Supabase MODELE_<AGENT> (ex. MODELE_LEGENDES=claude-opus-5-5) le change sans toucher au code ;
 //  · chaque appel est noté dans la table ia_depenses (jetons, recherches web, coût estimé en dollars) ;
-//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 14 $ par défaut : objectif « moins de 15 $ par
-//    mois » d'Antonin, 07/12/2026, avec 1 $ de marge sous la limite de l'espace Anthropic) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
+//  · un plafond du mois pour tout le studio (reglages.agents.ia.plafond, 20 $ par défaut : choix d'Antonin
+//    du 09/12/2026, après un essai à 14 $) : au-delà, les agents s'arrêtent jusqu'au 1er du mois suivant (erreur BudgetAtteint), Lili le voit
 //    dans la page Agents ;
 //  · une réserve pour le quotidien : les agents « confort » (légendes, calendrier, veille, rapport, Laboratoire,
 //    semaines) s'arrêtent à 80 % du plafond, et ceux de la nuit ne peuvent pas dépenser plus vite que le mois
@@ -27,7 +27,9 @@ const MODELES: Record<string, string> = {
   "statistiques": HAIKU,     // mot du rapport du mois, relu par Lili avant l'envoi
   "veille": HAIKU,           // recherche web et tri des liens, relus par Lili
   "semaine": SONNET,         // semaine programmée par thème
+  "video": SONNET,           // storyboard des Reels IA
   "reformuler": HAIKU,       // consigne d'une campagne reformulée avant les semaines programmées (bouton de Lili)
+  "prompt-pro": SONNET,      // « Transformer mon prompt » du Laboratoire (Reel IA, retouche photo) : environ 1 centime
   "assistant": SONNET,       // assistant de la recherche (touche /)
   "laboratoire": OPUS,       // montage, séries de stories, retouche : ce que Lili compare à Claude (07/12/2026 : Sonnet ne suffisait pas)
 };
@@ -36,7 +38,7 @@ const PRIX: Record<string, { e: number; s: number; l: number }> = {
   [OPUS]: { e: 4, s: 20, l: 0.2 }, [SONNET]: { e: 2, s: 10, l: 0.1 }, [HAIKU]: { e: 0.1, s: 0.5, l: 0.01 },
   "claude-opus-5": { e: 5, s: 25, l: 0.5 }, "claude-sonnet-5": { e: 2, s: 10, l: 0.2 }, "claude-opus-4-8": { e: 5, s: 25, l: 0.5 },
 };
-export const PLAFOND_MOIS = 14;
+export const PLAFOND_MOIS = 20;
 // Agents du quotidien : jusqu'au plafond. Les autres : jusqu'à RESERVE du plafond.
 const PRIORITAIRES = new Set(["tri-mails", "brief-du-jour", "reponses", "assistant"]);
 // Agents de la nuit : en plus, au rythme du mois
@@ -78,7 +80,7 @@ export function limiteAgent(agent: string, plafond: number, maintenant = new Dat
 }
 
 // Refuse l'appel si le plafond du mois (ou la part de cet agent) est atteint
-async function verifierBudget(db: any, agent: string) {
+export async function verifierBudget(db: any, agent: string) {
   const b = await budgetIa(db);
   if (b.depense >= b.plafond) throw new BudgetAtteint(b.depense, b.plafond);
   const lim = limiteAgent(agent, b.plafond);
@@ -104,7 +106,7 @@ export async function claude(db: any, agent: string, params: any, o: { flux?: bo
   return r;
 }
 
-async function noterDepense(db: any, agent: string, vrai: string, u: any, cout: number, differe = false) {
+export async function noterDepense(db: any, agent: string, vrai: string, u: any, cout: number, differe = false) {
   try {
     await db.from("ia_depenses").insert({ agent, modele: vrai, differe, entree: +u.input_tokens || 0, sortie: +u.output_tokens || 0,
       cache_ecriture: +u.cache_creation_input_tokens || 0, cache_lecture: +u.cache_read_input_tokens || 0,

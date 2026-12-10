@@ -173,12 +173,15 @@ window.Studio = (function () {
   // studio, reglages.agents.laboratoire.actif (allumé par défaut). Éteint : ni lien, ni raccourci, ni page, ni agents
   // du Laboratoire (montage, séries, semaines) ; projets et fichiers gardés tels quels.
   function laboActif() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (((r && r.valeur) || {}).laboratoire || {}).actif !== false; }
-  function modeSimple() { var m = null; try { m = localStorage.getItem("studio-mode"); } catch (x) { /* stockage indisponible */ } return estLili() && m !== "complet"; }
+  function modeSimple() { return false; }   // mode simple retiré le 09/12/2026 (gardé pour les anciens appels)
   // Côté client, la base ne renvoie déjà que ses publications ; le filtre sert aussi à la démonstration (« Voir comme »)
   function publicationsVisibles() {
     var ids = estLili() ? null : espacesClient().map(function (e) { return e.id; });
     return S.publications.filter(function (p) { return !p.corbeille_le && (!ids || ids.indexOf(p.espace_id) >= 0); });
   }
+  // Cliente archivée (09/12/2026, demande d'Antonin) : masquée de tout ce que Lili planifie (calendrier, tâches,
+  // Aujourd'hui, programmation) ; ses données restent (factures gardées 10 ans).
+  function archivee(espaceId) { var e = espaceId && S.espaces.filter(function (x) { return x.id === espaceId; })[0]; return !!(e && e.statut === "archive"); }
   function espacesActifs() { return S.espaces.filter(function (e) { return e.statut !== "archive"; }).sort(function (a, b) { return (a.ordre - b.ordre) || a.nom.localeCompare(b.nom); }); }
   // « Programmé jusqu'au » : dernière publication programmée ou validée datée de l'espace ; seuils validés le 21/11/2026
   function avance(espaceId) {
@@ -224,7 +227,7 @@ window.Studio = (function () {
         var vc = (new URLSearchParams(location.search).get("demo") || "").trim(), ev = vc && S.espaces.filter(function (e) { return e.slug === vc; })[0];
         if (ev) S.voirCommeEspace = ev.id;
       }
-      appliquerRoleDemo();
+      appliquerRoleDemo(); rangerArchives();
       return Promise.resolve();
     }
     var liste = TABLES.concat(estLili() ? TABLES_LILI : []);
@@ -244,11 +247,28 @@ window.Studio = (function () {
       return q.then(function (r) {
         // Table pas encore créée dans la base (nouveau code mis en ligne avant sa migration) : le studio s'ouvre quand même
         if (r.error && (r.error.code === "PGRST205" || /could not find the table/i.test(r.error.message || ""))) { console.warn("Table absente : " + t[0]); r = { data: [] }; }
-        if (r.error) throw r.error; if (n === generations[t[0]]) S[t[1]] = r.data || [];
+        if (r.error) throw r.error; if (n === generations[t[0]]) { S[t[1]] = r.data || []; if (S.archives) S.archives[t[1]] = []; }
       });
-    }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(signerMedias);
+    }).concat(!estLili() && (!seules || seules.indexOf("rendez_vous") >= 0) ? [X.db.rpc("mes_rendez_vous").then(function (r) { S.rdv = r.data || []; })] : [])).then(function () { rangerArchives(); return signerMedias(); });
   }
   var generations = {};
+  // Cliente archivée = archivée partout (09/12/2026, demande d'Antonin : « quand tu archives un client, tout est archivé de
+  // partout en même temps »). Côté Lili, ses lignes sortent des listes de travail et attendent dans S.archives ; elles
+  // reviennent seules si la cliente est désarchivée. Factures, devis, fiche (espaces_prive) et comptes Meta restent
+  // (comptabilité, URSSAF, réglages). Rien n'est effacé dans la base.
+  var ARCHIVABLES = ["publications", "medias", "taches", "rdv", "echanges", "propositions", "veille", "operations", "laboProjets",
+    "messages", "briefs", "rapports", "rapportsMois", "notes", "partenaires", "journal"];
+  S.archives = {};
+  function rangerArchives() {
+    if (!estLili() || !S.espaces) return;
+    var arch = {}; S.espaces.forEach(function (e) { if (e.statut === "archive") arch[e.id] = true; });
+    ARCHIVABLES.forEach(function (k) {
+      if (!S[k]) return;
+      var mis = S.archives[k] || [], tout = S[k].concat(mis);
+      S[k] = tout.filter(function (x) { return !x.espace_id || !arch[x.espace_id]; });
+      S.archives[k] = tout.filter(function (x) { return x.espace_id && arch[x.espace_id]; });
+    });
+  }
   // La base ne renvoie que 1 000 lignes par demande (05/12/2026 : 4 174 médias importés du Drive d'une cliente, seuls
   // ~830 s'affichaient). Ces tables sont lues par pages de 1 000, dans un ordre stable, jusqu'à la dernière.
   var PAGINEES = { medias: ["id"], publications: ["id"], publication_medias: ["publication_id", "media_id"], commentaires: ["id"], versions: ["id"] };
@@ -302,10 +322,64 @@ window.Studio = (function () {
     o = o || {};
     var u = urlMedia(m, o.apercu !== false);
     if (!m || !u) return el("div", { class: "image-vide " + (o.classe || ""), "aria-hidden": "true" }, [icone("publications")]);
-    if (m.type === "video") return el("video", { class: o.classe || "", src: urlMedia(m, false), muted: true, playsinline: true, preload: "metadata", loop: true });
+    // o.fixe : une vidéo montre son image d'aperçu (vignettes des sommaires) plutôt qu'un lecteur
+    if (m.type === "video" && !(o.fixe && m.apercu_chemin && S.urls[m.apercu_chemin])) {
+      var v = el("video", { class: o.classe || "", src: urlMedia(m, false), muted: true, playsinline: true, preload: "metadata", loop: true });
+      v.addEventListener("error", function () { remplacer(v); });
+      return v;
+    }
     var i = el("img", { class: (o.classe || "") + " charge", src: u, alt: o.alt || "", loading: o.vite ? "eager" : "lazy", decoding: "async", draggable: "false" });
     i.addEventListener("load", function () { i.classList.remove("charge"); });
+    // Image illisible (aperçu absent, format que le navigateur ne lit pas comme le HEIC de l'iPhone, lien expiré) :
+    // d'abord le fichier d'origine, puis o.repli (le bloc choisit autre chose) ou une case propre à la place de l'icône cassée
+    i.addEventListener("error", function () {
+      var entier = urlMedia(m, false);
+      if (entier && i.getAttribute("src") !== entier && m.type !== "video") { i.setAttribute("src", entier); return; }
+      remplacer(i);
+    });
+    function remplacer(n) {
+      if (!n.parentNode) return;
+      var r = o.repli ? o.repli(n) : null;
+      if (r === false) return;
+      n.replaceWith(r || caseVide(m, o));
+    }
     return i;
+  }
+  // Case d'un fichier qu'on ne peut pas montrer : icône et extension, à la taille de l'image prévue
+  function caseVide(m, o) {
+    var x = String((m && (m.nom_fichier || m.chemin)) || "").split("?")[0].split(".").pop().toLowerCase();
+    if (!x || x.length > 5) x = m && m.type === "video" ? "vidéo" : "photo";
+    return el("div", { class: "image-vide image-illisible " + ((o && o.classe) || ""), title: (m && m.nom_fichier) || "Aperçu indisponible" }, [
+      icone(m && m.type === "video" ? "lecture" : "mediatheque"), el("b", { text: x.toUpperCase() })]);
+  }
+  // Mosaïque des derniers visuels (sommaires d'une cliente) : seulement ce que le navigateur sait montrer
+  // (pas les HEIC de l'iPhone, illisibles hors Safari ; vidéos avec une image d'aperçu), et une image qui ne s'affiche pas
+  // laisse sa place à la suivante ; s'il n'en reste plus, la case disparaît
+  function mosaiqueMedias(medias, vide) {
+    var lisible = function (m) {
+      var x = String(m.nom_fichier || m.chemin || "").split(".").pop().toLowerCase(), mime = String(m.mime || "").toLowerCase();
+      if (m.type === "video") return !!(m.apercu_chemin && S.urls[m.apercu_chemin]);
+      if (m.type !== "image" || /heic|heif|tiff/.test(mime) || /^(heic|heif|tif|tiff|psd|raw|dng|cr2|nef)$/.test(x)) return false;
+      return !!urlMedia(m, true);
+    };
+    var visuels = medias.filter(lisible).sort(function (x, y) { return String(y.cree_le).localeCompare(String(x.cree_le)); });
+    var mosaique = el("div", { class: "som-mosaique" }), reserve = visuels.slice(4);
+    var compter = function () {
+      var n = mosaique.querySelectorAll(".som-img").length;
+      mosaique.className = "som-mosaique n" + n;
+      if (!n && !mosaique.querySelector(".som-rien")) mosaique.appendChild(el("p", { class: "som-rien", text: vide }));
+    };
+    var vignette = function (m) {
+      return image(m, { classe: "som-img", fixe: true, repli: function () {
+        var suivant = reserve.shift();
+        if (suivant) return vignette(suivant);
+        setTimeout(compter, 0);
+        return el("span", { hidden: true });
+      } });
+    };
+    visuels.slice(0, 4).forEach(function (m) { mosaique.appendChild(vignette(m)); });
+    compter();
+    return mosaique;
   }
   function urlEspace(e, champ) { return e && (e[champ.replace("_path", "_url")] || S.urls[e[champ]]) || ""; }
 
@@ -633,38 +707,21 @@ window.Studio = (function () {
     var tete = lili
       ? el("a", { class: "cote-tete", href: "#", "aria-label": (MARQUE.outil || "Studio") + ", accueil" }, [el("img", { src: MARQUE.icone || "assets/marque/icone.svg", alt: "", width: 32, height: 32 }), el("span", {}, [el("b", { text: MARQUE.outil || "Studio" }), el("small", { text: MARQUE.proprietaire || "" })])])
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
-    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null); };
+    var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
     // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
     // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
-    var plusOuvert = ["publications", "taches", "prospects", "actualites"].indexOf(r.nom) >= 0 || X.plusOuvert;
-    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili && modeSimple() ? [
-      lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
-      lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
-      lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lReponses(),
-      lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
-      lienCote("#compta", "Comptabilité", "euro", r.nom === "compta", V.comptaAlerte ? V.comptaAlerte() || null : null),
-      lienCote("#tutoriels", "Tutoriels", "lecture", r.nom === "tutoriels"),
-      lienSite("Mon site"),
-      el("details", { class: "cote-plus", open: plusOuvert || null, ontoggle: function (ev) { X.plusOuvert = ev.target.open; } }, [
-        el("summary", { class: "cote-lien", title: "Plus" }, [icone("plus"), el("span", { class: "cote-texte", text: "Plus" })]),
-        el("div", { class: "cote-plus-liens" }, [
-          lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
-          lTaches(),
-          lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
-          lienCote("#actualites", "Actualités", "lien", r.nom === "actualites")])])
-    ] : lili ? [
+    // Menu simplifié (« mode simple » du 03/12/2026, avec « Plus ») retiré le 09/12/2026 à la demande d'Antonin :
+    // un seul menu pour Lili, que l'on range en glissant les onglets.
+    var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
-      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
+      laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire" || r.nom === "reels", null, "L") : lienCote("#reels", "Reels IA", "lecture", r.nom === "reels"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
-      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance <= iso(new Date()); }).length || null),
+      lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
@@ -790,7 +847,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", reels: "Reels IA", idees: "Idées de l'IA" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -850,7 +907,7 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
@@ -880,7 +937,7 @@ window.Studio = (function () {
     // Statistiques de la cliente (09/12/2026) : seulement si Lili les a ouvertes pour elle (Réglages › Espace des
     // clientes) ; la base ne lui donne de toute façon que les chiffres de ses propres comptes.
     if (r.nom === "statistiques" && !estLili()) { var es = espacesClient()[0]; return es && es.stats_cliente && V.rub_statistiques ? V.rub_statistiques(r, es) : introuvable(); }
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }
@@ -907,6 +964,7 @@ window.Studio = (function () {
   function laboEteint() { return el("section", { class: "vide-page" }, [el("h1", { class: "titre-page", text: "Le Laboratoire est éteint" }), el("p", { text: "Vos montages et vos fichiers sont gardés. Pour le rallumer : Réglages, onglet Apparence et menu." }), el("a", { class: "btn-plein", href: "#reglages?onglet=apparence", text: "Ouvrir les réglages" })]); }
   function dessiner(transition) {
     if (!X.demarre) return;
+    rangerArchives();   // une cliente archivée (ou désarchivée) à l'instant change les listes tout de suite
     var defil = window.scrollY, faire = function () {
       dessinerCoquille();
       document.documentElement.classList.toggle("page-mails", S.route.nom === "mails" && estLili());
@@ -1043,8 +1101,8 @@ window.Studio = (function () {
     pastilleStatut: pastilleStatut, pastillesReseaux: pastillesReseaux, logoEspace: logoEspace, urlEspace: urlEspace,
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
-    espacesActifs: espacesActifs, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
-    image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
+    espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
+    image: image, mosaiqueMedias: mosaiqueMedias, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };
 })();

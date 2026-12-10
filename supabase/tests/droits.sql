@@ -115,6 +115,11 @@ select essais.verifier((select count(*) from public.publications where espace_id
 select essais.verifier((select count(*) from public.commentaires where publication_id::text like '20000000-%') = 2, 'Lili voit les commentaires internes');
 select essais.verifier((select count(*) from public.espaces_prive where espace_id::text like '10000000-%') = 1, 'Lili voit la partie privée des espaces');
 select essais.verifier((select count(*) from storage.objects where name like '10000000-%') = 5, 'Lili voit tous les fichiers d''essai');
+-- Couverture reprise de Facebook : allumée par défaut, Lili la coupe et la remet
+select essais.verifier((select couverture_facebook from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'Couverture Facebook reprise par défaut');
+update public.espaces set couverture_facebook = false where id = '10000000-0000-4000-a000-00000000000a';
+select essais.verifier(not (select couverture_facebook from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'Lili coupe la reprise de la couverture Facebook');
+update public.espaces set couverture_facebook = true where id = '10000000-0000-4000-a000-00000000000a';
 -- Passage « à valider » : version figée ; idée qui avance : journal interne
 update public.publications set statut = 'en-creation' where id = '20000000-0000-4000-a000-000000000002';
 update public.publications set statut = 'modifs-demandees' where id = '20000000-0000-4000-a000-000000000001';
@@ -209,6 +214,7 @@ insert into public.propositions_legende (id, publication_id, espace_id, texte, s
 insert into public.propositions_legende (id, publication_id, espace_id, texte, media_ids, media_raison) values ('70000000-0000-4000-a000-000000000002', '20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-00000000000a', null, array['30000000-0000-4000-a000-000000000001'::uuid], 'Photo de la vitrine');
 insert into public.agents_passages (agent, resume) values ('legendes', '1 légende proposée');
 insert into public.agents_passages (agent, resume) values ('calendrier', '2 publications proposées au calendrier');
+insert into public.agents_passages (agent, resume) values ('retouche', 'Photo retouchée par ChatGPT');
 insert into public.ia_depenses (agent, modele, entree, sortie, cout) values ('legendes', 'claude-haiku-5-5', 1000, 200, 0.0002);
 set local role authenticated;
 select essais.verifier(exists (select 1 from public.propositions_legende where id = '70000000-0000-4000-a000-000000000001') and exists (select 1 from public.agents_passages where resume = '1 légende proposée'), 'Lili lit les légendes proposées et les passages des agents');
@@ -421,6 +427,8 @@ select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-
 select essais.doit_echouer($$select public.ranger_menu('10000000-0000-4000-a000-00000000000a', array['<script>'])$$, 'A glisse autre chose qu''un onglet dans son menu');
 update public.espaces set nom = 'Piratée' where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet : aucune ligne modifiable
 select essais.verifier((select nom from public.espaces where id = '10000000-0000-4000-a000-00000000000a') = 'Marque A (essai)', 'A ne renomme pas son espace');
+update public.espaces set couverture_facebook = false, couverture_path = 'x.jpg' where id = '10000000-0000-4000-a000-00000000000a';   -- sans effet non plus
+select essais.verifier((select couverture_facebook and couverture_path is distinct from 'x.jpg' from public.espaces where id = '10000000-0000-4000-a000-00000000000a'), 'A ne change pas la couverture de son espace');
 reset role;
 
 select essais.verifier((select statut from public.publications where id = '20000000-0000-4000-a000-000000000001') = 'valide', 'la publication est validée (et pas publiée par A)');
@@ -497,12 +505,22 @@ insert into public.veille (espace_id, lien, note) values (null, 'https://exemple
 select essais.verifier(public.rappels_compta('2030-12-24') = 1, 'rappel URSSAF 7 jours avant la fin du mois');
 select essais.verifier(public.rappels_compta('2030-12-24') = 0, 'le même rappel ne part pas deux fois');
 select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'urssaf-2030-12-31-j7') like '%1000,00 € encaissés, environ 258,00 €%', 'montant URSSAF du mois précédent');
-select essais.verifier(public.rappels_compta('2030-12-08') = 1, 'rappel TVA de décembre 7 jours avant');
-select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2030-12-15-j7') like '%200,00 € à reverser%', 'montant de TVA du semestre');
-select essais.verifier((select count(*) from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'compta.rappel' and j.details ->> 'cle' like '%-2030-%') = 2, 'une notification par rappel, pour Lili seule');
+-- 2030 : déclaration de TVA par trimestre (régime simplifié supprimé en 2027) ; CFE chaque 15 décembre
+select essais.verifier(public.rappels_compta('2030-12-08') = 1, 'rappel de la CFE 7 jours avant');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'cfe-2030-12-15-j7') like 'CFE 2030 avant le 15/12 : montant sur votre avis%', 'CFE sans montant noté');
+select essais.verifier(public.rappels_compta('2031-01-08') = 1, 'rappel de la TVA du 4e trimestre 7 jours avant');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2031-01-15-j7') like '%4e trimestre 2030 (CA3)%200,00 € à payer%', 'TVA du trimestre encaissée');
+-- Régime simplifié (passage reporté pour l'essai) : acompte de décembre = 40 % de la TVA due l'année d'avant
+insert into public.reglages (cle, valeur) values ('compta', '{"fiscal": {"passage_trimestriel": 2035, "cfe": 300, "tva_due": {"2029": 5000}}}'::jsonb) on conflict (cle) do update set valeur = excluded.valeur;
+select essais.verifier(public.rappels_compta('2030-12-14') = 2, 'rappels de l''acompte et de la CFE la veille');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'tva-2030-12-15-j1') like 'TVA : acompte de décembre%2000,00 € à payer', 'acompte de décembre à 40 %');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'cfe-2030-12-15-j1') like '%300,00 € à payer', 'montant de la CFE noté');
+insert into public.reglages (cle, valeur) values ('compta', '{"fiscal": {"passage_trimestriel": 2035, "tva_due": {"2030": 6000}, "montants": {"2031-12-acompte": 2500}}}'::jsonb) on conflict (cle) do update set valeur = excluded.valeur;
+select essais.verifier((select array_agg(montant order by echeance) from public.echeances_fiscales((select valeur from public.reglages where cle = 'compta'), 2031) where cle like '%acompte') = array[3300.00, 2500]::numeric[], 'acompte de juillet à 55 %, montant noté pour décembre');
+select essais.verifier((select count(*) from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'compta.rappel' and j.details ->> 'cle' like '%-2030-%') = 4, 'une notification par rappel, pour Lili seule');
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
-select essais.verifier((select count(*) from public.journal where action = 'compta.rappel' and details ->> 'cle' like '%-2030-%') = 2, 'Lili lit ses rappels');
+select essais.verifier((select count(*) from public.journal where action = 'compta.rappel' and details ->> 'cle' like '%-2030-%') = 4, 'Lili lit ses rappels');
 select essais.verifier(exists (select 1 from public.veille where espace_id is null), 'Lili lit ses actualités générales');
 insert into public.veille (espace_id, lien, titre, resume) values (null, 'https://exemple.invalid/article', 'Titre lu sur la page', 'Résumé lu sur la page');
 select essais.verifier((select titre from public.veille where lien = 'https://exemple.invalid/article') = 'Titre lu sur la page', 'Lili garde un lien avec son titre et son résumé');
@@ -515,6 +533,7 @@ select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
 set local role authenticated;
 select essais.verifier((select count(*) from public.journal where action = 'compta.rappel') = 0, 'un client ne lit pas les rappels de Lili');
 select essais.doit_echouer($q$select public.rappels_compta('2030-12-24')$q$, 'un client lance les rappels');
+select essais.doit_echouer($q$select * from public.echeances_fiscales('{}'::jsonb, 2030)$q$, 'un client lit le calendrier fiscal (et la TVA de Lili)');
 select essais.verifier(not exists (select 1 from public.veille where espace_id is null) and not exists (select 1 from public.veille where titre = 'Titre lu sur la page'), 'un client ne lit pas les actualités générales de Lili (ni leur titre)');
 select essais.doit_echouer($q$insert into public.veille (espace_id, lien) values (null, 'https://x.invalid')$q$, 'un client ajoute une actualité générale');
 reset role;
@@ -627,6 +646,42 @@ select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
 set local role authenticated;
 delete from public.labo_projets where id in ('72000000-0000-4000-a000-000000000001', '72000000-0000-4000-a000-000000000002');
 select essais.verifier((select count(*) from public.labo_projets where id = '72000000-0000-4000-a000-000000000001') = 0, 'Lili efface un projet du Laboratoire');
+reset role;
+
+-- Studio vidéo Reels (10/12/2026) : Lili lit ses projets ; seules les fonctions serveur écrivent statuts et coûts
+reset role;
+insert into public.video_projets (id, espace_id, titre, brief) values ('73000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-00000000000a', 'Reel d''essai', '{"sujet": "Noël"}');
+insert into public.video_plans (id, projet_id, ordre, prompt, statut, cout) values ('73000000-0000-4000-a000-000000000002', '73000000-0000-4000-a000-000000000001', 1, 'A cozy shop', 'fini', 0.3);
+insert into public.video_depenses (projet_id, plan_id, fournisseur, modele, quoi, cout) values ('73000000-0000-4000-a000-000000000001', '73000000-0000-4000-a000-000000000002', 'fal', 'minimax-h3', 'clip', 0.3);
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets) = 0 and (select count(*) from public.video_plans) = 0, 'Lili sans code lit un projet du studio vidéo');
+select essais.doit_echouer($q$insert into public.video_modeles (espace_id, modele) values ('10000000-0000-4000-a000-00000000000a', '{}')$q$, 'Lili sans code crée un modèle de montage');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets where id = '73000000-0000-4000-a000-000000000001') = 1 and (select count(*) from public.video_plans where projet_id = '73000000-0000-4000-a000-000000000001') = 1 and (select count(*) from public.video_depenses where projet_id = '73000000-0000-4000-a000-000000000001') = 1, 'Lili lit son projet vidéo, ses plans et ses dépenses');
+select essais.doit_echouer($q$insert into public.video_projets (espace_id, titre) values ('10000000-0000-4000-a000-00000000000a', 'par la page')$q$, 'la page crée un projet vidéo sans passer par la fonction');
+select essais.doit_echouer($q$update public.video_plans set cout = 0 where id = '73000000-0000-4000-a000-000000000002'$q$, 'la page réécrit le coût d''un plan');
+select essais.doit_echouer($q$insert into public.video_depenses (fournisseur, quoi, cout) values ('fal', 'clip', -5)$q$, 'la page invente une dépense vidéo');
+select essais.doit_echouer($q$delete from public.video_depenses$q$, 'la page efface les dépenses vidéo');
+select essais.doit_echouer($q$insert into public.agents_passages (agent, resume) values ('video', 'faux passage')$q$, 'la page invente un passage du studio vidéo');
+insert into public.video_modeles (espace_id, modele) values ('10000000-0000-4000-a000-00000000000a', '{"couleur": "#A9553A"}');
+update public.video_modeles set modele = '{"couleur": "#1E1A17"}' where espace_id = '10000000-0000-4000-a000-00000000000a';
+select essais.verifier((select modele ->> 'couleur' from public.video_modeles where espace_id = '10000000-0000-4000-a000-00000000000a') = '#1E1A17', 'Lili crée et corrige le modèle de montage de la marque');
+reset role;
+select essais.verifier((select cout from public.video_plans where id = '73000000-0000-4000-a000-000000000002') = 0.3, 'le coût d''un plan est resté celui noté par la fonction');
+insert into public.agents_passages (agent, resume, details) values ('video', 'Reel monté', '{"cout": 0.2}');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets) = 0 and (select count(*) from public.video_plans) = 0 and (select count(*) from public.video_rendus) = 0 and (select count(*) from public.video_depenses) = 0 and (select count(*) from public.video_modeles) = 0, 'une cliente voit les Reels IA préparés pour sa marque');
+select essais.doit_echouer($q$insert into public.video_modeles (espace_id, modele) values ('10000000-0000-4000-a000-00000000000c', '{}')$q$, 'une cliente crée un modèle de montage');
+update public.video_modeles set modele = '{}';
+reset role;
+select essais.verifier((select modele ->> 'couleur' from public.video_modeles where espace_id = '10000000-0000-4000-a000-00000000000a') = '#1E1A17', 'une cliente modifie le modèle de montage de sa marque');
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.video_projets) = 0 and (select count(*) from public.video_modeles) = 0, 'un invité voit les Reels IA');
 reset role;
 
 -- Notion (09/12/2026) : Lili voit l'état et coupe la synchronisation, jamais la clé ; une cliente ne voit rien
