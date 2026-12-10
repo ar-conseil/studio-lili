@@ -429,6 +429,10 @@
     var li = el("li", { class: "mx-fil" + (f.lu ? "" : " non-lu") + (M.ouvert === f.id ? " ouvert" : "") + (M.sel[f.id] ? " choisi" : "") + (M.curseur === i ? " curseur" : ""),
       role: "option", "aria-selected": M.sel[f.id] ? "true" : "false", onclick: function (ev) {
         if (ev.target.closest("input, .mx-etoile, .mx-survol")) return;
+        // Marge gauche de la ligne (bord, case et quelques pixels autour, sur toute la hauteur) = cocher, jamais ouvrir
+        // (10/12/2026, retour d'Antonin : un clic juste à côté de la case ouvrait le mail)
+        var c = li.querySelector(".coche"), r = c && c.getBoundingClientRect();
+        if (r && r.width && ev.clientX <= r.right + 6) { M.sel[f.id] = !M.sel[f.id]; M.curseur = i; redessiner(); return; }
         if (ev.metaKey || ev.ctrlKey) { M.sel[f.id] = !M.sel[f.id]; redessiner(); return; }
         M.curseur = i; ouvrir(f);
       } }, [

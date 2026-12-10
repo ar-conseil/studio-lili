@@ -149,7 +149,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   glissées, brouillon auto (Gmail), annulation d'envoi (délai réglable), envoi programmé (table `mails_programmes`,
   cron « mails-programmes » chaque minute -> `messagerie` {action: programmes}), « Créer une tâche », raccourcis
   façon Gmail (`V.toucheMails`, prioritaire sur la page Mails ; ? pour la liste ; G puis I/S/T/D/A, [ et ], !, L) ;
-  bouton « Actualiser » (flèche qui tourne) au-dessus de la liste.
+  bouton « Actualiser » (flèche qui tourne) au-dessus de la liste. Marge gauche d'une ligne (bord, case et 6 px à sa droite, sur toute la hauteur) = cocher, jamais ouvrir (10/12/2026, retour d'Antonin : trop sensible).
   Destinataires (03/12/2026) : propositions dès la première lettre (`champAdresses`), tirées du carnet `M.carnet`
   (clientes du studio, destinataires des 120 dernières conversations du dossier Envoyés chargées en arrière-plan par
   `chargerCarnet`, expéditeurs de la boîte), classées comme Gmail ; flèches, Entrée ou Tab. Gardé en mémoire seulement.
