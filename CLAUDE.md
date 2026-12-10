@@ -876,7 +876,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
 - Page d'un client (`V.client`, lili.js) : sommaire éditorial (`sommaire()`, classes `som-*`) à la place des tuiles :
   quatre « unes » vivantes (prochaine date en grand, publications avec barre des statuts, prochaines lignes du
-  planning, derniers visuels), puis « Le dossier » en table des matières numérotée (résumés de `St.resumes`).
+  planning, derniers visuels). « Le dossier » (table des matières des rubriques) retiré le 10/12/2026 (demande d'Antonin) : les rubriques restent dans le menu de gauche sous la cliente et dans le mini-menu des rubriques.
   Accueil du client : même sommaire (`sommaireClient()`, client.js) : Calendrier, Vos photos, Une idée ?, puis « Votre espace ».
 - **Couverture reprise de Facebook** (09/12/2026, demande d'Antonin : la couverture de Noyelles n'était plus la bonne) :
   à chaque relevé horaire, `statistiques` lit `cover{id,source}` de la Page (`couvertureFacebook`) ; si la photo a changé,

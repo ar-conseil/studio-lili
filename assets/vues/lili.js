@@ -169,7 +169,7 @@
     return page;
   };
 
-  // ---------- Sommaire d'un client : quatre « unes » vivantes, puis le dossier en table des matières ----------
+  // ---------- Sommaire d'un client : quatre « unes » vivantes (« Le dossier » retiré le 10/12/2026, demande d'Antonin : rubriques par le menu) ----------
   var COULEURS_STATUT = { "idee": "#8A78B5", "en-creation": "#B98A52", "a-valider": "#A9553A", "modifs-demandees": "#C4513F", "valide": "#3F8A66", "programme": "#3F78AE", "publie": "#A8A29A" };
   function sommaire(e, pubs, prochaines) {
     var base = "#" + e.slug + "/", rubs = St.rubriquesClient();
@@ -201,23 +201,8 @@
     // Médiathèque : les derniers visuels
     var medias = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le; });
     var mediatheque = une("mediatheque", "Médiathèque", St.mosaiqueMedias(medias, medias.length ? "Aucun aperçu disponible" : "Aucun fichier"), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
-    // Le dossier : table des matières numérotée
-    var dossier = rubs.filter(function (x) { return ["calendrier", "publications", "planning", "mediatheque"].indexOf(x.id) < 0; });
-    var AFAIRE = { "À rédiger": 1, "Inviter le client": 1 }, INTERNES = { facturation: 1, notes: 1 };
     return el("nav", { class: "sommaire", "aria-label": "Rubriques de " + e.nom }, [
-      el("div", { class: "som-unes" }, [calendrier, publications, planning, mediatheque].filter(Boolean)),
-      el("div", { class: "som-dossier" }, [
-        el("h2", {}, [el("span", { text: "Le dossier" }), el("small", { text: e.nom })]),
-        el("ol", {}, dossier.map(function (x, i) {
-          var resume = St.resumes && St.resumes[x.id] ? St.resumes[x.id](e) : "";
-          return el("li", {}, [el("a", { href: base + x.id }, [
-            el("i", { class: "som-no", text: (i < 9 ? "0" : "") + (i + 1) }),
-            el("b", {}, [x.nom.replace(/ \(.*\)$/, ""), INTERNES[x.id] ? St.icone("cadenas", "som-cadenas") : null]),
-            el("span", { class: "som-points", "aria-hidden": "true" }),
-            el("small", { class: AFAIRE[resume] ? "a-faire" : "", text: resume }),
-            St.icone("fleche", "som-fleche")])]);
-        }))
-      ])
+      el("div", { class: "som-unes" }, [calendrier, publications, planning, mediatheque].filter(Boolean))
     ]);
   }
 
