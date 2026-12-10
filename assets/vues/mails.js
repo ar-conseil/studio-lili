@@ -154,6 +154,8 @@
         return !q || (f.objet + " " + f.extrait + " " + f.de.join(" ")).toLowerCase().indexOf(q) >= 0;
       });
       M.dossiers.forEach(function (d) { if (d.id.indexOf("tri-") === 0 || d.id === "Label_1") { var c = d.id === "Label_1" ? "factures" : d.id.slice(4); d.non_lus = M.demo.filter(function (f) { return !f.lu && !f.corbeille && (M.tries[f.id] || {}).categorie === c; }).length; } });
+      M.nonLus = null;
+      if (avecNonLus()) { var nl = M.fils.filter(function (f) { return !f.lu; }); if (nl.length) { M.nonLus = {}; nl.forEach(function (f) { M.nonLus[f.id] = true; }); M.fils = nl.concat(M.fils.filter(function (f) { return f.lu; })); } }
       M.suite = null; M.estimation = M.fils.length; return Promise.resolve();
     }
     M.charge = true; M.erreur = ""; M.chargeLe = Date.now(); M.hashCharge = location.hash;
@@ -172,8 +174,20 @@
         listes,
         M.dossier === "PROGRAMMES" ? null : avant.then(function () {
           if (enReception() && M.onglet) { var lab = libelleCat(M.onglet); if (lab) { dossier = lab.id; q = (q + " in:inbox").trim(); } }
-          return appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "" });
-        }).then(function (r) { if (!r) return; M.cache[cle] = { fils: r.fils || [], suite: r.suite, estimation: r.estimation };
+          var liste = appel({ action: "fils", dossier: dossier, q: q, suite: M.jetons[M.page] || "" });
+          if (!avecNonLus()) return liste;
+          // Non lus regroupés en tête (10/12/2026, demande d'Antonin : « regrouper et remonter les mails non lus ») : en
+          // page 1, une seconde lecture va chercher les non lus du dossier ou de l'onglet, même plus anciens que la page.
+          var nonLus = appel({ action: "fils", dossier: dossier, q: (q + " is:unread").trim(), suite: "" }).catch(function () { return null; });
+          return Promise.all([liste, nonLus]).then(function (x) {
+            var r = x[0], n = (x[1] && x[1].fils) || [];
+            if (!n.length) return r;
+            var ids = {}; n.forEach(function (f) { ids[f.id] = true; });
+            return { fils: n.concat((r.fils || []).filter(function (f) { return !ids[f.id]; })), suite: r.suite, estimation: r.estimation, nonLus: ids };
+          });
+        }).then(function (r) { if (!r) return; M.cache[cle] = { fils: r.fils || [], suite: r.suite, estimation: r.estimation, nonLus: r.nonLus || null };
+          if (cle !== cleListe()) return;   // Lili a changé d'onglet entre-temps : cette liste n'est plus celle affichée
+          M.nonLus = r.nonLus || null;
           if (cle !== cleListe()) return;   // Lili a changé d'onglet entre-temps : cette liste n'est plus celle affichée
           M.fils = r.fils || []; M.suite = r.suite; M.estimation = r.estimation; }),
         St.X.db.from("mails_tries").select("*").gte("trie_le", new Date(Date.now() - 14 * 86400000).toISOString()).order("trie_le", { ascending: false }).limit(1000).then(function (r) {
@@ -188,7 +202,10 @@
   // Dernière liste lue pour chaque dossier, onglet et page (mémoire de la page seulement, rien n'est enregistré) :
   // un onglet déjà ouvert s'affiche tout de suite, puis Gmail est relu en arrière-plan.
   function cleListe() { return [M.dossier, M.onglet, M.client, M.q, M.filtre, M.page].join("|"); }
-  function depuisCache() { var c = M.cache[cleListe()]; M.fils = c ? c.fils : []; M.suite = c ? c.suite : null; M.estimation = c ? c.estimation : null; }
+  function depuisCache() { var c = M.cache[cleListe()]; M.fils = c ? c.fils : []; M.suite = c ? c.suite : null; M.estimation = c ? c.estimation : null; M.nonLus = c ? c.nonLus : null; }
+  // Groupe « Non lus » : page 1 des dossiers où l'on reçoit (pas Envoyés, Brouillons, Corbeille, Indésirables), sauf si le
+  // filtre « Non lus » est déjà mis
+  function avecNonLus() { return M.page === 0 && M.filtre !== "non_lus" && ["SENT", "DRAFT", "TRASH", "SPAM", "PROGRAMMES"].indexOf(M.dossier) < 0; }
   function majDossiers(r) { M.dossiers = r.dossiers || []; var i = M.dossiers.filter(function (d) { return d.id === "INBOX"; })[0]; S.mailsNonLus = i ? i.non_lus : 0; }
   function redessiner() {
     var z = document.getElementById("vue-mails"); if (!z) return;
@@ -379,7 +396,13 @@
     if (M.erreur) return el("p", { class: "alerte-texte mx-vide", text: M.erreur });
     if (!M.fils.length) return M.charge ? el("div", { class: "mx-vide" }, [el("p", { class: "aside", text: "Chargement…" })]) : el("div", { class: "mx-vide" }, [St.icone(M.dossier === "INBOX" && !M.q && !M.filtre ? "boite" : "recherche", "grande-ic"),
       el("p", { text: M.q || M.filtre || M.client ? "Aucune conversation ne correspond." : M.dossier === "INBOX" ? (M.onglet ? "Rien dans cet onglet." : "Boîte de réception vide. Bravo !") : "Rien ici." })]);
-    return el("ul", { class: "mx-liste", role: "listbox", "aria-label": "Conversations", "aria-multiselectable": "true" }, M.fils.map(function (f, i) { return ligneFil(f, i); }));
+    var lignes = M.fils.map(function (f, i) { return ligneFil(f, i); });
+    if (M.nonLus && avecNonLus()) {
+      var n = 0; while (n < M.fils.length && M.nonLus[M.fils[n].id]) n++;
+      var tete = function (t) { return el("li", { class: "mx-groupe", role: "presentation", text: t }); };
+      if (n) { lignes.splice(n, 0, tete("Déjà lus")); lignes.unshift(tete("Non lus · " + n)); }
+    }
+    return el("ul", { class: "mx-liste", role: "listbox", "aria-label": "Conversations", "aria-multiselectable": "true" }, lignes);
   }
   // Bouton « Actualiser » : relit Gmail tout de suite ; la flèche tourne le temps de la lecture
   function actualiser(ev) {

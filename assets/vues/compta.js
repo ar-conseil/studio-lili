@@ -175,6 +175,7 @@
           el("button", { type: "button", class: "btn-texte petit", onclick: function () { chiffreParMois(m.slice(0, 4)); } }, [St.icone("plume"), "Chiffre par mois"])]))
     ]));
 
+    if (St.tableauFactures) page.appendChild(St.tableauFactures());   // la base Factures de Notion, à l'identique (factures-notion.js)
     page.appendChild(blocFacturesDuMois(m));
     page.appendChild(blocSuivi());
     page.appendChild(blocBanque(m));
