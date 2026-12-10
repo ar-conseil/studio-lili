@@ -38,21 +38,20 @@ test("le registre est complet et cohérent", () => {
 
 test("modèle par défaut selon le mode, et modèle inconnu", () => {
   assert.equal(modeleVideo(null, "final").id, "minimax-h3");
-  assert.equal(modeleVideo(null, "brouillon").id, "boreal");
+  assert.equal(modeleVideo(null, "brouillon").id, "minimax-h3");
   assert.equal(modeleVideo("inconnu", "final").id, "minimax-h3");
   assert.equal(modeleVideo("kling-3").id, "kling-3");
   assert.equal(modeleImage().id, "seedream-5.5");
 });
 
 test("durées ajustées à ce que le modèle permet", () => {
-  const h3 = modeleVideo("minimax-h3"), veo = modeleVideo("veo-3.1-fast"), ltx = modeleVideo("ltx-2.3-fast"), boreal = modeleVideo("boreal");
+  const h3 = modeleVideo("minimax-h3"), veo = modeleVideo("veo-3.1-fast"), ltx = modeleVideo("ltx-2.3-fast");
   assert.equal(dureePour(h3, 3), 5);        // minimum 5
   assert.equal(dureePour(h3, 20), 15);      // maximum 15
   assert.equal(dureePour(h3, 7.4), 7);
   assert.equal(dureePour(veo, 5), 4);       // valeurs 4, 6, 8 : la plus proche (égalité : la première)
   assert.equal(dureePour(veo, 7), 6);
   assert.equal(dureePour(ltx, 3), 6);
-  assert.equal(dureePour(boreal, 3.25), 3.3);
 });
 
 test("paramètres envoyés : MiniMax H3 texte vers vidéo, 9:16, 768P en final", () => {
@@ -93,13 +92,13 @@ test("image de départ : Seedream en 1080 x 1920", () => {
 
 // ---------- Coûts et plafonds ----------
 test("coût estimé d'un clip", () => {
-  const h3 = modeleVideo("minimax-h3"), kling = modeleVideo("kling-3"), boreal = modeleVideo("boreal");
+  const h3 = modeleVideo("minimax-h3"), kling = modeleVideo("kling-3");
   assert.equal(prixSeconde(h3, "final", false), 0.06);
   assert.equal(estimerClip(h3, 5, "final", true), 0.3);
   assert.equal(estimerClip(h3, 5, "haute", true), 0.65);
   assert.equal(estimerClip(kling, 5, "final", true), 0.63);
   assert.equal(estimerClip(kling, 5, "final", false), 0.42);
-  assert.equal(estimerClip(boreal, 5, "brouillon", true), 0.05);
+  assert.equal(estimerClip(h3, 5, "brouillon", true), 0.25);   // brouillon : 480P
   // Un Reel de 30 s en 6 plans, MiniMax H3 final : 1,80 $ de clips
   assert.equal(Math.round(6 * estimerClip(h3, 5, "final", true) * 100) / 100, 1.8);
 });
@@ -165,7 +164,7 @@ test("fal : états et erreurs", async () => {
   assert.equal(lireResultat({ images: [{ url: "https://v3.fal.media/i.jpg" }] }).url, "https://v3.fal.media/i.jpg");
   assert.throws(() => lireResultat({ detail: "nope" }), ErreurFournisseur);
   const { f } = fauxFetch([{ statut: 401, corps: { detail: "bad key" } }]);
-  await assert.rejects(new FalProvider("k", { fetch: f }).submit({ modele: modeleVideo("boreal"), prompt: "p", duree: 5, son: true, qualite: "brouillon" }),
+  await assert.rejects(new FalProvider("k", { fetch: f }).submit({ modele: modeleVideo("minimax-h3"), prompt: "p", duree: 5, son: true, qualite: "brouillon" }),
     (e) => e instanceof ErreurFournisseur && e.definitive && /clé/.test(e.message));
   const { f: f2 } = fauxFetch([{ statut: 503, corps: "indisponible" }]);
   await assert.rejects(new FalProvider("k", { fetch: f2 }).getStatus({ requeteId: "r", point: "a/b/c" }), (e) => e instanceof ErreurFournisseur && !e.definitive);

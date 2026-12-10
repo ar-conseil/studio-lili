@@ -1,7 +1,7 @@
 {
   "_lisez_moi": "Registre des modèles du studio vidéo. Ajouter un modèle = ajouter une entrée ici (voir docs/studio-video.md), sans toucher au code. Prix en dollars par seconde de vidéo produite (par image pour les images), relevés sur la page « doc » de chaque modèle. statut « a-verifier » : identifiant ou paramètre lu dans la documentation mais pas encore essayé pour de vrai (outils/essai-video.mjs).",
   "verifie_le": "2026-12-10",
-  "defauts": { "brouillon": "boreal", "final": "minimax-h3", "image": "seedream-5.5" },
+  "defauts": { "brouillon": "minimax-h3", "final": "minimax-h3", "image": "seedream-5.5" },
   "videos": [
     {
       "id": "minimax-h3",
@@ -17,21 +17,6 @@
       "conseil": "Le meilleur rapport qualité / prix (top 10 du classement Artificial Analysis, décembre 2026), son compris. En image vers vidéo, le format suit l'image de départ. 2K = 768P agrandi par le modèle.",
       "statut": "a-verifier",
       "doc": "https://fal.ai/models/minimax/h3/text-to-video/llms.txt"
-    },
-    {
-      "id": "boreal",
-      "nom": "Boreal (Creatify)",
-      "fournisseur": "fal",
-      "points": { "texte": "fal-ai/creatify-app/boreal", "image": "fal-ai/creatify-app/boreal" },
-      "duree": { "min": 1, "max": 20, "type": "decimal" },
-      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "negatif": "negative_prompt" },
-      "resolutions": { "brouillon": "720p", "final": "1080p", "haute": "2k" },
-      "son": "toujours",
-      "prix": { "720p": { "sans_son": 0.01, "avec_son": 0.01 }, "1080p": { "sans_son": 0.03, "avec_son": 0.03 }, "2k": { "sans_son": 0.12, "avec_son": 0.12 } },
-      "usage": "brouillon",
-      "conseil": "Modèle publicitaire très bon marché, son compris : idéal pour les brouillons. Qualité à juger au premier essai avant de s'en servir pour un Reel final.",
-      "statut": "a-verifier",
-      "doc": "https://fal.ai/models/fal-ai/creatify-app/boreal/llms.txt"
     },
     {
       "id": "kling-3",
@@ -54,7 +39,7 @@
       "fournisseur": "fal",
       "points": { "texte": "fal-ai/veo3.1/fast", "image": "fal-ai/veo3.1/fast/image-to-video" },
       "duree": { "valeurs": [4, 6, 8], "type": "texte_s" },
-      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio", "seed": "seed", "negatif": "negative_prompt" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio", "negatif": "negative_prompt" },
       "resolutions": { "brouillon": "720p", "final": "1080p", "haute": "1080p" },
       "son": "option",
       "prix": { "720p": { "sans_son": 0.10, "avec_son": 0.15 }, "1080p": { "sans_son": 0.10, "avec_son": 0.15 } },
@@ -69,7 +54,7 @@
       "fournisseur": "fal",
       "points": { "texte": "bytedance/seedance-2.0/fast/text-to-video", "image": "bytedance/seedance-2.0/fast/image-to-video" },
       "duree": { "min": 4, "max": 15, "type": "texte" },
-      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio", "seed": "seed" },
+      "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "son": "generate_audio" },
       "resolutions": { "brouillon": "720p", "final": "720p", "haute": "720p" },
       "son": "option",
       "prix": { "720p": { "sans_son": 0.2419, "avec_son": 0.2419 } },

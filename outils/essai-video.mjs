@@ -1,6 +1,6 @@
 // Essai RÉEL du studio vidéo Reels, à lancer par Antonin sur le Mac mini (jamais par une session automatique) :
 //   node outils/essai-video.mjs                      montre ce qui serait fait et son coût, n'envoie RIEN
-//   node outils/essai-video.mjs --oui                1 plan de 5 s en brouillon (Boreal) + 1 montage Shotstack « stage » (gratuit, filigrane)
+//   node outils/essai-video.mjs --oui                1 plan de 5 s en brouillon (MiniMax H3 480p, environ 0,25 $) + 1 montage Shotstack « stage » (gratuit, filigrane)
 //   node outils/essai-video.mjs --oui --modele minimax-h3 --qualite final     même essai avec le modèle de la version finale (768p)
 //   node outils/essai-video.mjs --verifier        GRATUIT : demande à fal si chaque modèle du registre existe (aucune génération)
 //   options : --modele <id du registre>  --qualite brouillon|final|haute  --duree <s>  --sans-montage  --image (part d'une image Seedream générée d'abord)

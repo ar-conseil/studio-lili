@@ -64,8 +64,7 @@ chaque minute sert de filet : si un retour se perd, le résultat est quand même
 
 | Modèle | Usage | Prix |
 |---|---|---|
-| Boreal (Creatify), `fal-ai/creatify-app/boreal` | brouillon par défaut | environ 0,01 $/s en 720p |
-| MiniMax H3, `minimax/h3/*` | final par défaut | 0,06 $/s en 768p, 0,13 $/s en 2K, son compris |
+| MiniMax H3, `minimax/h3/*` | brouillon (480p) et final (768p) par défaut | 0,05 $/s en 480p, 0,06 $/s en 768p, 0,13 $/s en 2K, son compris |
 | Kling 3.0 standard, `fal-ai/kling-video/v3/standard/*` | au choix | 0,084 $/s sans son, 0,126 $/s avec |
 | Veo 3.1 Fast, `fal-ai/veo3.1/fast*` | au choix (disponibilité incertaine) | 0,10 $/s sans son, 0,15 $/s avec |
 | Seedance 2.0 Fast, `bytedance/seedance-2.0/fast/*` | au choix | environ 0,24 $/s |
@@ -74,7 +73,9 @@ chaque minute sert de filet : si un retour se perd, le résultat est quand même
 | Shotstack | montage | « stage » gratuit avec filigrane ; « v1 » 0,20 $ la minute entamée |
 
 Exemple : un Reel de 30 s en version finale (MiniMax 768p) coûte environ 1,80 $ de clips + 0,15 $ d'images + 0,20 $ de
-montage, soit un peu plus de 2 $ ; le brouillon du même Reel environ 0,30 $.
+montage, soit un peu plus de 2 $ ; en brouillon (480p, montage gratuit) environ 1,50 $. Le plus économique reste de
+valider d'abord les images de départ (0,15 $ pour 5 plans), puis de n'animer que les plans retenus, directement en final.
+Boreal (Creatify, 0,01 $/s) était prévu pour les brouillons mais n'est pas dans le catalogue de fal (vérifié le 10/12/2026).
 
 **Plafonds** (`reglages.agents.video` : `plafond_reel`, `plafond_jour`, `plafond_mois`, `actif`) : 3 $ par Reel,
 10 $ par jour, 40 $ par mois par défaut, en plus des 20 $ de Claude. Ils sont vérifiés par la fonction AVANT chaque
