@@ -78,12 +78,13 @@
         el("button", { type: "button", class: "btn-texte petit", text: "Écarter", onclick: function () { ecarterPub(p); } })])]);
   }
   // ---------- Idées proposées par l'IA : tout se modifie avant de les garder (09/12/2026, demande d'Antonin) ----------
-  // Idée de l'IA = publication encore en « idée » créée par l'agent du calendrier, une semaine programmée ou le Laboratoire.
-  var ORIGINES = { "agent-calendrier": "l'agent du calendrier", "agent-semaine": "une semaine programmée du Laboratoire", "laboratoire": "le Laboratoire" };
+  // Idée de l'IA = publication encore en « idée » créée par l'agent du calendrier, une semaine programmée, le Laboratoire
+  // ou l'assistant (outil creer_brouillon, étiquette « assistant », ajoutée le 10/12/2026 : ses brouillons échappaient au tri).
+  var ORIGINES = { "agent-calendrier": "l'agent du calendrier", "agent-semaine": "une semaine programmée du Laboratoire", "laboratoire": "le Laboratoire", "assistant": "l'assistant" };
   function origineIdee(p) { var t = (p.etiquettes || []).filter(function (x) { return ORIGINES[x]; })[0]; return p.statut === "idee" && !p.corbeille_le && t ? ORIGINES[t] : null; }
   St.ideeAgent = origineIdee;
   function garderIdee(p) {
-    return St.maj("publications", p.id, { statut: "en-creation", etiquettes: (p.etiquettes || []).filter(function (x) { return x !== "agent-calendrier" && x !== "agent-semaine"; }) })
+    return St.maj("publications", p.id, { statut: "en-creation", etiquettes: (p.etiquettes || []).filter(function (x) { return x !== "agent-calendrier" && x !== "agent-semaine" && x !== "assistant"; }) })
       .then(function () { St.signaler("Gardée : elle passe en création"); });
   }
   St.garderIdee = garderIdee;
