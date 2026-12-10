@@ -92,7 +92,7 @@
     var ms = St.mediasDe(p.id), i = Math.min(o.index || 0, Math.max(0, ms.length - 1)), m = ms[i];
     o = Object.assign({}, o, { format: St.formatVisuel(p, reseau) });   // le format attendu par le réseau (cadrage.js)
     var z = el("div", { class: "ap-visuel", style: { "aspect-ratio": String(o.format.r) } }, [
-      m ? St.cadrerImage(St.image(m, { apercu: false, vite: true }), p.id, m, o.format ? o.format.r : 1) : el("div", { class: "ap-sans-visuel" }, [el("span", { text: "Visuel à venir" })])
+      m ? St.cadrerImage(St.image(m, { apercu: false, vite: true, lecture: true }), p.id, m, o.format ? o.format.r : 1) : el("div", { class: "ap-sans-visuel" }, [el("span", { text: "Visuel à venir" })])
     ]);
     if (m && St.habillerApercu) St.habillerApercu(z, p, m, o.format.r);   // textes et stickers posés dans l'éditeur (editeur-visuel.js)
     if (ms.length > 1) {
