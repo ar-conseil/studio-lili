@@ -392,9 +392,22 @@
     ]);
   };
   // Un client propose une idée : publication « idée » à son nom, visible de lui et de Lili
-  function proposerIdee() {
+  // 10/12/2026 (demande d'Antonin, comme l'étiquette « Attendu » de Notion) : la cliente rattache sa demande à une
+  // actualité, choisit le format, le réseau et le jour souhaité ; la publication porte l'étiquette « attendu ».
+  function proposerIdee(o) {
+    o = o || {};
     var e = St.espacesClient()[0]; if (!e) return;
     var titre = el("input", { type: "text", placeholder: "Votre idée en une phrase", maxlength: 140 }), detail = el("textarea", { rows: 4, placeholder: "Quelques mots de plus (facultatif)" });
+    var auj = St.iso(new Date()).slice(0, 10);
+    var ops = S.operations.filter(function (x) { return x.espace_id === e.id && x.visibilite !== "interne" && (x.fin || x.debut || "9999") >= auj || x.id === o.operation_id; })
+      .sort(function (a, b) { return String(a.debut || "").localeCompare(String(b.debut || "")); });
+    var actualite = el("select", {}, [el("option", { value: "", text: "Aucune actualité" })].concat(ops.map(function (x) { return el("option", { value: x.id, selected: x.id === o.operation_id, text: x.libelle }); })));
+    var format = el("select", {}, [["post", "Post"], ["story", "Story"], ["reel", "Reel"], ["carrousel", "Carrousel"]].map(function (x) { return el("option", { value: x[0], text: x[1] }); }));
+    var resDispo = (e.reseaux && e.reseaux.length ? e.reseaux : ["instagram"]).filter(function (r) { return St.RESEAUX[r]; });
+    var reseau = el("select", {}, resDispo.map(function (r) { return el("option", { value: r, text: St.RESEAUX[r].nom }); }));
+    var jour = el("input", { type: "date", min: auj });
+    var lignes = el("div", { class: "idee-champs" }, [el("label", { class: "champ" }, ["Actualité", actualite]), el("label", { class: "champ" }, ["Format", format]),
+      el("label", { class: "champ" }, ["Réseau", reseau]), el("label", { class: "champ" }, ["Jour souhaité", jour])]);
     // Pièces jointes : photos, vidéos, PDF, documents (10 au plus) ; elles vont dans la médiathèque, dossier « Idées »
     var pieces = [], liste = el("div", { class: "pieces-idee" });
     var fichier = el("input", { type: "file", multiple: true, hidden: true, accept: "image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip", onchange: function () {
@@ -407,10 +420,13 @@
       liste.appendChild(el("button", { type: "button", class: "btn-texte", onclick: function () { fichier.click(); } }, [St.icone("trombone"), pieces.length ? "Ajouter un fichier" : "Joindre des photos ou des fichiers"]));
     }
     peindre();
-    St.fenetre({ titre: "Proposer une idée", sous: "Lili la reçoit tout de suite et vous dira comment la mettre en forme.", corps: [titre, detail, liste, fichier], actions: [{ texte: "Annuler" }, { texte: "Envoyer l'idée", principal: true, action: function (fermer) {
+    St.fenetre({ titre: o.operation_id ? "Demander une publication" : "Proposer une idée", sous: "Lili la reçoit tout de suite et vous dira comment la mettre en forme.", corps: [titre, lignes, detail, liste, fichier], actions: [{ texte: "Annuler" }, { texte: "Envoyer l'idée", principal: true, action: function (fermer) {
       if (!titre.value.trim()) { titre.focus(); return; }
       St.signaler(pieces.length ? "Envoi de l'idée et de " + pieces.length + " fichier" + (pieces.length > 1 ? "s" : "") + "…" : "Envoi de l'idée…");
-      St.creer("publications", { espace_id: e.id, titre: titre.value.trim(), legende: detail.value.trim(), statut: "idee", visibilite: "partage", auteur_id: S.moi.id, reseaux: (e.reseaux || []).slice(0, 1), format: "post", hashtags: [], mentions: [], etapes: [], etiquettes: [] })
+      var h = ((e.heures_defaut || {})[reseau.value] || St.HEURES[reseau.value] || "12:30"), quand = null;
+      if (jour.value) { quand = new Date(jour.value + "T12:00:00"); quand.setHours(+h.slice(0, 2), +h.slice(3, 5), 0, 0); }
+      St.creer("publications", { espace_id: e.id, titre: titre.value.trim(), legende: detail.value.trim(), statut: "idee", visibilite: "partage", auteur_id: S.moi.id, reseaux: [reseau.value], format: format.value,
+        date_prevue: quand ? quand.toISOString() : null, operation_id: actualite.value || null, hashtags: [], mentions: [], etapes: [], etiquettes: ["attendu"] })
         .then(function (p) {
           if (!pieces.length || !p) return;
           return pieces.reduce(function (suite, f, i) {
