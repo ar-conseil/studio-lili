@@ -322,10 +322,64 @@ window.Studio = (function () {
     o = o || {};
     var u = urlMedia(m, o.apercu !== false);
     if (!m || !u) return el("div", { class: "image-vide " + (o.classe || ""), "aria-hidden": "true" }, [icone("publications")]);
-    if (m.type === "video") return el("video", { class: o.classe || "", src: urlMedia(m, false), muted: true, playsinline: true, preload: "metadata", loop: true });
+    // o.fixe : une vidéo montre son image d'aperçu (vignettes des sommaires) plutôt qu'un lecteur
+    if (m.type === "video" && !(o.fixe && m.apercu_chemin && S.urls[m.apercu_chemin])) {
+      var v = el("video", { class: o.classe || "", src: urlMedia(m, false), muted: true, playsinline: true, preload: "metadata", loop: true });
+      v.addEventListener("error", function () { remplacer(v); });
+      return v;
+    }
     var i = el("img", { class: (o.classe || "") + " charge", src: u, alt: o.alt || "", loading: o.vite ? "eager" : "lazy", decoding: "async", draggable: "false" });
     i.addEventListener("load", function () { i.classList.remove("charge"); });
+    // Image illisible (aperçu absent, format que le navigateur ne lit pas comme le HEIC de l'iPhone, lien expiré) :
+    // d'abord le fichier d'origine, puis o.repli (le bloc choisit autre chose) ou une case propre à la place de l'icône cassée
+    i.addEventListener("error", function () {
+      var entier = urlMedia(m, false);
+      if (entier && i.getAttribute("src") !== entier && m.type !== "video") { i.setAttribute("src", entier); return; }
+      remplacer(i);
+    });
+    function remplacer(n) {
+      if (!n.parentNode) return;
+      var r = o.repli ? o.repli(n) : null;
+      if (r === false) return;
+      n.replaceWith(r || caseVide(m, o));
+    }
     return i;
+  }
+  // Case d'un fichier qu'on ne peut pas montrer : icône et extension, à la taille de l'image prévue
+  function caseVide(m, o) {
+    var x = String((m && (m.nom_fichier || m.chemin)) || "").split("?")[0].split(".").pop().toLowerCase();
+    if (!x || x.length > 5) x = m && m.type === "video" ? "vidéo" : "photo";
+    return el("div", { class: "image-vide image-illisible " + ((o && o.classe) || ""), title: (m && m.nom_fichier) || "Aperçu indisponible" }, [
+      icone(m && m.type === "video" ? "lecture" : "mediatheque"), el("b", { text: x.toUpperCase() })]);
+  }
+  // Mosaïque des derniers visuels (sommaires d'une cliente) : seulement ce que le navigateur sait montrer
+  // (pas les HEIC de l'iPhone, illisibles hors Safari ; vidéos avec une image d'aperçu), et une image qui ne s'affiche pas
+  // laisse sa place à la suivante ; s'il n'en reste plus, la case disparaît
+  function mosaiqueMedias(medias, vide) {
+    var lisible = function (m) {
+      var x = String(m.nom_fichier || m.chemin || "").split(".").pop().toLowerCase(), mime = String(m.mime || "").toLowerCase();
+      if (m.type === "video") return !!(m.apercu_chemin && S.urls[m.apercu_chemin]);
+      if (m.type !== "image" || /heic|heif|tiff/.test(mime) || /^(heic|heif|tif|tiff|psd|raw|dng|cr2|nef)$/.test(x)) return false;
+      return !!urlMedia(m, true);
+    };
+    var visuels = medias.filter(lisible).sort(function (x, y) { return String(y.cree_le).localeCompare(String(x.cree_le)); });
+    var mosaique = el("div", { class: "som-mosaique" }), reserve = visuels.slice(4);
+    var compter = function () {
+      var n = mosaique.querySelectorAll(".som-img").length;
+      mosaique.className = "som-mosaique n" + n;
+      if (!n && !mosaique.querySelector(".som-rien")) mosaique.appendChild(el("p", { class: "som-rien", text: vide }));
+    };
+    var vignette = function (m) {
+      return image(m, { classe: "som-img", fixe: true, repli: function () {
+        var suivant = reserve.shift();
+        if (suivant) return vignette(suivant);
+        setTimeout(compter, 0);
+        return el("span", { hidden: true });
+      } });
+    };
+    visuels.slice(0, 4).forEach(function (m) { mosaique.appendChild(vignette(m)); });
+    compter();
+    return mosaique;
   }
   function urlEspace(e, champ) { return e && (e[champ.replace("_path", "_url")] || S.urls[e[champ]]) || ""; }
 
@@ -1048,7 +1102,7 @@ window.Studio = (function () {
     espace: espace, espaceSlug: espaceSlug, personne: personne, publication: publication, media: media, prive: prive, mediasDe: mediasDe,
     commentairesDe: commentairesDe, comptesDe: comptesDe, estLili: estLili, validationCliente: validationCliente, modeSimple: modeSimple, laboActif: laboActif, publicationsVisibles: function () { return publicationsVisibles().filter(visible); },
     espacesActifs: espacesActifs, archivee: archivee, rangerArchives: rangerArchives, espacesClient: espacesClient, avance: avance, visible: visible, rubriquesClient: rubriquesClient,
-    image: image, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
+    image: image, mosaiqueMedias: mosaiqueMedias, urlMedia: urlMedia, maj: maj, creer: creer, enregistrer: enregistrer, appel: appel, supprimer: supprimer, repondre: repondre, televerser: televerser, charger: charger,
     signaler: signaler, fenetre: fenetre, dessiner: dessiner, aller: aller, nouvellePublication: nouvellePublication, ouvrir: ouvrir, fermer: fermer
   };
 })();
