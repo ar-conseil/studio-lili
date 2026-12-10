@@ -30,7 +30,11 @@ const CONSIGNES = `Tu es l'assistante de rédaction de Lili, community manager f
 prévue sur les réseaux d'une cliente), tu proposes la légende que Lili publiera, en français, prête à relire.
 Règles :
 - Respecte le ton, la cible, les piliers et les mots à éviter du brief de la cliente ; inspire-toi de ses dernières légendes
-  (longueur, tutoiement ou vouvoiement, émojis ou non, signature) sans les recopier.
+  (longueur, tutoiement ou vouvoiement, signature) sans les recopier.
+- Émojis (demande de Lili, 10/12/2026) : mets-en quelques-uns dans chaque légende, 2 à 4 selon la longueur, choisis pour
+  le sujet et le ton de la cliente (en fin de phrase ou en tête d'une ligne, jamais au milieu d'un mot ni plusieurs
+  d'affilée). Seule exception : le brief de la cliente demande de ne pas en mettre ("mots_non" ou "ton"). Le "contenu"
+  (texte posé sur les visuels, déroulé) reste sans émoji.
 - Adapte au format et au réseau : story = une ou deux phrases courtes ; événement Facebook = un titre clair puis une
   description avec date, lieu et ce qu'on y trouve si c'est connu ; changement de photo de couverture = une phrase courte ;
   LinkedIn = plus posé ; Instagram = une accroche dès la première ligne.
@@ -237,7 +241,8 @@ Règles :
 - Profite des "temps_forts" et "operations" de la fenêtre (fêtes, soldes, événements) quand ils concernent son métier.
 - Format parmi : post, carrousel, reel, story, couverture, evenement ; réseaux parmi ceux de la cliente.
 - Pour chaque proposition : un titre court et clair, la légende prête à relire dans le ton de la cliente (mêmes
-  règles que ses dernières légendes ; n'invente aucun fait, prix, date ou promotion : écris [à compléter : …]),
+  règles que ses dernières légendes, avec 2 à 4 émojis adaptés au sujet sauf si son brief les refuse ; n'invente aucun
+  fait, prix, date ou promotion : écris [à compléter : …]),
   0 à 8 hashtags sans dièse seulement si elle en utilise, le "contenu" à créer (carrousel : texte de chaque visuel ;
   reel : déroulé plan par plan et texte à l'écran ; story : texte et sticker ; photo : texte sur le visuel ou null),
   et les visuels choisis parmi les images montrées (pas
