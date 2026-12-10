@@ -200,9 +200,7 @@
     }) : [el("p", { class: "som-rien", text: "Rien de partagé à venir" })]), "Ce que voit le client") : null;
     // Médiathèque : les derniers visuels
     var medias = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le; });
-    var derniers = medias.filter(function (m) { return m.type !== "video" || m.apercu_chemin; }).sort(function (x, y) { return String(y.cree_le).localeCompare(String(x.cree_le)); }).slice(0, 4);
-    var mediatheque = une("mediatheque", "Médiathèque", el("div", { class: "som-mosaique n" + derniers.length }, derniers.length ? derniers.map(function (m) { return St.image(m, { classe: "som-img" }); })
-      : [el("p", { class: "som-rien", text: "Aucun fichier" })]), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
+    var mediatheque = une("mediatheque", "Médiathèque", St.mosaiqueMedias(medias, medias.length ? "Aucun aperçu disponible" : "Aucun fichier"), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
     // Le dossier : table des matières numérotée
     var dossier = rubs.filter(function (x) { return ["calendrier", "publications", "planning", "mediatheque"].indexOf(x.id) < 0; });
     var AFAIRE = { "À rédiger": 1, "Inviter le client": 1 }, INTERNES = { facturation: 1, notes: 1 };
