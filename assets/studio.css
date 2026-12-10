@@ -3438,7 +3438,7 @@ select.nf-select:disabled { cursor: default; opacity: 1; }
 .nf-table th:last-child, .nf-table td:last-child { border-right: 0; }
 .nf-table th { border-top: 0; font-weight: 400; color: var(--encre-3); font-size: 14px; }
 .nf-table th > span:last-child { vertical-align: middle; }
-.nf-table td > span, .nf-table td > button, .nf-table td > input { vertical-align: middle; }
+.nf-table td > span, .nf-table td > button, .nf-table td > input { display: inline-block; max-width: 100%; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
 .nf-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
 .nf-table tbody tr:hover td { background: var(--survol); }
 .nf-table tfoot td { border-right: 0; }

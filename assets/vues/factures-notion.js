@@ -56,7 +56,8 @@
     var client = v._client || pr.raison_sociale || (e ? e.nom : String(f.objet || "").split(" · ")[1] || "Sans client");
     if (St.X.demo && !v._client) client = client.toUpperCase();
     return { f: f, id: f.id, numero: f.numero != null ? String(f.numero) : "", client: client, viree: !!f.viree, date: f.date_facture || null, periode: mois, statut: statut,
-      pdf: v._pdf || (f.pdf_path || f.numero ? "Facture_" + String(f.numero || "").padStart(6, "0") + ".pdf" : ""), ht: ht, ttc: ttc, payee: f.payee_le || null, notes: v._notes || "",
+      // PDF : celui de Tiime (copié depuis Notion ou joint ici) ; une facture faite dans le studio a son PDF fabriqué par le studio
+      pdf: f.pdf_path ? (v._pdf || "Facture_" + String(f.numero || "").padStart(6, "0") + ".pdf") : (V[f.id] || /^facture:/.test(f.notion_id || "")) ? "" : f.numero ? "Facture_" + String(f.numero).padStart(6, "0") + ".pdf" : "", ht: ht, ttc: ttc, payee: f.payee_le || null, notes: v._notes || "",
       tva: ht != null ? arr(ht * 0.2) : null, urssaf: ht != null ? arr(ht * 0.2694) : null, virer: ht != null && ttc != null ? arr((ttc - ht * 0.2) - ht * 0.2694) : null };
   }
   function lignes() {
@@ -133,7 +134,22 @@
     } else St.ouvrirPdfPiece("factures", x.f);
   }
   function fichier(x) {
-    return x.pdf ? el("button", { type: "button", class: "nf-fichier", title: x.pdf, onclick: function (ev) { ouvrirPdf(x, ev); } }, [St.icone("brief"), el("span", { text: x.pdf })]) : null;
+    if (x.pdf) return el("button", { type: "button", class: "nf-fichier", title: x.pdf, onclick: function (ev) { ouvrirPdf(x, ev); } }, [St.icone("brief"), el("span", { text: x.pdf })]);
+    if (!x.f.numero || x.statut === "Brouillon") return null;
+    // Pas encore de PDF : on joint celui de Tiime ici ; le mail à la cliente est alors prêt dans « Factures à envoyer »
+    var entree = el("input", { type: "file", accept: "application/pdf,.pdf", hidden: true, onchange: function () { joindre(x, entree.files[0]); entree.value = ""; } });
+    return el("span", {}, [entree, el("button", { type: "button", class: "nf-nouvelle nf-joindre", onclick: function (ev) { ev.stopPropagation(); entree.click(); } }, [St.icone("plus"), "Joindre le PDF"])]);
+  }
+  function joindre(x, f) {
+    if (!f) return;
+    if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return St.signaler("Choisissez le PDF de la facture", true);
+    if (St.X.demo) { St.maj("factures", x.id, { pdf_path: "demo/factures/" + x.f.numero + ".pdf" }).then(function () { St.signaler("PDF joint (démonstration)"); St.dessiner(false); }); return; }
+    var chemin = (x.f.espace_id || "sans-espace") + "/factures/" + x.f.numero + ".pdf";
+    St.signaler("Envoi du PDF…");
+    St.X.db.storage.from("livrables").upload(chemin, f, { contentType: "application/pdf", upsert: true }).then(function (r) {
+      if (r.error) throw r.error;
+      return St.maj("factures", x.id, { pdf_path: chemin });
+    }).then(function () { St.signaler("PDF joint : le mail à la cliente est prêt dans « Factures à envoyer »"); St.dessiner(false); }, function (e) { St.signaler("PDF non joint : " + e.message, true); });
   }
 
   // Une facture ouverte, comme une page Notion : toutes ses propriétés

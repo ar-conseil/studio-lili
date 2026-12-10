@@ -251,6 +251,16 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `_notes`, `_pdf`, jamais comparées), sinon raison sociale ou nom de la cliente. Viré, Statut et Payée le se modifient dans
   le tableau ; fonction `notion` {action: factures} (Lili) : relit les seules factures et renvoie ces trois colonnes vers
   Notion si le renvoi est allumé (photo `valeurs.studio`, le studio gagne). Notion -> studio reprend aussi Date Facture.
+  **Lili facture sur Tiime** (10/12/2026) : `facture_auto` décochée pour toutes les clientes. Rappel « Factures de <mois> à
+  faire dans Tiime » : `rappels_compta()` 2 jours avant la fin du mois et le dernier jour (migration
+  `20261226100000_rappel_facturer.sql`, testée ; clé `facturer-…`), clientes actives au forfait sans facture dont la période
+  est le mois ; même liste dans « Rappels importants » d'Aujourd'hui (`aFacturer`, compta.js).
+  **Mail de la facture préparé, envoyé d'un clic** (10/12/2026, choix d'Antonin) : une facture numérotée datée du 10/12/2026
+  ou après, avec son PDF (Tiime, copié depuis la colonne Facture PDF de Notion par la fonction `notion`, ou joint dans le
+  tableau, bouton « Joindre le PDF »), pas encore envoyée = bloc « Factures à envoyer » de la Comptabilité et ligne des
+  Rappels d'Aujourd'hui (`St.facturesPretes`) ; « Relire et envoyer » : destinataire, objet, message modifiables, PDF
+  d'origine joint, envoi par `messagerie` depuis le Gmail de Lili, puis `envoyee_le`. La fonction `notion` prévient Lili
+  (`compta.rappel`, clé `facture-prete-<id>`). Jamais d'envoi sans son clic.
   Factures de fin de mois : `espaces_prive.facture_auto` / `facture_libelle` (fiche client), fonction SQL
   `preparer_factures_du_mois()` (pg_cron « factures-du-mois », dernier jour du mois 6 h UTC ; brouillons seulement,
   `factures.auto_mois` unique par client), puis « Émettre et envoyer » : numéro, PDF, envoi par `messagerie` depuis
