@@ -3671,3 +3671,6 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
   .dm-carte { grid-template-columns: 36px minmax(0, 1fr); } .dm-ini { width: 36px; height: 36px; font-size: 14px; }
   .dm-droite { grid-column: 2; justify-items: start; } .dm-brouillon { grid-column: 1 / -1; } .dm-rien { margin-left: 0; }
 }
+/* Réglages › Réseaux sociaux : Instagram sans page Facebook (10/12/2026) */
+.etapes-details > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.liste-comptes-meta .meta-nom small.alerte-texte { display: block; }
