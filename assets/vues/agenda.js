@@ -40,7 +40,11 @@
     var cle = du.toISOString() + "|" + au.toISOString() + "|" + agendas().filter(function (a) { return a.actif; }).map(function (a) { return a.id; }).join(",");
     if (cle === M.cle) return;
     M.cle = cle; var n = ++M.n;
-    if (St.X.demo) { M.evts = demo(du, au); M.etat = "ok"; M.erreurs = {}; M.google = { email: "démonstration" }; return; }
+    if (St.X.demo) {
+      var aj = M.demoAjouts || [], ret = M.demoRetires || [];
+      M.evts = demo(du, au).filter(function (x) { return ret.indexOf(x.uid) < 0 && !aj.some(function (a) { return a.uid === x.uid; }); }).concat(aj.filter(function (a) { return ret.indexOf(a.uid) < 0; }));
+      M.etat = "ok"; M.erreurs = {}; M.google = { email: "démonstration", ecriture: true }; return;
+    }
     M.etat = "charge";
     St.appel("agenda", { action: "evenements", du: du.toISOString(), au: au.toISOString() }).then(function (r) {
       if (n !== M.n) return;
@@ -52,7 +56,7 @@
   function elements(du, au) {
     var cach = masques(), ag = {}; tous().forEach(function (a) { ag[a.id] = a; });
     var l = M.evts.filter(function (e) { return ag[e.agenda_id] && cach.indexOf(e.agenda_id) < 0; }).map(function (e) {
-      return { source: "apple", agenda: ag[e.agenda_id], couleur: ag[e.agenda_id].couleur, titre: e.titre, lieu: e.lieu, notes: e.notes, journee: e.journee, repete: e.repete,
+      return { source: "apple", agenda: ag[e.agenda_id], couleur: ag[e.agenda_id].couleur, titre: e.titre, lieu: e.lieu, notes: e.notes, journee: e.journee, repete: e.repete, uid: e.uid, invites: e.invites || [], visio: e.visio || null, organisateur: e.organisateur,
         debut: e.journee ? jourLocal(e.debut) : new Date(e.debut), fin: e.journee ? jourLocal(e.fin) : new Date(e.fin) };
     });
     if (cach.indexOf("studio") < 0) (S.rdv || []).forEach(function (r) {
@@ -65,17 +69,95 @@
   var duJour = function (l, j) { var f = St.ajouterJours(j, 1); return l.filter(function (e) { return e.debut < f && (e.fin > j || (+e.fin === +e.debut && e.debut >= j)); }); };
 
   // ---------- Fiche d'un rendez-vous ----------
+  // ---------- Ajouter, modifier, supprimer dans l'agenda Google (10/12/2026) ----------
+  // Tout part par la fonction « agenda » ; Google renvoie le changement à l'iPhone et au Mac de Lili. Invités et lien
+  // Google Meet : Google envoie lui-même l'invitation depuis le compte de Lili, quand elle enregistre.
+  var ecrire = function () { return !!(M.google && M.google.ecriture); };
+  function autoriser() {
+    St.fenetre({ titre: "Modifier l'agenda depuis le studio", corps: [
+      el("p", { text: "Pour ajouter, modifier ou supprimer des rendez-vous de l'agenda Google, le studio a besoin d'un accord de plus. Il se donne une seule fois, depuis la session de Lili (pas celle d'Antonin) : Google demande de choisir son compte puis d'accepter « Afficher et modifier les événements de tous vos agendas »." }),
+      el("p", { class: "aide", text: "L'écran « Google n'a pas validé cette application » est normal : « Paramètres avancés », puis « Accéder à Studio Lili »." })
+    ], actions: [{ texte: "Plus tard" }, { texte: "Donner l'accord", principal: true, action: function (f) { f(); if (St.relierGmail) St.relierGmail(); else St.aller("mails"); } }] });
+  }
+  var deuxChiffres = function (n) { return (n < 10 ? "0" : "") + n; };
+  var hhmm = function (d) { return deuxChiffres(d.getHours()) + ":" + deuxChiffres(d.getMinutes()); };
+  function editer(e, depart) {
+    if (!ecrire()) return autoriser();
+    var nouveau = !e, d0 = e ? e.debut : depart || (function () { var x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); return x; })();
+    var f0 = e ? e.fin : new Date(d0.getTime() + 3600000), journee0 = e ? e.journee : false;
+    var titre = el("input", { type: "text", value: e ? e.titre : "", maxlength: 300, placeholder: "Titre du rendez-vous", "aria-label": "Titre" });
+    var journee = el("input", { type: "checkbox", class: "coche", checked: journee0 });
+    var jourD = el("input", { type: "date", value: St.iso(d0), "aria-label": "Jour de début" }), heureD = el("input", { type: "time", step: 300, value: hhmm(d0), "aria-label": "Heure de début" });
+    var jourF = el("input", { type: "date", value: St.iso(journee0 ? St.ajouterJours(f0, -1) : f0), "aria-label": "Jour de fin" }), heureF = el("input", { type: "time", step: 300, value: hhmm(f0), "aria-label": "Heure de fin" });
+    var lieu = el("input", { type: "text", value: e && e.lieu || "", maxlength: 300, placeholder: "Lieu (facultatif)", "aria-label": "Lieu" });
+    var notes = el("textarea", { rows: 3, placeholder: "Notes (facultatif)", "aria-label": "Notes" }); notes.value = e && e.notes || "";
+    var visioExiste = !!(e && e.visio), visio = el("input", { type: "checkbox", class: "coche", checked: visioExiste, disabled: visioExiste });
+    var invites = St.champAdresses ? St.champAdresses((e && e.invites || []).map(function (x) { return x.email; }).join(", ") + (e && e.invites && e.invites.length ? ", " : ""), "Invités")
+      : (function () { var i = el("input", { type: "text", value: (e && e.invites || []).map(function (x) { return x.email; }).join(", "), "aria-label": "Invités" }); return { el: i, input: i, valeur: function () { return i.value; } }; })();
+    invites.input.placeholder = "Invités : tapez un nom ou une adresse";
+    var maj = function () { heureD.hidden = heureF.hidden = journee.checked; };
+    journee.addEventListener("change", maj); maj();
+    jourD.addEventListener("change", function () { if (jourF.value < jourD.value) jourF.value = jourD.value; });
+    var lire = function () {
+      var r = { titre: titre.value.trim(), journee: journee.checked, lieu: lieu.value.trim(), notes: notes.value, visio: visio.checked, visio_existe: visioExiste,
+        invites: invites.valeur().split(/[,;]/).map(function (x) { var m = x.match(/<([^>]+)>/); return (m ? m[1] : x).trim(); }).filter(function (x) { return /@/.test(x); }) };
+      if (r.journee) { r.debut = jourD.value; r.fin = St.iso(St.ajouterJours(jourLocal(jourF.value || jourD.value), 1)); }
+      else { r.debut = new Date(jourD.value + "T" + heureD.value).toISOString(); r.fin = new Date((jourF.value || jourD.value) + "T" + heureF.value).toISOString(); }
+      return r;
+    };
+    var apres = function (ev, retire) {
+      M.evts = M.evts.filter(function (x) { return !(e && x.agenda_id === "google" && x.uid === e.uid); });
+      if (ev && !retire) M.evts.push(ev);
+      M.cle = null; St.dessiner(false);
+    };
+    var enregistrer = function (fermer) {
+      var r = lire();
+      if (!r.titre) return titre.focus();
+      if (!r.journee && r.fin <= r.debut) return St.signaler("L'heure de fin doit être après l'heure de début", true);
+      if (St.X.demo) {
+        var ev = { agenda_id: "google", uid: e ? e.uid : "demo-" + Date.now(), titre: r.titre, journee: r.journee, debut: r.debut, fin: r.fin, lieu: r.lieu || null, notes: r.notes || null, repete: e ? e.repete : false,
+          invites: r.invites.map(function (x) { return { email: x, nom: null, reponse: "needsAction" }; }), visio: r.visio ? (e && e.visio) || "https://meet.google.com/abc-defg-hij" : null, organisateur: true };
+        fermer(); St.signaler("Démonstration : rien n'est envoyé à Google"); M.demoAjouts = (M.demoAjouts || []).filter(function (x) { return x.uid !== ev.uid; }).concat([ev]); return apres(ev);
+      }
+      St.signaler(r.invites.length ? "Enregistrement et envoi des invitations…" : "Enregistrement…");
+      St.appel("agenda", nouveau ? { action: "creer", rdv: r } : { action: "modifier", id: e.uid, rdv: r }).then(function (rep) {
+        fermer(); St.signaler(nouveau ? "Rendez-vous ajouté à l'agenda" : "Rendez-vous modifié"); apres(rep.evenement);
+      }, function (err) { St.signaler(err.message, true); });
+    };
+    var supprimer = function (fermer) {
+      var prevenir = e.invites && e.invites.length && e.organisateur !== false;
+      if (!confirm("Supprimer « " + e.titre + " » de l'agenda ?" + (e.repete ? " Seul ce rendez-vous de la série est supprimé." : "") + (prevenir ? " Les invités seront prévenus de l'annulation." : ""))) return;
+      if (St.X.demo) { fermer(); M.demoRetires = (M.demoRetires || []).concat([e.uid]); return apres(null, true); }
+      St.appel("agenda", { action: "supprimer", id: e.uid, prevenir: !!prevenir }).then(function () { fermer(); St.signaler("Rendez-vous supprimé"); apres(null, true); }, function (err) { St.signaler(err.message, true); });
+    };
+    var b = function (t) { return el("span", { class: "ag-libelle", text: t }); };
+    St.fenetre({ titre: nouveau ? "Nouveau rendez-vous" : "Modifier le rendez-vous", classe: "ag-fenetre ag-edition", corps: [
+      titre,
+      el("div", { class: "ag-quand-champs" }, [b("Début"), jourD, heureD, b("Fin"), jourF, heureF, el("label", { class: "ag-actif" }, [journee, "Toute la journée"])]),
+      lieu,
+      el("div", { class: "ag-invites" }, [b("Invités"), invites.el]),
+      el("label", { class: "ag-actif" }, [visio, visioExiste ? "Visio Google Meet : " : "Ajouter un lien de visio (Google Meet, créé automatiquement)", visioExiste ? el("a", { href: e.visio, target: "_blank", rel: "noopener", text: e.visio.replace(/^https:\/\//, "") }) : null]),
+      notes,
+      e && e.invites && e.invites.length ? el("p", { class: "aide", text: "Réponses : " + e.invites.map(function (x) { return (x.nom || x.email) + " (" + ({ accepted: "oui", declined: "non", tentative: "peut-être" }[x.reponse] || "en attente") + ")"; }).join(", ") }) : null,
+      el("p", { class: "aide", text: "Enregistré dans l'agenda Google de Lili : il apparaît aussi sur son iPhone et son Mac. Les invités reçoivent l'invitation (et le lien de visio) par e-mail, envoyée par Google." + (e && e.repete ? " Rendez-vous d'une série : seul celui-ci est modifié." : "") })
+    ], actions: [{ texte: "Annuler" }].concat(nouveau ? [] : [{ texte: "Supprimer", danger: true, action: supprimer }]).concat([{ texte: nouveau ? "Ajouter" : "Enregistrer", principal: true, action: enregistrer }]) });
+  }
+
   function ouvrir(e) {
     if (e.source === "studio") return St.editerRdv(e.rdv);
+    if (e.agenda.google && ecrire() && e.organisateur !== false) return editer(e);
     var quand = e.journee
       ? (St.joursEntre(e.debut, e.fin) > 1 ? "Du " + St.fmt(e.debut, { weekday: "long", day: "numeric", month: "long" }) + " au " + St.fmt(St.ajouterJours(e.fin, -1), { weekday: "long", day: "numeric", month: "long" }) : St.fmt(e.debut, { weekday: "long", day: "numeric", month: "long" }) + ", toute la journée")
       : St.fmt(e.debut, { weekday: "long", day: "numeric", month: "long" }) + ", " + heure(e.debut) + " – " + heure(e.fin);
     St.fenetre({ titre: e.titre, classe: "ag-fiche", fermerDehors: true, corps: [
       el("p", { class: "ag-quand" }, [el("i", { class: "ag-point", style: { "--c": e.couleur } }), quand.charAt(0).toUpperCase() + quand.slice(1)]),
       e.lieu ? el("p", { class: "ag-lieu", text: e.lieu }) : null,
+      e.visio ? el("p", {}, [el("a", { class: "btn-plein", href: e.visio, target: "_blank", rel: "noopener" }, [St.icone("externe"), "Rejoindre la visio"])]) : null,
       e.notes ? el("p", { class: "ag-notes", text: e.notes }) : null,
-      el("p", { class: "aide", text: (e.agenda.google ? "Agenda Google" : "Agenda « " + e.agenda.nom + " »") + (e.repete ? ", rendez-vous qui se répète" : "") + ". Pour le modifier : Calendrier, sur l'iPhone ou le Mac (le studio le lit, il ne l'écrit pas)." })
-    ], actions: [{ texte: "Fermer" }] });
+      el("p", { class: "aide", text: e.agenda.google
+        ? (e.organisateur === false ? "Rendez-vous où Lili est invitée : seul l'organisateur peut le modifier." : "Agenda Google." + (ecrire() ? "" : " Pour le modifier depuis le studio, donnez l'accord une fois."))
+        : "Agenda « " + e.agenda.nom + " »" + (e.repete ? ", rendez-vous qui se répète" : "") + ". Pour le modifier : Calendrier, sur l'iPhone ou le Mac (le studio lit cet agenda, il ne l'écrit pas)." })
+    ], actions: [{ texte: "Fermer" }].concat(e.agenda.google && !ecrire() ? [{ texte: "Donner l'accord", principal: true, action: function (f) { f(); autoriser(); } }] : []) });
   }
   function puce(e, avecHeure) {
     return el("button", { type: "button", class: "ag-puce" + (e.source === "studio" ? " studio" : "") + (e.journee ? " journee" : ""), style: { "--c": e.couleur }, title: e.titre + (e.lieu ? " · " + e.lieu : ""), onclick: function () { ouvrir(e); } },
@@ -108,6 +190,11 @@
         if (h > 52 && x.e.lieu) b.appendChild(el("small", { class: "ag-bloc-lieu", text: x.e.lieu }));
         return b;
       }));
+      col.addEventListener("click", function (ev) {
+        if (ev.target !== col) return;
+        var m = Math.floor((ev.offsetY / HAUTEUR * 60) / 30) * 30, d = new Date(j); d.setHours(h0, m, 0, 0);
+        if (ecrire()) editer(null, d); else St.editerRdv({ espace_id: null }, d);
+      });
       if (St.memeJour(j, maintenant) && maintenant.getHours() >= h0 && maintenant.getHours() < h1) col.appendChild(el("i", { class: "ag-maintenant", style: { top: ((maintenant.getHours() + maintenant.getMinutes() / 60) - h0) * HAUTEUR + "px" } }));
       return col;
     });
@@ -236,6 +323,7 @@
     var corps = vue === "mois" ? mois(l, p, ref) : vue === "liste" ? liste(l, p) : semaine(l, p);
     return el("div", { class: "vue-agenda" + (M.etat === "charge" ? " ag-charge" : "") }, [
       St.entete(null, "Agenda", "L'agenda personnel de Lili, celui du Calendrier de son iPhone, et les rendez-vous du studio.", [
+        M.google ? el("button", { type: "button", class: "btn-plein", onclick: function () { editer(null); } }, [St.icone("plus"), "Nouveau rendez-vous"]) : null,
         el("button", { type: "button", class: "btn-texte", onclick: function () { St.editerRdv({ espace_id: null }, ref); } }, [St.icone("plus"), "Rendez-vous du studio"]),
         el("button", { type: "button", class: "btn-texte", onclick: regler }, [St.icone("reglage"), "Agendas reliés"])]),
       el("div", { class: "cal-outils" }, [
@@ -251,7 +339,9 @@
         }))])
       ]),
       el("div", { class: "ag-pastilles" }, pastilles),
-      M.etat === "erreur" ? el("p", { class: "ag-erreur", text: "L'agenda n'a pas pu être lu : " + M.message }) : null
+      M.etat === "erreur" ? el("p", { class: "ag-erreur", text: "L'agenda n'a pas pu être lu : " + M.message }) : null,
+      M.google && !ecrire() ? el("p", { class: "ag-accord" }, [el("span", { text: "Pour ajouter, modifier ou supprimer des rendez-vous (et inviter en visio) depuis le studio, Lili doit donner l'accord une fois." }),
+        el("button", { type: "button", class: "btn-texte", onclick: autoriser, text: "Donner l'accord" })]) : null
     ].concat(erreurs).concat([corps]));
   };
 
@@ -262,12 +352,12 @@
   function demo(du, au) {
     var l = [], auj = St.debutJour(new Date());
     var t = function (j, h, m) { var d = St.ajouterJours(auj, j); d.setHours(h, m || 0, 0, 0); return d.toISOString(); };
-    var a = function (ag, titre, j, h, m, duree, lieu) { l.push({ agenda_id: ag, titre: titre, debut: t(j, h, m), fin: new Date(new Date(t(j, h, m)).getTime() + duree * 60000).toISOString(), journee: false, lieu: lieu || null, notes: null, repete: false }); };
+    var a = function (ag, titre, j, h, m, duree, lieu) { l.push({ agenda_id: ag, uid: "d" + l.length, organisateur: true, invites: [], visio: null, titre: titre, debut: t(j, h, m), fin: new Date(new Date(t(j, h, m)).getTime() + duree * 60000).toISOString(), journee: false, lieu: lieu || null, notes: null, repete: false }); };
     for (var k = -35; k < 70; k += 7) { var lun = St.ajouterJours(St.lundi(auj), k); a("google", "Pilates", St.joursEntre(auj, lun) + 1, 18, 30, 60, "Studio Respire"); l[l.length - 1].repete = true; }
     a("google", "Dentiste", 1, 9, 0, 45, "Cabinet du Dr Martin"); a("google", "Déjeuner avec Camille", 0, 12, 30, 90, "Le Petit Bistrot");
     a("ag-famille", "Anniversaire de Paul", 4, 19, 0, 180); a("google", "Coiffeur", 6, 10, 0, 60); a("ag-famille", "Récupérer les enfants", 2, 16, 30, 30);
     a("google", "Appel banque", 3, 11, 0, 30); a("ag-famille", "Repas de famille", 9, 12, 0, 180, "Chez maman");
-    var j = function (ag, titre, de, nb) { l.push({ agenda_id: ag, titre: titre, debut: St.iso(St.ajouterJours(auj, de)), fin: St.iso(St.ajouterJours(auj, de + nb)), journee: true, lieu: null, notes: null, repete: false }); };
+    var j = function (ag, titre, de, nb) { l.push({ agenda_id: ag, uid: "j" + l.length, organisateur: true, titre: titre, debut: St.iso(St.ajouterJours(auj, de)), fin: St.iso(St.ajouterJours(auj, de + nb)), journee: true, lieu: null, notes: null, repete: false }); };
     j("ag-famille", "Week-end à la mer", 12, 2); j("google", "Journée off", 5, 1);
     return l.filter(function (e) { var d = e.journee ? jourLocal(e.debut) : new Date(e.debut), f = e.journee ? jourLocal(e.fin) : new Date(e.fin); return f > du && d < au; });
   }

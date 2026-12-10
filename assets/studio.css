@@ -3231,3 +3231,27 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 .ag-ligne-heure { display: grid; } .ag-ligne-heure small { color: var(--encre-3); font-size: 11px; }
 .ag-reglage.ag-google { grid-template-columns: auto minmax(0, 1fr) auto; } .ag-google p { margin: 2px 0 0; } .ag-google .ag-point { width: 12px; height: 12px; }
 .ag-relier > .btn-plein { justify-self: start; }
+
+/* Agenda : ajout et modification d'un rendez-vous Google (10/12/2026) */
+.ag-edition .fenetre-corps > input[type="text"], .ag-edition .fenetre-corps > textarea { width: 100%; }
+.ag-edition .fenetre-corps > input[type="text"]:first-of-type { font-size: 18px; font-weight: 500; }
+.ag-quand-champs { display: grid; grid-template-columns: 52px minmax(0, 1fr) 110px; gap: 8px 10px; align-items: center; margin: 12px 0; }
+.ag-quand-champs > label.ag-actif { grid-column: 2 / -1; }
+.ag-quand-champs input[hidden] { display: none; }
+.ag-libelle { font-size: 13px; color: var(--gris, #7A716A); }
+.ag-invites { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; margin: 12px 0; }
+.ag-invites .ag-libelle { padding-top: 9px; }
+.ag-edition label.ag-actif { display: flex; align-items: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.ag-edition label.ag-actif a { color: var(--accent, #A9553A); word-break: break-all; }
+.ag-edition textarea { min-height: 80px; margin-top: 10px; }
+.ag-edition .fenetre-corps > input + .ag-quand-champs, .ag-edition .fenetre-corps > .ag-invites + label { margin-top: 12px; }
+.ag-accord { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; border: 1px solid #E7E0D5; border-radius: 12px; background: #FFF8EC; margin: 0 0 14px; font-size: 14px; }
+@media (max-width: 640px) {
+  .ag-quand-champs { grid-template-columns: 40px minmax(0, 1fr) 92px; }
+  .ag-invites { grid-template-columns: minmax(0, 1fr); }
+  .ag-invites .ag-libelle { padding-top: 0; }
+}
+.ag-invites > div, .ag-invites > input { position: relative; }
+.ag-edition .ag-invites .mx-adresses input, .ag-invites input[type="text"] { width: 100%; border: 1px solid #E7E0D5 !important; border-radius: 10px; padding: 0 12px !important; background: #fff; font-size: 15px; }
+.ag-edition label.ag-actif { flex-wrap: nowrap; }
+.ag-edition label.ag-actif > input { flex: none; width: auto; }

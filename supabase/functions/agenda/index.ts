@@ -1,10 +1,18 @@
 // Agenda personnel de Lili (10/12/2026, demande d'Antonin : « un onglet agenda avec l'agenda personnel de Lili, qui est
 // dans Apple Calendar »). Lecture seule. Lili seule, avec son code. Deux sources :
-//  - son agenda Google (calendrier principal de la boîte Gmail reliée au studio, droit calendar.events.readonly déjà
-//    accordé pour le résumé du matin) : c'est lui que le Calendrier de son iPhone affiche (compte Gmail) ;
+//  - son agenda Google (calendrier principal de la boîte Gmail reliée au studio) : c'est lui que le Calendrier de son
+//    iPhone affiche (compte Gmail). Lu avec le droit calendar.events.readonly (accordé pour le résumé du matin) ;
+//    modifié avec calendar.events (demandé depuis le 10/12/2026, boîte à relier à nouveau une fois) : ajouter, modifier,
+//    supprimer, toujours sur un geste de Lili. Google renvoie le changement à l'iPhone tout seul ;
 //  - au besoin, des agendas iCloud par leur lien public (table agendas_externes).
 //  POST { action: "ajouter", lien, nom?, couleur? } -> { id, nom, evenements }   lien vérifié puis gardé (jamais renvoyé)
-//  POST { action: "evenements", du, au }            -> { evenements: [...], agendas: [{ id, erreur }] }
+//  POST { action: "evenements", du, au }            -> { evenements: [...], agendas: [{ id, erreur }], google: {email, ecriture} | null }
+//  POST { action: "creer", rdv }                    -> { evenement }   rdv = { titre, journee, debut, fin, lieu?, notes?, invites?, visio? }
+//  POST { action: "modifier", id, rdv }             -> { evenement }   (une occurrence d'une série : seulement elle)
+//  POST { action: "supprimer", id, prevenir? }      -> { ok }
+// Invités (10/12/2026, demande d'Antonin : « inviter tous ses contacts pour des visio, création d'un lien automatiquement ») :
+// rdv.invites = adresses choisies par Lili (carnet de la page Mails), rdv.visio = lien Google Meet créé par Google. Google
+// envoie lui-même l'invitation (et l'annulation) depuis le compte de Lili, seulement quand elle enregistre ou supprime.
 // Rien des rendez-vous n'est gardé en base : ils sont relus à chaque ouverture de l'onglet (gardés 5 minutes en mémoire).
 // Prudence : seuls les hôtes d'agendas connus (iCloud, et Google ou Outlook au besoin), https, 3 redirections au plus
 // (chacune revérifiée), 10 secondes, 5 Mo au plus.
@@ -54,6 +62,50 @@ async function compteGoogle(db: any) {
   if (!c || !/calendar/.test(String(c.droits ?? ""))) return null;
   return c;
 }
+const ecriture = (c: any) => String(c?.droits ?? "").split(/\s+/).some((d) => /\/auth\/calendar(\.events)?$/.test(d));
+// Rendez-vous Google au format de ics.ts
+function versEvenement(e: any) {
+  const journee = !!e.start?.date;
+  return { uid: e.id, journee, titre: String(e.summary || "Sans titre").slice(0, 200), lieu: e.location ? String(e.location).slice(0, 200) : null,
+    notes: e.description ? String(e.description).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").slice(0, 2000) : null, repete: !!e.recurringEventId,
+    debut: journee ? e.start.date : new Date(e.start.dateTime).toISOString(), fin: journee ? (e.end?.date ?? e.start.date) : new Date(e.end?.dateTime ?? e.start.dateTime).toISOString(), agenda_id: "google",
+    visio: e.hangoutLink || (e.conferenceData?.entryPoints ?? []).find((x: any) => x.entryPointType === "video")?.uri || null,
+    invites: (e.attendees ?? []).filter((a: any) => !a.self && !a.resource).map((a: any) => ({ email: a.email, nom: a.displayName || null, reponse: a.responseStatus || null })),
+    organisateur: e.organizer?.self !== false };
+}
+const jourOk = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+// Corps envoyé à Google à partir de ce que Lili a écrit (heures en ISO, journées en AAAA-MM-JJ, fin exclue)
+function versGoogle(r: any) {
+  const titre = String(r?.titre ?? "").trim().slice(0, 300);
+  if (!titre) throw new Error("Donnez un titre au rendez-vous");
+  const corps: any = { summary: titre, location: String(r.lieu ?? "").trim().slice(0, 300), description: String(r.notes ?? "").slice(0, 8000) };
+  if (Array.isArray(r.invites)) {
+    const vus = new Set<string>();
+    corps.attendees = r.invites.map((x: unknown) => String(x ?? "").trim().toLowerCase()).filter((x: string) => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(x) && !vus.has(x) && vus.add(x)).slice(0, 60).map((email: string) => ({ email }));
+  }
+  if (r.visio) corps.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+  if (r.journee) {
+    if (!jourOk(r.debut) || !jourOk(r.fin) || r.fin <= r.debut) throw new Error("Dates invalides");
+    corps.start = { date: r.debut, dateTime: null }; corps.end = { date: r.fin, dateTime: null };
+  } else {
+    if (!dateOk(r.debut) || !dateOk(r.fin) || Date.parse(r.fin) <= Date.parse(r.debut)) throw new Error("L'heure de fin doit être après l'heure de début");
+    corps.start = { dateTime: new Date(r.debut).toISOString(), timeZone: "Europe/Paris", date: null };
+    corps.end = { dateTime: new Date(r.fin).toISOString(), timeZone: "Europe/Paris", date: null };
+  }
+  return corps;
+}
+async function google(db: any, c: any, methode: string, chemin: string, corps?: unknown) {
+  const jeton = await jetonAcces(db, c);
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events${chemin}`, {
+    method: methode, signal: AbortSignal.timeout(10000),
+    headers: { Authorization: `Bearer ${jeton}`, ...(corps ? { "Content-Type": "application/json" } : {}) }, body: corps ? JSON.stringify(corps) : undefined,
+  });
+  if (r.status === 204 || r.status === 410) return null;   // supprimé (ou déjà supprimé)
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 403 ? "Google refuse : reliez la boîte Gmail à nouveau en acceptant la modification de l'agenda" : r.status === 404 ? "Ce rendez-vous n'existe plus dans l'agenda" : `Google : ${j?.error?.message ?? r.status}`);
+  return j;
+}
+
 // Rendez-vous du calendrier principal Google sur la période (répétitions déjà dépliées par Google), au format de ics.ts
 async function agendaGoogle(db: any, c: any, du: Date, au: Date) {
   const jeton = await jetonAcces(db, c), res: any[] = [];
@@ -66,10 +118,7 @@ async function agendaGoogle(db: any, c: any, du: Date, au: Date) {
     if (!r.ok) throw new Error(r.status === 403 ? "Google refuse la lecture de l'agenda : reliez la boîte Gmail à nouveau (page Mails)" : `Google : ${j?.error?.message ?? r.status}`);
     for (const e of j.items ?? []) {
       if (e.status === "cancelled" || !e.start) continue;
-      const journee = !!e.start.date;
-      res.push({ uid: e.id, journee, titre: String(e.summary || "Sans titre").slice(0, 200), lieu: e.location ? String(e.location).slice(0, 200) : null,
-        notes: e.description ? String(e.description).replace(/<[^>]+>/g, " ").replace(/\s+\n/g, "\n").slice(0, 600) : null, repete: !!e.recurringEventId,
-        debut: journee ? e.start.date : new Date(e.start.dateTime).toISOString(), fin: journee ? (e.end?.date ?? e.start.date) : new Date(e.end?.dateTime ?? e.start.dateTime).toISOString() });
+      res.push(versEvenement(e));
     }
     page = j.nextPageToken ?? ""; if (!page) break;
   }
@@ -113,7 +162,7 @@ Deno.serve(async (req) => {
     const evenements: any[] = [];
     const google = await compteGoogle(db);
     const lectureGoogle = !google ? Promise.resolve() : agendaGoogle(db, google, du, au).then((l) => {
-      l.forEach((e) => evenements.push({ ...e, agenda_id: "google" })); etats.push({ id: "google", erreur: null });
+      l.forEach((e) => evenements.push(e)); etats.push({ id: "google", erreur: null });
     }, (e) => { etats.push({ id: "google", erreur: (e as Error).name === "TimeoutError" ? "Google n'a pas répondu à temps" : (e as Error).message }); });
     await Promise.all([lectureGoogle].concat((agendas || []).map(async (a: any) => {
       try {
@@ -128,7 +177,25 @@ Deno.serve(async (req) => {
       }
     })));
     evenements.sort((x, y) => (x.debut < y.debut ? -1 : x.debut > y.debut ? 1 : 0));
-    return json({ evenements, agendas: etats, google: google ? { email: google.email } : null });
+    return json({ evenements, agendas: etats, google: google ? { email: google.email, ecriture: ecriture(google) } : null });
+  }
+
+  if (["creer", "modifier", "supprimer"].includes(corps.action)) {
+    const c = await compteGoogle(db);
+    if (!c) return json({ erreur: "Agenda Google pas relié : reliez la boîte Gmail depuis la page Mails" }, 400);
+    if (!ecriture(c)) return json({ erreur: "Pour modifier l'agenda depuis le studio, reliez la boîte Gmail à nouveau (une fois) en acceptant la modification de l'agenda", relier: true }, 403);
+    const id = String(corps.id ?? "");
+    if (corps.action !== "creer" && !/^[A-Za-z0-9_-]{5,1024}$/.test(id)) return json({ erreur: "Rendez-vous inconnu" }, 400);
+    try {
+      if (corps.action === "supprimer") { await google(db, c, "DELETE", `/${encodeURIComponent(id)}?sendUpdates=${corps.prevenir ? "all" : "none"}`); return json({ ok: true }); }
+      const g_ = versGoogle(corps.rdv);
+      if (corps.action === "modifier" && corps.rdv?.visio_existe) delete g_.conferenceData;   // lien déjà créé : on le garde
+      const envoi = `conferenceDataVersion=1&sendUpdates=${g_.attendees?.length ? "all" : "none"}`;
+      const g = corps.action === "creer"
+        ? await google(db, c, "POST", `?${envoi}`, g_)
+        : await google(db, c, "PATCH", `/${encodeURIComponent(id)}?${envoi}`, g_);
+      return json({ evenement: versEvenement(g) });
+    } catch (e) { return json({ erreur: (e as Error).message }, 400); }
   }
 
   return json({ erreur: "Action inconnue" }, 400);

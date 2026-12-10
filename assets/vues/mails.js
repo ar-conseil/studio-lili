@@ -940,6 +940,7 @@
     input.addEventListener("blur", function () { setTimeout(fermerMenu, 150); });
     return { el: el("div", { class: "mx-adresses" }, [input, menu]), input: input, valeur: function () { return input.value.split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean).join(", "); } };
   }
+  St.champAdresses = champAdresses;   // aussi pour les invités d'un rendez-vous (agenda.js, 10/12/2026)
   function toastAnnuler(texte, annuler, secondes) {
     var t = el("div", { class: "toast vu mx-toast", role: "status" }, [el("span", { text: texte }), el("button", { type: "button", class: "btn-texte", text: "Annuler", onclick: function () { t.remove(); annuler(); } })]);
     document.body.appendChild(t); setTimeout(function () { t.remove(); }, secondes * 1000);
