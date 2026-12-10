@@ -123,6 +123,46 @@
     return a;
   }
 
+  // ---------- Filtres et stories regroupées (10/12/2026, demande d'Antonin : 3 à 5 stories par jour noyaient les posts) ----------
+  // Filtres gardés sur cet appareil : Tout / Posts / Stories et le réseau. Côté cliente, les réseaux sont des onglets
+  // (Instagram, Facebook…), comme ses calendriers Notion ; côté Lili, « Tous les réseaux » en plus.
+  function estStory(p) { return p.format === "story"; }
+  function cleFiltre() { return liliCal() ? "studio-cal-filtre" : "studio-cal-filtre-cliente"; }
+  function lireFiltre() { try { return JSON.parse(localStorage.getItem(cleFiltre()) || "{}") || {}; } catch (x) { return {}; } }
+  function ecrireFiltre(f) { try { localStorage.setItem(cleFiltre(), JSON.stringify(f)); } catch (x) { /* stockage indisponible */ } St.dessiner(false); }
+  // Stories d'une cliente un même jour : une seule ligne « 4 stories », pastille verte si toutes sont programmées ou
+  // publiées, rouge sinon ; un clic déplie la liste (gardé ouvert d'un dessin à l'autre).
+  var deplies = {};
+  function groupeStories(liste, avecClient, cle) {
+    var e = St.espace(liste[0].espace_id) || {}, n = liste.length;
+    var ko = liste.filter(function (p) { return p.statut !== "programme" && p.statut !== "publie"; }).length;
+    var reseaux = []; liste.forEach(function (p) { (p.reseaux || []).forEach(function (r) { if (reseaux.indexOf(r) < 0) reseaux.push(r); }); });
+    var contenu = el("div", { class: "cal-stories-liste", hidden: !deplies[cle] }, liste.map(function (p) { return puceCal(p, false); }));
+    var boite;
+    var bouton = el("button", { type: "button", class: "cal-stories" + (ko ? " cal-ko" : " cal-ok"), "aria-expanded": deplies[cle] ? "true" : "false", style: { "--c": e.couleur },
+      title: (e.nom ? e.nom + " · " : "") + n + " stor" + (n > 1 ? "ies" : "y") + (ko ? " · " + ko + " pas encore programmée" + (ko > 1 ? "s" : "") : " · toutes programmées ou publiées"),
+      onclick: function () {
+        deplies[cle] = !deplies[cle]; contenu.hidden = !deplies[cle];
+        bouton.setAttribute("aria-expanded", deplies[cle] ? "true" : "false"); boite.classList.toggle("ouvert", !!deplies[cle]);
+      } }, [
+      el("i", { class: "cal-stories-point" }),
+      el("b", {}, [String(n), el("span", { class: "cal-stories-mot", text: " stor" + (n > 1 ? "ies" : "y") })]),
+      ko ? el("span", { class: "cal-stories-ko", text: ko + " à programmer" }) : null,
+      St.pastillesReseaux(reseaux),
+      avecClient && e.nom ? el("span", { class: "cal-stories-client", text: e.nom }) : null,
+      el("span", { class: "cal-stories-fleche", "aria-hidden": "true" })]);
+    boite = el("div", { class: "cal-stories-groupe" + (deplies[cle] ? " ouvert" : "") }, [bouton, contenu]);
+    return boite;
+  }
+  // Publications d'une case : les posts en cartes, puis les stories regroupées par cliente
+  function contenuCase(ps, k, avecClient, max) {
+    var autres = ps.filter(function (p) { return !estStory(p); }), stories = ps.filter(estStory);
+    var visibles = autres.slice(0, max), parEspace = {}, ordre = [];
+    stories.forEach(function (p) { if (!parEspace[p.espace_id]) { parEspace[p.espace_id] = []; ordre.push(p.espace_id); } parEspace[p.espace_id].push(p); });
+    return { cartes: visibles.map(function (p) { return puceCal(p, avecClient); }), reste: autres.length - visibles.length,
+      groupes: ordre.map(function (id) { return groupeStories(parEspace[id], avecClient, k + ":" + id); }) };
+  }
+
   // ---------- La page ----------
   var etat = { ref: null }, lienJour = null, opts = {};
   // Lili, sauf quand le calendrier est montré « comme la cliente » (rubrique Planning d'une cliente)
@@ -137,10 +177,21 @@
     var lien = function (o) { var x = Object.assign({ vue: vue, jour: St.iso(ref), client: eForce ? "" : eId }, o); return opts.lien ? opts.lien(x.vue, x.jour) : base + "?vue=" + x.vue + "&jour=" + x.jour + (x.client && liliCal() && !eForce ? "&client=" + x.client : ""); };
     var garder = function (p) { return eId ? p.espace_id === eId : !St.archivee(p.espace_id); };
     if (liliCal()) St.arreterNotionArchives && St.arreterNotionArchives();
-    var pubs = St.publicationsVisibles().filter(function (p) { return p.date_prevue && garder(p) && (!opts.filtre || opts.filtre(p)); });
+    var toutes = St.publicationsVisibles().filter(function (p) { return p.date_prevue && garder(p) && (!opts.filtre || opts.filtre(p)); });
+    // Réseaux présents (Instagram et Facebook d'abord), filtre Tout / Posts / Stories et réseau choisi
+    var presents = Object.keys(St.RESEAUX).filter(function (r) { return toutes.some(function (p) { return (p.reseaux || []).indexOf(r) >= 0; }); });
+    var f = lireFiltre(), fType = ["posts", "stories"].indexOf(f.type) >= 0 ? f.type : "tout";
+    var ongletsCliente = !liliCal() && presents.length > 1;
+    var fRes = presents.indexOf(f.reseau) >= 0 ? f.reseau : ongletsCliente ? presents[0] : "";
+    var passeFiltre = function (p) {
+      if (fType === "posts" && estStory(p)) return false;
+      if (fType === "stories" && !estStory(p)) return false;
+      return !fRes || (p.reseaux || []).indexOf(fRes) >= 0;
+    };
+    var pubs = toutes.filter(passeFiltre);
     var parJour = {}; pubs.forEach(function (p) { var k = St.iso(p.date_prevue); (parJour[k] = parJour[k] || []).push(p); });
     Object.keys(parJour).forEach(function (k) { parJour[k].sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); }); });
-    var sansDate = St.publicationsVisibles().filter(function (p) { return !p.date_prevue && garder(p) && p.statut !== "publie"; });
+    var sansDate = St.publicationsVisibles().filter(function (p) { return !p.date_prevue && garder(p) && p.statut !== "publie" && passeFiltre(p); });
 
     lienJour = function (k) { return lien({ vue: "jour", jour: k }); };
     var titre, corps, precedent, suivant;
@@ -242,11 +293,25 @@
         }))
       ])
     ]);
+    var segment = function (valeurs, actuel, choisir, etiquette) {
+      return el("nav", { class: "vues cal-filtre", "aria-label": etiquette }, valeurs.map(function (x) {
+        return el("button", { type: "button", "aria-pressed": x[0] === actuel ? "true" : "false", onclick: function () { choisir(x[0]); } }, [].concat(x[1]));
+      }));
+    };
+    var filtres = el("div", { class: "cal-filtres" }, [
+      segment([["tout", "Tout"], ["posts", "Posts"], ["stories", "Stories"]], fType, function (v) { ecrireFiltre({ type: v, reseau: fRes }); }, "Type de publication"),
+      !ongletsCliente && presents.length > 1 ? segment([["", "Tous"]].concat(presents.map(function (r) { return [r, [el("span", { class: "res r-" + r, text: St.RESEAUX[r].court }), " " + St.RESEAUX[r].nom]]; })),
+        fRes, function (v) { ecrireFiltre({ type: fType, reseau: v }); }, "Réseau") : null
+    ]);
+    var onglets = ongletsCliente ? el("nav", { class: "cal-onglets", "aria-label": "Réseau" }, presents.map(function (r) {
+      return el("button", { type: "button", "aria-current": r === fRes ? "true" : null, onclick: function () { ecrireFiltre({ type: fType, reseau: r }); } },
+        [el("span", { class: "res r-" + r, text: St.RESEAUX[r].court }), " " + St.RESEAUX[r].nom]);
+    })) : null;
     var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), ]);
     allerAujourdhui();
     return el("div", { class: "vue-calendrier" }, [
       eForce || opts.lien ? null : St.entete(null, "Calendrier éditorial", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
-      outils, legende, corps,
+      onglets, outils, filtres, legende, corps,
       sansDate.length && liliCal() ? el("section", { class: "sans-date" }, [el("h2", { text: "Sans date" }), el("p", { class: "aside", text: "Glissez-les sur un jour pour les programmer." }),
         el("div", { class: "sans-date-liste" }, sansDate.map(function (p) { return puceCal(p, !eId); }))]) : null
     ]);
@@ -333,13 +398,13 @@
 
   function caseJour(j, ps, horsMois, eId, max, grand) {
     var rep = reperesJour(j, eId), aujour = St.memeJour(j, new Date()), k = St.iso(j), week = j.getDay() === 0 || j.getDay() === 6;
-    var visibles = ps.slice(0, max), reste = ps.length - visibles.length;
+    var cc = contenuCase(ps, k, !eId, max), reste = cc.reste;
     return el("div", { class: "cal-jour" + (horsMois ? " hors" : "") + (aujour ? " aujourdhui" : "") + (rep.ferie ? " ferie" : "") + (week ? " weekend" : ""), "data-jour": k }, [
       el("header", {}, [el("a", { class: "cal-num", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), title: "Voir la journée", draggable: "false", text: grand ? St.fmt(j, { weekday: "short", day: "numeric" }) : String(j.getDate()) }),
         rep.ferie ? el("span", { class: "ferie", text: rep.ferie, title: rep.ferie }) : rep.forts.length ? el("span", { class: "temps-fort", text: rep.forts[0], title: rep.forts.join(" · ") }) : null,
         liliCal() ? el("button", { type: "button", class: "btn-ajout-jour", "aria-label": "Nouvelle publication le " + St.fmt(j, { day: "numeric", month: "long" }), onclick: function () { St.nouvellePublication(eId || null, j); } }, [St.icone("plus")]) : null]),
-      rep.bandes.length ? el("div", { class: "cal-bandes" }, rep.bandes.slice(0, 2).map(function (b) { return el("span", { class: "bande b-" + b.type, style: b.c ? { "--c": b.c } : null, text: b.libelle, title: b.libelle }); })) : null,
-      el("div", { class: "cal-pubs" }, rdvJour(j, eId).concat(visibles.map(function (p) { return puceCal(p, !eId); })).concat(reste > 0 ? [el("a", { class: "cal-plus", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), text: "+ " + reste,
+      rep.bandes.length ? el("div", { class: "cal-bandes" }, rep.bandes.slice(0, 3).map(function (b) { return el("span", { class: "bande b-" + b.type, style: b.c ? { "--c": b.c } : null, text: b.libelle, title: b.libelle }); })) : null,
+      el("div", { class: "cal-pubs" }, rdvJour(j, eId).concat(cc.cartes).concat(cc.groupes).concat(reste > 0 ? [el("a", { class: "cal-plus", href: "#" + (lienJour ? lienJour(k) : "calendrier?vue=jour&jour=" + k), text: "+ " + reste,
         title: "Voir les " + ps.length + " publications du jour", "aria-haspopup": "dialog", onclick: function (ev) { ev.preventDefault(); ouvrirJour(this, j, ps, eId); } })] : []))
     ]);
   }
