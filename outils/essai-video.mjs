@@ -33,8 +33,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // registre existe-t-il, est-il actif, et accepte-t-il les paramètres que le studio lui envoie ? Rien n'est généré.
 if (drapeau("verifier")) {
   const cle = lire("fal.env", "FAL_KEY");
-  const modeles = [...REGISTRE.videos.flatMap((m) => Object.values(m.points).map((p) => ({ p, champs: Object.entries(m.champs ?? {}).filter(([k, v]) => typeof v === "string" && (k !== "image" || p === m.points.image) && (k !== "ratio" || p !== m.points.image || m.champs.ratio_avec_image !== false || m.points.texte === m.points.image)).map(([, v]) => v) }))),
-    ...REGISTRE.images.map((m) => ({ p: m.point, champs: [...Object.values(m.champs ?? {}), ...Object.keys(m.extras ?? {})] }))];
+  const modeles = [...REGISTRE.videos.flatMap((m) => Object.values(m.points).map((p) => ({ p, nom: m.nom, champs: Object.entries(m.champs ?? {}).filter(([k, v]) => typeof v === "string" && (k !== "image" || p === m.points.image) && (k !== "ratio" || p !== m.points.image || m.champs.ratio_avec_image !== false || m.points.texte === m.points.image)).map(([, v]) => v) }))),
+    ...REGISTRE.images.map((m) => ({ p: m.point, nom: m.nom, champs: [...Object.values(m.champs ?? {}), ...Object.keys(m.extras ?? {})] }))];
   const uniques = [...new Map(modeles.map((x) => [x.p, x])).values()];
   // Un modèle par demande : fal répond 404 pour tout le paquet dès qu'un seul identifiant est inconnu
   const trouves = new Map();
@@ -47,7 +47,15 @@ if (drapeau("verifier")) {
   let ko = 0;
   for (const x of uniques) {
     const m = trouves.get(x.p);
-    if (!m) { ko++; console.log(`ABSENT   ${x.p}`); continue; }
+    if (!m) {
+      ko++;
+      // Noms proches dans le catalogue de fal, pour corriger le registre
+      const mot = x.nom.replace(/\(.*?\)/g, "").trim();
+      const r = await fetch("https://api.fal.ai/v1/models?q=" + encodeURIComponent(mot) + "&limit=8", { headers: cle ? { Authorization: "Key " + cle } : {} });
+      const proches = r.ok ? ((await r.json()).models ?? []).map((y) => y.endpoint_id + (y.metadata?.status === "deprecated" ? " (ancien)" : "")) : [];
+      console.log(`ABSENT   ${x.p}${proches.length ? "\n         proches : " + proches.join(", ") : ""}`);
+      continue;
+    }
     const schemas = m.openapi?.components?.schemas ?? {};
     const props = new Set(Object.entries(schemas).filter(([n]) => /input/i.test(n)).flatMap(([, s]) => Object.keys(s.properties ?? {})));
     const manquants = props.size ? x.champs.filter((c) => !props.has(c)) : [];
