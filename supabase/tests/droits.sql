@@ -777,6 +777,37 @@ set local role authenticated;
 select essais.verifier((select count(*) from public.stats_jours) = 0 and (select count(*) from public.stats_medias) = 0 and (select count(*) from public.mes_comptes_stats()) = 0, 'interrupteur refermé : A ne voit plus rien');
 reset role;
 
+-- WhatsApp de Lili (10/12/2026) : contacts et messages à Lili seule, avec son code ; rien n'est écrit ni envoyé par le navigateur
+insert into public.whatsapp_liaison (waba_id, numero_id, numero, jeton) values ('waba-essai', 'num-essai', '+33 6 00 00 00 00', 'jeton-secret');
+insert into public.whatsapp_contacts (wa_id, nom, espace_id, non_lus) values ('33600000001', 'Une cliente', '10000000-0000-4000-a000-00000000000a', 2);
+insert into public.whatsapp_messages (wa_message_id, wa_id, sens, origine, texte) values ('wamid.essai1', '33600000001', 'recu', 'contact', 'Bonjour Lili');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.whatsapp_messages) = 0 and (select count(*) from public.whatsapp_contacts) = 0, 'Lili sans code ne lit pas ses messages WhatsApp');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+select essais.verifier((select texte from public.whatsapp_messages where wa_message_id = 'wamid.essai1') = 'Bonjour Lili', 'Lili lit ses messages WhatsApp');
+select essais.verifier((select numero from public.whatsapp_liaison) = '+33 6 00 00 00 00', 'Lili voit le numéro relié');
+select essais.doit_echouer('select jeton from public.whatsapp_liaison', 'le navigateur lit le jeton WhatsApp');
+update public.whatsapp_contacts set non_lus = 0, alias = 'Cliente A' where wa_id = '33600000001';
+select essais.verifier((select non_lus from public.whatsapp_contacts where wa_id = '33600000001') = 0, 'Lili marque une conversation comme lue');
+select essais.doit_echouer($q$update public.whatsapp_contacts set dernier_texte = 'faux' where wa_id = '33600000001'$q$, 'le navigateur réécrit le dernier message d''un contact');
+select essais.doit_echouer($q$insert into public.whatsapp_messages (wa_message_id, wa_id, sens, origine, texte) values ('wamid.faux', '33600000001', 'envoye', 'studio', 'inventé')$q$, 'le navigateur invente un message WhatsApp');
+select essais.doit_echouer($q$update public.whatsapp_messages set statut = 'lu'$q$, 'le navigateur change l''état d''un message WhatsApp');
+select essais.doit_echouer('delete from public.whatsapp_messages', 'le navigateur efface un message WhatsApp');
+select essais.doit_echouer($q$insert into public.whatsapp_contacts (wa_id) values ('33699999999')$q$, 'le navigateur invente un contact WhatsApp');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.whatsapp_messages) = 0 and (select count(*) from public.whatsapp_contacts) = 0 and (select count(*) from public.whatsapp_liaison) = 0, 'une cliente ne lit pas le WhatsApp de Lili, même rattaché à son espace');
+update public.whatsapp_contacts set alias = 'réécrit par la cliente';
+reset role;
+select essais.verifier(not exists (select 1 from public.whatsapp_contacts where alias = 'réécrit par la cliente'), 'une cliente touche aux contacts WhatsApp');
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.whatsapp_messages) = 0, 'le photographe invité ne lit pas le WhatsApp de Lili');
+reset role;
 -- ---------- Agenda personnel de Lili (10/12/2026) : Lili voit et règle ses agendas, jamais leur lien ----------
 reset role;
 insert into public.agendas_externes (id, nom, lien) values ('20000000-0000-4000-a000-0000000000e1', 'Perso', 'https://p01-caldav.icloud.com/published/2/secret-essai');
