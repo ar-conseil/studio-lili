@@ -172,8 +172,7 @@
   // ---------- Sommaire d'un client : quatre « unes » vivantes (« Le dossier » retiré le 10/12/2026, demande d'Antonin : rubriques par le menu) ----------
   var COULEURS_STATUT = { "idee": "#8A78B5", "en-creation": "#B98A52", "a-valider": "#A9553A", "modifs-demandees": "#C4513F", "valide": "#3F8A66", "programme": "#3F78AE", "publie": "#A8A29A" };
   function sommaire(e, pubs, prochaines) {
-    var base = "#" + e.slug + "/", rubs = St.rubriquesClient();
-    var a = function (id) { return rubs.some(function (x) { return x.id === id; }); };
+    var base = "#" + e.slug + "/";
     var une = function (id, titre, corps, pied) {
       return el("a", { class: "som-une som-" + id, href: base + id }, [
         el("span", { class: "som-sur" }, [el("span", { text: titre }), St.icone("fleche", "som-fleche")]), corps, pied ? el("small", { class: "som-pied", text: pied }) : null]);
@@ -193,16 +192,12 @@
       el("div", { class: "som-barre", role: "img", "aria-label": parts.map(function (x) { return x[1] + " " + St.STATUTS[x[0]]; }).join(", ") }, parts.map(function (x) { return el("i", { style: { "flex-grow": String(x[1]), background: COULEURS_STATUT[x[0]] } }); })),
       el("ul", { class: "som-legende" }, (enCours.length ? enCours : parts).slice(0, 4).map(function (x) { return el("li", {}, [el("i", { style: { background: COULEURS_STATUT[x[0]] } }), el("b", { text: String(x[1]) }), " " + St.STATUTS[x[0]].toLowerCase()]); }))
     ]));
-    // Planning : les prochaines lignes, comme le client les voit
-    var lignes = prochaines.filter(function (p) { return p.visibilite === "partage"; }).slice(0, 3);
-    var planning = a("planning") ? une("planning", "Planning", el("div", { class: "som-lignes" }, lignes.length ? lignes.map(function (p) {
-      return el("span", {}, [el("i", { style: { background: COULEURS_STATUT[p.statut] } }), el("b", { text: p.titre || "Sans titre" }), el("em", { text: St.fmt(p.date_prevue, { day: "numeric", month: "short" }) })]);
-    }) : [el("p", { class: "som-rien", text: "Rien de partagé à venir" })]), "Ce que voit le client") : null;
+    // Carte « Planning » (« Ce que voit le client ») retirée le 10/12/2026, demande d'Antonin ; la rubrique reste dans le menu.
     // Médiathèque : les derniers visuels
     var medias = S.medias.filter(function (m) { return m.espace_id === e.id && !m.corbeille_le; });
     var mediatheque = une("mediatheque", "Médiathèque", St.mosaiqueMedias(medias, medias.length ? "Aucun aperçu disponible" : "Aucun fichier"), medias.length + " fichier" + (medias.length > 1 ? "s" : ""));
     return el("nav", { class: "sommaire", "aria-label": "Rubriques de " + e.nom }, [
-      el("div", { class: "som-unes" }, [calendrier, publications, planning, mediatheque].filter(Boolean))
+      el("div", { class: "som-unes trois" }, [calendrier, publications, mediatheque].filter(Boolean))
     ]);
   }
 
@@ -315,9 +310,13 @@
       var nom = (St.RESEAUX[c.reseau] || {}).nom || c.reseau;
       return url ? el("a", { href: url, target: "_blank", rel: "noopener", text: nom + " : " + (c.nom_affiche || id) }) : el("span", { text: nom + " : " + (c.nom_affiche || id) });
     });
+    // Liens utiles rangés par Lili (rubrique « Liens utiles », 10/12/2026)
+    var utiles = St.liensUtiles ? St.liensUtiles(e.id).map(function (l) { return el("a", { href: l.adresse, target: "_blank", rel: "noopener noreferrer", title: l.note || l.adresse, text: l.titre }); }) : [];
+    if (utiles.length || St.estLili()) utiles.push(el("a", { class: "ft-lu-tous", href: base + "liens", text: utiles.length ? "Tous les liens utiles" : "Ajouter des liens utiles" }));
     var brief = carte("Brief et infos clés", el("a", { class: "btn-texte petit", href: base + "brief" }, [St.icone("crayon"), "Brief complet"]),
-      lignesBrief.length || liens.length ? el("dl", { class: "ft-brief" }, lignesBrief.map(function (x) { return [el("dt", { text: x[0] }), el("dd", { text: x[1] })]; })
-        .concat(liens.length ? [[el("dt", { text: "Liens" }), el("dd", { class: "ft-liens" }, liens)]] : []).reduce(function (a, x) { return a.concat(x); }, []))
+      lignesBrief.length || liens.length || utiles.length > 1 ? el("dl", { class: "ft-brief" }, lignesBrief.map(function (x) { return [el("dt", { text: x[0] }), el("dd", { text: x[1] })]; })
+        .concat(liens.length ? [[el("dt", { text: "Liens" }), el("dd", { class: "ft-liens" }, liens)]] : [])
+        .concat(utiles.length ? [[el("dt", { text: "Liens utiles" }), el("dd", { class: "ft-liens" }, utiles)]] : []).reduce(function (a, x) { return a.concat(x); }, []))
         : el("p", { class: "vide", text: "Pas encore de brief." }));
 
     // Suivi : chiffres du mois et factures en attente

@@ -261,6 +261,10 @@ window.DEMO_DONNEES = function () {
   return { lili: LILI, personnesDemo: P, espaces: espaces, espaces_prive: prives, comptes: comptes, personnes: personnes, membres: membres,
     medias: medias, publications: pubs, publication_medias: pm, commentaires: commentaires, versions: versions, operations: operations,
     temps_forts: tempsForts, taches: taches, rendez_vous: rendezVous, journal: journal, notes_internes: [{ id: "n1", espace_id: E.ondine, publication_id: pubs[0].id, contenu: "Inès préfère les visuels sans texte." }],
+    liens_utiles: [
+      { id: "lu1", espace_id: E.ondine, titre: "Site de la boutique", adresse: "https://maison-ondine.exemple/", note: "Fictif. Horaires et adresse de la boutique.", ordre: 0, cree_le: "2026-11-02T09:00:00Z" },
+      { id: "lu2", espace_id: E.ondine, titre: "Règlement du jeu de Noël", adresse: "https://maison-ondine.exemple/jeu-noel", note: "Tirage le 20 décembre. Un bouquet à gagner par semaine. Abonnement et commentaire obligatoires.", ordre: 1, cree_le: "2026-11-20T09:00:00Z" },
+      { id: "lu3", espace_id: E.ondine, titre: "Dossier photos partagé", adresse: "https://drive.exemple/ondine-photos", note: null, ordre: 2, cree_le: "2026-11-25T09:00:00Z" }],
     briefs: briefs, messages: messages, rapports: rapports, rapports_mois: rapportsMois, veille: veille, partenaires: partenaires, temps: temps, factures: factures, devis: devis, prospects: prospects, reglages: reglages,
     // Compte pro de démonstration (opérations fictives)
     // Comptes Instagram et Facebook de démonstration (fictifs), déjà associés aux marques
