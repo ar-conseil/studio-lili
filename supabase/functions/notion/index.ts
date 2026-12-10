@@ -722,6 +722,24 @@ async function synchroListe(c: Ctx, liens: Map<string, any>) {
 // jamais comparées) : le tableau Facturation de la Comptabilité les affiche comme Notion. Studio -> Notion (renvoi
 // allumé, 10/12/2026) : Viré, Statut et Payée le changés dans le studio repartent dans la page ; le studio gagne en cas
 // de conflit, comme pour les publications.
+// Facture arrivée avec son PDF (Tiime -> Notion) : Lili est prévenue qu'un mail est prêt (10/12/2026). Seulement pour les
+// factures datées de ce jour ou après : les plus anciennes sont déjà parties depuis Tiime.
+const FACTURES_PRETES_DEPUIS = "2026-12-10";
+async function facturePrete(c: Ctx, f: { id: string; numero: number; date_facture?: string | null; espace_id?: string | null }, client: string) {
+  if (!c.ecrire || !c.lili || String(f.date_facture ?? "") < FACTURES_PRETES_DEPUIS) return;
+  const cle = "facture-prete-" + f.id;
+  const { data: deja } = await c.db.from("journal").select("id").eq("action", "compta.rappel").eq("details->>cle", cle).limit(1);
+  if (deja?.length) return;
+  const { data: j } = await c.db.from("journal").insert({ espace_id: null, acteur_id: null, action: "compta.rappel", objet_type: "compta", visibilite: "interne",
+    details: { cle, texte: `Facture n° ${f.numero} prête à envoyer à ${nomEsp(c, f.espace_id ?? null) ?? client} : relisez le mail dans la Comptabilité`, facture_id: f.id } }).select("id").single();
+  if (j) await c.db.from("notifications").insert({ personne_id: c.lili, journal_id: j.id });
+}
+async function copierPdf(c: Ctx, pdf: any, espace_id: string | null, numero: number) {
+  const r = await fetch(pdf.url); if (!r.ok) return null;
+  const chemin = `${espace_id ?? "sans-espace"}/factures/${numero}.pdf`;
+  const { error } = await c.db.storage.from("livrables").upload(chemin, await r.arrayBuffer(), { contentType: "application/pdf", upsert: true });
+  return error ? null : chemin;
+}
 const STATUTS_NOTION: Record<string, string> = { payee: "Acquittée", emise: "En attente", brouillon: "Brouillon" };
 const studioFacture = (f: any) => ({ statut: f.statut, payee_le: f.payee_le ?? null, viree: !!f.viree });
 async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<string, any>) {
@@ -755,12 +773,12 @@ async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<strin
       note(c, "Nouvelle facture", nomEsp(c, espace_id) ?? client, `n° ${numero}`, `${ttc ?? "?"} € TTC · ${n.statut === "payee" ? "payée" : "à encaisser"}`); plus(c, "factures créées");
       if (!c.ecrire) continue;
       const pdf = fichiers.find((x) => x.url && !x.externe);
-      let pdf_path: string | null = null;
-      if (pdf) { const r = await fetch(pdf.url); if (r.ok) { pdf_path = `${espace_id ?? "sans-espace"}/factures/${numero}.pdf`; await c.db.storage.from("livrables").upload(pdf_path, await r.arrayBuffer(), { contentType: "application/pdf", upsert: true }); } }
+      const pdf_path = pdf ? await copierPdf(c, pdf, espace_id, numero) : null;
       const champs = Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith("_")));
       const { data, error } = await c.db.from("factures").insert({ ...champs, numero, espace_id, objet: "Community management" + (espace_id ? "" : " · " + client), periode,
         lignes: [{ libelle: "Community management" + (periode ? " · " + periode : ""), quantite: 1, prix_ht: ht, tva: 20 }], pdf_path, notion_id: "facture:" + numero }).select("id, statut, payee_le, viree").single();
       if (error) throw new Error("facture : " + error.message);
+      if (pdf_path && n.statut !== "brouillon") await facturePrete(c, { id: data.id, numero, date_facture: n.date_facture, espace_id }, client);
       await relierPage(c, page, base, "facture", data.id, { ...n, studio: studioFacture(data) }, liens); continue;
     }
     // Ce que le studio a changé depuis le dernier passage l'emporte sur Notion
@@ -789,7 +807,11 @@ async function synchroFactures(c: Ctx, base: any, pages: any[], liens: Map<strin
         }
       }
     }
+    // PDF joint plus tard dans Notion : copié dans le studio, puis Lili est prévenue que le mail est prêt
+    const pdfTard = !f.pdf_path ? fichiers.find((x) => x.url && !x.externe) : null;
+    if (pdfTard) { note(c, "PDF de facture repris", nomEsp(c, f.espace_id), `n° ${numero}`); plus(c, "PDF de factures repris"); }
     if (c.ecrire) {
+      if (pdfTard) { const chemin = await copierPdf(c, pdfTard, f.espace_id, numero); if (chemin) { maj.pdf_path = chemin; if ((maj.statut ?? f.statut) !== "brouillon") await facturePrete(c, { ...f, ...maj }, client); } }
       if (Object.keys(maj).length) await c.db.from("factures").update(maj).eq("id", f.id);
       await relierPage(c, rep, base, "facture", f.id, { ...n, studio: studioFacture({ ...f, ...maj }) }, liens);
     }
@@ -1079,6 +1101,7 @@ Deno.serve(async (req) => {
         try {
           const c: Ctx = { db, cle: li.cle, ecrire: true, debut: Date.now(), lili: null, espaces: (await db.from("espaces").select("id, slug, nom, reseaux, statut")).data ?? [],
             comptes: [], changements: [], compte: {}, empreintesPretes: new Set(), arret: false, versNotion: !!li.vers_notion, versDepuis: li.vers_notion_depuis ?? null };
+          c.lili = (await db.from("personnes").select("id").eq("role", "proprietaire").order("cree_le").limit(1).maybeSingle()).data?.id ?? null;
           const { data: bs } = await db.from("notion_bases").select("*").eq("genre", "factures").eq("suivie", true);
           const { data: lp } = await db.from("notion_pages").select("page_id, base_id, cible, cible_id, edite_le, valeurs").eq("cible", "facture");
           const liens = new Map<string, any>((lp ?? []).map((l: any) => [l.page_id, l]));
