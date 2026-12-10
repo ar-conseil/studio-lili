@@ -155,7 +155,7 @@
         : d.etat === "publiee" ? el("small", { class: "ok-texte" }, ["En ligne " + (d.publiee_le ? St.ilya(d.publiee_le) : "") + " · ", d.lien ? el("a", { href: d.lien, target: "_blank", rel: "noopener", text: "voir" }) : null])
         : d.etat === "erreur" ? el("small", { class: "alerte-texte", text: "Erreur : " + (d.erreur || "inconnue") })
         : d.etat === "en-cours" ? el("small", { text: "Publication en cours…" })
-        : el("small", { text: "Programmée le " + St.fmt(d.prevue_le, { weekday: "short", day: "numeric", month: "short" }) + " à " + St.hm(d.prevue_le) + (d.erreur ? " · nouvel essai (" + d.erreur + ")" : "") });
+        : el("small", { class: decalee(d) ? "alerte-texte" : null, text: "Programmée le " + St.fmt(d.prevue_le, { weekday: "short", day: "numeric", month: "short" }) + " à " + St.hm(d.prevue_le) + (decalee(d) ? " · pas à la date de « Quand » : reprogrammez" : "") + (d.erreur ? " · nouvel essai (" + d.erreur + ")" : "") });
       var annuler = d && (d.etat === "programmee" || d.etat === "erreur") ? el("button", { type: "button", class: "btn-texte petit", text: "Annuler", onclick: function () { annulerDiffusion(p, r[0]); } }) : null;
       return el("li", {}, [el("span", { class: "diff-reseau" }, [St.pastillesReseaux ? St.pastillesReseaux([r[0]]) : null, el("b", { text: r[1] })]), etat, annuler]);
     });
@@ -164,9 +164,11 @@
       (p.date_prevue ? "Vous recevrez une notification sur votre téléphone 15 minutes avant l'heure prévue : un bouton ouvre Instagram avec le visuel prêt et le texte du sticker copié." : "Choisissez une date : vous recevrez une notification sur votre téléphone un peu avant."), " ",
       el("a", { href: "#publier?id=" + p.id, text: "Voir la page À publier" })]) : null;
     var futur = p.date_prevue && new Date(p.date_prevue) > new Date();
+    // Déjà programmée, mais la date de « Quand » a changé depuis : elle partirait à l'ancienne heure
+    function decalee(d) { return d.etat === "programmee" && p.date_prevue && d.prevue_le && new Date(d.prevue_le).getTime() !== new Date(p.date_prevue).getTime(); }
     return el("div", { class: "bloc-diffusion" }, [noteTel, el("ul", { class: "liste-diffusion" }, lignes),
       possibles.length ? el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [
-        futur && possibles.some(function (r) { var d = ds.filter(function (x) { return x.reseau === r[0]; })[0]; return !d || d.etat !== "programmee"; }) ? el("button", { type: "button", class: "btn-plein", onclick: function () { lancer(p, possibles, "prevu"); } }, [St.icone("horloge"), "Programmer le " + St.fmt(p.date_prevue, { day: "numeric", month: "short" }) + " à " + St.hm(p.date_prevue)]) : null,
+        futur && possibles.some(function (r) { var d = ds.filter(function (x) { return x.reseau === r[0]; })[0]; return !d || d.etat !== "programmee" || decalee(d); }) ? el("button", { type: "button", class: "btn-plein", onclick: function () { lancer(p, possibles, "prevu"); } }, [St.icone("horloge"), (ds.some(decalee) ? "Reprogrammer le " : "Programmer le ") + St.fmt(p.date_prevue, { day: "numeric", month: "short" }) + " à " + St.hm(p.date_prevue)]) : null,
         el("button", { type: "button", class: futur ? "btn-texte" : "btn-plein", onclick: function () { lancer(p, possibles, "maintenant"); } }, [St.icone("envoyer"), "Publier maintenant"])]) : null]);
   };
   function annulerDiffusion(p, reseau) {
@@ -221,7 +223,8 @@
           St.signaler(quand === "maintenant" ? "Démonstration : publiée (rien n'est parti)" : "Démonstration : programmée"); St.dessiner(false); return;
         }
         St.signaler("Préparation des visuels…");
-        // Un jeu d'images par réseau, chacun à son format, puis un envoi par réseau (diffusions séparées)
+        // Un jeu d'images par réseau, chacun à son format, puis un envoi par réseau (diffusions séparées).
+        // La base lit la date prévue : on attend d'abord qu'une date tout juste changée soit enregistrée (publication.js).
         var liste = ms.slice(0, 20), toutes = [];
         cibles.reduce(function (suite, rs) {
           return suite.then(function () {
@@ -235,7 +238,7 @@
               return St.appel("meta", { action: "programmer", publication_id: p.id, reseaux: [rs[0]], quand: quand, medias: medias });
             }).then(function (rep) { toutes = rep.diffusions || toutes; });
           });
-        }, Promise.resolve()).then(function () { return { diffusions: toutes }; }).then(function (r) {
+        }, Promise.resolve((St.dateEnregistree || {})[p.id])).then(function () { return { diffusions: toutes }; }).then(function (r) {
           var erreurs = (r.diffusions || []).filter(function (d) { return d.etat === "erreur"; });
           St.signaler(erreurs.length ? "Erreur : " + erreurs.map(function (d) { return d.reseau + " : " + d.erreur; }).join(" ; ") : quand === "maintenant" ? "C'est en ligne" : "Programmée", !!erreurs.length);
           return recharger();
