@@ -410,7 +410,19 @@
     ]));
     droite.appendChild(jauges(p, tournent || rendEnCours));
     if (etape) droite.appendChild(el("p", { class: "rv-etape", text: etape }));
-    if (p.erreur) droite.appendChild(el("p", { class: "rv-alerte", text: p.erreur }));
+    // Erreur : un bouton « Réessayer » sur place (10/12/2026, retour d'Antonin : il fallait ouvrir les réglages avancés).
+    // Brouillon : refait les images manquantes ; finale : relance les plans en échec ; sinon remonte le Reel.
+    if (p.erreur) {
+      var manquent = plans.filter(function (x) { return EN_COURS.indexOf(x.statut) < 0 && (esquisse ? !x.image_media_id : x.statut !== "fini"); });
+      var prixR = manquent.reduce(function (t, x) { return t + (esquisse ? prixImage() : prixClip(p, x)); }, 0);
+      droite.appendChild(el("div", { class: "rv-erreur" }, [
+        el("p", { class: "rv-alerte", text: p.erreur }),
+        tournent || rendEnCours || p.statut === "montage" ? null : el("button", { class: "btn-plein", type: "button", onclick: function (ev) {
+          ev.currentTarget.disabled = true;
+          if (manquent.length) lancer(p, esquisse ? "image" : "lancer", manquent.map(function (x) { return x.id; })); else monter(p);
+        }, text: manquent.length ? "Réessayer (" + manquent.length + (esquisse ? " image" : " plan") + (manquent.length > 1 ? "s" : "") + ", environ " + dollars(prixR) + ")" : "Réessayer le montage" })
+      ]));
+    }
     // La correction écrite
     var occupeIci = tournent || rendEnCours || p.statut === "montage" || R.occupe.corriger;
     var zone = el("textarea", { rows: 3, "data-aide": "corriger", placeholder: "Ex. : le texte de la fin doit dire « Ouvert dimanche ». Mets une musique plus douce. Refais le 2e plan avec des enfants qui rient.", oninput: function (ev) { R.correction[id] = ev.target.value; } }, [R.correction[id] || ""]);
