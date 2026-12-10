@@ -320,6 +320,12 @@ async function synchroCalendrier(c: Ctx, base: any, pages: any[], liens: Map<str
       const memes = liste.filter((p) => !p.corbeille_le && norme(p.titre) === norme(n.titre));
       pub = memes.find((p) => (p.date_prevue ? jourParis(p.date_prevue) : null) === jour) ?? null;
       if (!pub && memes.length === 1 && norme(n.titre).length >= 6 && ![...liens.values()].some((l) => l.cible_id === memes[0].id)) pub = memes[0];
+      // Page renommée dans Notion avant d'être reliée : publication du premier import du même jour et du même format, seule candidate
+      if (!pub && jour) {
+        const libres = liste.filter((p) => !p.corbeille_le && String(p.notion_id ?? "").startsWith("pub:") && p.format === n.format
+          && (p.date_prevue ? jourParis(p.date_prevue) : null) === jour && ![...liens.values()].some((l) => l.cible_id === p.id));
+        if (libres.length === 1) pub = libres[0];
+      }
     }
     const avant = lien?.valeurs ?? null, maj: Record<string, unknown> = {}, quoi: string[] = [];
     // Renvoi vers Notion allumé : un champ changé dans le studio depuis le dernier passage n'est pas écrasé (le studio fait foi)
@@ -783,6 +789,9 @@ async function synchroAbsences(c: Ctx, base: any, pages: any[], liens: Map<strin
   }
 }
 
+// Une publication déjà en ligne reste dans le studio (historique) quand sa page quitte Notion : choix du 10/12/2026
+const GARDER_PUBLIEES = true;
+
 // ---------- 5 bis. Verrou : un seul envoi vers Notion à la fois (aucune photo envoyée deux fois) ----------
 async function prendreVerrou(db: any, attenteMs: number) {
   const fin = Date.now() + attenteMs;
@@ -888,12 +897,28 @@ async function passageVerrouille(db: any, cle: string, ecrire: boolean) {
     for (const l of pl ?? []) {
       if (vues.has(l.page_id) || !suivies.has(l.base_id) || temps(c)) continue;
       let corbeille = false;
-      try { const p = await notion(cle, `/pages/${l.page_id}`); corbeille = !!(p.in_trash || p.archived); } catch (e) { corbeille = (e as any).statut === 404; }
+      // Supprimée, ou archivée (« Archiver » de Notion : la page sort des vues et de l'API des bases)
+      try { const p = await notion(cle, `/pages/${l.page_id}`); corbeille = !!(p.in_trash || p.archived || p.is_archived); } catch (e) { corbeille = (e as any).statut === 404; }
       if (!corbeille) continue;
       const { data: pub } = await db.from("publications").select("titre, espace_id, corbeille_le, statut").eq("id", l.cible_id).maybeSingle();
-      if (!pub || pub.corbeille_le || pub.statut === "publie") continue;
+      if (!pub || pub.corbeille_le || (pub.statut === "publie" && GARDER_PUBLIEES)) continue;
       note(c, "Supprimée dans Notion", nomEsp(c, pub.espace_id), pub.titre, "mise à la corbeille du studio (30 jours pour la récupérer)"); plus(c, "publications mises à la corbeille");
       if (ecrire) { await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", l.cible_id); await db.from("notion_pages").delete().eq("page_id", l.page_id); }
+    }
+  }
+  // Publications du premier import (21/11/2026) jamais reliées : aucune page de Notion ne leur correspond, elles ont été
+  // supprimées, archivées ou renommées dans Notion avant la synchro. Elles suivent Notion (corbeille du studio, 30 jours).
+  if (!c.arret && !temps(c)) {
+    const espacesCal = [...new Set(bases.filter((x) => x.suivie && x.genre === "calendrier" && x.espace_id).map((x) => x.espace_id))];
+    const reliees = new Set<string>();
+    for (let i = 0; ; i += 1000) { const { data } = await db.from("notion_pages").select("cible_id").eq("cible", "publication").range(i, i + 999); (data ?? []).forEach((l: any) => reliees.add(l.cible_id)); if ((data ?? []).length < 1000) break; }
+    for (const e of espacesCal) {
+      const { data: orph } = await db.from("publications").select("id, titre, statut").eq("espace_id", e).is("corbeille_le", null).like("notion_id", "pub:%");
+      for (const p of (orph ?? []).filter((p: any) => !reliees.has(p.id))) {
+        if (p.statut === "publie" && GARDER_PUBLIEES) continue;
+        note(c, "Absente de Notion", nomEsp(c, e), p.titre, "mise à la corbeille du studio (30 jours pour la récupérer)"); plus(c, "publications mises à la corbeille");
+        if (ecrire) await db.from("publications").update({ corbeille_le: new Date().toISOString() }).eq("id", p.id);
+      }
     }
   }
   // Tâches supprimées dans Notion (page de Deadlines ou case de NOTES & TO DO disparue) : supprimées du studio aussi
