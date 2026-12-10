@@ -111,6 +111,9 @@ window.Studio = (function () {
     soleil: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>',
     plume: '<path d="M13.5 2.5c-4 0-8 3.5-9 8.5l-1 2.5 2.5-1c5-1 8.5-5 8.5-9z"/><path d="M4.5 11.5 9 7"/>',
     envoyer: '<path d="M14 2 7 9M14 2 9.5 14 7 9 2 6.5z"/>',
+    // Logo WhatsApp aux couleurs de WhatsApp (menu de gauche, 10/12/2026) : bulle verte pleine, combiné blanc
+    "whatsapp-logo": '<path class="wa-bulle" d="M8 .9a7.1 7.1 0 0 0-6.1 10.7L.9 15.1l3.6-.9A7.1 7.1 0 1 0 8 .9z"/><path class="wa-combine" d="M5.6 4.3c.2-.2.5-.2.7 0l.8 1.5c.1.2.1.5-.1.7l-.5.5c.5 1.1 1.3 1.9 2.4 2.4l.5-.5c.2-.2.5-.2.7-.1l1.5.8c.2.1.3.5.1.7l-.4.6c-.4.5-1.1.7-1.8.5C7.6 10.8 5.3 8.5 4.7 6.6c-.2-.7 0-1.4.5-1.8z"/>',
+    whatsapp: '<path d="M8 1.8a6.2 6.2 0 0 0-5.3 9.4L1.9 14.2l3.1-.8A6.2 6.2 0 1 0 8 1.8z"/><path d="M5.9 5.3c.2-.3.6-.3.8 0l.6 1.2c.1.2 0 .4-.1.6l-.4.4c.4.9 1.1 1.6 2 2l.4-.4c.2-.1.4-.2.6-.1l1.2.6c.3.2.3.6 0 .8-.5.5-1.1.7-1.8.5-1.7-.5-3-1.8-3.5-3.5-.2-.7 0-1.3.5-1.8z"/>',
     gras: '<path d="M4.5 2.5h4.2a2.6 2.6 0 0 1 0 5.2H4.5zM4.5 7.7h5a2.9 2.9 0 0 1 0 5.8h-5z"/>',
     italique: '<path d="M7 2.5h5M4 13.5h5M10 2.5 6.5 13.5"/>',
     souligne: '<path d="M4.5 2.5v5a3.5 3.5 0 0 0 7 0v-5M3.5 14h9"/>',
@@ -204,9 +207,12 @@ window.Studio = (function () {
     ["securite_alertes", "alertesSecurite"], ["rendez_vous", "rdv"], ["temps", "temps"], ["prospects", "prospects"], ["reglages", "reglages"], ["briefs_jour", "briefsJour"],
     ["banque_liaisons", "banqueLiaisons", "id, fournisseur, nom, derniere_synchro, derniere_erreur, cree_le"], ["banque_operations", "banqueOps"],
     ["meta_liaison", "metaLiaison", "id, personne_id, meta_user_id, nom, expire_le, derniere_erreur, cree_le, modifie_le"],
-    ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, modifie_le"],
+    ["meta_comptes", "metaComptes", "id, liaison_id, reseau, meta_id, page_id, nom, identifiant, photo_url, espace_id, cree_le, modifie_le"], ["diffusions", "diffusions"], ["meta_application", "metaApplication", "id, app_id, config_id, config_whatsapp, modifie_le"],
     ["propositions_legende", "propositions"], ["agents_passages", "passages"], ["echanges", "echanges"], ["labo_projets", "laboProjets"],
-    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, vers_notion, vers_notion_depuis, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"]];
+    ["notion_liaison", "notionLiaison", "id, espace_notion, actif, vers_notion, vers_notion_depuis, derniere_synchro, derniere_erreur, resume, modifie_le"], ["notion_bases", "notionBases"],
+    // WhatsApp de Lili (10/12/2026) : contacts et numéro relié ; les messages sont lus conversation par conversation (whatsapp.js)
+    ["whatsapp_contacts", "waContacts"], ["whatsapp_liaison", "waLiaison", "id, waba_id, numero_id, numero, nom, etat, synchro_demandee_le, historique, derniere_erreur, relie_le, modifie_le"],
+    ["agendas_externes", "agendas", "id, nom, couleur, actif, ordre, nb_evenements, lu_le, derniere_erreur, cree_le"]];
   function charger(seules) {
     if (X.demo) {
       if (!X.donneesDemo) {
@@ -385,11 +391,11 @@ window.Studio = (function () {
 
   // Écritures : appliquées tout de suite à l'écran, puis en base (ou seulement à l'écran en démonstration)
   var CLES = { publications: "id", medias: "id", commentaires: "id", taches: "id", espaces: "id", espaces_prive: "espace_id", notes_internes: "id", operations: "id", temps_forts: "id", comptes: "id", versions: "id",
-    briefs: "espace_id", reglages: "cle", briefs_jour: "jour" };
+    briefs: "espace_id", reglages: "cle", briefs_jour: "jour", whatsapp_contacts: "wa_id" };
   var LOCALE = { publications: "publications", medias: "medias", commentaires: "commentaires", taches: "taches", espaces: "espaces", espaces_prive: "prives",
     notes_internes: "notes", operations: "operations", temps_forts: "tempsForts", comptes: "comptes", publication_medias: "pubMedias", versions: "versions",
     briefs: "briefs", messages: "messages", rapports: "rapports", rapports_mois: "rapportsMois", veille: "veille", partenaires: "partenaires", temps: "temps", devis: "devis", factures: "factures",
-    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases" };
+    prospects: "prospects", reglages: "reglages", briefs_jour: "briefsJour", banque_operations: "banqueOps", meta_comptes: "metaComptes", diffusions: "diffusions", devis_signatures: "signaturesDevis", securite_alertes: "alertesSecurite", rendez_vous: "rdv", membres: "membres", personnes: "personnes", propositions_legende: "propositions", echanges: "echanges", labo_projets: "laboProjets", notion_liaison: "notionLiaison", notion_bases: "notionBases", agendas_externes: "agendas", whatsapp_contacts: "waContacts" };
   // Tables sans colonne « cree_le » (la base refuserait une colonne inconnue)
   var SANS_DATE = ["espaces_prive", "comptes", "operations", "temps_forts", "publication_medias", "briefs", "rapports", "rapports_mois", "temps", "reglages"];
   function maj(table, id, champs) {
@@ -709,6 +715,8 @@ window.Studio = (function () {
       : (function () { var e = espacesClient()[0] || {}; return el("a", { class: "cote-tete", href: "#", "aria-label": e.nom || "Votre espace", style: { "--c": e.couleur || "#1E1A17" } }, [logoEspace(e, "petit"), el("span", {}, [el("b", { text: e.nom || "Votre espace" }), el("small", { text: "par " + (MARQUE.proprietaire || "") })])]); })();
     var lTaches = function () { return lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null); };
     var lReponses = function () { return lienCote("#reponses", "Réponses", "commentaire", r.nom === "reponses", window.Studio.reponsesAFaire ? window.Studio.reponsesAFaire() || null : null); };
+    // Publications et Prospects retirés du menu de Lili (10/12/2026, demande d'Antonin) : les pages #publications et #prospects restent
+    // ouvertes par leur adresse (touche P) et la recherche ; la cliente garde son onglet.
     // Programmation retirée du menu (09/12/2026, demande d'Antonin) : la page #programmation reste ouverte par son adresse.
     // Idées de l'IA retirée du menu (09/12/2026, demande d'Antonin : « ça ne sert à rien ») : la page #idees reste ouverte
     // par son adresse (Réglages › Agents, notifications) ; rien n'est effacé.
@@ -717,12 +725,12 @@ window.Studio = (function () {
     var nav = el("nav", { class: "cote-nav", "aria-label": "Navigation" }, lili ? [
       lienCote("#", "Aujourd'hui", "aujourdhui", r.nom === "", null, "0"),
       lienCote("#calendrier", "Calendrier", "calendrier", r.nom === "calendrier", null, "C"),
-      lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
+      lienCote("#agenda", "Agenda", "horloge", r.nom === "agenda"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire" || r.nom === "reels", null, "L") : lienCote("#reels", "Reels IA", "lecture", r.nom === "reels"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
+      lienCote("#whatsapp", "WhatsApp", icone("whatsapp-logo", "ic-wa"), r.nom === "whatsapp", window.Studio.whatsappNonLus ? window.Studio.whatsappNonLus() || null : null),
       lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
-      lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
       lienCote("#actualites", "Actualités", "lien", r.nom === "actualites"),
       lReponses(),
       lienCote("#statistiques", "Statistiques", "rapports", r.nom === "statistiques"),
@@ -797,7 +805,7 @@ window.Studio = (function () {
     ]);
     var basTel = el("nav", { class: "nav-bas", "aria-label": "Navigation principale" }, (lili ? [
       ["#", "aujourdhui", "Aujourd'hui", r.nom === ""], ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"],
-      ["#publications", "publications", "Publications", r.nom === "publications"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
+      ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"], ["#mails", "mail", "Mails", r.nom === "mails"]
     ] : [
       ["#", "aujourdhui", "Accueil", r.nom === ""], validationCliente() ? ["#valider", "valider", "À valider", r.nom === "valider"] : ["#publications", "publications", "Publications", r.nom === "publications"],
       ["#calendrier", "calendrier", "Calendrier", r.nom === "calendrier"], ["#mediatheque", "mediatheque", "Médias", r.nom === "mediatheque"]
@@ -847,7 +855,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", reels: "Reels IA", idees: "Idées de l'IA" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", reels: "Reels IA", idees: "Idées de l'IA", agenda: "Agenda", whatsapp: "WhatsApp" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -907,7 +915,7 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels", "agenda", "whatsapp"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
@@ -937,7 +945,7 @@ window.Studio = (function () {
     // Statistiques de la cliente (09/12/2026) : seulement si Lili les a ouvertes pour elle (Réglages › Espace des
     // clientes) ; la base ne lui donne de toute façon que les chiffres de ses propres comptes.
     if (r.nom === "statistiques" && !estLili()) { var es = espacesClient()[0]; return es && es.stats_cliente && V.rub_statistiques ? V.rub_statistiques(r, es) : introuvable(); }
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels", "agenda", "whatsapp"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }
@@ -968,6 +976,7 @@ window.Studio = (function () {
     var defil = window.scrollY, faire = function () {
       dessinerCoquille();
       document.documentElement.classList.toggle("page-mails", S.route.nom === "mails" && estLili());
+      document.documentElement.classList.toggle("page-wa", S.route.nom === "whatsapp" && estLili());
       var v; try { v = vueCourante(); } catch (e) { console.error(e); v = el("p", { class: "erreur-page", text: "Cette page n'a pas pu s'afficher : " + e.message }); }
       var bandeau = bandeauVacances(); if (bandeau) X.page.appendChild(bandeau);
       X.page.appendChild(v);
@@ -1045,7 +1054,7 @@ window.Studio = (function () {
     if (X.demo || X.canal) return;
     X.canal = X.db.channel("studio");
     ["publications", "publication_medias", "commentaires", "medias", "versions", "espaces", "taches", "journal", "operations", "notifications", "comptes_mail",
-      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages", "echanges"] : []).forEach(function (t) {
+      "briefs", "messages", "rapports", "rapports_mois", "veille", "partenaires", "temps", "devis", "factures", "prospects", "membres", "briefs_jour", "devis_signatures", "temps_forts", "reglages", "securite_alertes", "rendez_vous"].concat(estLili() ? ["propositions_legende", "agents_passages", "echanges", "whatsapp_contacts", "whatsapp_liaison"] : []).forEach(function (t) {
       // Les suppressions ne passent pas par les règles de la base (Supabase envoie l'identifiant de toute ligne
       // effacée) : seule Lili les écoute ; chez un client, la corbeille est une modification, et le reste se voit
       // au retour sur l'onglet.

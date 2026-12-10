@@ -14,11 +14,51 @@ export const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&
 // En-tête encodé (accents, émojis) : RFC 2047
 export const enteteUtf8 = (t: string) => /^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${b64(new TextEncoder().encode(t))}?=`;
 
+// Gmail limite le nombre de demandes par minute et par boîte (quota « Units per minute per user ») :
+// une demande refusée pour cette raison est refaite après une pause (2, 5 puis 12 s), au lieu d'afficher l'erreur.
+export const limiteGmail = (statut: number, t: string) => statut === 429 || (statut === 403 && /rateLimitExceeded|userRateLimitExceeded|Quota exceeded|RATE_LIMIT/i.test(t));
+const PAUSES = [2000, 5000, 12000];
 async function appel(jeton: string, url: string, init: RequestInit = {}) {
-  const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
-  const t = await r.text();
-  if (!r.ok) throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
-  return t ? JSON.parse(t) : {};
+  for (let essai = 0; ; essai++) {
+    const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
+    const t = await r.text();
+    if (r.ok) return t ? JSON.parse(t) : {};
+    if (limiteGmail(r.status, t) && essai < PAUSES.length) { await new Promise((ok) => setTimeout(ok, PAUSES[essai] + Math.random() * 1000)); continue; }
+    throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
+  }
+}
+
+// Plusieurs lectures en UNE requête (lot de l'API Gmail, 50 au plus) : la page Mails lisait 40 conversations par
+// paquets de 5, soit 8 allers-retours ; un lot n'en fait qu'un (10/12/2026, « la boîte mail du studio est très lente »).
+// Le quota de Gmail compte toujours chaque lecture : une lecture refusée dans le lot est refaite seule par `appel`
+// (pause et nouvel essai). Réponses dans l'ordre des chemins ; null si la lecture a échoué.
+export async function lotGmail(jeton: string, chemins: string[]): Promise<any[]> {
+  const res: any[] = new Array(chemins.length).fill(null);
+  for (let d = 0; d < chemins.length; d += 50) {
+    const part = chemins.slice(d, d + 50), borne = "lot_" + crypto.randomUUID().replace(/-/g, "");
+    const corps = part.map((c, i) => `--${borne}\r\nContent-Type: application/http\r\nContent-ID: <l${d + i}>\r\n\r\nGET /gmail/v1/users/me${c}\r\n\r\n`).join("") + `--${borne}--`;
+    let texte = "", type = "";
+    try {
+      const r = await fetch("https://gmail.googleapis.com/batch/gmail/v1", { method: "POST", body: corps,
+        headers: { Authorization: `Bearer ${jeton}`, "Content-Type": `multipart/mixed; boundary=${borne}` } });
+      texte = await r.text(); type = r.headers.get("content-type") ?? "";
+      if (!r.ok) throw new Error(`Gmail ${r.status}`);
+    } catch { texte = ""; }
+    const b = /boundary="?([^";]+)"?/i.exec(type)?.[1];
+    if (b) for (const morceau of texte.split("--" + b)) {
+      const id = /Content-ID:\s*<response-l(\d+)>/i.exec(morceau), st = /HTTP\/1\.1 (\d{3})/.exec(morceau);
+      if (!id || !st || st[1] !== "200") continue;
+      const j = morceau.indexOf("{"), k = morceau.lastIndexOf("}");
+      if (j < 0 || k < j) continue;
+      try { res[+id[1]] = JSON.parse(morceau.slice(j, k + 1)); } catch { /* lu seul plus bas */ }
+    }
+  }
+  // Ce que le lot n'a pas rendu (quota, erreur passagère) : lu seul, cinq à la fois
+  const manquants = res.map((x, i) => x ? -1 : i).filter((i) => i >= 0);
+  for (let i = 0; i < manquants.length; i += 5) await Promise.all(manquants.slice(i, i + 5).map(async (n) => {
+    try { res[n] = await appel(jeton, API + chemins[n]); } catch { res[n] = null; }
+  }));
+  return res;
 }
 
 export type PieceJointe = { nom: string; type: string; octets: Uint8Array };
@@ -90,7 +130,8 @@ export function gmail(c: CompteMail, jeton: string) {
     async dossiers() {
       const l = (await g("/labels")).labels ?? [];
       const voulus = l.filter((x: any) => SYSTEME[x.id] || x.type === "user");
-      const infos = await Promise.all(voulus.map((x: any) => g(`/labels/${x.id}`).catch(() => x)));
+      const lus = await lotGmail(jeton, voulus.map((x: any) => `/labels/${encodeURIComponent(x.id)}`));
+      const infos = voulus.map((x: any, i: number) => lus[i] ?? x);
       return infos.map((x: any) => ({ id: x.id, nom: SYSTEME[x.id]?.[1] ?? x.name, type: SYSTEME[x.id]?.[0] ?? "perso",
         non_lus: x.id === "DRAFT" || x.id === "SENT" ? 0 : x.messagesUnread ?? 0 }))
         .sort((a: any, b: any) => (Object.keys(SYSTEME).indexOf(a.id) + 1 || 99) - (Object.keys(SYSTEME).indexOf(b.id) + 1 || 99) || a.nom.localeCompare(b.nom, "fr"));
@@ -100,7 +141,7 @@ export function gmail(c: CompteMail, jeton: string) {
       const l = await g(`/messages?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
       const ids = (l.messages ?? []).map((m: any) => m.id) as string[];
       const mails: any[] = [];
-      for (let i = 0; i < ids.length; i += 10) mails.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
+      for (let i = 0; i < ids.length; i += 5) mails.push(...await Promise.all(ids.slice(i, i + 5).map(async (id) => {
         const d = await g(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`);
         const h = (k: string) => (d.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";
         const lab: string[] = d.labelIds ?? [];
@@ -142,9 +183,8 @@ export function gmail(c: CompteMail, jeton: string) {
       const etiquette = dossier || "INBOX";
       const l = await g(`/threads?maxResults=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${q && !dossier ? "" : `&labelIds=${encodeURIComponent(etiquette)}`}${suite ? `&pageToken=${encodeURIComponent(suite)}` : ""}`);
       const ids = (l.threads ?? []).map((t: any) => t.id) as string[];
-      const fils: any[] = [];
-      for (let i = 0; i < ids.length; i += 10) fils.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
-        const t = await g(`/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`);
+      const lus = await lotGmail(jeton, ids.map((id) => `/threads/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject`));
+      const fils = ids.map((id, i) => [id, lus[i]] as [string, any]).filter((x) => x[1]).map(([id, t]) => {
         const ms = t.messages ?? [], dernier = ms[ms.length - 1] ?? {};
         const h = (m: any, k: string) => (m.payload?.headers ?? []).find((x: any) => x.name.toLowerCase() === k)?.value ?? "";
         const labels = new Set<string>(ms.flatMap((m: any) => m.labelIds ?? []));
@@ -153,7 +193,7 @@ export function gmail(c: CompteMail, jeton: string) {
           extrait: entites(dernier.snippet ?? t.snippet ?? ""), lu: !ms.some((m: any) => (m.labelIds ?? []).includes("UNREAD")), suivi: labels.has("STARRED"),
           important: labels.has("IMPORTANT"), libelles: [...labels].filter((x) => /^Label_/.test(x)), brouillon: labels.has("DRAFT"),
           pieces: ms.some((m: any) => /mixed/.test(m.payload?.mimeType ?? "")), dernier: dernier.id };
-      })));
+      });
       return { fils, suite: l.nextPageToken ?? null, estimation: l.resultSizeEstimate ?? null };
     },
     async lireFil(id: string) {

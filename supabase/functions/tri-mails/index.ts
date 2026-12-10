@@ -1,8 +1,9 @@
 // L'agent de tri des mails de Lili (03/12/2026). Il range, il n'efface jamais.
-//  Tâche planifiée (x-cle-synchro), toutes les 15 minutes : regarde les conversations arrivées depuis 3 jours dans la
+//  Tâche planifiée (x-cle-synchro), toutes les 5 minutes (15 avant le 10/12/2026) : regarde les conversations arrivées depuis 3 jours dans la
 //  boîte de réception Gmail de Lili (propriétaire la plus ancienne) et leur pose un libellé :
 //    Clientes · Factures · Administratif · Réseaux sociaux · Publicités
-//  Les autres mails RESTENT dans la boîte de réception (libellé seulement), pour que Lili s'y retrouve ; les publicités
+//  Les autres mails RESTENT dans la boîte de réception (libellé en couleur), pour que Lili s'y retrouve ; factures,
+//  administratif et réseaux sociaux sont marqués comme lus (clientes et non classés restent non lus) ; les publicités
 //  vont à la corbeille de Gmail (récupérables 30 jours ; demande d'Antonin, 03/12/2026).
 //  Jamais touchées : conversations suivies (étoile), conversations où Lili a répondu, conversations déjà triées.
 //  Ordre de décision : 1. ce que Lili a corrigé (mails_regles) ; 2. adresses des clientes ; 3. règles simples
@@ -17,10 +18,22 @@
 import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
 import { jetonAcces } from "../_partage/google.ts";
+import { limiteGmail } from "../_partage/gmail.ts";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 export const LIBELLES: Record<string, string> = { clientes: "Clientes", factures: "Factures", administratif: "Administratif", reseaux: "Réseaux sociaux", publicites: "Publicités" };
 const CATEGORIES = Object.keys(LIBELLES).concat("autre");
+// Couleurs des libellés dans Gmail (palette imposée par Gmail), pour que le tri se voie d'un coup d'œil (09/12/2026)
+export const COULEURS: Record<string, { backgroundColor: string; textColor: string }> = {
+  clientes: { backgroundColor: "#fb4c2f", textColor: "#ffffff" },
+  factures: { backgroundColor: "#16a766", textColor: "#ffffff" },
+  administratif: { backgroundColor: "#4a86e8", textColor: "#ffffff" },
+  reseaux: { backgroundColor: "#a479e2", textColor: "#ffffff" },
+  publicites: { backgroundColor: "#cccccc", textColor: "#000000" },
+};
+// Mails automatiques marqués comme lus (demande d'Antonin du 04/12/2026) : seuls les mails des clientes et ceux que
+// l'agent n'a pas su classer restent en gras dans la boîte de réception.
+export const MARQUES_LUS = new Set(["factures", "administratif", "reseaux", "publicites"]);
 
 // Règles simples sur l'adresse de l'expéditeur et l'objet
 const DOMAINES: [RegExp, string][] = [
@@ -67,11 +80,15 @@ async function contexte(db: any) {
   const { data: c } = await db.from("comptes_mail").select("*").eq("personne_id", lili.id).order("cree_le").limit(1).maybeSingle();
   if (!c) return null;
   const jeton = await jetonAcces(db, c);
-  const g = async (chemin: string, init: RequestInit = {}) => {
-    const r = await fetch(API + chemin, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
-    const t = await r.text();
-    if (!r.ok) throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
-    return t ? JSON.parse(t) : {};
+  const g = async (chemin: string, init: RequestInit = {}): Promise<any> => {
+    for (let essai = 0; ; essai++) {
+      const r = await fetch(API + chemin, { ...init, headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" } });
+      const t = await r.text();
+      if (r.ok) return t ? JSON.parse(t) : {};
+      // Quota de Gmail par minute : pause puis nouvel essai (la page Mails de Lili partage ce quota)
+      if (limiteGmail(r.status, t) && essai < 3) { await new Promise((ok) => setTimeout(ok, [2000, 5000, 12000][essai])); continue; }
+      throw new Error(`Gmail ${r.status} : ${t.slice(0, 200)}`);
+    }
   };
   return { c, g };
 }
@@ -81,18 +98,35 @@ async function libelles(g: any) {
   const l = (await g("/labels")).labels ?? [];
   const ids: Record<string, string> = {};
   for (const [cat, nom] of Object.entries(LIBELLES)) {
-    const x = l.find((y: any) => y.name === nom) ?? await g("/labels", { method: "POST", body: JSON.stringify({ name: nom, labelListVisibility: "labelShow", messageListVisibility: "show" }) });
+    const couleur = COULEURS[cat];
+    let x = l.find((y: any) => y.name === nom);
+    if (!x) x = await g("/labels", { method: "POST", body: JSON.stringify({ name: nom, labelListVisibility: "labelShow", messageListVisibility: "show", color: couleur }) });
+    else if (couleur && (x.color?.backgroundColor !== couleur.backgroundColor || x.color?.textColor !== couleur.textColor)) {
+      // Libellé déjà créé sans couleur (ou recoloré) : on lui remet sa couleur ; un refus de Gmail n'arrête pas le tri
+      try { await g(`/labels/${x.id}`, { method: "PATCH", body: JSON.stringify({ color: couleur }) }); } catch (e) { console.error("tri-mails : couleur", (e as Error).message); }
+    }
     ids[cat] = x.id;
   }
   return ids;
 }
 
 async function passage(db: any) {
-  const { data: rg } = await db.from("reglages").select("valeur").eq("cle", "tri_mails").maybeSingle();
+  let { data: rg } = await db.from("reglages").select("valeur").eq("cle", "tri_mails").maybeSingle();
   if (rg?.valeur?.actif === false) return { coupe: true };
   const ctx = await contexte(db); if (!ctx) return { boite: false };
   const { g } = ctx;
   const ids = await libelles(g);
+  // Rattrapage, une seule fois (10/12/2026) : les mails triés avant le 10/12 n'étaient pas marqués comme lus
+  if (!rg?.valeur?.rattrapage_lus) {
+    const { data: anciens } = await db.from("mails_tries").select("fil_id").in("categorie", ["factures", "administratif", "reseaux"]).is("annule_le", null).gte("trie_le", new Date(Date.now() - 14 * 864e5).toISOString()).limit(300);
+    let lus = 0;
+    for (const a of anciens ?? []) {
+      try { await g(`/threads/${a.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [], removeLabelIds: ["UNREAD"] }) }); lus++; }
+      catch (e) { console.error("tri-mails : rattrapage", (e as Error).message); }
+    }
+    rg = { valeur: { ...(rg?.valeur ?? {}), rattrapage_lus: new Date().toISOString(), rattrapage_nombre: lus } };
+    await db.from("reglages").upsert({ cle: "tri_mails", valeur: rg.valeur, modifie_le: new Date().toISOString() }, { onConflict: "cle" });
+  }
   const l = await g(`/threads?maxResults=60&labelIds=INBOX&q=${encodeURIComponent("newer_than:3d")}`);
   const fils = (l.threads ?? []).map((t: any) => t.id as string);
   if (!fils.length) return { tries: 0 };
@@ -134,7 +168,7 @@ async function passage(db: any) {
   for (const x of lignes) {
     const pub = x.categorie === "publicites";
     if (!x.garde && ids[x.categorie]) {
-      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]], removeLabelIds: [] }) });
+      await g(`/threads/${x.fil_id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [ids[x.categorie]], removeLabelIds: MARQUES_LUS.has(x.categorie) ? ["UNREAD"] : [] }) });
       if (pub) await g(`/threads/${x.fil_id}/trash`, { method: "POST" });
       n++;
     }

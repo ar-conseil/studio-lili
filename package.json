@@ -8,7 +8,8 @@
     "import-apercu": "node outils/import-notion.mjs",
     "recette": "node outils/recette.mjs",
     "test:video": "node --test outils/tests-video/*.test.mjs",
-    "essai-video": "node outils/essai-video.mjs"
+    "essai-video": "node outils/essai-video.mjs",
+    "test:agenda": "node --test outils/tests-agenda/*.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.17",

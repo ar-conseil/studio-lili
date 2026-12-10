@@ -99,6 +99,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   gardé appuyé) ou au doigt (appui long), ordre par personne dans `reglages` « menu » {<personne>: [onglets]}
   (`ordonnerMenu`, `rangerMenuLili`, studio.js ; « Plus » et « Mon site » restent en bas). « Faire un brief » (rubrique Brief, titre « Brief ») :
   message « Brief : … » dans sa conversation, fichiers dans le dossier « Briefs », Lili prévenue comme pour un message.
+- **Onglets Publications et Prospects retirés du menu de Lili** (10/12/2026, demande d'Antonin) : Prospects de la barre latérale ; Publications ni dans la barre latérale ni dans la barre du bas du téléphone (Mails à sa place) ; les pages `#publications` et `#prospects` restent ouvertes par leur adresse, la touche P, la recherche et les liens des autres pages. La cliente garde son onglet.
 - **Publications à date passée** (09/12/2026, demande d'Antonin : « encore des posts de septembre ») : page Publications
   (`V.publications`, lili.js), une publication non publiée dont le jour est passé sort de « En cours » et des puces de statut,
   et va dans la puce « Date passée » (`?statut=passees`, Lili seule, plus récente d'abord). Affichage seulement : statut
@@ -215,6 +216,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Fenêtre « Choisir dans la médiathèque » d'une publication (`choisirDansMediatheque`, publication.js, 06/12/2026) :
   images et vidéos seulement, puces Tous / Choisis / dossiers, recherche, paquets de 120, vignettes légères
   (`.choix-defile` porte le défilement : une grille qui défile elle-même écrasait les vignettes).
+  10/12/2026 (Lili ne trouvait pas le bouton pour valider) : fenêtre `choix-fenetre` en colonne, grille dans la place qui reste, barre du bas toujours visible (nombre choisi, Annuler, « Valider (n) ») ; chaque vignette cochée porte son numéro d'ordre ; Entrée dans la recherche ne valide plus.
 - **Vignettes illisibles** (10/12/2026, retour d'Antonin : « c'est moche », 3 vignettes cassées sur 4 dans le bloc Médiathèque d'une cliente) : `St.image` ne montre plus jamais l'icône d'image cassée : aperçu en erreur = fichier d'origine, puis `o.repli` ou une case propre (`.image-illisible` : icône et extension). Mosaïques des sommaires (page d'une cliente et accueil de la cliente) : `St.mosaiqueMedias(medias, vide)` (studio.js) ne prend que des photos lisibles (pas HEIC, TIFF, RAW) et des vidéos avec aperçu, et remplace une image qui échoue par la suivante.
 - **Aperçu des documents** (09/12/2026, demande d'Antonin : « pour les PDF, Word, Excel ») : `assets/vues/apercu.js`,
   sans bibliothèque ni site tiers. `St.apercuFichier(m, {liste, details})` = fenêtre en grand (flèches ← → entre les
@@ -295,13 +297,17 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `share_target` du manifeste -> `partage.html` -> `#actualites?partage=1&lien&titre&note` (prérempli, rien n'est
   gardé sans « Garder ce lien ») ; Android et Chrome seulement (Safari iPhone n'a pas de cible de partage).
 - **Tri des mails** (03/12/2026, plan des besoins de Lili, étape 2) : fonction `tri-mails` (pg_cron « tri-mails »
-  toutes les 15 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
+  toutes les 5 min) : conversations de la boîte de réception de moins de 3 jours, pas déjà triées, ni suivies ni
   répondues ; règles (`regle()` : corrections `mails_regles`, adresses des clientes, domaines connus, objet « facture »,
   onglet Promotions), puis Claude Haiku pour le doute (expéditeur, objet, extrait). Libellés Gmail Clientes, Factures,
   Administratif, Réseaux sociaux, Publicités ; **les mails triés restent dans la boîte de réception, les publicités
   vont à la corbeille Gmail** (30 jours ; demande d'Antonin du 03/12/2026, « pour que Lili ne soit pas perdue »).
   Lili : {action: trier | corriger {fil, categorie} (sort de la corbeille au besoin) | vider_publicites (anciennes
-  publicités archivées)}. Tables `mails_tries`,
+  publicités archivées)}. **Tri visible** (09/12/2026, Lili trouvait le tri invisible) : libellés en couleur dans Gmail
+  (`COULEURS` : Clientes rouge, Factures vert, Administratif bleu, Réseaux violet, Publicités gris ; recolorés au besoin à
+  chaque passage) ; factures, administratif, réseaux et publicités marqués comme lus (`MARQUES_LUS`), clientes et
+  non classés restent non lus. Depuis le 10/12/2026 : passage toutes les 5 minutes (cron `2-59/5`, deployer.sh) et
+  rattrapage unique des mails triés avant (14 jours, `reglages.tri_mails.rattrapage_lus`). Quota de Gmail par minute et par boîte (erreur 403 « Units per minute per user » vue le 10/12/2026 sur la page Mails) : `appel` (gmail.ts) et `g` (tri-mails) refont une demande refusée pour cette raison après 2, 5 puis 12 s (`limiteGmail`) ; lectures par paquets de 5 fils et de 10 libellés ; la page Mails le dit en clair (`messageErreur`). Vitesse (10/12/2026, « la boîte mail du studio est très lente ») : conversations et libellés lus en UN lot Gmail (`lotGmail`, gmail.ts : `/batch/gmail/v1`, 50 lectures par requête, lecture refaite seule si le lot ne la rend pas) au lieu de paquets de 5 ; la liste n'attend plus les dossiers (sauf onglet du tri) ; dernière liste de chaque onglet gardée en mémoire de la page (`M.cache`, `cleListe`, `depuisCache`) et affichée tout de suite, puis relue. Tables `mails_tries`,
   `mails_regles` (Lili avec code seule ; migration `20261203110000_tri_mails.sql`, testée). Interface : bandeau
   `bandeauTri()` et `ligneTri()` dans mails.js, `St.basculerTriMails`, Réglages › Mails et vacances
   (`reglages.tri_mails.actif`, `dernier_passage`).
@@ -420,12 +426,35 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   Passage en parallèle (06/12/2026 : tout en file, il dépassait les 150 s de pg_cron) : 4 comptes, 5 publications et
   3 clientes à la fois (`parallele`) ; la tâche planifiée reçoit une réponse aussitôt et le passage continue en
   arrière-plan (`EdgeRuntime.waitUntil`).
+  **Réponse automatique de la Page** (10/12/2026) : un message de la Page parti moins d'une minute après celui de la
+  personne (réponse instantanée, message d'absence de Meta) ne compte pas comme une réponse (`AUTO_MS`) : la conversation
+  reste à faire. Les erreurs des passages nomment le réseau (« messages Facebook », « messages Instagram »).
   **Pas de réponse automatique** dans cette version (plus tard, cas simples seulement, avec l'accord écrit de Lili).
   Droits Meta ajoutés à `meta` : instagram_manage_comments, pages_manage_engagement, instagram_manage_messages,
   pages_messaging (à cocher aussi dans la configuration Facebook Login for Business). Interface : `assets/vues/reponses.js`,
   page `#reponses?etat=a-faire|envoyees|ignorees&type=commentaire|message&client=<slug>` (lien « Réponses » de la barre
   latérale avec le nombre à faire, `St.reponsesAFaire`), carte « Les réponses » de la page Agents
   (`reglages.agents.reponses.actif`). Démonstration : échanges fictifs créés dans reponses.js.
+- **WhatsApp de Lili** (10/12/2026, demande d'Antonin : « un onglet WhatsApp dans le dashboard de Lili » ; migration
+  `20261224100000_whatsapp.sql`, testée) : SON numéro WhatsApp Business relié à la Cloud API de Meta en « coexistence »
+  (l'appli du téléphone continue de marcher avec le même numéro ; messages écrits du téléphone reçus par le webhook
+  `smb_message_echoes` ; historique de 180 jours et carnet repris une fois, à demander dans les 24 h : `smb_app_data`).
+  Liaison : page `whatsapp-relier.html` + `assets/whatsapp-relier.js`, SEULE page qui charge un script tiers (SDK de Meta,
+  Embedded Signup, `featureType: whatsapp_business_app_onboarding`) ; identifiant de configuration « WhatsApp Embedded
+  Signup » collé dans la page WhatsApp (`meta_application.config_whatsapp`). Fonction `whatsapp` : GET = vérification du
+  webhook (mot de passe tiré de CLE_SYNCHRO), POST signé `x-hub-signature-256` (clé secrète de l'appli) = webhook
+  (messages, statuts, échos, historique, carnet, `account_update` PARTNER_REMOVED) ; Lili avec code : etat, config,
+  relier (code -> jeton, `debug_token` si pas de waba_id, abonnement de l'appli `/{app}/subscriptions` et du compte
+  `/{waba}/subscribed_apps`, PAS de `/register` en coexistence), synchro, envoyer, fichier, lu (accusé de lecture), media,
+  proposer (Claude Haiku, agent « whatsapp » dans `ia.ts`, prioritaire), delier. Tables `whatsapp_liaison` (jeton jamais
+  lisible), `whatsapp_contacts` (Lili change alias, cliente, non_lus, archive, epingle), `whatsapp_messages` (lecture
+  seule pour le navigateur). Fichiers rapatriés dans le bucket `medias`, chemin `whatsapp/<numéro>/…` (Lili seule par
+  `peut_lire_fichier`) ; types audio/ogg, aac, amr ajoutés. Page `#whatsapp?c=<numéro>&voir=toutes|non-lues|clientes|archivees&q=`
+  (`assets/vues/whatsapp.js`, Lili seule, chargée par la meta `studio-lili-seule`, classes `wa-*`, `html.page-wa`), lien
+  « WhatsApp » du menu avec le nombre de non-lus (`St.whatsappNonLus`). Envoi seulement sur le clic de Lili et dans les 24 h
+  après le dernier message de la personne (sinon « Écrire depuis WhatsApp » = wa.me) ; pas de modèle payant. Pas de
+  groupes. Coût : réponses gratuites jusqu'à 1 000 par mois et par numéro (puis tarif « utility » depuis le 01/10/2026).
+  Démonstration : conversations fictives dans whatsapp.js. À faire par Lili / Antonin : voir REPRISE.md.
 - **Laboratoire activable** (09/12/2026, demande d'Antonin : certaines personnes ne s'en serviront pas) : Réglages ›
   Apparence, carte « Laboratoire de montage » (`carteLabo`, reglages.js), et interrupteur des cartes Laboratoire et
   Semaines de l'onglet Agents ; `reglages.agents.laboratoire.actif` (vrai par défaut, pour tout le studio), lu par
@@ -778,6 +807,26 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261216100000_actualites_cliente.sql`, testée (politiques `client_joint_visuel` / `client_retire_visuel` : son fichier,
   une publication qu'elle voit, ni programmée ni publiée ; journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
+- **Agenda** (10/12/2026, demandes d'Antonin : « un onglet agenda avec l'agenda personnel de Lili qui est connecté Apple Calendar », « elle doit pouvoir supprimer, ajouter, tout faire, et tout se synchronise sur ses agendas du téléphone », « inviter tous ses contacts (recherche automatique) pour des visios (lien créé automatiquement) ») :
+  page `#agenda?vue=semaine|mois|liste&jour=` (`assets/vues/agenda.js`, chargée par la meta `studio-lili-seule`, lien « Agenda »
+  du menu de Lili, classes `ag-*`). Le Calendrier de son iPhone affiche en fait son agenda GOOGLE (compte Gmail) : la fonction
+  `agenda` lit et ÉCRIT le calendrier principal avec la boîte Gmail reliée de la propriétaire la plus ancienne (pseudo-agenda
+  « google ») : {action: evenements, du, au} ; {action: creer, rdv} ; {action: modifier, id, rdv} ; {action: supprimer, id, prevenir}.
+  Google renvoie tout seul les changements à l'iPhone et au Mac. Droit `calendar.events` (lecture et écriture, `_partage/google.ts`,
+  depuis le 10/12/2026 ; avant : `calendar.events.readonly`) : Lili doit relier sa boîte une fois de plus, DEPUIS SA SESSION (bandeau
+  `.ag-accord`, `autoriser()` -> `St.relierGmail`) ; sans ce droit la fonction répond 403 {relier: true} et la page reste en lecture.
+  Fenêtre `editer(e, depart)` : titre, début / fin, toute la journée, lieu, invités (`St.champAdresses` de mails.js : clientes,
+  contacts Google, Envoyés), case « lien de visio » = `conferenceData.createRequest` hangoutsMeet (`conferenceDataVersion=1`),
+  notes, réponses des invités. Invitations et annulations envoyées PAR GOOGLE depuis le compte de Lili, seulement à son clic
+  (`sendUpdates=all` s'il y a des invités, sinon `none`). Un rendez-vous où Lili est invitée (organisateur autre) reste en lecture ;
+  un rendez-vous d'une série : seule cette occurrence change. Clic sur un créneau vide de la semaine = nouveau rendez-vous à la demi-heure.
+  En plus, facultatif : agendas iCloud par leur lien public, en lecture seule
+  (table `agendas_externes`, migration `20261223100000_agendas_externes.sql`, testée : lien jamais lisible du navigateur,
+  ajouté seulement par {action: ajouter}, hôtes iCloud / Google / Outlook seulement), lus par `_partage/ics.ts` (répétitions,
+  fuseaux, EXDATE, RECURRENCE-ID ; tests `npm run test:agenda`). Rien des rendez-vous n'est gardé en base
+  (5 min en mémoire de la fonction pour l'iCloud). Rendez-vous du studio (`S.rdv`) mêlés, modifiables. Pastilles = masquer un agenda sur
+  cet appareil (`studio-agenda-masques`). Démonstration : ajouts et suppressions gardés dans la page (`M.demoAjouts`, `M.demoRetires`). Aucun appel à une IA.
+- **Bloc « À programmer » de la page d'une cliente** (10/12/2026, demande d'Antonin : « Lili voudrait simplement les publications à programmer bientôt ») : remplace « À venir » (`V.client`, lili.js) : publications datées des 14 prochains jours, ni programmées ni publiées, sans les idées de l'IA (`St.ideeAgent`, qui restent dans `#idees`) ; la prochaine date du sommaire les exclut aussi.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
 - Page d'un client (`V.client`, lili.js) : sommaire éditorial (`sommaire()`, classes `som-*`) à la place des tuiles :

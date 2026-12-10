@@ -124,6 +124,9 @@ async function commentairesFacebook(c: any) {
   });
   return { sortie, repondus };
 }
+// Délai sous lequel un message de la Page qui suit celui de la personne est une réponse automatique
+const AUTO_MS = 60_000;
+
 // Messages privés : conversations de la Page (Messenger) ou du compte Instagram relié à la Page
 async function messages(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
@@ -136,11 +139,16 @@ async function messages(c: any) {
   const conv = await lire(true).catch(() => lire(true, 10, 4)).catch(() => lire(false, 10, 4));
   for (const cv of conv.data ?? []) {
     if (new Date(cv.updated_time) < limite) continue;
-    const ms = (cv.messages?.data ?? []) as any[];                                                // du plus récent au plus ancien
+    let ms = (cv.messages?.data ?? []) as any[];                                                  // du plus récent au plus ancien
     if (!ms.length) continue;
+    const estNous = (m: any) => m.from?.id === nous || m.from?.id === c.page_id || (c.identifiant && m.from?.username === c.identifiant);
+    // Réponse automatique de la Page (« réponse instantanée », message d'absence) : partie moins d'une minute
+    // après le message de la personne, elle ne compte pas comme une vraie réponse (10/12/2026 : un message
+    // Messenger d'une cliente n'était jamais remonté pour cette raison).
+    const k = ms.findIndex((m) => !estNous(m));
+    if (k > 0 && ms.slice(0, k).every((m) => Date.parse(m.created_time) - Date.parse(ms[k].created_time) <= AUTO_MS)) ms = ms.slice(k);
     const dernier = ms[0];
-    const deNous = dernier.from?.id === nous || dernier.from?.id === c.page_id || (c.identifiant && dernier.from?.username === c.identifiant);
-    if (deNous) { repondus.push(...ms.map((m) => m.id)); continue; }
+    if (estNous(dernier)) { repondus.push(...ms.map((m) => m.id)); continue; }
     // Les messages de la personne depuis notre dernière réponse forment la question
     const siens: any[] = [];
     for (const m of ms) { if (m.from?.id === nous || m.from?.id === c.page_id) break; siens.unshift(m); }
@@ -175,7 +183,7 @@ async function relever(db: any) {
         // Répondu depuis l'application (par Lili ou la cliente) : plus rien à faire
         if (repondus.length) await db.from("echanges").update({ statut: "deja-repondu" }).in("meta_id", repondus.slice(0, 200)).in("statut", ["a-traiter", "proposee", "erreur"]);
       } catch (e) {
-        problemes.push(`${c.nom ?? c.reseau} (${f === messages ? "messages" : "commentaires"}) : ${(e as Error).message.slice(0, 120)}`);
+        problemes.push(`${c.nom ?? c.reseau} (${f === messages ? "messages" : "commentaires"} ${c.reseau === "instagram" ? "Instagram" : "Facebook"}) : ${(e as Error).message.slice(0, 120)}`);
       }
     }
   });
