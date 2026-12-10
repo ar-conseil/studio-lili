@@ -666,6 +666,7 @@ window.Studio = (function () {
       lienCote("#publications", "Publications", "publications", r.nom === "publications", aValider.length || null, "P"),
       lienCote("#mediatheque", "Médiathèque", "mediatheque", r.nom === "mediatheque", null, "M"),
       laboActif() ? lienCote("#laboratoire", "Laboratoire", "fiole", r.nom === "laboratoire", null, "L") : null,
+      lienCote("#reels", "Reels IA", "lecture", r.nom === "reels"),
       lienCote("#mails", "Mails", "mail", r.nom === "mails", S.mailsNonLus || null, "E"),
       lienCote("#taches", "Tâches", "taches", r.nom === "taches", S.taches.filter(function (t) { return t.statut !== "fait" && t.echeance && t.echeance === iso(new Date()); }).length || null),
       lienCote("#prospects", "Prospects", "prospects", r.nom === "prospects"),
@@ -793,7 +794,7 @@ window.Studio = (function () {
   function filAriane() {
     var r = S.route, morceaux = [];
     var noms = { "": estLili() ? "Aujourd'hui" : "Accueil", calendrier: "Calendrier", publications: "Publications", mediatheque: "Médiathèque", valider: "À valider", mails: "Mails",
-      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", idees: "Idées de l'IA" };
+      taches: "Tâches", prospects: "Prospects", reglages: "Réglages", clients: "Clients", planning: "Planning", devis: "Devis", compte: "Mon compte", brief: "Brief", rapports: "Rapports", messages: "Messages", compta: "Comptabilité", factures: "Factures", actualites: "Actualités", statistiques: "Statistiques", agents: "Agents", programmation: "Programmation", tutoriels: "Tutoriels", reponses: "Réponses", laboratoire: "Laboratoire", reels: "Reels IA", idees: "Idées de l'IA" };
     if (r.nom === "client" && !estLili()) morceaux.push(el("span", { text: "Page introuvable" }));
     else if (r.nom === "client") {
       var e = espaceSlug(r.param);
@@ -853,7 +854,7 @@ window.Studio = (function () {
   // ======================================================================
   // Routeur et rendu
   // ======================================================================
-  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"];
+  var RESERVES = ["", "calendrier", "publications", "mediatheque", "valider", "p", "mails", "taches", "prospects", "reglages", "clients", "planning", "brief", "rapports", "messages", "devis", "compte", "documents", "compta", "factures", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels"];
   function lireRoute() {
     var h = decodeURIComponent(location.hash.replace(/^#/, "")), q = {}, i = h.indexOf("?");
     if (i >= 0) { new URLSearchParams(h.slice(i + 1)).forEach(function (v, k) { q[k] = v; }); h = h.slice(0, i); }
@@ -883,7 +884,7 @@ window.Studio = (function () {
     // Statistiques de la cliente (09/12/2026) : seulement si Lili les a ouvertes pour elle (Réglages › Espace des
     // clientes) ; la base ne lui donne de toute façon que les chiffres de ses propres comptes.
     if (r.nom === "statistiques" && !estLili()) { var es = espacesClient()[0]; return es && es.stats_cliente && V.rub_statistiques ? V.rub_statistiques(r, es) : introuvable(); }
-    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
+    if (["taches", "prospects", "reglages", "clients", "compta", "actualites", "statistiques", "agents", "programmation", "tutoriels", "reponses", "laboratoire", "publier", "idees", "reels"].indexOf(r.nom) >= 0) return estLili() && V[r.nom] ? V[r.nom](r) : introuvable();
     if (r.nom === "compte") return !estLili() && V.compte ? V.compte(r) : introuvable();
     if (r.nom === "devis") { var ed = espacesClient()[0]; return !estLili() && ed && V.devisClient ? V.devisClient(r, ed) : introuvable(); }
     if (r.nom === "factures") { var ef = espacesClient()[0]; return !estLili() && ef && V.facturesClient ? V.facturesClient(r, ef) : introuvable(); }
