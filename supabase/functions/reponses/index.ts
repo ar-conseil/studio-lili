@@ -82,23 +82,44 @@ function libelleMedias(ms: any[]) {
   return parts.length ? `[${parts.join(", ")}]` : "[contenu que Meta ne transmet pas : à voir dans l'application]";
 }
 
+// Fil d'un commentaire : position de la dernière réponse du compte, et les derniers échanges montrés au-dessus d'une relance
+function dernierDeNous(reps: any[], nous: (r: any) => boolean) {
+  for (let i = reps.length - 1; i >= 0; i--) if (nous(reps[i])) return i;
+  return -1;
+}
+function avantFil(fil: any[]) {
+  return fil.slice(-4).map((f) => ({ de: f.de === "nous" ? "marque" : "personne", texte: court(String(f.texte ?? "").trim() || "…", 500) }));
+}
+
 // ---------- Relever ----------
 // Commentaires Instagram : publications des 7 derniers jours (et un peu avant : on commente aussi les anciennes)
 async function commentairesInstagram(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
   const medias = await graph(`/${c.meta_id}/media`, { jeton: c.jeton_page, params: { fields: "id,caption,permalink,timestamp,comments_count,media_type,thumbnail_url,media_url", limit: "15" } });
   const avec = (medias.data ?? []).filter((m: any) => m.comments_count);
-  const listes = await parallele(avec, 5, (m: any) => graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,text,username,timestamp,from{id,username},replies{id,username,from{id}}", limit: "50" } }));
+  const listes = await parallele(avec, 5, (m: any) => graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,text,username,timestamp,from{id,username},replies{id,text,username,timestamp,from{id,username}}", limit: "50" } }));
   avec.forEach((m: any, k: number) => {
     const cs = listes[k];
     for (const x of cs.data ?? []) {
       if (new Date(x.timestamp) < limite) continue;
       const auteur = x.from?.id ?? null;
       if (auteur === c.meta_id || x.username === c.identifiant) continue;                      // le compte lui-même
-      const dejaRepondu = (x.replies?.data ?? []).some((r: any) => r.from?.id === c.meta_id || r.username === c.identifiant);
-      if (dejaRepondu) { repondus.push(x.id); continue; }
-      sortie.push({ reseau: "instagram", type: "commentaire", meta_id: x.id, fil_id: m.id, auteur_id: auteur, auteur_nom: x.username ?? null, texte: court(x.text, 4000), recu_le: x.timestamp,
-        contexte: { legende: court(m.caption, 1200), lien: m.permalink ?? null, image: m.thumbnail_url || (m.media_type !== "VIDEO" ? m.media_url : null) || null, date: m.timestamp } });
+      const pub = { legende: court(m.caption, 1200), lien: m.permalink ?? null, image: m.thumbnail_url || (m.media_type !== "VIDEO" ? m.media_url : null) || null, date: m.timestamp };
+      const nous = (r: any) => r.from?.id === c.meta_id || (c.identifiant && r.username === c.identifiant);
+      const reps = ((x.replies?.data ?? []) as any[]).slice().sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+      const k = dernierDeNous(reps, nous);
+      if (k < 0) {
+        sortie.push({ reseau: "instagram", type: "commentaire", meta_id: x.id, fil_id: m.id, auteur_id: auteur, auteur_nom: x.username ?? null, texte: court(x.text, 4000), recu_le: x.timestamp, contexte: pub });
+        continue;
+      }
+      repondus.push(x.id, ...reps.slice(0, k).filter((r) => !nous(r)).map((r) => r.id));
+      // Relances de la personne sous la réponse du compte (10/12/2026 : elles n'étaient jamais relevées)
+      const fil = [{ de: auteur, nom: x.username, texte: x.text }].concat(reps.map((r) => ({ de: nous(r) ? "nous" : r.from?.id, nom: r.username, texte: r.text })));
+      reps.slice(k + 1).forEach((r, i) => {
+        if (new Date(r.timestamp) < limite || nous(r)) return;
+        sortie.push({ reseau: "instagram", type: "commentaire", meta_id: r.id, fil_id: m.id, auteur_id: r.from?.id ?? null, auteur_nom: r.username ?? null, texte: court(r.text, 4000), recu_le: r.timestamp,
+          contexte: { ...pub, parent: x.id, avant: avantFil(fil.slice(0, k + 2 + i)) } });
+      });
     }
   });
   return { sortie, repondus };
@@ -108,18 +129,36 @@ async function commentairesFacebook(c: any) {
   const sortie: any[] = [], repondus: string[] = [], limite = depuis();
   const posts = await graph(`/${c.meta_id}/published_posts`, { jeton: c.jeton_page, params: { fields: "id,message,permalink_url,created_time,full_picture", limit: "15" } });
   const tous = posts.data ?? [];
-  const listes = await parallele(tous, 5, (m: any) => graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,message,from{id,name},created_time,attachment{type,url,title,media},comments.limit(25){from{id}}", filter: "toplevel", order: "reverse_chronological", limit: "50" } }).catch(() => null));
+  const listes = await parallele(tous, 5, (m: any) => graph(`/${m.id}/comments`, { jeton: c.jeton_page, params: { fields: "id,message,from{id,name},created_time,attachment{type,url,title,media},comments.limit(25){id,message,from{id,name},created_time,attachment{type,url,title,media}}", filter: "toplevel", order: "reverse_chronological", limit: "50" } }).catch(() => null));
   tous.forEach((m: any, k: number) => {
     const cs = listes[k]; if (!cs) return;
     for (const x of cs.data ?? []) {
       if (new Date(x.created_time) < limite) continue;
       if (x.from?.id === c.meta_id) continue;
-      if ((x.comments?.data ?? []).some((r: any) => r.from?.id === c.meta_id)) { repondus.push(x.id); continue; }
+      const pub = { legende: court(m.message, 1200), lien: m.permalink_url ?? null, image: m.full_picture ?? null, date: m.created_time };
+      const nous = (r: any) => r.from?.id === c.meta_id;
+      const reps = ((x.comments?.data ?? []) as any[]).slice().sort((a, b) => Date.parse(a.created_time) - Date.parse(b.created_time));
+      const k = dernierDeNous(reps, nous);
+      if (k >= 0) {
+        repondus.push(x.id, ...reps.slice(0, k).filter((r) => !nous(r)).map((r) => r.id));
+        // Relances de la personne sous la réponse de la Page (10/12/2026 : elles n'étaient jamais relevées ;
+        // Meta ne donne pas toujours leur auteur)
+        const fil = [{ de: x.from?.id, nom: x.from?.name, texte: x.message }].concat(reps.map((r) => ({ de: nous(r) ? "nous" : r.from?.id, nom: r.from?.name, texte: r.message })));
+        reps.slice(k + 1).forEach((r, i) => {
+          if (new Date(r.created_time) < limite || nous(r)) return;
+          const md = mediaCommentaire(r);
+          if (!String(r.message ?? "").trim() && !md.length) return;
+          sortie.push({ reseau: "facebook", type: "commentaire", meta_id: r.id, fil_id: m.id, auteur_id: r.from?.id ?? null, auteur_nom: r.from?.name ?? null,
+            texte: court(String(r.message ?? "").trim() || libelleMedias(md), 4000), recu_le: r.created_time,
+            contexte: { ...pub, medias: md, parent: x.id, avant: avantFil(fil.slice(0, k + 2 + i)) } });
+        });
+        continue;
+      }
       const medias = mediaCommentaire(x);
       if (!String(x.message ?? "").trim() && !medias.length) continue;
       sortie.push({ reseau: "facebook", type: "commentaire", meta_id: x.id, fil_id: m.id, auteur_id: x.from?.id ?? null, auteur_nom: x.from?.name ?? null,
         texte: court(String(x.message ?? "").trim() || libelleMedias(medias), 4000), recu_le: x.created_time,
-        contexte: { legende: court(m.message, 1200), lien: m.permalink_url ?? null, image: m.full_picture ?? null, date: m.created_time, medias } });
+        contexte: { ...pub, medias } });
     }
   });
   return { sortie, repondus };
@@ -225,7 +264,7 @@ async function contexteMarque(db: any, espace_id: string) {
 
 async function rediger(db: any, contexte: any, lot: any[]) {
   const donnees = { ...contexte, a_repondre: lot.map((x) => ({ id: x.id, reseau: x.reseau, type: x.type === "message" ? "message privé" : "commentaire",
-    auteur: x.auteur_nom, texte: x.texte, publication: x.type === "commentaire" ? x.contexte?.legende ?? null : null, messages_d_avant: x.type === "message" ? x.contexte?.avant ?? [] : undefined })) };
+    auteur: x.auteur_nom, texte: x.texte, publication: x.type === "commentaire" ? x.contexte?.legende ?? null : null, messages_d_avant: x.type === "message" || x.contexte?.avant?.length ? x.contexte?.avant ?? [] : undefined })) };
   const r = await claude(db, "reponses", {
     max_tokens: 6000, system: CONSIGNES, output_config: { effort: "low" },
     messages: [{ role: "user", content: JSON.stringify(donnees) }],
@@ -291,9 +330,12 @@ async function envoyer(db: any, a: any, id: string, texte: string) {
   try {
     let r: any;
     if (x.type === "commentaire") {
+      // Relance sous une réponse : on répond dans le même fil (Instagram n'accepte de réponse que sous le commentaire du haut)
+      const cible = x.reseau === "instagram" ? (x.contexte?.parent || x.meta_id) : x.meta_id;
       r = x.reseau === "instagram"
-        ? await graph(`/${x.meta_id}/replies`, { method: "POST", jeton: c.jeton_page, params: { message: texte } })
-        : await graph(`/${x.meta_id}/comments`, { method: "POST", jeton: c.jeton_page, params: { message: texte } });
+        ? await graph(`/${cible}/replies`, { method: "POST", jeton: c.jeton_page, params: { message: texte } })
+        : await graph(`/${cible}/comments`, { method: "POST", jeton: c.jeton_page, params: { message: texte } })
+          .catch((e) => x.contexte?.parent ? graph(`/${x.contexte.parent}/comments`, { method: "POST", jeton: c.jeton_page, params: { message: texte } }) : Promise.reject(e));
     } else {
       // Moins de 24 h : réponse ordinaire. De 24 h à 7 jours : étiquette « HUMAN_AGENT » (une personne répond), seulement
       // quand Meta a accordé la fonction « Human Agent » à l'application (sinon erreur #100) ; avant, Lili copie.

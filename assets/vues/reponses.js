@@ -155,11 +155,12 @@
       el("input", { type: "checkbox", checked: choisis[x.id] ? true : null, disabled: pret(x) ? null : true, "aria-label": "Sélectionner",
         onchange: function (ev) { if (ev.currentTarget.checked) choisis[x.id] = true; else delete choisis[x.id]; St.dessiner(false); } })]);
     var lien = ouvrirSurReseau(x);
+    var fil = (c.avant || []).length ? el("ol", { class: "rep-fil" }, c.avant.map(function (m) { return el("li", { class: m.de === "marque" ? "marque" : "" }, [m.de === "marque" ? e.nom + " : " : ""].concat((m.medias || []).length && /^\[/.test(m.texte || "") ? [] : avecLiens(m.texte || "…"), [blocMedias(x, m.medias || [])])); })) : null;
     var contexte = x.type === "commentaire"
       ? (c.legende || c.image ? el("a", { class: "rep-contexte", href: c.lien || null, target: "_blank", rel: "noopener" }, [
           c.image ? el("img", { src: c.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
           el("span", {}, [el("small", { text: "Sous la publication" + (c.date ? " du " + St.fmt(c.date, { day: "numeric", month: "short" }) : "") }), el("span", { class: "rep-legende", text: c.legende || "(sans légende)" })])]) : null)
-      : ((c.avant || []).length ? el("ol", { class: "rep-fil" }, c.avant.map(function (m) { return el("li", { class: m.de === "marque" ? "marque" : "" }, [m.de === "marque" ? e.nom + " : " : ""].concat((m.medias || []).length && /^\[/.test(m.texte || "") ? [] : avecLiens(m.texte || "…"), [blocMedias(x, m.medias || [])])); })) : null);
+      : fil;
     var actions = fait ? [
       x.statut === "envoyee" ? el("span", { class: "rep-etat ok" }, [St.icone("valider"), "Envoyée " + St.ilya(x.envoyee_le || x.modifie_le)]) : null,
       x.statut === "deja-repondu" ? el("span", { class: "rep-etat" }, [St.icone("lu"), "Répondu depuis l'application"]) : null,
@@ -178,6 +179,7 @@
         el("small", { text: [e.nom, St.RESEAUX[x.reseau].nom + (x.type === "message" ? ", message privé" : ", commentaire"), St.ilya(x.recu_le)].join(" · ") })]),
         x.categorie ? el("span", { class: "rep-cat c-" + x.categorie, text: CATEGORIES[x.categorie] || x.categorie }) : null]),
       contexte,
+      x.type === "commentaire" ? fil : null,
       el("blockquote", { class: "rep-recu" }, avecLiens(x.texte || "…")),
       blocMedias(x),
       x.conseil && !fait ? el("p", { class: "rep-conseil" }, [St.icone("etincelle"), x.conseil]) : null,
