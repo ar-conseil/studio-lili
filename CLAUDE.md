@@ -681,6 +681,14 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   **Édition directe** (06/12/2026, demande d'Antonin) : la barre d'outils de l'éditeur est posée à côté de l'aperçu de la
   fiche (`St.outilsEditeur(p, index, apres)`, classe `.ev-barre` ; Lili seule) et un clic sur le visuel de l'aperçu ouvre
   l'éditeur (hors mode « Commenter le visuel ») ; `St.editeurVisuel(p, i, {lancer})` ouvre directement un outil.
+- **Couverture d'un Reel** (10/12/2026, demande d'Antonin : « je ne peux pas mettre de photo de couverture ») : `assets/vues/couverture.js`.
+  Bloc « Couverture du Reel » de la fiche (Lili seule, format reel dont le 1er visuel est une vidéo ; `St.blocCouverture`, classes `couv-*`) :
+  « Choisir dans la vidéo » (curseur, image par image), « Déposer une image » (dossier « Couvertures »), « Depuis la médiathèque », « Retirer ».
+  Gardé dans `publication_medias.cadrage.couverture` de la vidéo : {media_id} ou {temps} (s) ; pas de migration. À la programmation Instagram
+  (`St.preparerCouverture`, diffusion.js) : photo -> JPEG 1080 x 1920 dans `<espace>/diffusion/<id>-instagram-couverture.jpg`, entrée
+  `{type: "couverture"}` des médias -> `cover_url` ; image de la vidéo -> `offset_ms` sur la vidéo -> `thumb_offset`. Fonction `meta` : couverture
+  retirée des médias (Facebook l'ignore), passée en extra du conteneur REELS (Meta refuse : publié sans, `diffusions.erreur` le dit).
+  Doc Meta : cover_url l'emporte sur thumb_offset ; JPEG, 8 Mo, 9:16 conseillé (sinon recadré au centre). Changée après programmation = reprogrammer.
 - **Cadrage des visuels par réseau** (04/12/2026, demande d'Antonin) : `assets/vues/cadrage.js`. Format attendu par
   réseau et format (`St.formatVisuel(p, reseau)` : Instagram 4:5, story / reel / TikTok 9:16, Facebook 4:5 (carrousel
   1:1, couverture 2,63:1, événement 1,91:1), LinkedIn 4:5 (article 1,91:1), Pinterest 2:3, Google 4:3). Sujet trouvé
@@ -696,20 +704,22 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   bouton « Photo entière (fond flou) » / « Remplir le cadre » du cadrage (`formats[k] = {entier: true}`). Sans
   visage, le sujet estimé ne décale le cadre que de moitié. Signature : même détecteur (`St.trouverVisage`).
 - **Instagram sans Page Facebook** (10/12/2026, demande d'Antonin : clientes dont Lili ne gère que l'Instagram ; identifiant +
-  mot de passe refusé, interdit par Meta) : « connexion Instagram » officielle (graph.instagram.com, jeton d'utilisateur
-  Instagram « IG… », 60 jours, renouvelé seul par le passage « meta » de 5 min quand il reste moins de 50 jours). Meta
-  n'admet qu'UN type de connexion par application : seconde appli Meta « Studio Lili Instagram » (connexion Instagram),
-  l'appli « Studio Lili » (Facebook Login, examen du 09/12) n'est pas touchée. Identifiants dans `meta_application.ig_app_id`
-  / `ig_app_secret` (clé illisible du navigateur), colonnes `meta_comptes.connexion` (facebook | instagram),
-  `jeton_expire_le`, `jeton_renouvele_le`, `jeton_erreur` (migration `20261229100000_instagram_direct.sql`, testée). Fonction
-  `meta` : {action: identifiants_instagram | connecter_instagram (fenêtre instagram.com/oauth/authorize, `force_reauth`,
-  état préfixé `ig.`) | retirer_instagram (jeton effacé, statistiques gardées)} ; retour GET sur la même adresse. Adresse de
-  l'API choisie par le jeton (`_partage/meta.ts`, `hoteGraph`) dans meta, statistiques et reponses : publication, stats et
-  commentaires inchangés. Pas par cette connexion : concurrents (business_discovery passe par un compte relié par
-  Facebook), messages privés (`MESSAGES_SANS_FACEBOOK = false` dans reponses, accès avancé de la seconde appli requis).
-  Accès standard suffisant pour les comptes ajoutés à l'appli (tableau de bord Meta › Générer des jetons d'accès › Ajouter
-  un compte). Un compte déjà relié par Facebook le reste. Interface : carte « Instagram sans page Facebook » de Réglages ›
-  Réseaux sociaux (`carteInstagramDirect`, diffusion.js), « Déconnecter » dans « Comptes et clients ».
+  mot de passe refusé, interdit par Meta) : « connexion unifiée » de Meta, dans l'appli « Studio Lili » (choix d'Antonin : une
+  seule appli). La « connexion Instagram » (graph.instagram.com, PR 164) n'est PLUS offerte aux applications créées en 2026
+  (vu le 10/12/2026 dans le tableau de bord ; une appli d'essai a été créée pour rien). Configuration Facebook Login for
+  Business « API Instagram (connexion unifiée) » : jeton d'utilisateur système sans échéance, comptes Instagram, autorisations
+  instagram_basic, content_publish, manage_comments, manage_insights, manage_messages. Son identifiant est gardé dans
+  `meta_application.ig_app_id` (colonne de la PR 164 réutilisée ; `ig_app_secret` ne sert plus). Fonction `meta` :
+  {action: identifiants_instagram {config_id} | connecter_instagram (fenêtre facebook.com/dialog/oauth avec config_id,
+  `prompt=login`, état préfixé `ig.`) | retirer_instagram (jeton effacé, `jeton_erreur` = « Compte déconnecté… », lu par le
+  navigateur)} ; au retour, code échangé sur graph.facebook.com, comptes partagés lus par `/me/assigned_instagram_accounts`
+  (repli : cibles de instagram_basic dans `debug_token`), une ligne `meta_comptes` par compte, `connexion` = instagram.
+  Appels sur graph.facebook.com comme un compte relié par Facebook (`hoteGraph` ne choisit graph.instagram.com que pour un
+  jeton « IG… », reste de la PR 164). Accès standard : seules les personnes qui ont un rôle dans l'appli peuvent relier un
+  compte ; pour les clientes, l'accès avancé (examen Meta). Pas par cette connexion : concurrents (business_discovery passe
+  par un compte relié par Facebook), messages privés (`MESSAGES_SANS_FACEBOOK = false` dans reponses). Interface : carte
+  « Instagram sans page Facebook » de Réglages › Réseaux sociaux (`carteInstagramDirect`, diffusion.js), « Déconnecter »
+  dans « Comptes et clients ».
 - **Synchronisation Notion -> studio** (09/12/2026, demande d'Antonin : Lili travaille encore dans Notion ; « une option
   dans les réglages pour l'arrêter » ; « je ne veux pas de doublon de photo »). Fonction `notion` (API Notion version
   2025-09-03, clé d'intégration interne en LECTURE SEULE créée depuis le compte Notion de Lili, collée dans Réglages ›
