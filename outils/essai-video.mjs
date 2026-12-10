@@ -2,6 +2,7 @@
 //   node outils/essai-video.mjs                      montre ce qui serait fait et son coût, n'envoie RIEN
 //   node outils/essai-video.mjs --oui                1 plan de 5 s en brouillon (Boreal) + 1 montage Shotstack « stage » (gratuit, filigrane)
 //   node outils/essai-video.mjs --oui --modele minimax-h3 --qualite final     même essai avec le modèle de la version finale (768p)
+//   node outils/essai-video.mjs --verifier        GRATUIT : demande à fal si chaque modèle du registre existe (aucune génération)
 //   options : --modele <id du registre>  --qualite brouillon|final|haute  --duree <s>  --sans-montage  --image (part d'une image Seedream générée d'abord)
 // Clés lues dans ~/.lili/fal.env (FAL_KEY) et ~/.lili/shotstack.env (SHOTSTACK_STAGE_KEY ou SHOTSTACK_API_KEY), ou dans l'environnement.
 // Résultats téléchargés dans ~/.lili/essais-video/ (hors dépôt). Le script ne touche ni à la base ni à la médiathèque.
@@ -9,7 +10,7 @@
 import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { modeleVideo, modeleImage, dureePour, entreeVideo, pointPour } from "../supabase/functions/_partage/video/modeles.ts";
+import { modeleVideo, modeleImage, dureePour, entreeVideo, pointPour, REGISTRE } from "../supabase/functions/_partage/video/modeles.ts";
 import { estimerClip, estimerImage, estimerMontage } from "../supabase/functions/_partage/video/couts.ts";
 import { FalProvider } from "../supabase/functions/_partage/video/fal.ts";
 import { Shotstack } from "../supabase/functions/_partage/video/shotstack.ts";
@@ -27,6 +28,25 @@ const lire = (fichier, cle) => {
 };
 const dollars = (v) => v.toFixed(3).replace(".", ",") + " $";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Vérification gratuite : on demande l'état d'une demande qui n'existe pas. fal répond « demande introuvable » si le
+// modèle existe, « Application not found » sinon. Rien n'est généré, rien n'est facturé.
+if (drapeau("verifier")) {
+  const cle = lire("fal.env", "FAL_KEY");
+  if (!cle) { console.error("FAL_KEY introuvable (~/.lili/fal.env)."); process.exit(1); }
+  const points = [...new Set([...REGISTRE.videos.flatMap((m) => Object.values(m.points)), ...REGISTRE.images.map((m) => m.point)].filter(Boolean))];
+  let ko = 0;
+  for (const p of points) {
+    const app = p.split("/").slice(0, 2).join("/");
+    const r = await fetch(`https://queue.fal.run/${app}/requests/00000000-0000-0000-0000-000000000000/status`, { headers: { Authorization: "Key " + cle } });
+    const t = (await r.text()).slice(0, 160).replace(/\s+/g, " ");
+    const absent = /application\b.{0,80}not found/i.test(t);
+    if (absent) ko++;
+    console.log(`${absent ? "ABSENT " : "ok     "} ${p}   (${r.status} ${t})`);
+  }
+  console.log(ko ? `\n${ko} identifiant(s) introuvable(s) chez fal : envoyez cette liste à Claude.` : "\nTous les modèles du registre existent chez fal.");
+  process.exit(0);
+}
 
 const qualite = ["brouillon", "final", "haute"].includes(opt("qualite")) ? opt("qualite") : "brouillon";
 const m = modeleVideo(opt("modele"), qualite === "brouillon" ? "brouillon" : "final");

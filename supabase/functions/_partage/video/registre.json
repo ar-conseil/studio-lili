@@ -22,7 +22,7 @@
       "id": "boreal",
       "nom": "Boreal (Creatify)",
       "fournisseur": "fal",
-      "points": { "texte": "creatify/boreal", "image": "creatify/boreal" },
+      "points": { "texte": "fal-ai/creatify-app/boreal", "image": "fal-ai/creatify-app/boreal" },
       "duree": { "min": 1, "max": 20, "type": "decimal" },
       "champs": { "prompt": "prompt", "image": "image_url", "duree": "duration", "ratio": "aspect_ratio", "ratio_avec_image": true, "resolution": "resolution", "negatif": "negative_prompt" },
       "resolutions": { "brouillon": "720p", "final": "1080p", "haute": "2k" },
@@ -31,7 +31,7 @@
       "usage": "brouillon",
       "conseil": "Modèle publicitaire très bon marché, son compris : idéal pour les brouillons. Qualité à juger au premier essai avant de s'en servir pour un Reel final.",
       "statut": "a-verifier",
-      "doc": "https://fal.ai/models/creatify/boreal/llms.txt"
+      "doc": "https://fal.ai/models/fal-ai/creatify-app/boreal/llms.txt"
     },
     {
       "id": "kling-3",

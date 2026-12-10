@@ -64,7 +64,7 @@ chaque minute sert de filet : si un retour se perd, le résultat est quand même
 
 | Modèle | Usage | Prix |
 |---|---|---|
-| Boreal (Creatify), `creatify/boreal` | brouillon par défaut | environ 0,01 $/s en 720p |
+| Boreal (Creatify), `fal-ai/creatify-app/boreal` | brouillon par défaut | environ 0,01 $/s en 720p |
 | MiniMax H3, `minimax/h3/*` | final par défaut | 0,06 $/s en 768p, 0,13 $/s en 2K, son compris |
 | Kling 3.0 standard, `fal-ai/kling-video/v3/standard/*` | au choix | 0,084 $/s sans son, 0,126 $/s avec |
 | Veo 3.1 Fast, `fal-ai/veo3.1/fast*` | au choix (disponibilité incertaine) | 0,10 $/s sans son, 0,15 $/s avec |
