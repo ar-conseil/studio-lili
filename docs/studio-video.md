@@ -77,7 +77,7 @@ montage, soit un peu plus de 2 $ ; en brouillon (480p, montage gratuit) environ 
 valider d'abord les images de départ (0,15 $ pour 5 plans), puis de n'animer que les plans retenus, directement en final.
 Boreal (Creatify, 0,01 $/s) était prévu pour les brouillons mais n'est pas dans le catalogue de fal (vérifié le 10/12/2026).
 
-**Plafonds** (`reglages.agents.video` : `plafond_reel`, `plafond_jour`, `plafond_mois`, `actif`) : 3 $ par Reel,
+**Plafonds** (`reglages.agents.video` : `plafond_reel`, `plafond_jour`, `plafond_mois`, `actif`) : 5 $ par Reel (brouillon, corrections et version finale compris ; 3 $ avant le 10/12/2026),
 10 $ par jour, 40 $ par mois par défaut, en plus des 20 $ de Claude. Ils sont vérifiés par la fonction AVANT chaque
 envoi payant (un lot entier doit passer). Chaque dépense est notée au lancement dans `video_depenses`, d'après le tarif
 du registre : un essai qui échoue reste compté (par prudence, fal peut le facturer). Les relevés réels sont sur les

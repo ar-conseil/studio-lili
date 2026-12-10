@@ -17,9 +17,14 @@
 //
 //  Appels de Lili (avec son code) : { action, ... }
 //    etat | creer | storyboard | modifier | estimer | image | lancer | regenerer | annuler | relever | monter | supprimer
+//    brouillon (tout d'un clic : plans, clips, montage) | corriger (une correction écrite) | finaliser (version finale)
+//  Mode automatique (brief.auto, 10/12/2026, demande d'Antonin : « je ne veux pas faire de montage moi-même ») : dès que
+//  tous les clips sont faits, le Reel se monte seul (montage), avec la musique choisie (brief.musique).
+//  Brouillon en images (brief.esquisse, même jour : « combien pour un Reel ? ») : une image fixe par plan (Seedream,
+//  0,03 $) montée avec un léger mouvement ; la version finale anime chaque image validée (image vers vidéo).
 //  Tâche planifiée (clé de synchro) : { action: "relever" }
 //  Retours : POST ?retour=fal (webhook signé de fal), POST ?retour=shotstack&rendu=<id>&j=<jeton>
-import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
+import { appelant, base, cors, estLili, json, noterPassage, parCron, SITE } from "../_partage/commun.ts";
 import { BudgetAtteint, claude } from "../_partage/ia.ts";
 import { ErreurFournisseur, type ModeleVideo, type Qualite, type Soumission, type VideoGenerationProvider } from "../_partage/video/fournisseur.ts";
 import { catalogue, dureePour, modeleImage, modeleVideo } from "../_partage/video/modeles.ts";
@@ -209,11 +214,25 @@ async function finirPlan(db: any, pl: any, resultat?: { url: string; seed?: numb
 }
 
 async function majProjet(db: any, projetId: string) {
-  const [{ data: pls }, { data: p }] = await Promise.all([db.from("video_plans").select("statut").eq("projet_id", projetId), db.from("video_projets").select("statut").eq("id", projetId).maybeSingle()]);
+  const [{ data: pls }, { data: p }] = await Promise.all([db.from("video_plans").select("statut, ordre, erreur, image_media_id").eq("projet_id", projetId), db.from("video_projets").select("*").eq("id", projetId).maybeSingle()]);
   if (!p || ["montage", "livre"].includes(p.statut)) return;
   const l = pls ?? [];
-  const statut = l.some((x: any) => EN_COURS.includes(x.statut)) ? "generation" : l.length && l.every((x: any) => x.statut === "fini") ? "plans-prets" : l.length ? "storyboard" : "brief";
-  if (statut !== p.statut) await db.from("video_projets").update({ statut }).eq("id", projetId);
+  const esquisse = enEsquisse(p);
+  const pret = (x: any) => (esquisse ? !!x.image_media_id : x.statut === "fini");
+  const statut = l.some((x: any) => EN_COURS.includes(x.statut)) ? "generation" : l.length && l.every(pret) ? "plans-prets" : l.length ? "storyboard" : "brief";
+  if (statut !== p.statut) {
+    // On ne prend la main qu'une fois : deux retours de fal simultanés ne lancent pas deux montages
+    const { data: pris } = await db.from("video_projets").update({ statut }).eq("id", projetId).eq("statut", p.statut).select("id");
+    if (!pris?.length) return;
+  }
+  if (!p.brief?.auto || statut === "generation") return;
+  if (statut === "plans-prets") {
+    try { await monter(db, { ...p, statut }, {}); }
+    catch (e) { await db.from("video_projets").update({ erreur: "Montage automatique : " + (e as Error).message.slice(0, 250) }).eq("id", projetId); }
+  } else if (statut === "storyboard") {
+    const rate = l.filter((x: any) => !pret(x) && (x.statut === "echec" || x.erreur)).map((x: any) => `plan ${x.ordre}${x.erreur ? " (" + String(x.erreur).slice(0, 120) + ")" : ""}`);
+    if (rate.length) await db.from("video_projets").update({ erreur: "Le Reel n'a pas pu être monté : " + rate.join(", ") + ". Écrivez une correction ou relancez ce plan." }).eq("id", projetId);
+  }
 }
 
 // ---------- La relève : suit les demandes en cours, rapatrie, applique les délais ----------
@@ -330,11 +349,13 @@ tu découpes le Reel en plans. Pour chaque plan :
   (le carton final de fin, environ 2,5 s, s'ajoute).
 Le premier plan accroche dans la première seconde. Les plans s'enchaînent (même lumière, même palette, mêmes personnes).
 Donne aussi "titre" (court, en français) et "carton" : { "titre", "sous_titre" } pour le carton final (appel à l'action).
+"musique" : l'identifiant d'un morceau de la liste "musiques" qui va avec le sujet et le ton, ou "aucune" si le son des
+clips suffit (ou si le brief demande pas de musique).
 Réponds seulement par l'objet JSON.`;
 const SCHEMA = {
-  type: "object", additionalProperties: false, required: ["titre", "plans", "carton"],
+  type: "object", additionalProperties: false, required: ["titre", "plans", "carton", "musique"],
   properties: {
-    titre: { type: "string" },
+    titre: { type: "string" }, musique: { type: "string" },
     carton: { type: "object", additionalProperties: false, required: ["titre", "sous_titre"], properties: { titre: { type: "string" }, sous_titre: { type: "string" } } },
     plans: { type: "array", items: { type: "object", additionalProperties: false, required: ["prompt", "prompt_image", "texte_ecran", "duree"],
       properties: { prompt: { type: "string" }, prompt_image: { type: "string" }, texte_ecran: { type: "string" }, duree: { type: "number" } } } },
@@ -354,6 +375,7 @@ async function storyboard(db: any, p: any) {
     marque: { nom: e?.nom, metier: e?.metier, brief: br ?? null },
     brief: { sujet: p.brief?.sujet, ton: p.brief?.ton, duree_visee_s: +p.brief?.duree || 30, nombre_de_plans: nb, son_natif: p.brief?.son !== false, appel_a_l_action: p.brief?.cta || null, precisions: p.brief?.details || null },
     modele_video: { nom: m.nom, durees_permises: m.duree.valeurs ?? { min: m.duree.min, max: m.duree.max }, conseil: m.conseil },
+    musiques: (await musiques(db)).map((x) => ({ id: x.id, nom: x.nom, ambiance: x.ambiance })),
   };
   const appel = (format: boolean) => claude(db, AGENT, {
     max_tokens: 6000, system: CONSIGNES, output_config: { effort: "medium", ...(format ? { format: { type: "json_schema", schema: SCHEMA } } : {}) },
@@ -377,7 +399,8 @@ async function storyboard(db: any, p: any) {
     projet_id: p.id, ordre: depart + i + 1, prompt: String(x.prompt ?? "").slice(0, 3000), prompt_image: String(x.prompt_image ?? "").slice(0, 2000),
     texte_ecran: String(x.texte_ecran ?? "").slice(0, 160), duree: dureePour(m, +x.duree || 5), modele: m.id,
   })));
-  const brief = { ...(p.brief ?? {}), carton: { titre: String(s?.carton?.titre ?? "").slice(0, 80), sous_titre: String(s?.carton?.sous_titre ?? "").slice(0, 120) } };
+  const brief: any = { ...(p.brief ?? {}), carton: { titre: String(s?.carton?.titre ?? "").slice(0, 80), sous_titre: String(s?.carton?.sous_titre ?? "").slice(0, 120) } };
+  if (!p.brief?.musique && typeof s?.musique === "string") brief.musique = await musiqueValide(db, s.musique) ?? "aucune";
   await db.from("video_projets").update({ titre: p.titre || String(s?.titre ?? "").slice(0, 120), brief, statut: "storyboard", erreur: null }).eq("id", p.id);
   await noterPassage(db, AGENT, debut, "Storyboard écrit", { projet: p.id, plans: plans.length, cout: Math.round((r._cout ?? 0) * 10000) / 10000 });
   return { plans: plans.length, cout: r._cout ?? 0 };
@@ -392,7 +415,8 @@ async function modeleMarque(db: any, espaceId: string) {
   return { e, modele: normaliserModele(vm?.modele, modeleParDefaut(e?.couleur, e?.nom)) };
 }
 async function monter(db: any, p: any, b: any) {
-  const plans = (await plansDe(db, p.id)).filter((x: any) => x.statut === "fini" && x.media_id);
+  const esquisse = enEsquisse(p);
+  const plans = (await plansDe(db, p.id)).filter((x: any) => (esquisse ? !!x.image_media_id : x.statut === "fini" && x.media_id));
   if (!plans.length) throw new ErreurFournisseur("Aucun plan prêt à monter.", 400, true);
   const { e, modele } = await modeleMarque(db, p.espace_id);
   if (p.brief?.carton) {
@@ -400,27 +424,28 @@ async function monter(db: any, p: any, b: any) {
     if (p.brief.carton.sous_titre) modele.carton.sous_titre = p.brief.carton.sous_titre;
   }
   const env: Environnement = p.mode === "final" ? envFinal() : "stage";
-  const ids = plans.map((x: any) => x.media_id);
+  const ids = plans.map((x: any) => (esquisse ? x.image_media_id : x.media_id));
   const { data: medias } = await db.from("medias").select("id, chemin, duree").in("id", ids);
   const cheminDe = new Map((medias ?? []).map((m: any) => [m.id, m]));
   const montes = [];
   for (const pl of plans) {
-    const m: any = cheminDe.get(pl.media_id);
+    const m: any = cheminDe.get(esquisse ? pl.image_media_id : pl.media_id);
     if (!m) continue;
     const url = await urlSignee(db, m.chemin, 6 * 3600);
-    if (url) montes.push({ url, duree: +m.duree || +pl.details?.duree_envoyee || +pl.duree || 5, texte: pl.texte_ecran });
+    if (url) montes.push(esquisse ? { url, duree: +pl.duree || 5, texte: pl.texte_ecran, image: true } : { url, duree: +m.duree || +pl.details?.duree_envoyee || +pl.duree || 5, texte: pl.texte_ecran });
   }
   if (!montes.length) throw new ErreurFournisseur("Les clips de ce Reel ne sont plus dans la médiathèque.", 400, true);
-  const musique = estId(b.musique_media_id) ? await mediaChemin(db, b.musique_media_id) : null;
+  const choix = estId(b.musique_media_id) ? "media:" + b.musique_media_id : (typeof b.musique === "string" ? b.musique : p.brief?.musique);
+  const musiqueUrl = await urlMusique(db, choix);
   const police = modele.police.media_id ? await mediaChemin(db, modele.police.media_id) : null;
-  const avecMusique = !!musique;
-  if (avecMusique && p.brief?.son === false) modele.volume_clips = 0;
+  if (musiqueUrl && p.brief?.son === false) modele.volume_clips = 0;
+  else if (musiqueUrl) modele.volume_clips = Math.min(modele.volume_clips, 0.35);   // le son des clips reste, sous la musique
   const duree = dureeTotale({ plans: montes, modele }), cout = estimerMontage(duree, env);
   await autoriser(db, p.id, cout);
   const id = crypto.randomUUID();
   const { edit } = construireEdit({
     plans: montes, modele, brouillon: p.mode !== "final",
-    logoUrl: await urlSignee(db, e?.logo_path, 6 * 3600), musiqueUrl: musique ? await urlSignee(db, musique.chemin, 6 * 3600) : null,
+    logoUrl: await urlSignee(db, e?.logo_path, 6 * 3600), musiqueUrl,
     policeUrl: police ? await urlSignee(db, police.chemin, 6 * 3600) : null,
     callback: URL_BASE ? `${URL_BASE}/functions/v1/video?retour=shotstack&rendu=${id}&j=${await jeton(id)}` : null,
   });
@@ -429,6 +454,209 @@ async function monter(db: any, p: any, b: any) {
   if (cout > 0) await noterDepense(db, { projet_id: p.id, rendu_id: id, fournisseur: "shotstack", modele: env, quoi: "montage", cout });
   await db.from("video_projets").update({ statut: "montage", erreur: null }).eq("id", p.id);
   return { rendu: id, environnement: env, cout, duree };
+}
+
+// ---------- Musiques : morceaux libres de droits du studio (assets/musiques) et sons déposés par Lili ----------
+let catalogueMusiques: { id: string; nom: string; ambiance: string }[] | null = null;
+async function musiques(db: any) {
+  if (!catalogueMusiques) {
+    try {
+      const r = await fetch(SITE.replace(/\/?$/, "/") + "assets/musiques/catalogue.json", { signal: AbortSignal.timeout(8000) });
+      catalogueMusiques = r.ok ? (await r.json()).map((x: any) => ({ id: String(x.id), nom: String(x.nom ?? x.titre ?? x.id), ambiance: String(x.ambiance ?? "") })) : [];
+    } catch { catalogueMusiques = []; }
+  }
+  const { data: sons } = await db.from("medias").select("id, nom_fichier, dossier").like("mime", "audio/%").eq("dossier", "Musiques").is("corbeille_le", null).limit(40);
+  return [...(catalogueMusiques ?? []), ...(sons ?? []).map((m: any) => ({ id: "media:" + m.id, nom: String(m.nom_fichier ?? "").replace(/\.[a-z0-9]+$/i, ""), ambiance: "son déposé par Lili" }))];
+}
+async function musiqueValide(db: any, v: unknown) {
+  const x = String(v ?? "").trim();
+  if (!x) return null;
+  if (x === "aucune") return "aucune";
+  return (await musiques(db)).some((m) => m.id === x) ? x : null;
+}
+async function urlMusique(db: any, v: unknown) {
+  const x = String(v ?? "");
+  if (!x || x === "aucune") return null;
+  if (x.startsWith("media:")) { const m = await mediaChemin(db, x.slice(6)); return m ? await urlSignee(db, m.chemin, 6 * 3600) : null; }
+  return /^[a-z0-9-]{2,40}$/.test(x) ? SITE.replace(/\/?$/, "/") + "assets/musiques/" + x + ".mp3" : null;
+}
+
+// ---------- Tout d'un clic, corrections écrites, version finale ----------
+async function lancerPlans(db: any, p: any, vises: any[], debut: Date) {
+  const q = qualiteDe(p), son = p.brief?.son !== false;
+  const total = vises.reduce((s: number, pl: any) => s + estimerClip(modeleDuPlan(pl, p), +pl.duree, q, son), 0);
+  await autoriser(db, p.id, total);
+  let cout = 0; const erreurs: string[] = [];
+  for (const pl of vises) {
+    try { cout += await envoyerClip(db, p, { ...pl, tentatives: 0 }); }
+    catch (e) { if (e instanceof BudgetAtteint) throw e; erreurs.push(`Plan ${pl.ordre} : ${(e as Error).message}`); await db.from("video_plans").update({ statut: "echec", erreur: (e as Error).message.slice(0, 400) }).eq("id", pl.id); }
+  }
+  await noterPassage(db, AGENT, debut, `${vises.length - erreurs.length} plan(s) envoyé(s) à générer`, { projet: p.id, cout: arrondi(cout), mode: p.mode }, erreurs[0] ?? null);
+  return { lances: vises.length - erreurs.length, cout: arrondi(cout), erreurs };
+}
+const enEsquisse = (p: any) => p?.mode !== "final" && p?.brief?.esquisse === true;
+async function lancerImages(db: any, p: any, vises: any[], debut: Date) {
+  const mi = modeleImage(p.brief?.modele_image);
+  await autoriser(db, p.id, vises.length * estimerImage(mi));
+  let cout = 0; const erreurs: string[] = [];
+  for (const pl of vises) {
+    try { cout += await envoyerImage(db, p, pl); }
+    catch (e) { if (e instanceof BudgetAtteint) throw e; erreurs.push(`Plan ${pl.ordre} : ${(e as Error).message}`); await db.from("video_plans").update({ erreur: "Image de départ : " + (e as Error).message.slice(0, 380) }).eq("id", pl.id); }
+  }
+  await noterPassage(db, AGENT, debut, `${vises.length - erreurs.length} image(s) de brouillon envoyée(s)`, { projet: p.id, cout: arrondi(cout) }, erreurs[0] ?? null);
+  return { lances: vises.length - erreurs.length, cout: arrondi(cout), erreurs };
+}
+// Repasse le projet en fabrication (après un montage livré, majProjet ne touche plus au statut)
+async function relancerProjet(db: any, p: any, maj: any = {}) {
+  await db.from("video_projets").update({ ...maj, statut: "generation", erreur: null }).eq("id", p.id);
+  return { ...p, ...maj, statut: "generation" };
+}
+async function coutBrouillon(db: any, p: any) {
+  const plans = await plansDe(db, p.id), son = p.brief?.son !== false;
+  const { modele } = await modeleMarque(db, p.espace_id);
+  let cout = 0;
+  for (const pl of plans) if (!pl.image_media_id && !EN_COURS.includes(pl.statut)) cout += estimerImage(modeleImage(p.brief?.modele_image));
+  void son;
+  return arrondi(cout + estimerMontage(dureeTotale({ plans: plans.map((x: any) => ({ url: "", duree: +x.duree })), modele }), "stage"));
+}
+async function brouillon(db: any, b: any) {
+  const debut = new Date();
+  let p: any;
+  if (estId(b.projet_id)) p = await projet(db, b.projet_id);
+  else {
+    if (!estId(b.espace_id)) throw new ErreurFournisseur("Choisissez une cliente.", 400, true);
+    const brief = lireBrief(b.brief);
+    if (!brief.sujet) throw new ErreurFournisseur("Écrivez ce que vous voulez dans ce Reel.", 400, true);
+    const { data, error } = await db.from("video_projets").insert({ espace_id: b.espace_id, titre: "", brief: { ...brief, auto: true, esquisse: true }, mode: "brouillon" }).select("*").single();
+    if (error) throw new Error(error.message);
+    p = data;
+  }
+  if ((await reglage(db)).actif === false) throw new ErreurFournisseur("Les Reels IA sont éteints dans Réglages › Agents.", 409, true);
+  if (!(await plansDe(db, p.id)).length) { await storyboard(db, p); p = await projet(db, p.id); }
+  p = await relancerProjet(db, p, { mode: "brouillon", brief: { ...(p.brief ?? {}), auto: true, esquisse: true } });
+  const vises = (await plansDe(db, p.id)).filter((x: any) => !x.image_media_id && !EN_COURS.includes(x.statut));
+  const r = vises.length ? await lancerImages(db, p, vises, debut) : { lances: 0, cout: 0, erreurs: [] };
+  await majProjet(db, p.id);
+  return { projet: await projet(db, p.id), ...r };
+}
+
+const CONSIGNES_CORRECTION = `Tu es le réalisateur d'un Reel déjà monté pour une community manager française. Elle écrit une correction.
+Tu reçois le Reel actuel (plans numérotés avec leur consigne vidéo en anglais, leur texte à l'écran en français et leur
+durée), le carton final, la musique et la liste des musiques possibles. Tu ne changes QUE ce que la correction demande :
+chaque plan refait coûte de l'argent, un texte ou une musique presque rien.
+Pour chaque plan existant, rends une entrée dans "plans" : "n" (son numéro), "texte_ecran" (nouveau texte, ou le même),
+"prompt" ("" si l'image ne change pas ; sinon la nouvelle consigne vidéo complète, en anglais, 40 à 90 mots, sans texte
+dans l'image), "prompt_image" ("" si l'image ne change pas ; sinon la même scène en image fixe, en anglais, 25 à 60 mots),
+"duree" (0 si elle ne change pas), "retirer" (vrai pour supprimer le plan).
+"nouveaux_plans" : les plans à ajouter (souvent aucun), avec "apres" (numéro du plan qu'il suit, 0 = au début),
+"prompt", "prompt_image", "texte_ecran", "duree". "carton" : titre et sous-titre du carton final (les mêmes si rien ne change).
+"musique" : "" si elle ne change pas, sinon un identifiant de la liste ou "aucune".
+"reponse" : une ou deux phrases en français simple qui disent ce que tu as changé. Réponds seulement par l'objet JSON.`;
+const SCHEMA_CORRECTION = {
+  type: "object", additionalProperties: false, required: ["reponse", "plans", "nouveaux_plans", "carton", "musique"],
+  properties: {
+    reponse: { type: "string" }, musique: { type: "string" },
+    carton: { type: "object", additionalProperties: false, required: ["titre", "sous_titre"], properties: { titre: { type: "string" }, sous_titre: { type: "string" } } },
+    plans: { type: "array", items: { type: "object", additionalProperties: false, required: ["n", "texte_ecran", "prompt", "prompt_image", "duree", "retirer"],
+      properties: { n: { type: "number" }, texte_ecran: { type: "string" }, prompt: { type: "string" }, prompt_image: { type: "string" }, duree: { type: "number" }, retirer: { type: "boolean" } } } },
+    nouveaux_plans: { type: "array", items: { type: "object", additionalProperties: false, required: ["apres", "prompt", "prompt_image", "texte_ecran", "duree"],
+      properties: { apres: { type: "number" }, prompt: { type: "string" }, prompt_image: { type: "string" }, texte_ecran: { type: "string" }, duree: { type: "number" } } } },
+  },
+};
+async function corriger(db: any, b: any) {
+  const debut = new Date();
+  const p = await projet(db, b.projet_id), texte = String(b.texte ?? "").trim().slice(0, 2000);
+  if (!texte) throw new ErreurFournisseur("Écrivez ce qu'il faut changer.", 400, true);
+  if (!Deno.env.get("ANTHROPIC_API_KEY")) throw new ErreurFournisseur("Claude n'est pas relié au studio.", 503, true);
+  const plans = await plansDe(db, p.id);
+  if (p.statut === "montage" || plans.some((x: any) => EN_COURS.includes(x.statut))) throw new ErreurFournisseur("Le Reel est encore en fabrication : attendez la fin, puis corrigez.", 409, true);
+  const m = modeleVideo(p.brief?.modele, p.mode === "final" ? "final" : "brouillon"), esquisse = enEsquisse(p);
+  const donnees = {
+    correction: texte, sujet: p.brief?.sujet, carton: p.brief?.carton ?? null, musique: p.brief?.musique ?? "aucune",
+    musiques: (await musiques(db)).map((x) => ({ id: x.id, nom: x.nom, ambiance: x.ambiance })),
+    durees_permises: m.duree.valeurs ?? { min: m.duree.min, max: m.duree.max },
+    plans: plans.map((x: any, i: number) => ({ n: i + 1, prompt: x.prompt, prompt_image: x.prompt_image, texte_ecran: x.texte_ecran, duree: +x.duree })),
+    corrections_precedentes: (p.brief?.corrections ?? []).slice(-5).map((c: any) => c.texte),
+  };
+  const appel = (format: boolean) => claude(db, AGENT, {
+    max_tokens: 5000, system: CONSIGNES_CORRECTION, output_config: { effort: "medium", ...(format ? { format: { type: "json_schema", schema: SCHEMA_CORRECTION } } : {}) },
+    messages: [{ role: "user", content: JSON.stringify(donnees) }],
+  });
+  let r: any;
+  try { r = await appel(true); }
+  catch (er) { if (!/output_config|format|schema/i.test((er as Error).message)) throw er; r = await appel(false); }
+  const t = (r.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  let c: any = null;
+  try { c = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch { /* illisible */ }
+  if (!c || !Array.isArray(c.plans)) throw new ErreurFournisseur("Claude n'a pas compris la correction. Reformulez-la.", 502, false);
+  // Appliquer
+  const aRefaire: string[] = [], retires: string[] = [];
+  for (const x of c.plans) {
+    const pl = plans[Math.round(+x.n) - 1];
+    if (!pl) continue;
+    if (x.retirer) { retires.push(pl.id); continue; }
+    const champs: any = {};
+    if (typeof x.texte_ecran === "string" && x.texte_ecran !== pl.texte_ecran) champs.texte_ecran = x.texte_ecran.slice(0, 160);
+    const nouveauPrompt = typeof x.prompt === "string" && x.prompt.trim() && x.prompt.trim() !== String(pl.prompt).trim();
+    const nouvelleDuree = +x.duree > 0 && dureePour(m, +x.duree) !== +pl.duree;
+    const nouvelleImage = typeof x.prompt_image === "string" && x.prompt_image.trim() && x.prompt_image.trim() !== String(pl.prompt_image ?? "").trim();
+    if (nouveauPrompt) champs.prompt = x.prompt.trim().slice(0, 3000);
+    if (nouvelleImage) champs.prompt_image = x.prompt_image.trim().slice(0, 2000);
+    if (nouvelleDuree) champs.duree = dureePour(m, +x.duree);
+    if (esquisse) {
+      // En brouillon d'images, une durée qui change ne coûte rien ; une scène qui change = une image refaite (0,03 $)
+      if (nouveauPrompt || nouvelleImage) { champs.image_media_id = null; champs.seed = null; if (!nouvelleImage) champs.prompt_image = ""; aRefaire.push(pl.id); }
+    } else if (nouveauPrompt || nouvelleDuree) { champs.seed = null; champs.image_media_id = null; aRefaire.push(pl.id); }
+    if (Object.keys(champs).length) await db.from("video_plans").update(champs).eq("id", pl.id);
+  }
+  if (retires.length && retires.length < plans.length) await db.from("video_plans").delete().in("id", retires);
+  const ajouts = (Array.isArray(c.nouveaux_plans) ? c.nouveaux_plans : []).slice(0, 4).filter((x: any) => String(x.prompt ?? "").trim());
+  if (ajouts.length) {
+    // Renumérotation : chaque nouveau plan se glisse après le plan indiqué
+    const ordre: any[] = plans.filter((x: any) => !retires.includes(x.id)).map((x: any) => ({ id: x.id, n: plans.indexOf(x) + 1 }));
+    for (const a of ajouts) {
+      const { data: neuf } = await db.from("video_plans").insert({ projet_id: p.id, ordre: 0, prompt: String(a.prompt).slice(0, 3000), prompt_image: String(a.prompt_image ?? "").slice(0, 2000), texte_ecran: String(a.texte_ecran ?? "").slice(0, 160), duree: dureePour(m, +a.duree || 5), modele: m.id }).select("id").single();
+      if (!neuf) continue;
+      aRefaire.push(neuf.id);
+      const i = ordre.findIndex((o) => o.n === Math.round(+a.apres));
+      ordre.splice(i < 0 ? (+a.apres <= 0 ? 0 : ordre.length) : i + 1, 0, { id: neuf.id, n: -1 });
+    }
+    for (let i = 0; i < ordre.length; i++) await db.from("video_plans").update({ ordre: i + 1 }).eq("id", ordre[i].id);
+  }
+  const brief: any = { ...(p.brief ?? {}), auto: true };
+  if (c.carton && typeof c.carton === "object") brief.carton = { titre: String(c.carton.titre ?? "").slice(0, 80), sous_titre: String(c.carton.sous_titre ?? "").slice(0, 120) };
+  const mu = await musiqueValide(db, c.musique);
+  if (mu) brief.musique = mu;
+  const reponse = String(c.reponse ?? "").slice(0, 600);
+  brief.corrections = [...(brief.corrections ?? []), { texte, reponse, le: new Date().toISOString(), refaits: aRefaire.length }].slice(-20);
+  const p2 = await relancerProjet(db, p, { brief });
+  let cout = arrondi(r._cout ?? 0), lances = 0;
+  if (aRefaire.length) {
+    const vises = (await plansDe(db, p.id)).filter((x: any) => aRefaire.includes(x.id));
+    const l = esquisse ? await lancerImages(db, p2, vises, debut) : await lancerPlans(db, p2, vises, debut);
+    cout += l.cout; lances = l.lances;
+  }
+  await majProjet(db, p.id);
+  await noterPassage(db, AGENT, debut, "Correction écrite appliquée", { projet: p.id, refaits: aRefaire.length, cout });
+  return { reponse, refaits: lances, cout: arrondi(cout) };
+}
+
+async function finaliser(db: any, b: any) {
+  const debut = new Date();
+  const p = await projet(db, b.projet_id), plans = await plansDe(db, p.id);
+  if (!plans.length) throw new ErreurFournisseur("Ce Reel n'a pas encore de plans.", 400, true);
+  if (p.statut === "montage" || plans.some((x: any) => EN_COURS.includes(x.statut))) throw new ErreurFournisseur("Le Reel est encore en fabrication : attendez la fin.", 409, true);
+  const pf = { ...p, mode: "final" }, son = p.brief?.son !== false;
+  if (enEsquisse(p) && plans.some((x: any) => !x.image_media_id)) throw new ErreurFournisseur("Toutes les images du brouillon ne sont pas encore faites : corrigez ou attendez la fin.", 409, true);
+  const { modele } = await modeleMarque(db, p.espace_id);
+  const cout = arrondi(plans.reduce((s: number, pl: any) => s + estimerClip(modeleDuPlan(pl, pf), +pl.duree, qualiteDe(pf), son), 0)
+    + estimerMontage(dureeTotale({ plans: plans.map((x: any) => ({ url: "", duree: +x.duree })), modele }), envFinal()));
+  if (b.simuler) return { cout, filigrane: envFinal() === "stage" };
+  const p2 = await relancerProjet(db, p, { mode: "final", brief: { ...(p.brief ?? {}), auto: true } });
+  // Chaque image validée devient la première image de son clip : la vidéo reprend ce qui a été vu au brouillon
+  const l = await lancerPlans(db, p2, plans, debut);
+  await majProjet(db, p.id);
+  return { ...l, filigrane: envFinal() === "stage" };
 }
 
 // ---------- Actions de Lili ----------
@@ -440,6 +668,10 @@ function lireBrief(x: any) {
     son: b.son !== false, cta: String(b.cta ?? "").trim().slice(0, 200), details: String(b.details ?? "").trim().slice(0, 2000),
     modele: typeof b.modele === "string" ? b.modele.slice(0, 60) : null, qualite: b.qualite === "haute" ? "haute" : "standard",
     negatif: String(b.negatif ?? "").trim().slice(0, 300), ...(b.carton && typeof b.carton === "object" ? { carton: { titre: String(b.carton.titre ?? "").slice(0, 80), sous_titre: String(b.carton.sous_titre ?? "").slice(0, 120) } } : {}),
+    ...(b.auto === true ? { auto: true } : {}),
+    ...(b.esquisse === true ? { esquisse: true } : {}),
+    ...(typeof b.musique === "string" && /^(aucune|[a-z0-9-]{2,40}|media:[0-9a-f-]{36})$/.test(b.musique) ? { musique: b.musique } : {}),
+    ...(Array.isArray(b.corrections) ? { corrections: b.corrections.slice(-20) } : {}),
   };
 }
 
@@ -521,20 +753,23 @@ async function action(db: any, b: any) {
       return { lances: vises.length, cout: arrondi(cout) };
     }
     case "lancer": {
-      const p = await projet(db, b.projet_id), plans = await plansDe(db, p.id), q = qualiteDe(p), son = p.brief?.son !== false;
+      const p = await projet(db, b.projet_id), plans = await plansDe(db, p.id);
       const vises = plans.filter((x: any) => (Array.isArray(b.plan_ids) ? b.plan_ids.includes(x.id) : true) && !["fini", ...EN_COURS].includes(x.statut));
       if (!vises.length) throw new ErreurFournisseur("Tous les plans sont déjà faits ou en cours.", 400, true);
-      const total = vises.reduce((s: number, pl: any) => s + estimerClip(modeleDuPlan(pl, p), +pl.duree, q, son), 0);
-      await autoriser(db, p.id, total);
-      let cout = 0; const erreurs: string[] = [];
-      for (const pl of vises) {
-        try { cout += await envoyerClip(db, p, { ...pl, tentatives: 0 }); }
-        catch (e) { if (e instanceof BudgetAtteint) throw e; erreurs.push(`Plan ${pl.ordre} : ${(e as Error).message}`); await db.from("video_plans").update({ statut: "echec", erreur: (e as Error).message.slice(0, 400) }).eq("id", pl.id); }
-      }
+      const r = await lancerPlans(db, ["montage", "livre"].includes(p.statut) ? await relancerProjet(db, p) : p, vises, debut);
       await majProjet(db, p.id);
-      await noterPassage(db, AGENT, debut, `${vises.length - erreurs.length} plan(s) envoyé(s) à générer`, { projet: p.id, cout: arrondi(cout), mode: p.mode }, erreurs[0] ?? null);
-      return { lances: vises.length - erreurs.length, cout: arrondi(cout), erreurs };
+      return r;
     }
+    case "brouillon": return await brouillon(db, b);
+    case "cout-brouillon": {
+      // Estimation avant le clic : sans projet, d'après la durée et le nombre de plans visés
+      if (estId(b.projet_id)) return { cout: await coutBrouillon(db, await projet(db, b.projet_id)) };
+      const br = lireBrief(b.brief), mv = modeleVideo(br.modele, "brouillon"), dp = dureePour(mv, Math.max(1, br.duree / br.nb_plans));
+      return { cout: arrondi(br.nb_plans * estimerImage(modeleImage(null)) + estimerMontage(br.nb_plans * dp + 3, "stage")),
+        final: arrondi(br.nb_plans * estimerClip(modeleVideo(br.modele, "final"), dp, "final", br.son) + estimerMontage(br.nb_plans * dp + 3, envFinal())) };
+    }
+    case "corriger": return await corriger(db, b);
+    case "finaliser": return await finaliser(db, b);
     case "regenerer": {
       if (!estId(b.plan_id)) throw new ErreurFournisseur("plan inconnu", 400, true);
       const { data: pl } = await db.from("video_plans").select("*").eq("id", b.plan_id).maybeSingle();
@@ -547,7 +782,7 @@ async function action(db: any, b: any) {
       if (b.nouvelle_graine !== false) champs.seed = null;
       const neuf = { ...pl, ...champs, tentatives: 0 };
       if (Object.keys(champs).length) await db.from("video_plans").update(champs).eq("id", pl.id);
-      const cout = await envoyerClip(db, p, neuf);
+      const cout = await envoyerClip(db, ["montage", "livre"].includes(p.statut) ? await relancerProjet(db, p) : p, neuf);
       await majProjet(db, p.id);
       return { cout };
     }

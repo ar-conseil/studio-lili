@@ -64,7 +64,7 @@ export function normaliserModele(m: any, defaut: ModeleMarque): ModeleMarque {
   };
 }
 
-export type PlanMonte = { url: string; duree: number; texte?: string | null };
+export type PlanMonte = { url: string; duree: number; texte?: string | null; image?: boolean };   // image : brouillon en images fixes animées
 export type DemandeMontage = {
   plans: PlanMonte[];
   modele: ModeleMarque;
@@ -87,13 +87,17 @@ export function dureeTotale(d: { plans: PlanMonte[]; modele: ModeleMarque }) {
   return Math.round((plans + (d.modele.carton.actif ? d.modele.carton.duree : 0)) * 100) / 100;
 }
 
+// Brouillon en images : un léger mouvement de caméra par image (Ken Burns de Shotstack), pour juger le rythme
+const EFFETS_IMAGE = ["zoomInSlow", "slideLeftSlow", "zoomOutSlow", "slideRightSlow"];
 export function construireEdit(d: DemandeMontage) {
   if (!d.plans.length) throw new Error("aucun plan à monter");
   const m = d.modele, plans: any[] = [], sousTitres: any[] = [], fondCarton: any[] = [], texteCarton: any[] = [], logo: any[] = [], musique: any[] = [];
   let t = 0;
   d.plans.forEach((p, i) => {
     const longueur = Math.round(Math.max(0.5, +p.duree || 0) * 100) / 100;
-    const clip: any = { asset: { type: "video", src: p.url, volume: m.volume_clips }, start: t, length: longueur, fit: "cover" };
+    const clip: any = p.image
+      ? { asset: { type: "image", src: p.url }, start: t, length: longueur, fit: "cover", effect: EFFETS_IMAGE[i % EFFETS_IMAGE.length] }
+      : { asset: { type: "video", src: p.url, volume: m.volume_clips }, start: t, length: longueur, fit: "cover" };
     if (m.transitions && i > 0) clip.transition = { in: "fadeFast" };
     plans.push(clip);
     const ecrit = texte(p.texte, 160);

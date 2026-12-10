@@ -113,10 +113,10 @@ test("plafonds : bornés et bloquants", () => {
   assert.deepEqual(lirePlafonds(null), PLAFONDS_DEFAUT);
   assert.deepEqual(lirePlafonds({ plafond_reel: 5, plafond_jour: "abc", plafond_mois: 99999 }), { reel: 5, jour: 10, mois: 1000 });
   assert.equal(depassement({ reel: 1, jour: 1, mois: 1 }, 1.5, PLAFONDS_DEFAUT), null);
-  assert.match(depassement({ reel: 2.5, jour: 1, mois: 1 }, 0.6, PLAFONDS_DEFAUT), /Plafond par Reel/);
+  assert.match(depassement({ reel: 4.5, jour: 1, mois: 1 }, 0.6, PLAFONDS_DEFAUT), /Plafond par Reel/);
   assert.match(depassement({ reel: 0, jour: 9.9, mois: 1 }, 0.3, PLAFONDS_DEFAUT), /Plafond du jour/);
-  assert.match(depassement({ reel: 0, jour: 0, mois: 39.9 }, 0.3, PLAFONDS_DEFAUT), /Plafond du mois/);
-  assert.equal(depassement({ reel: 2.7, jour: 0, mois: 0 }, 0.3, PLAFONDS_DEFAUT), null); // pile au plafond : accepté
+  assert.match(depassement({ reel: 0, jour: 0, mois: 19.9 }, 0.3, PLAFONDS_DEFAUT), /Plafond du mois/);
+  assert.equal(depassement({ reel: 4.7, jour: 0, mois: 0 }, 0.3, PLAFONDS_DEFAUT), null); // pile au plafond : accepté
 });
 
 test("jour et mois comptés à l'heure de Paris", () => {
@@ -284,4 +284,12 @@ test("modèle de marque : valeurs absurdes remplacées", () => {
   assert.equal(m.carton.duree, 6);
   assert.equal(m.carton.titre, "Venez !");
   assert.equal(m.police.url, null);
+});
+
+test("brouillon en images : un plan image devient une image animée, sans volume", () => {
+  const { edit } = construireEdit({ plans: [{ url: "https://s.test/a.jpg", duree: 4, texte: "Bonjour", image: true }, { url: "https://s.test/b.jpg", duree: 3, image: true }], modele: modeleParDefaut(), brouillon: true });
+  const clips = edit.timeline.tracks.flatMap((t) => t.clips).filter((c) => c.asset.type === "image" && /a\.jpg|b\.jpg/.test(c.asset.src));
+  assert.equal(clips.length, 2);
+  assert.ok(clips.every((c) => typeof c.effect === "string" && !("volume" in c.asset)));
+  assert.notEqual(clips[0].effect, clips[1].effect);
 });
