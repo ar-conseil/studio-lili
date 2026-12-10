@@ -330,8 +330,15 @@ window.Studio = (function () {
     if (!m || !u) return el("div", { class: "image-vide " + (o.classe || ""), "aria-hidden": "true" }, [icone("publications")]);
     // o.fixe : une vidéo montre son image d'aperçu (vignettes des sommaires) plutôt qu'un lecteur
     if (m.type === "video" && !(o.fixe && m.apercu_chemin && S.urls[m.apercu_chemin])) {
-      var v = el("video", { class: o.classe || "", src: urlMedia(m, false), muted: true, playsinline: true, preload: "metadata", loop: true });
+      // Vidéo (10/12/2026 : la vidéo d'une story restait une case blanche) : image d'aperçu en affiche quand elle existe,
+      // « #t=0.1 » pour que Safari dessine la première image (avec preload="metadata", il ne montre rien), fond sombre,
+      // et une vidéo que le navigateur ne sait pas décoder (aucune image) devient une case « vidéo » au lieu du blanc
+      var src = urlMedia(m, false), affiche = m.apercu_chemin && S.urls[m.apercu_chemin];
+      var v = el("video", { class: ((o.classe || "") + " video-media").trim(), src: src && src.indexOf("#") < 0 && src.indexOf("blob:") !== 0 ? src + "#t=0.1" : src,
+        poster: affiche || null, muted: true, playsinline: true, preload: "metadata", loop: true, autoplay: !!o.lecture });
+      v.muted = true;
       v.addEventListener("error", function () { remplacer(v); });
+      v.addEventListener("loadedmetadata", function () { if (!v.videoWidth && !affiche) remplacer(v); });
       return v;
     }
     var i = el("img", { class: (o.classe || "") + " charge", src: u, alt: o.alt || "", loading: o.vite ? "eager" : "lazy", decoding: "async", draggable: "false" });
@@ -499,6 +506,7 @@ window.Studio = (function () {
 
   // Dépôt d'un fichier : original + vignette légère (640 px) dans « medias/<espace>/ », puis la ligne de la médiathèque
   function vignette(fichier) {
+    if (/^video\//.test(fichier.type)) return vignetteVideo(fichier);
     return new Promise(function (ok) {
       if (!/^image\//.test(fichier.type) || /gif|svg/.test(fichier.type)) return ok(null);
       var img = new Image(), url = URL.createObjectURL(fichier);
@@ -510,6 +518,28 @@ window.Studio = (function () {
       };
       img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
       img.src = url;
+    });
+  }
+  // Image d'aperçu d'une vidéo (10/12/2026) : une image prise au début, pour les vignettes et l'affiche du lecteur ;
+  // rien si le navigateur ne lit pas la vidéo (le fichier part quand même)
+  function vignetteVideo(fichier) {
+    return new Promise(function (ok) {
+      var v = document.createElement("video"), url = URL.createObjectURL(fichier), fini = false;
+      var fin = function (r) { if (fini) return; fini = true; clearTimeout(t); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); ok(r); };
+      var t = setTimeout(function () { fin(null); }, 8000);
+      v.muted = true; v.playsInline = true; v.preload = "auto";
+      v.onerror = function () { fin(null); };
+      v.onloadeddata = function () { if (!v.videoWidth) return fin(null); v.currentTime = Math.min(0.5, (v.duration || 1) / 10); };
+      v.onseeked = function () {
+        try {
+          var k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+          c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          var l = v.videoWidth, h = v.videoHeight;
+          c.toBlob(function (b) { fin(b ? { blob: b, largeur: l, hauteur: h } : null); }, "image/jpeg", .82);
+        } catch (e) { fin(null); }
+      };
+      v.src = url;
     });
   }
   function televerser(fichier, espaceId, dossier, o) {
