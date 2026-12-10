@@ -118,7 +118,9 @@
     if (!id || !enCours(id) || X.demo) return;
     R.minuteur = setTimeout(function () {
       if (S.route.nom !== "reels" || (S.route.query || {}).projet !== id) return;
-      appel({ action: "relever", projet_id: id }).catch(function () {}).then(function () { return chargerProjet(id); }).then(function () { peindre(); suivre(id); }).catch(function () { suivre(id); });
+      appel({ action: "relever", projet_id: id }).catch(function () {}).then(function () { return chargerProjet(id); })
+        .then(function () { return appel({ action: "etat", projet_id: id }).then(function (e) { R.etat = e; }, function () {}); })
+        .then(function () { peindre(); suivre(id); }).catch(function () { suivre(id); });
     }, 5000);
   }
   // Redessine la page sans couper une saisie en cours
@@ -320,6 +322,25 @@
     return racine;
   }
 
+  // Jauges de dépense pendant la création (10/12/2026, demande d'Antonin) : ce Reel sur son plafond, puis le mois
+  function jauge(libelle, v, max, detail) {
+    var part = max > 0 ? Math.min(1, v / max) : 1;
+    return el("div", { class: "rv-jauge" + (part >= 1 ? " plein" : part >= 0.8 ? " haut" : "") }, [
+      el("div", { class: "rv-jauge-tete" }, [el("span", { text: libelle }), el("b", { text: dollars(v) + " / " + dollars(max) })]),
+      el("div", { class: "rv-jauge-barre", role: "progressbar", "aria-label": libelle, "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(arrondi(v)) }, [el("span", { style: "width:" + Math.round(part * 100) + "%" })]),
+      detail ? el("small", { text: detail }) : null
+    ]);
+  }
+  function jauges(p, enCoursIci) {
+    var e = R.etat || {}, pf = e.plafonds || { reel: 5, mois: 20 }, d = e.depenses || {};
+    var reel = +p.cout_total || 0, reste = Math.max(0, pf.reel - reel);
+    var final = p.mode !== "final" ? (R.plans[p.id] || []).reduce(function (t, x) { return t + prixClip({ mode: "final", brief: p.brief || {} }, x); }, 0) : 0;
+    return el("div", { class: "rv-jauges" }, [
+      jauge("Ce Reel", reel, pf.reel, (enCoursIci ? "Mise à jour en direct pendant la fabrication. " : "") + "Reste " + dollars(reste) + " sur ce Reel" + (final ? " ; la version finale coûterait environ " + dollars(final) + (final > reste + 1e-9 ? " : relevez le plafond par Reel avant" : "") : "") + "."),
+      jauge("Ce mois-ci (tous les Reels)", +d.mois || 0, pf.mois, null)
+    ]);
+  }
+
   // ---------- Budget Reels du mois (10/12/2026, demande d'Antonin : « 20 $ max », en haut à droite) ----------
   var MONTANTS = [10, 15, 20, 25, 30, 40, 50];
   function reglageAgents() { var r = (S.reglages || []).filter(function (x) { return x.cle === "agents"; })[0]; return (r && r.valeur) || {}; }
@@ -348,6 +369,7 @@
     m.style.top = Math.round(r.bottom + 6) + "px";
     m.style.left = Math.max(8, Math.round(Math.min(window.innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth))) + "px";
     setTimeout(function () { document.addEventListener("click", fermerDehors, true); }, 0);
+    window.addEventListener("hashchange", fermerBudget, { once: true });
   }
   function reglerBudget(v) {
     v = Math.max(0, Math.min(1000, Math.round(+v || 0)));
@@ -377,9 +399,9 @@
     var droite = el("div", { class: "rv-pilote pile" });
     droite.appendChild(el("div", { class: "rv-bandeau" }, [
       el("span", { class: "rv-pastille rv-" + p.statut, text: ETATS_PROJET[p.statut] || p.statut }),
-      el("span", { text: p.mode === "final" ? "Version finale" : "Brouillon" }),
-      el("span", { class: "rv-cout", text: "Dépensé : " + dollars(p.cout_total) })
+      el("span", { text: p.mode === "final" ? "Version finale" : "Brouillon" })
     ]));
+    droite.appendChild(jauges(p, tournent || rendEnCours));
     if (etape) droite.appendChild(el("p", { class: "rv-etape", text: etape }));
     if (p.erreur) droite.appendChild(el("p", { class: "rv-alerte", text: p.erreur }));
     // La correction écrite

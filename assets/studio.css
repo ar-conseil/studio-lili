@@ -3022,3 +3022,13 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 .rv-tarifs td { padding: 6px 0; border-bottom: 1px solid var(--filet); vertical-align: top; }
 .rv-tarifs td + td { text-align: right; padding-left: 12px; white-space: nowrap; }
 .rv-tarifs .rv-total td { font-weight: 600; border-bottom: 0; }
+.rv-jauges { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--filet); border-radius: 12px; background: var(--papier, #FBF8F3); }
+.rv-jauge { display: grid; gap: 5px; }
+.rv-jauge-tete { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.rv-jauge-tete b { font-family: var(--mono); font-weight: 500; }
+.rv-jauge-barre { height: 8px; border-radius: 8px; background: var(--creme); overflow: hidden; }
+.rv-jauge-barre span { display: block; height: 100%; background: #3d8b4f; transition: width .6s ease; }
+.rv-jauge.haut .rv-jauge-barre span { background: #c98a1b; }
+.rv-jauge.plein .rv-jauge-barre span { background: var(--rouge); }
+.rv-jauge small { color: var(--encre-2); font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .rv-jauge-barre span { transition: none; } }
