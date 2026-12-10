@@ -780,6 +780,7 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   `20261216100000_actualites_cliente.sql`, testée (politiques `client_joint_visuel` / `client_retire_visuel` : son fichier,
   une publication qu'elle voit, ni programmée ni publiée ; journal `publication.visuel` -> Lili prévenue). Galerie : à venir d'abord, puis passées, sans visuel =
   carte de la légende ; listes longues par paquets (« Afficher n de plus »). Téléphone : date sous le nom, galerie à 2 colonnes.
+- **Bloc « À programmer » de la page d'une cliente** (10/12/2026, demande d'Antonin : « Lili voudrait simplement les publications à programmer bientôt ») : remplace « À venir » (`V.client`, lili.js) : publications datées des 14 prochains jours, ni programmées ni publiées, sans les idées de l'IA (`St.ideeAgent`, qui restent dans `#idees`) ; la prochaine date du sommaire les exclut aussi.
 - Barre latérale : un second clic sur le client ouvert replie ses rubriques (`sousFermes` dans studio.js) ; on glisse un
   client pour changer l'ordre (`glisserClients` : souris dès 6 px, doigt après un appui de 0,35 s ; renumérote `espaces.ordre`).
 - Page d'un client (`V.client`, lili.js) : sommaire éditorial (`sommaire()`, classes `som-*`) à la place des tuiles :
