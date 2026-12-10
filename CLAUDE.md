@@ -678,6 +678,11 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   les fichiers + lien ou texte du sticker copié), stickers à poser avec image guide, « C'est publié ». Pour ces
   publications, Instagram n'est plus programmable par l'API (bloc « Publication en ligne », Programmation :
   « depuis le téléphone »). Pas d'automatisation non officielle de l'appli (règles d'Instagram, comptes des clientes).
+  **Lien d'une story** (10/12/2026, Lili ne trouvait pas comment mettre un lien, comme dans Meta Business Suite ; l'API
+  refuse toujours tout sticker de story, revérifié le 10/12/2026) : champ « Ajouter un lien à la story » en tête du bloc
+  « Publication en ligne » d'une story Instagram (`lienStory`, diffusion.js) : pose le sticker `lien` sur le premier visuel
+  (même rangement que l'éditeur), annule une programmation Instagram du studio pas encore partie, donc rappel et page
+  `#publier` comme ci-dessus. Pas de migration.
   **Édition directe** (06/12/2026, demande d'Antonin) : la barre d'outils de l'éditeur est posée à côté de l'aperçu de la
   fiche (`St.outilsEditeur(p, index, apres)`, classe `.ev-barre` ; Lili seule) et un clic sur le visuel de l'aperçu ouvre
   l'éditeur (hors mode « Commenter le visuel ») ; `St.editeurVisuel(p, i, {lancer})` ouvre directement un outil.
