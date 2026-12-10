@@ -3357,3 +3357,12 @@ html.page-wa .page > .bandeau-vacances { display: none; }
 .ic.ic-wa .wa-bulle { fill: #25D366; }
 .ic.ic-wa .wa-combine { fill: #fff; }
 .cote-lien:has(.ic-wa) .cote-compte { background: #25D366; color: #fff; }
+/* Page d'une cliente : publications en calendrier ou en Kanban (lili.js, publicationsCliente, 10/12/2026) */
+.pc-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 0 14px; }
+.pc-tete h2 { margin: 0; }
+.pc-vues { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--creme); border: 1px solid var(--filet); }
+.pc-vues button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 0; border-radius: 7px; background: none; color: var(--encre-3); font: 500 14px var(--texte, inherit); cursor: pointer; }
+.pc-vues button svg { width: 15px; height: 15px; }
+.pc-vues button.actif { background: var(--blanc); color: var(--encre); box-shadow: 0 1px 2px rgba(30, 26, 23, .08); }
+.pc-bloc > .vide { margin: -6px 0 12px; }
+.pc-kanban .colonne h2 { font-size: 17px; margin: 0; }

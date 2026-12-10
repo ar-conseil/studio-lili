@@ -127,7 +127,7 @@
   var etat = { ref: null }, lienJour = null, opts = {};
   // Lili, sauf quand le calendrier est montré « comme la cliente » (rubrique Planning d'une cliente)
   function liliCal() { return St.estLili() && !opts.commeClient; }
-  // o (facultatif, planning des clientes) : {lien(vue, jour), filtre(p), commeClient, ouvrir(p, ev)}
+  // o (facultatif, planning des clientes) : {lien(vue, jour), filtre(p), commeClient, ouvrir(p, ev), sansDefiler (page d'une cliente)}
   V.calendrier = function (r, eForce, o) {
     opts = o || {};
     var q = r.query || {}, etroit = matchMedia("(max-width: 760px)").matches;
@@ -243,7 +243,7 @@
       ])
     ]);
     var legende = el("p", { class: "cal-legende" }, [el("span", { class: "cal-ok" }, [el("i"), "Programmé ou publié"]), el("span", { class: "cal-ko" }, [el("i"), "Pas encore programmé"]), ]);
-    allerAujourdhui();
+    if (!opts.sansDefiler) allerAujourdhui();
     return el("div", { class: "vue-calendrier" }, [
       eForce || opts.lien ? null : St.entete(null, "Calendrier", liliCal() ? vue === "jour" ? "Glissez une publication pour la changer d'heure." : "Glissez une publication pour la changer de jour." : null),
       outils, legende, corps,

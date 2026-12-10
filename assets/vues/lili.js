@@ -253,9 +253,6 @@
     // ni dans la prochaine date du sommaire ni dans « À programmer » (10/12/2026, demande d'Antonin).
     var aVenir = pubs.filter(function (p) { return p.date_prevue && new Date(p.date_prevue) >= St.debutJour(new Date()) && !(St.ideeAgent && St.ideeAgent(p)); }).sort(function (a, b) { return a.date_prevue.localeCompare(b.date_prevue); });
     var prochaines = aVenir.slice(0, 4);
-    // « À programmer » : les vraies publications datées des 14 prochains jours, pas encore programmées ni publiées.
-    var limite = St.debutJour(new Date()); limite.setDate(limite.getDate() + 15);
-    var aProgrammer = aVenir.filter(function (p) { return new Date(p.date_prevue) < limite && p.statut !== "programme" && p.statut !== "publie"; });
     return el("div", { class: "vue-client", style: { "--c": e.couleur } }, [
       el("div", { class: "couverture" }, [couv ? el("img", { src: couv, alt: "" }) : null]),
       el("header", { class: "entete-client" }, [St.logoEspace(e, "grand"), el("div", {}, [el("p", { class: "surtitre", text: [e.metier, (e.reseaux || []).map(function (x) { return (St.RESEAUX[x] || {}).nom; }).join(" · ")].filter(Boolean).join(" · ") }), el("h1", { class: "titre-page", text: e.nom }),
@@ -265,11 +262,62 @@
           el("button", { type: "button", class: "btn-plein", onclick: function () { St.nouvellePublication(e.id); } }, [St.icone("plus"), "Nouvelle publication"])])]),
       el("div", { class: "chiffres" }, chiffres.map(function (c) { return el("div", { class: "chiffre " + (c[3] || "") }, [el("span", { text: c[0] }), el("b", { text: String(c[1]) }), el("small", { text: c[2] })]); })),
       sommaire(e, pubs, prochaines),
-      el("section", { class: "a-venir" }, [el("h2", { text: "À programmer dans les 14 prochains jours" + (aProgrammer.length ? " (" + aProgrammer.length + ")" : "") }),
-        aProgrammer.length ? el("div", { class: "grille-cartes" }, aProgrammer.map(function (p) { return St.cartePublication(p, { sansClient: true }); }))
-          : el("p", { class: "vide", text: "Tout est programmé pour les 14 prochains jours." })])
+      publicationsCliente(r, e, pubs)
     ]);
   };
+
+  // Bas de la page d'une cliente (10/12/2026, demande d'Antonin : « vue calendrier et Kanban de mon client » à la place
+  // de « À programmer ») : le calendrier de Lili filtré sur la cliente, ou un Kanban par statut ; choix gardé sur l'appareil.
+  // Les idées de l'IA non gardées restent dans « Idées de l'IA ».
+  var blocDefile = null;
+  function publicationsCliente(r, e, pubs) {
+    var q = r.query || {}, cle = "studio-client-vue";
+    var vue = q.vue === "kanban" || q.vue === "calendrier" ? q.vue : (localStorage.getItem(cle) || "calendrier");
+    var choisir = function (v) { localStorage.setItem(cle, v); St.aller(e.slug + "?vue=" + v); };
+    var onglets = el("div", { class: "pc-vues", role: "tablist", "aria-label": "Affichage" }, [["calendrier", "Calendrier", "calendrier"], ["kanban", "Kanban", "liste"]].map(function (x) {
+      return el("button", { type: "button", role: "tab", class: x[0] === vue ? "actif" : "", "aria-selected": x[0] === vue ? "true" : "false", onclick: function () { choisir(x[0]); } }, [St.icone(x[2]), x[1]]);
+    }));
+    var corps;
+    if (vue === "calendrier") {
+      corps = V.calendrier({ query: { vue: q.cal || "", jour: q.jour || "" } }, e, {
+        filtre: function (p) { return !(St.ideeAgent && St.ideeAgent(p)); }, sansDefiler: true,
+        lien: function (v, j) { return e.slug + "?vue=calendrier&cal=" + v + "&jour=" + j; }
+      });
+    } else {
+      // Kanban : publications d'aujourd'hui aux 30 prochains jours (et celles sans date pas encore publiées), une colonne par statut ;
+      // glisser une carte change son statut.
+      var auj = St.debutJour(new Date()), fin = St.ajouterJours(auj, 31);
+      var items = pubs.filter(function (p) {
+        if (St.ideeAgent && St.ideeAgent(p)) return false;
+        if (!p.date_prevue) return p.statut !== "publie";
+        var d = new Date(p.date_prevue); return d >= auj && d < fin;
+      }).sort(function (a, b) { return String(a.date_prevue || "9999").localeCompare(String(b.date_prevue || "9999")); });
+      var etapes = St.ORDRE_STATUTS.filter(function (s) { return ["a-valider", "modifs-demandees"].indexOf(s) < 0 || items.some(function (p) { return p.statut === s; }); });
+      corps = el("div", { class: "colonnes pc-kanban" }, etapes.map(function (st) {
+        var ps = items.filter(function (p) { return p.statut === st; });
+        var col = el("section", { class: "colonne", "aria-label": St.STATUTS[st],
+          ondragover: function (ev) { ev.preventDefault(); col.classList.add("survol"); }, ondragleave: function () { col.classList.remove("survol"); },
+          ondrop: function (ev) {
+            ev.preventDefault(); col.classList.remove("survol");
+            var id = ev.dataTransfer.getData("text/plain"), p = id && St.publication(id);
+            if (p && p.statut !== st) St.maj("publications", id, { statut: st }).then(function () { St.dessiner(false); });
+          } },
+          [el("header", {}, [el("h2", { text: St.STATUTS[st] }), el("span", { class: "compte", text: String(ps.length) })])].concat(ps.map(function (p) {
+            var c = St.cartePublication(p, { sansClient: true, compacte: true }); c.draggable = true;
+            c.addEventListener("dragstart", function (ev) { ev.dataTransfer.setData("text/plain", p.id); ev.dataTransfer.effectAllowed = "move"; });
+            return c;
+          })));
+        return col;
+      }));
+    }
+    // Après un changement de vue ou de mois, la page revient sur ce bloc (une fois par adresse), pas en haut de la fiche.
+    if ((q.vue || q.cal || q.jour) && blocDefile !== location.hash) {
+      blocDefile = location.hash;
+      requestAnimationFrame(function () { var b = document.querySelector(".pc-bloc"); if (b) b.scrollIntoView({ block: "start" }); });
+    }
+    return el("section", { class: "a-venir pc-bloc" }, [el("div", { class: "pc-tete" }, [el("h2", { text: "Publications" }), onglets]),
+      vue === "kanban" ? el("p", { class: "vide", text: "Des 30 prochains jours. Glissez une carte pour changer son statut." }) : null, corps]);
+  }
 
   // ---------- Publications : toutes, ou celles d'un client ----------
   V.publications = function (r, eForce) {
