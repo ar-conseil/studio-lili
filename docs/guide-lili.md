@@ -144,6 +144,7 @@ Ses rubriques (les flèches **← →** passent de l'une à l'autre, **Échap** 
 | Calendrier, Publications, Médiathèque | son travail | ce qui est partagé |
 | Documents | contrats, chartes, PDF reçus par mail, devis et factures (bouton « PDF » : le vrai PDF, à tes couleurs ; enveloppe : l'envoyer au client, PDF joint) ; « Envoyer par mail » sur chaque fichier | les fichiers que tu partages, jamais les devis et factures d'ici |
 | Brief | cible, ton, piliers, mots à utiliser et à éviter, objectifs | quand tu le partages |
+| Liens utiles | site, billetterie, règlement, dossier partagé : un titre, l'adresse et une note ; « Copier », flèches pour l'ordre. Les agents IA les lisent pour rédiger, et ils apparaissent sous le champ « Coller un lien » de chaque publication (un clic les colle) | jamais |
 | Messages | la conversation avec lui | oui |
 | Rapports | les chiffres du mois par réseau, ton commentaire | quand tu partages le mois |
 | Veille | les comptes et idées repérés ; « En faire une publication » | non |

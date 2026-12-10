@@ -18,12 +18,12 @@
 // deno-lint-ignore-file no-explicit-any
 import { claude } from "../_partage/ia.ts";
 import { appelant, base, cors, estLili, json, noterPassage, parCron } from "../_partage/commun.ts";
+import { hoteGraph } from "../_partage/meta.ts";
 
-const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
-const GRAPH = `https://graph.facebook.com/${V}`;
 // Fonction « Human Agent » (réponse de 24 h à 7 jours) : pas encore accordée par Meta (erreur #100 du 05/12/2026).
 // Passer à true quand elle le sera, en même temps que HUMAN_AGENT dans assets/vues/reponses.js.
 const HUMAN_AGENT = false;
+const MESSAGES_SANS_FACEBOOK = false;
 const PAR_PASSAGE = 40, JOURS = 7, H24 = 24 * 3600_000;
 const CATEGORIES = ["merci", "question", "horaires", "prix", "reservation", "plainte", "spam", "autre"];
 
@@ -31,7 +31,7 @@ async function graph(chemin: string, o: { method?: string; params?: Record<strin
   const p = new URLSearchParams(o.params ?? {});
   p.set("access_token", o.jeton);
   const post = (o.method ?? "GET") === "POST";
-  const r = await fetch(`${GRAPH}${chemin}${post ? "" : `?${p}`}`, post ? { method: "POST", body: p } : {});
+  const r = await fetch(`${hoteGraph(o.jeton)}${chemin}${post ? "" : `?${p}`}`, post ? { method: "POST", body: p } : {});
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = j.error ?? {};
@@ -205,7 +205,9 @@ async function relever(db: any) {
   let nouveaux = 0;
   const problemes: string[] = [];
   await parallele(comptes ?? [], 4, async (c: any) => {
-    const lots = [c.reseau === "instagram" ? commentairesInstagram : commentairesFacebook, messages];
+    // Compte relié sans Facebook (connexion unifiée) : commentaires seulement. Ses messages privés passent par la Page
+    // dans ce code ; à brancher sur /{compte}/conversations avec l'accès avancé, puis MESSAGES_SANS_FACEBOOK à true.
+    const lots = [c.reseau === "instagram" ? commentairesInstagram : commentairesFacebook, ...(c.connexion !== "instagram" || MESSAGES_SANS_FACEBOOK ? [messages] : [])];
     for (const f of lots) {
       try {
         const { sortie, repondus } = await f(c);

@@ -20,9 +20,15 @@
   // ======================================================================
   St.ongletReseaux = function (q) {
     q = q || {};
-    if (q.meta) { St.signaler(q.meta === "ok" ? "Facebook et Instagram reliés : associez chaque compte à son client" : "Liaison impossible : " + q.meta, q.meta !== "ok"); history.replaceState(null, "", "#reglages?onglet=reseaux"); }
+    if (q.meta) {
+      var okIg = /^ok-instagram/.test(q.meta), dejaFb = /déjà relié par Facebook$/.test(q.meta);
+      St.signaler(q.meta === "ok" ? "Facebook et Instagram reliés : associez chaque compte à son client"
+        : okIg ? "Instagram relié" + (q.meta.split(":")[1] ? " (@" + q.meta.split(":")[1] + ")" : "") + " : associez-le à sa cliente ci-dessous"
+        : dejaFb ? q.meta + " : rien à faire" : "Liaison impossible : " + q.meta, !(q.meta === "ok" || okIg || dejaFb));
+      history.replaceState(null, "", "#reglages?onglet=reseaux");
+    }
     var li = liaison(), comptes = (S.metaComptes || []).slice().sort(function (a, b) { return (a.reseau + (a.nom || "")).localeCompare(b.reseau + (b.nom || "")); });
-    var icones = { "Instagram et Facebook": "publications", "Comptes et clients": "personnes" };
+    var icones = { "Instagram et Facebook": "publications", "Comptes et clients": "personnes", "Instagram sans page Facebook": "publications" };
     var carte = function (titre, phrase, corps) {
       return el("section", { class: "bloc carte-reglage" }, [el("header", { class: "carte-reglage-tete" }, [el("span", { class: "pastille-ic" }, [St.icone(icones[titre] || "etincelle")]),
         el("div", {}, [el("h2", { text: titre }), phrase ? el("p", { class: "phrase", text: phrase }) : null])]), el("div", { class: "carte-reglage-corps" }, corps || [])]);
@@ -48,11 +54,19 @@
         var choix = el("select", { "aria-label": "Client de " + (c.nom || ""), onchange: function () {
           St.maj("meta_comptes", c.id, { espace_id: choix.value || null }).then(function () { St.signaler(choix.value ? "Associé à " + St.espace(choix.value).nom : "Association retirée"); St.dessiner(false); });
         } }, [el("option", { value: "", text: "Aucun client" })].concat(St.espacesActifs().concat(St.S.espaces.filter(function (e) { return e.slug === "lili-rouzier" && e.statut === "archive"; })).map(function (e) { return el("option", { value: e.id, selected: e.id === c.espace_id, text: e.nom }); })));
+        var direct = c.connexion === "instagram", jours = direct && c.jeton_expire_le ? Math.round((new Date(c.jeton_expire_le) - new Date()) / 86400000) : null;
+        var coupe = direct && /^Compte déconnecté/.test(c.jeton_erreur || "");   // posé par retirer_instagram (fonction meta)
+        var etatDirect = !direct ? "" : coupe ? " · déconnecté" : " · sans page Facebook";
         return el("li", {}, [c.photo_url ? el("img", { src: c.photo_url, alt: "", class: "meta-avatar" }) : el("span", { class: "meta-avatar vide" }),
-          el("span", { class: "meta-nom" }, [el("b", { text: c.nom || c.identifiant || c.meta_id }), el("small", { text: (c.reseau === "instagram" ? "Instagram" : "Page Facebook") + (c.identifiant ? " · @" + c.identifiant : "") })]), choix]);
+          el("span", { class: "meta-nom" }, [el("b", { text: c.nom || c.identifiant || c.meta_id }), el("small", { text: (c.reseau === "instagram" ? "Instagram" : "Page Facebook") + (c.identifiant ? " · @" + c.identifiant : "") + etatDirect }),
+            direct && c.jeton_erreur ? el("small", { class: "alerte-texte", text: c.jeton_erreur }) : null,
+            direct && jours != null && jours < 7 ? el("small", { class: "alerte-texte", text: jours > 0 ? "Autorisation d'Instagram : encore " + jours + " jours. Reliez ce compte à nouveau." : "Autorisation d'Instagram expirée : reliez ce compte à nouveau." }) : null]),
+          choix, direct && !coupe ? el("button", { type: "button", class: "btn-texte petit", text: "Déconnecter", title: "Le studio ne pourra plus publier ni relever ce compte. Les statistiques déjà relevées restent.", onclick: function () { retirerInstagram(c); } }) : null]);
       }))]));
+    var ap = (S.metaApplication || [])[0] || null;
+    blocs.push(carteInstagramDirect(ap, carte));
     // Les identifiants de l'application, collés par Lili (la clé secrète part au serveur et n'en revient jamais)
-    var ap = (S.metaApplication || [])[0] || null, retour = (window.STUDIO_CONFIG || {}).url ? (window.STUDIO_CONFIG || {}).url + "/functions/v1/meta" : "https://<projet>.supabase.co/functions/v1/meta";
+    var retour = (window.STUDIO_CONFIG || {}).url ? (window.STUDIO_CONFIG || {}).url + "/functions/v1/meta" : "https://<projet>.supabase.co/functions/v1/meta";
     var champId = el("input", { type: "text", inputmode: "numeric", value: ap ? ap.app_id || "" : "", placeholder: "App ID (que des chiffres)", "aria-label": "App ID" });
     var champSecret = el("input", { type: "password", autocomplete: "off", placeholder: ap ? "Clé secrète déjà enregistrée (laisser vide pour la garder)" : "Clé secrète de l'application", "aria-label": "Clé secrète" });
     var champConfig = el("input", { type: "text", inputmode: "numeric", value: ap ? ap.config_id || "" : "", placeholder: "Identifiant de la configuration", "aria-label": "Identifiant de configuration" });
@@ -81,6 +95,50 @@
       el("p", { class: "aide", text: "La clé secrète est vérifiée auprès de Meta puis gardée sur le serveur : elle ne s'affiche plus jamais ici." })]));
     return el("div", { class: "pile" }, blocs);
   };
+
+  // ======================================================================
+  // Instagram sans page Facebook (10/12/2026) : « connexion unifiée » de Meta, dans la même application (configuration
+  // Facebook Login for Business à jeton d'utilisateur système, comptes Instagram seulement). On se connecte chez Meta
+  // (avec Instagram ou Facebook) et on partage le compte de la cliente ; le studio ne reçoit qu'une autorisation sans
+  // échéance. Jamais de mot de passe ici. La « connexion Instagram » n'est plus offerte aux applications récentes.
+  // ======================================================================
+  function retirerInstagram(c) {
+    St.fenetre({ titre: "Déconnecter @" + (c.identifiant || c.nom || "ce compte") + " ?", sous: "Le studio ne pourra plus publier sur ce compte ni relever ses statistiques et ses commentaires. Les chiffres déjà relevés restent. Vous pourrez le relier à nouveau.",
+      actions: [{ texte: "Annuler" }, { texte: "Déconnecter", principal: true, action: function (fermer) {
+        fermer();
+        if (St.X.demo) { c.jeton_expire_le = null; c.jeton_erreur = "Compte déconnecté : reliez-le à nouveau pour publier."; St.dessiner(false); return; }
+        St.appel("meta", { action: "retirer_instagram", compte_id: c.id }).then(function () { St.signaler("Compte déconnecté"); return recharger(); }, function (e) { St.signaler(e.message, true); });
+      } }] });
+  }
+  function carteInstagramDirect(ap, carte) {
+    var relie = ap && ap.ig_app_id;   // ig_app_id = identifiant de la configuration « connexion unifiée »
+    var relier = function () {
+      if (St.X.demo) return St.signaler("Démonstration : la liaison se fait sur le vrai studio", true);
+      St.appel("meta", { action: "connecter_instagram" }).then(function (r) { location.href = r.url; }, function (e) { St.signaler(e.message, true); });
+    };
+    var champId = el("input", { type: "text", inputmode: "numeric", value: relie ? ap.ig_app_id : "", placeholder: "ID de configuration (que des chiffres)", "aria-label": "ID de la configuration Instagram" });
+    var enregistrer = function () {
+      if (St.X.demo) return St.signaler("Démonstration : rien n'est enregistré", true);
+      St.appel("meta", { action: "identifiants_instagram", config_id: champId.value.trim() })
+        .then(function () { St.signaler("Configuration enregistrée : vous pouvez relier un compte"); return St.charger(["meta_application"]); })
+        .then(function () { St.dessiner(false); }, function (e) { St.signaler(e.message, true); });
+    };
+    var b = function (t) { return el("b", { text: t }); };
+    return carte("Instagram sans page Facebook", relie
+      ? "Pour une cliente qui n'a qu'un compte Instagram professionnel. Dans la fenêtre de Meta, connectez-vous avec son compte Instagram, puis partagez ce compte avec Studio Lili : le studio garde une autorisation, jamais le mot de passe. Publication, statistiques et commentaires ; pas encore les messages privés."
+      : "Pour les clientes qui n'ont pas de page Facebook. Une configuration à ajouter une seule fois dans votre application Meta « Studio Lili ».", [
+      relie ? el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [el("button", { type: "button", class: "btn-plein", onclick: relier }, [St.icone("lien"), "Relier un compte Instagram"])]) : null,
+      relie ? el("p", { class: "aide", text: "Avant : le compte doit être « professionnel » ou « créateur » (appli Instagram › Paramètres › Type de compte). Tant que Meta n'a pas validé l'application, seuls les comptes des personnes qui ont un rôle dans l'application peuvent être reliés. Prévenez la cliente : Instagram peut lui envoyer un code de sécurité." }) : null,
+      el("details", { class: "etapes-details", open: !relie }, [el("summary", { text: relie ? "La configuration dans Meta" : "Les étapes" }),
+        el("ol", { class: "etapes-liaison" }, [
+          el("li", {}, [el("span", {}, ["Ouvrez ", el("a", { href: "https://developers.facebook.com/apps/", target: "_blank", rel: "noopener", text: "developers.facebook.com/apps" }), ", application ", b("Studio Lili"), ", cas d'utilisation ", b("Gérer les messages et le contenu sur Instagram"), " › ", b("API setup with Unified login"), "."])]),
+          el("li", {}, [el("span", {}, ["« Créer une nouvelle configuration » (jeton d'utilisateur système, sans échéance). Autorisations : ", el("code", { text: "instagram_basic, instagram_content_publish, instagram_manage_comments, instagram_manage_insights, instagram_manage_messages" }), "."])]),
+          el("li", {}, [el("span", {}, ["URL de redirection : la même que pour Facebook (adresse de la fonction meta du studio)."])]),
+          el("li", {}, [el("span", {}, ["Copiez l'", b("ID de configuration"), ", collez-le ci-dessous, « Enregistrer »."])])])]),
+      el("div", { class: "pile-serree" }, [champId]),
+      el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [el("button", { type: "button", class: relie ? "btn-texte" : "btn-plein", onclick: enregistrer }, [St.icone("valider"), "Enregistrer"])])]);
+  }
+
 
   // ======================================================================
   // Fiche d'une publication : « Publication en ligne »
@@ -142,7 +200,6 @@
   }
   function lancer(p, cibles, quand) {
     var ms = St.mediasDe(p.id), noms = cibles.map(function (r) { return r[1]; }).join(" et ");
-    var avert = p.statut !== "valide" && p.statut !== "programme" ? el("p", { class: "alerte-texte", text: "Le client n'a pas validé cette publication (statut : " + (St.STATUTS[p.statut] || p.statut).toLowerCase() + ")." }) : null;
     var sansVisuel = !ms.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "alerte-texte", text: "Instagram demande au moins un visuel." }) : null;
     var nonGraves = ms.filter(function (m) { return m.type === "video" && St.aColler && St.aColler(p.id, m.id) && !St.habillageDe(p.id, m.id).grave; });
     if (nonGraves.length) return St.fenetre({ titre: "Textes à graver d'abord", sous: "Des textes sont posés sur une vidéo mais pas encore gravés dedans. Ouvrez l'éditeur (crayon sur la vidéo) et touchez « Graver dans la vidéo » : la vidéo publiée les portera.", actions: [{ texte: "Ouvrir l'éditeur", principal: true, action: function (f) { f(); St.editeurVisuel(p, ms.indexOf(nonGraves[0])); } }, { texte: "Fermer" }] });
@@ -150,7 +207,7 @@
     var noteApi = parStudio.length && cibles.some(function (r) { return r[0] === "instagram"; }) ? el("p", { class: "aide", text: "Publié avec : " + parStudio.map(function (x) { return x.c.genre === "mention" ? "identification de @" + String(x.c.texte || "").replace(/^@/, "") : St.nomInteractif(x.c.genre).toLowerCase() + " sous la légende"; }).join(", ") + "." }) : null;
     St.fenetre({ titre: quand === "maintenant" ? "Publier maintenant sur " + noms + " ?" : "Programmer sur " + noms + " ?",
       sous: quand === "maintenant" ? "La publication part tout de suite, avec ses " + ms.length + " visuel" + (ms.length > 1 ? "s" : "") + " et sa légende." : "Elle partira toute seule le " + St.fmt(p.date_prevue, { weekday: "long", day: "numeric", month: "long" }) + " à " + St.hm(p.date_prevue) + ". Vous pouvez annuler jusque-là.",
-      corps: [avert, sansVisuel, noteApi, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
+      corps: [sansVisuel, noteApi, el("p", { class: "aide", text: "Chaque visuel part cadré comme dans l\u2019aperçu de son réseau (" + cibles.map(function (r) { return r[1] + " " + St.formatVisuel(p, r[0]).nom; }).join(", ") + ")." })],
       actions: [{ texte: "Annuler" }, { texte: quand === "maintenant" ? "Publier" : "Programmer", principal: true, action: function (fermer) {
         if (sansVisuel) return;
         fermer();
@@ -172,6 +229,8 @@
             return Promise.all(liste.map(function (m, i) {
               return m.type === "video" ? { chemin: m.chemin, type: "video" } : preparerImage(p, m, p.espace_id + "/diffusion/" + p.id + "-" + rs[0] + "-" + (i + 1) + ".jpg", r);
             })).then(function (medias) {
+              return rs[0] === "instagram" && St.preparerCouverture ? St.preparerCouverture(p, medias) : medias;   // couverture du Reel (couverture.js)
+            }).then(function (medias) {
               St.signaler((quand === "maintenant" ? "Publication en cours sur " : "Programmation sur ") + rs[1] + "…");
               return St.appel("meta", { action: "programmer", publication_id: p.id, reseaux: [rs[0]], quand: quand, medias: medias });
             }).then(function (rep) { toutes = rep.diffusions || toutes; });

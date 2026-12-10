@@ -187,6 +187,17 @@ insert into public.meta_application (app_id, app_secret, config_id) values ('123
 set local role authenticated;
 select essais.verifier((select app_id from public.meta_application) = '123', 'Lili voit l''App ID de son application Meta');
 select essais.doit_echouer('select app_secret from public.meta_application', 'le navigateur de Lili lit la clé secrète Meta');
+-- Instagram sans Page Facebook (connexion Instagram, seconde application) : clé et autorisation illisibles du navigateur
+reset role;
+update public.meta_application set ig_app_id = '789', ig_app_secret = 'secret-appli-instagram';
+insert into public.meta_comptes (id, reseau, meta_id, nom, connexion, jeton_page, jeton_expire_le) values ('50000000-0000-4000-a000-0000000000a2', 'instagram', '1795', 'compte_direct', 'instagram', 'IGAA-jeton-secret', now() + interval '60 days');
+set local role authenticated;
+select essais.verifier((select ig_app_id from public.meta_application) = '789', 'Lili voit l''identifiant de son application Instagram');
+select essais.doit_echouer('select ig_app_secret from public.meta_application', 'le navigateur de Lili lit la clé secrète Instagram');
+select essais.verifier((select connexion from public.meta_comptes where meta_id = '1795') = 'instagram' and (select jeton_expire_le from public.meta_comptes where meta_id = '1795') > now(), 'Lili voit qu''un compte passe par la connexion Instagram et jusqu''à quand');
+select essais.doit_echouer($$update public.meta_comptes set connexion = 'facebook' where meta_id = '1795'$$, 'le navigateur change la connexion d''un compte');
+select essais.doit_echouer($$update public.meta_comptes set jeton_expire_le = now() + interval '1 year' where meta_id = '1795'$$, 'le navigateur prolonge une autorisation Instagram');
+select essais.doit_echouer($$delete from public.meta_comptes where meta_id = '1795'$$, 'le navigateur efface un compte relié');
 update public.meta_comptes set espace_id = '10000000-0000-4000-a000-00000000000a' where meta_id = '1789';
 select essais.verifier((select espace_id from public.meta_comptes where meta_id = '1789') = '10000000-0000-4000-a000-00000000000a', 'Lili associe un compte Instagram à un client');
 insert into public.diffusions (publication_id, reseau, compte_id) values ('20000000-0000-4000-a000-000000000001', 'instagram', '50000000-0000-4000-a000-0000000000a1');
@@ -537,6 +548,13 @@ select essais.doit_echouer($q$select * from public.echeances_fiscales('{}'::json
 select essais.verifier(not exists (select 1 from public.veille where espace_id is null) and not exists (select 1 from public.veille where titre = 'Titre lu sur la page'), 'un client ne lit pas les actualités générales de Lili (ni leur titre)');
 select essais.doit_echouer($q$insert into public.veille (espace_id, lien) values (null, 'https://x.invalid')$q$, 'un client ajoute une actualité générale');
 reset role;
+-- Rappel de fin de mois « factures à faire dans Tiime » : clientes actives au forfait sans facture du mois
+select set_config('request.jwt.claims', '', true);
+update public.espaces_prive set forfait_mensuel_ht = 500 where espace_id in (select id from public.espaces where statut = 'actif');
+select essais.verifier(public.rappels_compta('2030-12-29') = 1, 'rappel « factures à faire dans Tiime » 2 jours avant la fin du mois');
+select essais.verifier((select details ->> 'texte' from public.journal where details ->> 'cle' = 'facturer-2030-12-31-j2') like 'Factures de décembre à faire dans Tiime : %500,00 € HT%', 'clientes au forfait et montants');
+insert into public.factures (espace_id, statut, periode, date_facture, total_ht) select id, 'emise', 'Décembre 2030', '2030-12-30', 500 from public.espaces where statut = 'actif';
+select essais.verifier(public.rappels_compta('2030-12-31') = 0, 'pas de rappel quand toutes les factures du mois sont arrivées');
 
 -- Cadrage des visuels : Lili le règle, le client le lit tel quel sans pouvoir le changer
 select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
@@ -724,6 +742,16 @@ set local role authenticated;
 update public.notion_liaison set vers_notion = true;
 reset role;
 select essais.verifier(not (select vers_notion from public.notion_liaison), 'une cliente allume le renvoi vers Notion');
+-- Renvoi instantané : une publication enregistrée par Lili part en file si le renvoi est allumé ; la file reste fermée au navigateur
+update public.notion_liaison set vers_notion = true, actif = true;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+update public.publications set titre = titre where espace_id = '10000000-0000-4000-a000-00000000000a';
+select essais.doit_echouer('select * from public.notion_a_pousser', 'le navigateur lit la file des envois vers Notion');
+reset role;
+select essais.verifier((select count(*) from public.notion_a_pousser) >= 1, 'une publication modifiée par Lili part en file vers Notion');
+update public.notion_liaison set vers_notion = false, actif = false;
+delete from public.notion_a_pousser;
 
 -- ---------- Statistiques ouvertes à une cliente (interrupteur de Lili, 09/12/2026) ----------
 -- Un compte Instagram pour B, avec ses chiffres ; A et B fermés au départ
@@ -835,6 +863,118 @@ set local role authenticated;
 delete from public.agendas_externes where id = '20000000-0000-4000-a000-0000000000e1';
 reset role;
 select essais.verifier((select count(*) from public.agendas_externes where id = '20000000-0000-4000-a000-0000000000e1') = 0, 'Lili retire un agenda relié');
+
+-- ---------- Liens utiles d'une cliente (10/12/2026) : Lili seule, jamais la cliente ni l'invité ----------
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.liens_utiles (id, espace_id, titre, adresse, note) values ('20000000-0000-4000-a000-0000000000f1', '10000000-0000-4000-a000-00000000000a', 'Billetterie', 'https://exemple.fr/billets', 'Ouverte jusqu''au 20');
+select essais.verifier(exists (select 1 from public.liens_utiles where titre = 'Billetterie'), 'Lili range un lien utile chez une cliente');
+update public.liens_utiles set note = 'Ouverte jusqu''au 22' where id = '20000000-0000-4000-a000-0000000000f1';
+select essais.verifier((select note from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1') = 'Ouverte jusqu''au 22', 'Lili modifie un lien utile');
+select essais.doit_echouer($q$insert into public.liens_utiles (espace_id, titre, adresse) values ('10000000-0000-4000-a000-00000000000a', 'Script', 'javascript:alert(1)')$q$, 'un lien utile qui n''est pas une adresse web');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal1');
+set local role authenticated;
+select essais.verifier((select count(*) from public.liens_utiles) = 0, 'Lili sans son code ne voit pas les liens utiles');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.liens_utiles) = 0, 'une cliente ne voit pas les liens utiles de son propre espace');
+select essais.doit_echouer($q$insert into public.liens_utiles (espace_id, titre, adresse) values ('10000000-0000-4000-a000-00000000000a', 'Imposé', 'https://exemple.fr')$q$, 'une cliente ajoute un lien utile');
+delete from public.liens_utiles;
+reset role;
+select essais.verifier((select count(*) from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1') = 1, 'une cliente ne retire pas un lien utile');
+select essais.devenir('00000000-0000-4000-a000-0000000000c1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.liens_utiles) = 0, 'l''invité ne voit pas les liens utiles');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+delete from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1';
+reset role;
+select essais.verifier((select count(*) from public.liens_utiles where id = '20000000-0000-4000-a000-0000000000f1') = 0, 'Lili retire un lien utile');
+
+-- ---------- Kanban par actualité et demandes « Attendu » de la cliente (20261228100000) ----------
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.operations (id, espace_id, libelle, visibilite) values
+  ('61000000-0000-4000-a000-0000000000a1', '10000000-0000-4000-a000-00000000000a', 'Interne A', 'interne'),
+  ('61000000-0000-4000-a000-0000000000b1', '10000000-0000-4000-a000-00000000000b', 'Actualité B', 'partage');
+select essais.doit_echouer($q$update public.publications set operation_id = '61000000-0000-4000-a000-0000000000b1' where id = '20000000-0000-4000-a000-000000000001'$q$, 'Lili rattache une publication de A à une actualité de B');
+update public.publications set operation_id = '61000000-0000-4000-a000-0000000000a1' where id = '20000000-0000-4000-a000-000000000002';
+select essais.verifier((select operation_id from public.publications where id = '20000000-0000-4000-a000-000000000002') = '61000000-0000-4000-a000-0000000000a1', 'Lili rattache une publication à une actualité de son espace');
+reset role;
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+insert into public.operations (id, espace_id, libelle, visibilite, cree_par) values ('61000000-0000-4000-a000-0000000000a2', '10000000-0000-4000-a000-00000000000a', 'Soirée de la cliente', 'partage', '00000000-0000-4000-a000-0000000000a1');
+select essais.verifier(exists (select 1 from public.operations where id = '61000000-0000-4000-a000-0000000000a2'), 'A crée une actualité de son espace');
+update public.operations set libelle = 'Soirée de la cliente (modifiée)' where id = '61000000-0000-4000-a000-0000000000a2';
+select essais.verifier((select libelle from public.operations where id = '61000000-0000-4000-a000-0000000000a2') = 'Soirée de la cliente (modifiée)', 'A modifie son actualité');
+select essais.doit_echouer($q$insert into public.operations (espace_id, libelle, visibilite, cree_par) values ('10000000-0000-4000-a000-00000000000b', 'Chez B', 'partage', '00000000-0000-4000-a000-0000000000a1')$q$, 'A crée une actualité chez B');
+select essais.doit_echouer($q$insert into public.operations (espace_id, libelle, visibilite, cree_par) values ('10000000-0000-4000-a000-00000000000a', 'Cachée', 'interne', '00000000-0000-4000-a000-0000000000a1')$q$, 'A crée une actualité interne');
+select essais.doit_echouer($q$insert into public.operations (espace_id, libelle, visibilite, cree_par) values ('10000000-0000-4000-a000-00000000000a', 'Au nom de Lili', 'partage', '00000000-0000-4000-a000-000000000001')$q$, 'A crée une actualité au nom de Lili');
+update public.operations set libelle = 'Piraté' where id = '61000000-0000-4000-a000-00000000000a';
+delete from public.operations where id = '61000000-0000-4000-a000-0000000000a2';
+insert into public.publications (id, espace_id, titre, statut, visibilite, auteur_id, format, etiquettes, operation_id) values
+  ('20000000-0000-4000-a000-0000000000e1', '10000000-0000-4000-a000-00000000000a', 'Attendu : story soirée', 'idee', 'partage', '00000000-0000-4000-a000-0000000000a1', 'story', array['attendu'], '61000000-0000-4000-a000-0000000000a2');
+select essais.verifier(exists (select 1 from public.publications where id = '20000000-0000-4000-a000-0000000000e1' and operation_id = '61000000-0000-4000-a000-0000000000a2'), 'A demande une publication rattachée à son actualité');
+select essais.doit_echouer($q$insert into public.publications (espace_id, titre, statut, visibilite, auteur_id, operation_id) values ('10000000-0000-4000-a000-00000000000a', 'Vers interne', 'idee', 'partage', '00000000-0000-4000-a000-0000000000a1', '61000000-0000-4000-a000-0000000000a1')$q$, 'A rattache sa demande à une actualité interne');
+select essais.doit_echouer($q$insert into public.publications (espace_id, titre, statut, visibilite, auteur_id, operation_id) values ('10000000-0000-4000-a000-00000000000a', 'Vers B', 'idee', 'partage', '00000000-0000-4000-a000-0000000000a1', '61000000-0000-4000-a000-0000000000b1')$q$, 'A rattache sa demande à une actualité de B');
+update public.publications set operation_id = '61000000-0000-4000-a000-00000000000a', format = 'reel' where id = '20000000-0000-4000-a000-0000000000e1';
+select essais.verifier((select operation_id from public.publications where id = '20000000-0000-4000-a000-0000000000e1') = '61000000-0000-4000-a000-00000000000a', 'A change l''actualité de sa demande');
+select essais.doit_echouer($q$update public.publications set statut = 'programme' where id = '20000000-0000-4000-a000-0000000000e1'$q$, 'A fait avancer sa demande');
+update public.publications set operation_id = '61000000-0000-4000-a000-0000000000a2' where id = '20000000-0000-4000-a000-000000000001';
+reset role;
+select essais.verifier((select libelle from public.operations where id = '61000000-0000-4000-a000-00000000000a') = 'Noël d''essai', 'A ne modifie pas une actualité créée par Lili');
+select essais.verifier(exists (select 1 from public.operations where id = '61000000-0000-4000-a000-0000000000a2'), 'A ne supprime pas une actualité');
+select essais.verifier((select operation_id from public.publications where id = '20000000-0000-4000-a000-000000000001') is distinct from '61000000-0000-4000-a000-0000000000a2', 'A ne range pas une publication de Lili');
+select essais.devenir('00000000-0000-4000-a000-0000000000b1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.operations where espace_id = '10000000-0000-4000-a000-00000000000a') = 0, 'B ne voit pas les actualités de A');
+update public.publications set titre = 'Piraté' where id = '20000000-0000-4000-a000-0000000000e1';
+reset role;
+select essais.verifier((select titre from public.publications where id = '20000000-0000-4000-a000-0000000000e1') = 'Attendu : story soirée', 'B ne modifie pas la demande de A');
+
+-- « Attendu » : consignes de la cliente sur une actualité (actualite_notes)
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+insert into public.actualite_notes (id, operation_id, contenu) values ('62000000-0000-4000-a000-0000000000a1', '61000000-0000-4000-a000-00000000000a', 'FACEBOOK : événement le 28/12');
+select essais.verifier(exists (select 1 from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1' and espace_id = '10000000-0000-4000-a000-00000000000a'), 'A écrit ce qu''elle attend sur une actualité partagée');
+select essais.doit_echouer($q$insert into public.actualite_notes (operation_id, contenu) values ('61000000-0000-4000-a000-0000000000a1', 'Sur interne')$q$, 'A écrit sur une actualité interne');
+select essais.doit_echouer($q$insert into public.actualite_notes (operation_id, contenu) values ('61000000-0000-4000-a000-0000000000b1', 'Chez B')$q$, 'A écrit sur une actualité de B');
+select essais.doit_echouer($q$insert into public.actualite_notes (operation_id, contenu) values ('61000000-0000-4000-a000-00000000000a', '   ')$q$, 'A écrit une consigne vide');
+update public.actualite_notes set contenu = 'FACEBOOK : événement le 28/12, relance le 11/01', operation_id = '61000000-0000-4000-a000-0000000000a2' where id = '62000000-0000-4000-a000-0000000000a1';
+select essais.verifier((select contenu = 'FACEBOOK : événement le 28/12, relance le 11/01' and operation_id = '61000000-0000-4000-a000-00000000000a' and modifie_le is not null from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1'), 'A corrige sa consigne sans la déplacer');
+reset role;
+select essais.verifier(exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'actualite.attendu' and n.personne_id = '00000000-0000-4000-a000-000000000001'), 'Lili est prévenue d''une consigne de la cliente');
+select essais.devenir('00000000-0000-4000-a000-000000000001', 'aal2');
+set local role authenticated;
+insert into public.actualite_notes (id, operation_id, contenu) values ('62000000-0000-4000-a000-000000000001', '61000000-0000-4000-a000-00000000000a', 'Bien noté, je prépare l''événement');
+insert into public.actualite_notes (id, operation_id, contenu) values ('62000000-0000-4000-a000-000000000002', '61000000-0000-4000-a000-0000000000a1', 'Note interne de Lili');
+select essais.verifier((select count(*) from public.actualite_notes where operation_id in ('61000000-0000-4000-a000-00000000000a', '61000000-0000-4000-a000-0000000000a1')) = 3, 'Lili lit et écrit les consignes');
+reset role;
+select essais.verifier(exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.action = 'actualite.attendu' and j.details ->> 'extrait' like 'Bien noté%' and n.personne_id = '00000000-0000-4000-a000-0000000000a1'), 'A est prévenue de la réponse de Lili');
+select essais.verifier(not exists (select 1 from public.notifications n join public.journal j on j.id = n.journal_id where j.details ->> 'extrait' = 'Note interne de Lili' and n.personne_id = '00000000-0000-4000-a000-0000000000a1'), 'A n''est pas prévenue d''une note sur une actualité interne');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.actualite_notes) = 2, 'A lit les consignes de son actualité partagée, pas celles d''une actualité interne');
+update public.actualite_notes set contenu = 'Piraté' where id = '62000000-0000-4000-a000-000000000001';
+delete from public.actualite_notes where id = '62000000-0000-4000-a000-000000000001';
+reset role;
+select essais.verifier((select contenu from public.actualite_notes where id = '62000000-0000-4000-a000-000000000001') = 'Bien noté, je prépare l''événement', 'A ne modifie ni ne retire la réponse de Lili');
+select essais.devenir('00000000-0000-4000-a000-0000000000b1', 'aal2');
+set local role authenticated;
+select essais.verifier((select count(*) from public.actualite_notes) = 0, 'B ne voit pas les consignes de A');
+update public.actualite_notes set contenu = 'Piraté' where id = '62000000-0000-4000-a000-0000000000a1';
+delete from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1';
+reset role;
+select essais.verifier((select contenu from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1') like 'FACEBOOK%', 'B ne touche pas aux consignes de A');
+select essais.devenir('00000000-0000-4000-a000-0000000000a1', 'aal2');
+set local role authenticated;
+delete from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1';
+reset role;
+select essais.verifier(not exists (select 1 from public.actualite_notes where id = '62000000-0000-4000-a000-0000000000a1'), 'A retire sa consigne');
 
 select 'Droits vérifiés : tous les tests passent' as resultat;
 rollback;

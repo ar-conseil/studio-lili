@@ -5,10 +5,20 @@
 //  POST { action: "programmer", publication_id, reseaux, quand: "maintenant"|"prevu", medias: [chemins] }   (Lili)
 //  POST { action: "annuler", publication_id, reseau }     (Lili)
 //  POST { action: "file" }                               (pg_cron, clé de synchro) publie ce que Lili a programmé et qui est arrivé à l'heure
+// Instagram sans Page Facebook (10/12/2026) : « connexion unifiée » de Meta (Facebook Login for Business, configuration
+// à jeton d'utilisateur système), dans la MÊME application. La « connexion Instagram » (graph.instagram.com) n'est plus
+// offerte aux applications créées en 2026 (constaté le 10/12/2026 dans le tableau de bord de Meta).
+//  POST { action: "identifiants_instagram", config_id }     (Lili) identifiant de la configuration « connexion unifiée »
+//  POST { action: "connecter_instagram" }                 (Lili) -> { url } de la fenêtre de Meta (on s'y connecte avec Instagram ou Facebook,
+//                                                        on choisit le portefeuille et le compte Instagram de la cliente)
+//  GET  ?code=…&state=ig.…                                retour de Meta : jeton sans échéance, compte(s) ajouté(s) à meta_comptes
+//  POST { action: "retirer_instagram", compte_id }        (Lili) efface l'autorisation (historique des statistiques gardé)
+// Aucun mot de passe ne passe par le studio : on se connecte chez Meta, le studio ne reçoit qu'une autorisation.
 // Rien ne part sans un geste de Lili : une diffusion n'existe que si elle l'a créée.
 // Secrets : META_APP_ID, META_APP_SECRET (et META_CONFIG_ID si l'application utilise « Facebook Login for Business »).
 import { appelant, base, cors, estLili, json, parCron, SITE } from "../_partage/commun.ts";
 import { lireEtat, signerEtat } from "../_partage/google.ts";
+import { hoteGraph } from "../_partage/meta.ts";
 
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
 const GRAPH = `https://graph.facebook.com/${V}`;
@@ -18,14 +28,19 @@ const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_read_use
   // Agent des réponses (04/12/2026) : lire et répondre aux commentaires et messages privés
   "instagram_manage_comments", "pages_manage_engagement", "instagram_manage_messages", "pages_messaging"];
 const retourSite = (m: string) => Response.redirect(`${SITE}#reglages?onglet=reseaux&meta=${encodeURIComponent(m)}`, 302);
+// Lu par le navigateur (qui ne voit pas le jeton) pour montrer un compte déconnecté
+const DECONNECTE = "Compte déconnecté : reliez-le à nouveau pour publier.";
 const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Identifiants de l'application : collés par Lili dans les Réglages (table meta_application), ou secrets Supabase
-let appli: { id: string; secret: string; config: string } | null = null;
+let appli: { id: string; secret: string; config: string; igConfig: string } | null = null;
 async function application(db: any) {
   if (appli) return appli;
-  const { data } = await db.from("meta_application").select("app_id, app_secret, config_id").maybeSingle();
-  appli = { id: data?.app_id || Deno.env.get("META_APP_ID") || "", secret: data?.app_secret || Deno.env.get("META_APP_SECRET") || "", config: data?.config_id || Deno.env.get("META_CONFIG_ID") || "" };
+  // ig_app_id garde l'identifiant de la configuration « connexion unifiée » (colonne créée pour la seconde application,
+  // abandonnée le 10/12/2026 : Meta ne l'offre plus aux applications récentes) ; ig_app_secret ne sert plus.
+  const { data } = await db.from("meta_application").select("app_id, app_secret, config_id, ig_app_id").maybeSingle();
+  appli = { id: data?.app_id || Deno.env.get("META_APP_ID") || "", secret: data?.app_secret || Deno.env.get("META_APP_SECRET") || "", config: data?.config_id || Deno.env.get("META_CONFIG_ID") || "",
+    igConfig: data?.ig_app_id || Deno.env.get("META_IG_CONFIG_ID") || "" };
   return appli;
 }
 
@@ -33,13 +48,50 @@ async function graph(chemin: string, o: { method?: string; params?: Record<strin
   const p = new URLSearchParams(o.params ?? {});
   if (o.jeton) p.set("access_token", o.jeton);
   const post = (o.method ?? "GET") === "POST";
-  const r = await fetch(`${GRAPH}${chemin}${post ? "" : `?${p}`}`, post ? { method: "POST", body: p } : {});
+  // Jeton Instagram (connexion sans Facebook) -> graph.instagram.com, sinon graph.facebook.com
+  const r = await fetch(`${o.jeton ? hoteGraph(o.jeton) : GRAPH}${chemin}${post ? "" : `?${p}`}`, post ? { method: "POST", body: p } : {});
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = j.error ?? {};
-    throw new Error(e.error_user_msg || e.message || `Meta a refusé (${r.status})`);
+    throw new Error(e.error_user_msg || e.message || j.error_message || `Meta a refusé (${r.status})`);
   }
   return j;
+}
+
+// ---------- Connexion unifiée (Instagram sans Page Facebook) ----------
+// Comptes Instagram partagés avec l'application par ce jeton : liste de Meta, sinon les cibles de instagram_basic
+async function comptesPartages(ap: any, jeton: string) {
+  try {
+    const j = await graph("/me/assigned_instagram_accounts", { params: { fields: "id,username,name,profile_picture_url", limit: "50" }, jeton });
+    if (Array.isArray(j.data) && j.data.length) return j.data;
+  } catch (e) { console.error("assigned_instagram_accounts", (e as Error).message); }
+  const d = (await graph("/debug_token", { params: { input_token: jeton, access_token: `${ap.id}|${ap.secret}` } })).data ?? {};
+  const ids: string[] = (d.granular_scopes ?? []).find((g: any) => g.scope === "instagram_basic")?.target_ids ?? [];
+  const out: any[] = [];
+  for (const id of ids) out.push(await graph(`/${id}`, { params: { fields: "id,username,name,profile_picture_url" }, jeton }));
+  return out;
+}
+async function relierInstagram(db: any, code: string) {
+  const ap = await application(db);
+  if (!ap.id || !ap.secret) throw new Error("identifiants de l'application Meta manquants");
+  const j = await graph("/oauth/access_token", { params: { client_id: ap.id, client_secret: ap.secret, redirect_uri: RETOUR, code } });
+  if (!j.access_token) throw new Error("Meta n'a pas donné d'autorisation");
+  const comptes = await comptesPartages(ap, j.access_token);
+  if (!comptes.length) throw new Error("aucun compte Instagram partagé : choisissez le compte de la cliente dans la fenêtre de Meta");
+  const expire = j.expires_in ? new Date(Date.now() + Number(j.expires_in) * 1000).toISOString() : null;   // jeton système : sans échéance
+  const relies: string[] = [], deja: string[] = [];
+  for (const c of comptes) {
+    // Un compte déjà relié par Facebook le reste : cette connexion-là donne plus (concurrents, messages par la Page)
+    const { data: avant } = await db.from("meta_comptes").select("id, connexion, jeton_page").eq("reseau", "instagram").eq("meta_id", String(c.id)).maybeSingle();
+    if (avant?.connexion === "facebook" && avant.jeton_page) { deja.push(c.username); continue; }
+    const ligne = { reseau: "instagram", meta_id: String(c.id), connexion: "instagram", liaison_id: null, page_id: null, nom: c.name || c.username, identifiant: c.username ?? null,
+      photo_url: c.profile_picture_url ?? null, jeton_page: j.access_token, jeton_expire_le: expire, jeton_renouvele_le: new Date().toISOString(), jeton_erreur: null, modifie_le: new Date().toISOString() };
+    const { error } = await db.from("meta_comptes").upsert(ligne, { onConflict: "reseau,meta_id" });
+    if (error) throw new Error(error.message);
+    relies.push(c.username ?? "");
+  }
+  if (!relies.length) return `@${deja.join(", @")} est déjà relié par Facebook`;
+  return `ok-instagram:${relies.join(", ")}`;
 }
 
 // Relit les Pages de Lili et leurs comptes Instagram professionnels ; garde les associations déjà faites
@@ -58,7 +110,7 @@ async function actualiser(db: any, li: any) {
   for (const p of pages) {
     lignes.push({ liaison_id: li.id, reseau: "facebook", meta_id: p.id, page_id: p.id, nom: p.name, identifiant: null, photo_url: p.picture?.data?.url ?? null, jeton_page: p.access_token, modifie_le: new Date().toISOString() });
     const ig = p.instagram_business_account;
-    if (ig) lignes.push({ liaison_id: li.id, reseau: "instagram", meta_id: ig.id, page_id: p.id, nom: ig.name || ig.username, identifiant: ig.username, photo_url: ig.profile_picture_url ?? null, jeton_page: p.access_token, modifie_le: new Date().toISOString() });
+    if (ig) lignes.push({ liaison_id: li.id, reseau: "instagram", connexion: "facebook", jeton_expire_le: null, jeton_erreur: null, meta_id: ig.id, page_id: p.id, nom: ig.name || ig.username, identifiant: ig.username, photo_url: ig.profile_picture_url ?? null, jeton_page: p.access_token, modifie_le: new Date().toISOString() });
   }
   if (lignes.length) {
     const { error } = await db.from("meta_comptes").upsert(lignes, { onConflict: "reseau,meta_id" });
@@ -113,7 +165,7 @@ async function conteneurAvec(ig: string, jeton: string, params: Record<string, s
   if (!Object.keys(extras).length) return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
   try { return (await graph(`/${ig}/media`, { method: "POST", jeton, params: { ...params, ...extras } })).id; }
   catch (e) {
-    avert.push(`publiée sans ${Object.keys(extras).map((k) => k === "user_tags" ? "les identifications" : k === "poll_attachment" ? "le sondage" : "l'invitation à commenter").join(" ni ")} (Meta : ${(e as Error).message.slice(0, 160)})`);
+    avert.push(`publiée sans ${Object.keys(extras).map((k) => k === "user_tags" ? "les identifications" : k === "poll_attachment" ? "le sondage" : k === "cover_url" || k === "thumb_offset" ? "la couverture choisie" : "l'invitation à commenter").join(" ni ")} (Meta : ${(e as Error).message.slice(0, 160)})`);
     return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
   }
 }
@@ -147,8 +199,15 @@ async function publierStories(db: any, d: any, urls: string[], types: string[], 
 }
 async function publierInstagram(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, ig = c.meta_id, legende = legendeDe(p);
-  const urls = await urlsSignees(db, (d.medias ?? []).map((m: any) => m.chemin));
-  const types = (d.medias ?? []).map((m: any) => m.type);
+  // Couverture d'un Reel (10/12/2026) : photo préparée en JPEG 9:16 ({ type: "couverture" }) -> cover_url, ou image de
+  // la vidéo ({ offset_ms } sur la vidéo) -> thumb_offset. Meta : cover_url l'emporte sur thumb_offset.
+  const tous = (d.medias ?? []) as any[], couv = tous.find((m) => m.type === "couverture");
+  const medias = tous.filter((m) => m.type !== "couverture");
+  const urls = await urlsSignees(db, medias.map((m: any) => m.chemin));
+  const types = medias.map((m: any) => m.type);
+  const couverture: Record<string, string> = {};
+  if (couv) couverture.cover_url = (await urlsSignees(db, [couv.chemin]))[0];
+  else if (Number.isFinite(Number(medias[0]?.offset_ms)) && Number(medias[0].offset_ms) > 0) couverture.thumb_offset = String(Math.round(Number(medias[0].offset_ms)));
   const ex = await extrasInstagram(db, p), avert: string[] = [];
   const avecTags = (t: any[]) => t.length ? { user_tags: JSON.stringify(t) } : {};
   if (p.format === "story") return await publierStories(db, d, urls, types, ex, jeton, ig);
@@ -156,7 +215,7 @@ async function publierInstagram(db: any, d: any, p: any, c: any) {
   if (!conteneur) {
     if (!urls.length) throw new Error("Instagram demande au moins un visuel");
     if (types[0] === "video" && urls.length === 1) {
-      conteneur = await conteneurAvec(ig, jeton, { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" }, { ...avecTags(ex.tags(0, false)), ...ex.ajout }, avert);
+      conteneur = await conteneurAvec(ig, jeton, { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" }, { ...avecTags(ex.tags(0, false)), ...ex.ajout, ...couverture }, avert);
     } else if (urls.length === 1) {
       conteneur = await conteneurAvec(ig, jeton, { image_url: urls[0], caption: legende }, { ...avecTags(ex.tags(0, true)), ...ex.ajout }, avert);
     } else {
@@ -179,8 +238,9 @@ async function publierInstagram(db: any, d: any, p: any, c: any) {
 }
 async function publierFacebook(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, page = c.meta_id, message = legendeDe(p);
-  const urls = await urlsSignees(db, (d.medias ?? []).map((m: any) => m.chemin));
-  const types = (d.medias ?? []).map((m: any) => m.type);
+  const medias = ((d.medias ?? []) as any[]).filter((m) => m.type !== "couverture");   // couverture : Instagram seulement
+  const urls = await urlsSignees(db, medias.map((m: any) => m.chemin));
+  const types = medias.map((m: any) => m.type);
   let id: string;
   if (types[0] === "video") {
     id = (await graph(`/${page}/videos`, { method: "POST", jeton, params: { file_url: urls[0], description: message } })).id;
@@ -222,7 +282,10 @@ async function executer(db: any, d: any) {
     const msg = (e as Error).message.slice(0, 400);
     // Une erreur passagère est retentée (3 fois au plus) ; ensuite Lili voit l'erreur et choisit
     const definitif = /permission|autoris|token|jeton|expired|invalid|session|\(#?190\)|#10\b|#200\b/i.test(msg);
-    if (definitif) await db.from("meta_liaison").update({ derniere_erreur: msg }).not("id", "is", null);
+    if (definitif) {
+      if (c.connexion === "instagram") await db.from("meta_comptes").update({ jeton_erreur: msg }).eq("id", c.id);   // compte relié sans Facebook
+      else await db.from("meta_liaison").update({ derniere_erreur: msg }).not("id", "is", null);
+    }
     await db.from("diffusions").update({ etat: (d.tentatives ?? 0) + 1 < 3 && !definitif ? "programmee" : "erreur", erreur: msg,
       prevue_le: new Date(Date.now() + 10 * 60_000).toISOString(),
       // Stories déjà en ligne gardées : le nouvel essai reprend à la suivante au lieu de tout republier
@@ -238,7 +301,12 @@ Deno.serve(async (req) => {
   if (req.method === "GET") {
     const q = new URL(req.url).searchParams;
     if (q.get("error")) return retourSite(q.get("error_description") || "accord refusé");
-    const etat = await lireEtat(q.get("state") ?? ""), code = q.get("code");
+    const brut = q.get("state") ?? "", parInstagram = brut.startsWith("ig.");
+    const etat = await lireEtat(parInstagram ? brut.slice(3) : brut), code = q.get("code");
+    if (parInstagram) {
+      if (!etat || !code) return retourSite("lien expiré : recommencez");
+      try { return retourSite(await relierInstagram(db, code)); } catch (e) { return retourSite((e as Error).message); }
+    }
     if (!etat || !code) return retourSite("lien expiré : recommencez");
     try {
       const ap = await application(db);
@@ -279,6 +347,28 @@ Deno.serve(async (req) => {
         const { error } = await db.from("meta_application").upsert({ id: true, app_id: id, app_secret: secret || avant!.app_secret, config_id: config || null, modifie_le: new Date().toISOString() });
         if (error) throw new Error(error.message);
         appli = null;
+        return json({ ok: true });
+      }
+      case "identifiants_instagram": {
+        const config = String(b.config_id ?? "").trim();
+        if (!/^\d{6,20}$/.test(config)) return json({ erreur: "identifiant de configuration invalide (que des chiffres)" }, 400);
+        const { error } = await db.from("meta_application").upsert({ id: true, ig_app_id: config, modifie_le: new Date().toISOString() });
+        if (error) throw new Error(error.message);
+        appli = null;
+        return json({ ok: true });
+      }
+      case "connecter_instagram": {
+        const ap = await application(db);
+        if (!ap.id || !ap.igConfig) return json({ erreur: "collez d'abord l'identifiant de la configuration Instagram (Réglages › Réseaux sociaux)" }, 400);
+        // prompt=login : Meta redemande la connexion à chaque fois, pour relier un compte de cliente après l'autre
+        const p = new URLSearchParams({ client_id: ap.id, config_id: ap.igConfig, response_type: "code", override_default_response_type: "true",
+          redirect_uri: RETOUR, prompt: "login", state: "ig." + await signerEtat(a!.id) });
+        return json({ url: `https://www.facebook.com/${V}/dialog/oauth?${p}` });
+      }
+      case "retirer_instagram": {
+        const { error } = await db.from("meta_comptes").update({ jeton_page: null, jeton_expire_le: null, jeton_erreur: DECONNECTE, modifie_le: new Date().toISOString() })
+          .eq("id", b.compte_id).eq("connexion", "instagram");
+        if (error) throw new Error(error.message);
         return json({ ok: true });
       }
       case "connecter": {
