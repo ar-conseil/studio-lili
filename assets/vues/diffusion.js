@@ -55,12 +55,13 @@
           St.maj("meta_comptes", c.id, { espace_id: choix.value || null }).then(function () { St.signaler(choix.value ? "Associé à " + St.espace(choix.value).nom : "Association retirée"); St.dessiner(false); });
         } }, [el("option", { value: "", text: "Aucun client" })].concat(St.espacesActifs().concat(St.S.espaces.filter(function (e) { return e.slug === "lili-rouzier" && e.statut === "archive"; })).map(function (e) { return el("option", { value: e.id, selected: e.id === c.espace_id, text: e.nom }); })));
         var direct = c.connexion === "instagram", jours = direct && c.jeton_expire_le ? Math.round((new Date(c.jeton_expire_le) - new Date()) / 86400000) : null;
-        var etatDirect = !direct ? "" : !c.jeton_expire_le ? " · déconnecté" : " · sans page Facebook";
+        var coupe = direct && /^Compte déconnecté/.test(c.jeton_erreur || "");   // posé par retirer_instagram (fonction meta)
+        var etatDirect = !direct ? "" : coupe ? " · déconnecté" : " · sans page Facebook";
         return el("li", {}, [c.photo_url ? el("img", { src: c.photo_url, alt: "", class: "meta-avatar" }) : el("span", { class: "meta-avatar vide" }),
           el("span", { class: "meta-nom" }, [el("b", { text: c.nom || c.identifiant || c.meta_id }), el("small", { text: (c.reseau === "instagram" ? "Instagram" : "Page Facebook") + (c.identifiant ? " · @" + c.identifiant : "") + etatDirect }),
             direct && c.jeton_erreur ? el("small", { class: "alerte-texte", text: c.jeton_erreur }) : null,
             direct && jours != null && jours < 7 ? el("small", { class: "alerte-texte", text: jours > 0 ? "Autorisation d'Instagram : encore " + jours + " jours. Reliez ce compte à nouveau." : "Autorisation d'Instagram expirée : reliez ce compte à nouveau." }) : null]),
-          choix, direct && c.jeton_expire_le ? el("button", { type: "button", class: "btn-texte petit", text: "Déconnecter", title: "Le studio ne pourra plus publier ni relever ce compte. Les statistiques déjà relevées restent.", onclick: function () { retirerInstagram(c); } }) : null]);
+          choix, direct && !coupe ? el("button", { type: "button", class: "btn-texte petit", text: "Déconnecter", title: "Le studio ne pourra plus publier ni relever ce compte. Les statistiques déjà relevées restent.", onclick: function () { retirerInstagram(c); } }) : null]);
       }))]));
     var ap = (S.metaApplication || [])[0] || null;
     blocs.push(carteInstagramDirect(ap, carte));
@@ -96,52 +97,48 @@
   };
 
   // ======================================================================
-  // Instagram sans page Facebook (10/12/2026) : « connexion Instagram » officielle de Meta, par une seconde application
-  // (Meta n'admet qu'un type de connexion par application). Lili se connecte chez Instagram avec le compte de la
-  // cliente ; le studio ne reçoit qu'une autorisation de 60 jours, renouvelée seule. Jamais de mot de passe ici.
+  // Instagram sans page Facebook (10/12/2026) : « connexion unifiée » de Meta, dans la même application (configuration
+  // Facebook Login for Business à jeton d'utilisateur système, comptes Instagram seulement). On se connecte chez Meta
+  // (avec Instagram ou Facebook) et on partage le compte de la cliente ; le studio ne reçoit qu'une autorisation sans
+  // échéance. Jamais de mot de passe ici. La « connexion Instagram » n'est plus offerte aux applications récentes.
   // ======================================================================
   function retirerInstagram(c) {
     St.fenetre({ titre: "Déconnecter @" + (c.identifiant || c.nom || "ce compte") + " ?", sous: "Le studio ne pourra plus publier sur ce compte ni relever ses statistiques et ses commentaires. Les chiffres déjà relevés restent. Vous pourrez le relier à nouveau.",
       actions: [{ texte: "Annuler" }, { texte: "Déconnecter", principal: true, action: function (fermer) {
         fermer();
-        if (St.X.demo) { c.jeton_expire_le = null; St.dessiner(false); return; }
+        if (St.X.demo) { c.jeton_expire_le = null; c.jeton_erreur = "Compte déconnecté : reliez-le à nouveau pour publier."; St.dessiner(false); return; }
         St.appel("meta", { action: "retirer_instagram", compte_id: c.id }).then(function () { St.signaler("Compte déconnecté"); return recharger(); }, function (e) { St.signaler(e.message, true); });
       } }] });
   }
   function carteInstagramDirect(ap, carte) {
-    var relie = ap && ap.ig_app_id, retour = (window.STUDIO_CONFIG || {}).url ? (window.STUDIO_CONFIG || {}).url + "/functions/v1/meta" : "https://<projet>.supabase.co/functions/v1/meta";
+    var relie = ap && ap.ig_app_id;   // ig_app_id = identifiant de la configuration « connexion unifiée »
     var relier = function () {
       if (St.X.demo) return St.signaler("Démonstration : la liaison se fait sur le vrai studio", true);
       St.appel("meta", { action: "connecter_instagram" }).then(function (r) { location.href = r.url; }, function (e) { St.signaler(e.message, true); });
     };
-    var champId = el("input", { type: "text", inputmode: "numeric", value: relie ? ap.ig_app_id : "", placeholder: "ID de l'app Instagram (que des chiffres)", "aria-label": "ID de l'app Instagram" });
-    var champSecret = el("input", { type: "password", autocomplete: "off", placeholder: relie ? "Clé secrète déjà enregistrée (laisser vide pour la garder)" : "Clé secrète de l'app Instagram", "aria-label": "Clé secrète de l'app Instagram" });
+    var champId = el("input", { type: "text", inputmode: "numeric", value: relie ? ap.ig_app_id : "", placeholder: "ID de configuration (que des chiffres)", "aria-label": "ID de la configuration Instagram" });
     var enregistrer = function () {
       if (St.X.demo) return St.signaler("Démonstration : rien n'est enregistré", true);
-      St.appel("meta", { action: "identifiants_instagram", app_id: champId.value.trim(), app_secret: champSecret.value.trim() })
-        .then(function () { St.signaler("Application Instagram enregistrée : vous pouvez relier un compte"); return St.charger(["meta_application"]); })
+      St.appel("meta", { action: "identifiants_instagram", config_id: champId.value.trim() })
+        .then(function () { St.signaler("Configuration enregistrée : vous pouvez relier un compte"); return St.charger(["meta_application"]); })
         .then(function () { St.dessiner(false); }, function (e) { St.signaler(e.message, true); });
     };
-    var copier = function (t) { return el("button", { type: "button", class: "btn-texte petit", onclick: function () { navigator.clipboard.writeText(t).then(function () { St.signaler("Copié"); }); } }, [St.icone("copier"), "Copier"]); };
     var b = function (t) { return el("b", { text: t }); };
-    var confid = location.origin + location.pathname.replace(/[^/]*$/, "") + "confidentialite.html";
     return carte("Instagram sans page Facebook", relie
-      ? "Pour une cliente qui n'a qu'un compte Instagram professionnel. Vous vous connectez une fois avec son compte, dans la fenêtre d'Instagram : le studio garde une autorisation, jamais le mot de passe. Publication, statistiques et commentaires ; pas encore les messages privés."
-      : "Pour les clientes qui n'ont pas de page Facebook. Il faut une seconde application Meta, à créer une seule fois (environ 15 minutes, sur ordinateur, avec votre compte Facebook).", [
+      ? "Pour une cliente qui n'a qu'un compte Instagram professionnel. Dans la fenêtre de Meta, connectez-vous avec son compte Instagram, puis partagez ce compte avec Studio Lili : le studio garde une autorisation, jamais le mot de passe. Publication, statistiques et commentaires ; pas encore les messages privés."
+      : "Pour les clientes qui n'ont pas de page Facebook. Une configuration à ajouter une seule fois dans votre application Meta « Studio Lili ».", [
       relie ? el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [el("button", { type: "button", class: "btn-plein", onclick: relier }, [St.icone("lien"), "Relier un compte Instagram"])]) : null,
-      relie ? el("p", { class: "aide", text: "Avant : le compte doit être « professionnel » ou « créateur » (appli Instagram › Paramètres › Type de compte), et ajouté à l'application (étape 6 ci-dessous). Prévenez la cliente : Instagram peut lui envoyer un code de sécurité." }) : null,
-      el("details", { class: "etapes-details", open: !relie }, [el("summary", { text: relie ? "Créer l'application, ajouter un compte" : "Les étapes" }),
+      relie ? el("p", { class: "aide", text: "Avant : le compte doit être « professionnel » ou « créateur » (appli Instagram › Paramètres › Type de compte). Tant que Meta n'a pas validé l'application, seuls les comptes des personnes qui ont un rôle dans l'application peuvent être reliés. Prévenez la cliente : Instagram peut lui envoyer un code de sécurité." }) : null,
+      el("details", { class: "etapes-details", open: !relie }, [el("summary", { text: relie ? "La configuration dans Meta" : "Les étapes" }),
         el("ol", { class: "etapes-liaison" }, [
-          el("li", {}, [el("span", {}, ["Ouvrez ", el("a", { href: "https://developers.facebook.com/apps/", target: "_blank", rel: "noopener", text: "developers.facebook.com/apps" }), " et « Créer une app ». Nom : ", b("Studio Lili Instagram"), ". Cas d'utilisation : ", b("Gérer les messages et le contenu sur Instagram"), ". Portefeuille business : ", b("Lili Rouzier"), "."])]),
-          el("li", {}, [el("span", {}, ["Dans ce cas d'utilisation, choisissez la configuration ", b("avec la connexion Instagram"), " (« API setup with Instagram login »), pas « avec Facebook Login » : la première application reste telle quelle."])]),
-          el("li", {}, [el("span", {}, ["Rubrique ", b("Autorisations"), " : ajoutez ", el("code", { text: "instagram_business_basic, instagram_business_content_publish, instagram_business_manage_comments, instagram_business_manage_insights" }), "."])]),
-          el("li", {}, [el("span", {}, [b("Configurer la connexion professionnelle Instagram"), " : URL de redirection :", el("code", { text: retour }), copier(retour), " Rappel de désautorisation et demande de suppression des données : ", el("code", { text: confid }), copier(confid), "."])]),
-          el("li", {}, [el("span", {}, ["Copiez l'", b("ID de l'app Instagram"), " et la ", b("Clé secrète de l'app Instagram"), " (dans le même cas d'utilisation : ce ne sont pas l'ID et la clé de l'application Facebook), collez-les ci-dessous, « Enregistrer »."])]),
-          el("li", {}, [el("span", {}, ["Pour chaque cliente : rubrique ", b("Générer des jetons d'accès › Ajouter un compte"), ", connexion avec son compte Instagram. Puis ici « Relier un compte Instagram », même compte, et associez-le à la cliente dans « Comptes et clients »."])])])]),
-      el("div", { class: "pile-serree" }, [champId, champSecret]),
-      el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [el("button", { type: "button", class: relie ? "btn-texte" : "btn-plein", onclick: enregistrer }, [St.icone("valider"), "Enregistrer"])]),
-      el("p", { class: "aide", text: "Aucun examen de Meta n'est nécessaire pour les comptes ajoutés à l'application. La clé secrète part au serveur et ne s'affiche plus jamais ici." })]);
+          el("li", {}, [el("span", {}, ["Ouvrez ", el("a", { href: "https://developers.facebook.com/apps/", target: "_blank", rel: "noopener", text: "developers.facebook.com/apps" }), ", application ", b("Studio Lili"), ", cas d'utilisation ", b("Gérer les messages et le contenu sur Instagram"), " › ", b("API setup with Unified login"), "."])]),
+          el("li", {}, [el("span", {}, ["« Créer une nouvelle configuration » (jeton d'utilisateur système, sans échéance). Autorisations : ", el("code", { text: "instagram_basic, instagram_content_publish, instagram_manage_comments, instagram_manage_insights, instagram_manage_messages" }), "."])]),
+          el("li", {}, [el("span", {}, ["URL de redirection : la même que pour Facebook (adresse de la fonction meta du studio)."])]),
+          el("li", {}, [el("span", {}, ["Copiez l'", b("ID de configuration"), ", collez-le ci-dessous, « Enregistrer »."])])])]),
+      el("div", { class: "pile-serree" }, [champId]),
+      el("div", { class: "actions-ligne", style: { "justify-content": "flex-start" } }, [el("button", { type: "button", class: relie ? "btn-texte" : "btn-plein", onclick: enregistrer }, [St.icone("valider"), "Enregistrer"])])]);
   }
+
 
   // ======================================================================
   // Fiche d'une publication : « Publication en ligne »

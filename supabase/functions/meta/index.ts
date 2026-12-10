@@ -4,15 +4,16 @@
 //  POST { action: "actualiser" }                         (Lili) relit ses Pages et comptes Instagram
 //  POST { action: "programmer", publication_id, reseaux, quand: "maintenant"|"prevu", medias: [chemins] }   (Lili)
 //  POST { action: "annuler", publication_id, reseau }     (Lili)
-//  POST { action: "file" }                               (pg_cron, clé de synchro) publie ce que Lili a programmé et qui est arrivé à l'heure,
-//                                                        puis renouvelle les autorisations Instagram qui approchent de leur fin
-// Instagram sans Page Facebook (10/12/2026) : « connexion Instagram » officielle (graph.instagram.com), seconde
-// application Meta (Meta n'admet qu'un type de connexion par application) :
-//  POST { action: "identifiants_instagram", app_id, app_secret } (Lili) identifiants de la seconde application
-//  POST { action: "connecter_instagram" }                 (Lili) -> { url } de la fenêtre d'Instagram (Lili y entre le compte de la cliente)
-//  GET  ?code=…&state=ig.…                                retour d'Instagram : autorisation de 60 jours, compte ajouté à meta_comptes
+//  POST { action: "file" }                               (pg_cron, clé de synchro) publie ce que Lili a programmé et qui est arrivé à l'heure
+// Instagram sans Page Facebook (10/12/2026) : « connexion unifiée » de Meta (Facebook Login for Business, configuration
+// à jeton d'utilisateur système), dans la MÊME application. La « connexion Instagram » (graph.instagram.com) n'est plus
+// offerte aux applications créées en 2026 (constaté le 10/12/2026 dans le tableau de bord de Meta).
+//  POST { action: "identifiants_instagram", config_id }     (Lili) identifiant de la configuration « connexion unifiée »
+//  POST { action: "connecter_instagram" }                 (Lili) -> { url } de la fenêtre de Meta (on s'y connecte avec Instagram ou Facebook,
+//                                                        on choisit le portefeuille et le compte Instagram de la cliente)
+//  GET  ?code=…&state=ig.…                                retour de Meta : jeton sans échéance, compte(s) ajouté(s) à meta_comptes
 //  POST { action: "retirer_instagram", compte_id }        (Lili) efface l'autorisation (historique des statistiques gardé)
-// Aucun mot de passe ne passe par le studio : Lili se connecte chez Instagram, le studio ne reçoit qu'une autorisation.
+// Aucun mot de passe ne passe par le studio : on se connecte chez Meta, le studio ne reçoit qu'une autorisation.
 // Rien ne part sans un geste de Lili : une diffusion n'existe que si elle l'a créée.
 // Secrets : META_APP_ID, META_APP_SECRET (et META_CONFIG_ID si l'application utilise « Facebook Login for Business »).
 import { appelant, base, cors, estLili, json, parCron, SITE } from "../_partage/commun.ts";
@@ -22,22 +23,24 @@ import { hoteGraph } from "../_partage/meta.ts";
 const V = Deno.env.get("META_GRAPH_VERSION") ?? "v27.0";
 const GRAPH = `https://graph.facebook.com/${V}`;
 const RETOUR = `${Deno.env.get("SUPABASE_URL")}/functions/v1/meta`;
-// Connexion Instagram : publication, statistiques, commentaires (les messages privés attendront l'accès avancé)
-const PERMISSIONS_IG = ["instagram_business_basic", "instagram_business_content_publish", "instagram_business_manage_comments", "instagram_business_manage_insights"];
 const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_read_user_content", "pages_manage_posts", "business_management",
   "instagram_basic", "instagram_content_publish", "instagram_manage_insights", "read_insights", "publish_video", "ads_read",
   // Agent des réponses (04/12/2026) : lire et répondre aux commentaires et messages privés
   "instagram_manage_comments", "pages_manage_engagement", "instagram_manage_messages", "pages_messaging"];
 const retourSite = (m: string) => Response.redirect(`${SITE}#reglages?onglet=reseaux&meta=${encodeURIComponent(m)}`, 302);
+// Lu par le navigateur (qui ne voit pas le jeton) pour montrer un compte déconnecté
+const DECONNECTE = "Compte déconnecté : reliez-le à nouveau pour publier.";
 const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Identifiants de l'application : collés par Lili dans les Réglages (table meta_application), ou secrets Supabase
-let appli: { id: string; secret: string; config: string; igId: string; igSecret: string } | null = null;
+let appli: { id: string; secret: string; config: string; igConfig: string } | null = null;
 async function application(db: any) {
   if (appli) return appli;
-  const { data } = await db.from("meta_application").select("app_id, app_secret, config_id, ig_app_id, ig_app_secret").maybeSingle();
+  // ig_app_id garde l'identifiant de la configuration « connexion unifiée » (colonne créée pour la seconde application,
+  // abandonnée le 10/12/2026 : Meta ne l'offre plus aux applications récentes) ; ig_app_secret ne sert plus.
+  const { data } = await db.from("meta_application").select("app_id, app_secret, config_id, ig_app_id").maybeSingle();
   appli = { id: data?.app_id || Deno.env.get("META_APP_ID") || "", secret: data?.app_secret || Deno.env.get("META_APP_SECRET") || "", config: data?.config_id || Deno.env.get("META_CONFIG_ID") || "",
-    igId: data?.ig_app_id || Deno.env.get("META_IG_APP_ID") || "", igSecret: data?.ig_app_secret || Deno.env.get("META_IG_APP_SECRET") || "" };
+    igConfig: data?.ig_app_id || Deno.env.get("META_IG_CONFIG_ID") || "" };
   return appli;
 }
 
@@ -55,50 +58,40 @@ async function graph(chemin: string, o: { method?: string; params?: Record<strin
   return j;
 }
 
-// ---------- Connexion Instagram (sans Page Facebook) ----------
-// Réponse d'Instagram : objet simple, ou { data: [ … ] } selon les versions
-const premier = (j: any) => (Array.isArray(j?.data) ? j.data[0] : j) ?? {};
-async function instagramOAuth(url: string, init?: RequestInit) {
-  const r = await fetch(url, init);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error || j.error_message) throw new Error(j.error_message || j.error?.message || `Instagram a refusé (${r.status})`);
-  return j;
+// ---------- Connexion unifiée (Instagram sans Page Facebook) ----------
+// Comptes Instagram partagés avec l'application par ce jeton : liste de Meta, sinon les cibles de instagram_basic
+async function comptesPartages(ap: any, jeton: string) {
+  try {
+    const j = await graph("/me/assigned_instagram_accounts", { params: { fields: "id,username,name,profile_picture_url", limit: "50" }, jeton });
+    if (Array.isArray(j.data) && j.data.length) return j.data;
+  } catch (e) { console.error("assigned_instagram_accounts", (e as Error).message); }
+  const d = (await graph("/debug_token", { params: { input_token: jeton, access_token: `${ap.id}|${ap.secret}` } })).data ?? {};
+  const ids: string[] = (d.granular_scopes ?? []).find((g: any) => g.scope === "instagram_basic")?.target_ids ?? [];
+  const out: any[] = [];
+  for (const id of ids) out.push(await graph(`/${id}`, { params: { fields: "id,username,name,profile_picture_url" }, jeton }));
+  return out;
 }
 async function relierInstagram(db: any, code: string) {
   const ap = await application(db);
-  if (!ap.igId || !ap.igSecret) throw new Error("identifiants de l'application Instagram manquants");
-  const court = premier(await instagramOAuth("https://api.instagram.com/oauth/access_token", { method: "POST",
-    body: new URLSearchParams({ client_id: ap.igId, client_secret: ap.igSecret, grant_type: "authorization_code", redirect_uri: RETOUR, code: code.replace(/#_$/, "") }) }));
-  if (!court.access_token) throw new Error("Instagram n'a pas donné d'autorisation");
-  const long = await instagramOAuth(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: ap.igSecret, access_token: court.access_token })}`);
-  const moi = await graph("/me", { params: { fields: "user_id,username,name,profile_picture_url,account_type" }, jeton: long.access_token });
-  const igId = String(moi.user_id ?? court.user_id ?? "");
-  if (!igId) throw new Error("compte Instagram introuvable");
-  // Un compte déjà relié par Facebook le reste : cette connexion-là donne plus (concurrents, messages par la Page)
-  const { data: avant } = await db.from("meta_comptes").select("id, connexion, jeton_page").eq("reseau", "instagram").eq("meta_id", igId).maybeSingle();
-  if (avant?.connexion === "facebook" && avant.jeton_page) return `@${moi.username} est déjà relié par Facebook`;
-  const ligne = { reseau: "instagram", meta_id: igId, connexion: "instagram", liaison_id: null, page_id: null, nom: moi.name || moi.username, identifiant: moi.username ?? null,
-    photo_url: moi.profile_picture_url ?? null, jeton_page: long.access_token, jeton_expire_le: new Date(Date.now() + (Number(long.expires_in) || 5184000) * 1000).toISOString(),
-    jeton_renouvele_le: new Date().toISOString(), jeton_erreur: null, modifie_le: new Date().toISOString() };
-  const { error } = await db.from("meta_comptes").upsert(ligne, { onConflict: "reseau,meta_id" });
-  if (error) throw new Error(error.message);
-  return `ok-instagram:${moi.username ?? ""}`;
-}
-// Autorisation de 60 jours, renouvelable au plus tôt 24 h après : on la renouvelle quand il reste moins de 50 jours,
-// une fois par jour au plus. Une autorisation non renouvelée à temps expire : Lili devra reconnecter le compte.
-async function renouvelerInstagram(db: any) {
-  const limite = new Date(Date.now() + 50 * 86400000).toISOString(), hier = new Date(Date.now() - 86400000).toISOString();
-  const { data } = await db.from("meta_comptes").select("id, jeton_page, jeton_expire_le, jeton_renouvele_le").eq("connexion", "instagram").not("jeton_page", "is", null)
-    .lt("jeton_expire_le", limite).or(`jeton_renouvele_le.is.null,jeton_renouvele_le.lt.${hier}`).limit(10);
-  for (const c of data ?? []) {
-    try {
-      const j = await instagramOAuth(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: "ig_refresh_token", access_token: c.jeton_page })}`);
-      await db.from("meta_comptes").update({ jeton_page: j.access_token, jeton_expire_le: new Date(Date.now() + (Number(j.expires_in) || 5184000) * 1000).toISOString(),
-        jeton_renouvele_le: new Date().toISOString(), jeton_erreur: null }).eq("id", c.id);
-    } catch (e) {
-      await db.from("meta_comptes").update({ jeton_renouvele_le: new Date().toISOString(), jeton_erreur: `renouvellement refusé : ${(e as Error).message.slice(0, 200)}` }).eq("id", c.id);
-    }
+  if (!ap.id || !ap.secret) throw new Error("identifiants de l'application Meta manquants");
+  const j = await graph("/oauth/access_token", { params: { client_id: ap.id, client_secret: ap.secret, redirect_uri: RETOUR, code } });
+  if (!j.access_token) throw new Error("Meta n'a pas donné d'autorisation");
+  const comptes = await comptesPartages(ap, j.access_token);
+  if (!comptes.length) throw new Error("aucun compte Instagram partagé : choisissez le compte de la cliente dans la fenêtre de Meta");
+  const expire = j.expires_in ? new Date(Date.now() + Number(j.expires_in) * 1000).toISOString() : null;   // jeton système : sans échéance
+  const relies: string[] = [], deja: string[] = [];
+  for (const c of comptes) {
+    // Un compte déjà relié par Facebook le reste : cette connexion-là donne plus (concurrents, messages par la Page)
+    const { data: avant } = await db.from("meta_comptes").select("id, connexion, jeton_page").eq("reseau", "instagram").eq("meta_id", String(c.id)).maybeSingle();
+    if (avant?.connexion === "facebook" && avant.jeton_page) { deja.push(c.username); continue; }
+    const ligne = { reseau: "instagram", meta_id: String(c.id), connexion: "instagram", liaison_id: null, page_id: null, nom: c.name || c.username, identifiant: c.username ?? null,
+      photo_url: c.profile_picture_url ?? null, jeton_page: j.access_token, jeton_expire_le: expire, jeton_renouvele_le: new Date().toISOString(), jeton_erreur: null, modifie_le: new Date().toISOString() };
+    const { error } = await db.from("meta_comptes").upsert(ligne, { onConflict: "reseau,meta_id" });
+    if (error) throw new Error(error.message);
+    relies.push(c.username ?? "");
   }
+  if (!relies.length) return `@${deja.join(", @")} est déjà relié par Facebook`;
+  return `ok-instagram:${relies.join(", ")}`;
 }
 
 // Relit les Pages de Lili et leurs comptes Instagram professionnels ; garde les associations déjà faites
@@ -328,7 +321,6 @@ Deno.serve(async (req) => {
   if (parCron(req)) {
     const { data: file } = await db.from("diffusions").select("*").in("etat", ["programmee", "en-cours"]).lte("prevue_le", new Date().toISOString()).order("prevue_le").limit(10);
     for (const d of file ?? []) await executer(db, d);
-    try { await renouvelerInstagram(db); } catch (e) { console.error("renouvellement Instagram", (e as Error).message); }
     return json({ ok: true, traitees: (file ?? []).length });
   }
   const a = await appelant(db, req);
@@ -350,25 +342,23 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       case "identifiants_instagram": {
-        const id = String(b.app_id ?? "").trim(), secret = String(b.app_secret ?? "").trim();
-        if (!/^\d{6,20}$/.test(id)) return json({ erreur: "identifiant de l'application Instagram invalide (que des chiffres)" }, 400);
-        if (secret && !/^[0-9a-f]{20,64}$/i.test(secret)) return json({ erreur: "clé secrète Instagram invalide" }, 400);
-        const { data: avant } = await db.from("meta_application").select("ig_app_secret").maybeSingle();
-        if (!secret && !avant?.ig_app_secret) return json({ erreur: "collez la clé secrète Instagram" }, 400);
-        const { error } = await db.from("meta_application").upsert({ id: true, ig_app_id: id, ig_app_secret: secret || avant!.ig_app_secret, modifie_le: new Date().toISOString() });
+        const config = String(b.config_id ?? "").trim();
+        if (!/^\d{6,20}$/.test(config)) return json({ erreur: "identifiant de configuration invalide (que des chiffres)" }, 400);
+        const { error } = await db.from("meta_application").upsert({ id: true, ig_app_id: config, modifie_le: new Date().toISOString() });
         if (error) throw new Error(error.message);
         appli = null;
         return json({ ok: true });
       }
       case "connecter_instagram": {
         const ap = await application(db);
-        if (!ap.igId || !ap.igSecret) return json({ erreur: "collez d'abord les identifiants de l'application Instagram (Réglages › Réseaux sociaux)" }, 400);
-        // force_reauth : Instagram redemande l'identifiant à chaque fois, pour relier un compte de cliente après l'autre
-        const p = new URLSearchParams({ client_id: ap.igId, redirect_uri: RETOUR, response_type: "code", scope: PERMISSIONS_IG.join(","), force_reauth: "true", state: "ig." + await signerEtat(a!.id) });
-        return json({ url: `https://www.instagram.com/oauth/authorize?${p}` });
+        if (!ap.id || !ap.igConfig) return json({ erreur: "collez d'abord l'identifiant de la configuration Instagram (Réglages › Réseaux sociaux)" }, 400);
+        // prompt=login : Meta redemande la connexion à chaque fois, pour relier un compte de cliente après l'autre
+        const p = new URLSearchParams({ client_id: ap.id, config_id: ap.igConfig, response_type: "code", override_default_response_type: "true",
+          redirect_uri: RETOUR, prompt: "login", state: "ig." + await signerEtat(a!.id) });
+        return json({ url: `https://www.facebook.com/${V}/dialog/oauth?${p}` });
       }
       case "retirer_instagram": {
-        const { error } = await db.from("meta_comptes").update({ jeton_page: null, jeton_expire_le: null, jeton_erreur: null, modifie_le: new Date().toISOString() })
+        const { error } = await db.from("meta_comptes").update({ jeton_page: null, jeton_expire_le: null, jeton_erreur: DECONNECTE, modifie_le: new Date().toISOString() })
           .eq("id", b.compte_id).eq("connexion", "instagram");
         if (error) throw new Error(error.message);
         return json({ ok: true });
