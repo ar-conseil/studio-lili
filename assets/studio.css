@@ -3613,3 +3613,6 @@ button.kb-nom { border: 0; background: none; padding: 0; cursor: pointer; } butt
 .att-etiq-titre { font: inherit; font-size: 13px; padding: 3px 7px; height: 28px; box-sizing: border-box; border: 1px solid var(--filet); border-radius: 6px; min-width: 0; }
 .att-etiq-note { color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .att-etiq-ligne { grid-template-columns: 20px 1fr 1fr; } .att-etiq-titre, .att-etiq-note { grid-column: 2 / -1; } }
+/* Réglages › Réseaux sociaux : Instagram sans page Facebook (10/12/2026) */
+.etapes-details > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.liste-comptes-meta .meta-nom small.alerte-texte { display: block; }
