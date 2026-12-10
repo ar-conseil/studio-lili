@@ -267,6 +267,12 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   bloc « Publication en ligne » de la fiche : visuels convertis en JPEG au format Instagram, carrousel au format du
   premier visuel, déposés dans `<espace>/diffusion/`). Toutes publiées : statut « publiée » et `lien_en_ligne`.
   Migration `20261122240000_meta.sql`, testée.
+  **Story à plusieurs visuels** (10/12/2026, la vidéo de la 2e slide ne partait pas) : une story Instagram par visuel,
+  publiées dans l'ordre (`publierStories`) ; avancement dans `diffusions.conteneur` en JSON {i, c, ids} (vidéo en
+  préparation reprise au passage suivant, une story déjà en ligne jamais republiée après une erreur) ;
+  `meta_media_id` = identifiants séparés par des virgules. Vidéos à l'écran (`St.image`) : affiche = `apercu_chemin`,
+  `#t=0.1` (Safari), fond sombre, case « vidéo » si le navigateur ne la décode pas ; aperçu de la fiche joué en boucle ;
+  image d'aperçu des vidéos créée au dépôt (`vignetteVideo`).
   Identifiants de l'appli (App ID, clé secrète vérifiée auprès de Meta, identifiant de configuration) collés par Lili
   dans Réglages › Réseaux sociaux : table `meta_application` (clé secrète jamais lisible du navigateur, migration
   `20261122250000_meta_application.sql`, testée) ; à défaut, secrets META_*. **À faire (23/11/2026)** : créer

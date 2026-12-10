@@ -117,18 +117,45 @@ async function conteneurAvec(ig: string, jeton: string, params: Record<string, s
     return (await graph(`/${ig}/media`, { method: "POST", jeton, params })).id;
   }
 }
+// Story à plusieurs visuels : Instagram ne prend qu'un visuel par story, donc une story par visuel, publiées dans l'ordre
+// (10/12/2026 : seule la première partait, la vidéo de la 2e slide était oubliée). L'avancement est gardé dans
+// diffusions.conteneur (JSON {i, c, ids}) : une vidéo encore en préparation reprend au passage suivant, une erreur
+// ne republie jamais une story déjà en ligne.
+function etatStories(v: any) {
+  if (typeof v === "string" && v.startsWith("{")) { try { const j = JSON.parse(v); if (Array.isArray(j.ids)) return { i: Number(j.i) || 0, c: j.c ?? null, ids: j.ids as string[] }; } catch { /* ancien format */ } }
+  return { i: 0, c: (v as string | null) ?? null, ids: [] as string[] };
+}
+async function publierStories(db: any, d: any, urls: string[], types: string[], ex: any, jeton: string, ig: string) {
+  if (!urls.length) throw new Error("Instagram demande au moins un visuel");
+  const et = etatStories(d.conteneur), avert: string[] = [];
+  const garder = async () => { d.conteneur = JSON.stringify(et); await db.from("diffusions").update({ conteneur: d.conteneur }).eq("id", d.id); };
+  const n = Math.min(urls.length, 20);
+  while (et.i < n) {
+    const video = types[et.i] === "video";
+    if (!et.c) {
+      et.c = await conteneurAvec(ig, jeton, { media_type: "STORIES", [video ? "video_url" : "image_url"]: urls[et.i] }, (() => { const t = ex.tags(et.i, true); return t.length ? { user_tags: JSON.stringify(t) } : {}; })(), avert);
+      await garder();
+    }
+    try {
+      if (!(await attendreConteneur(et.c!, jeton, video ? 15 : 10))) return { enCours: true };   // vidéo en préparation
+    } catch (e) { et.c = null; await garder(); throw new Error(`story ${et.i + 1} sur ${n} : ${(e as Error).message}`); }
+    const pub = await graph(`/${ig}/media_publish`, { method: "POST", jeton, params: { creation_id: et.c! } });
+    et.ids.push(pub.id); et.i++; et.c = null; await garder();
+  }
+  const info = await graph(`/${et.ids[0]}`, { params: { fields: "permalink" }, jeton }).catch(() => ({}));
+  return { id: et.ids.join(","), lien: (info as any).permalink ?? null, avert: avert.length ? avert.join(" ; ").slice(0, 400) : null };
+}
 async function publierInstagram(db: any, d: any, p: any, c: any) {
   const jeton = c.jeton_page, ig = c.meta_id, legende = legendeDe(p);
   const urls = await urlsSignees(db, (d.medias ?? []).map((m: any) => m.chemin));
   const types = (d.medias ?? []).map((m: any) => m.type);
   const ex = await extrasInstagram(db, p), avert: string[] = [];
   const avecTags = (t: any[]) => t.length ? { user_tags: JSON.stringify(t) } : {};
+  if (p.format === "story") return await publierStories(db, d, urls, types, ex, jeton, ig);
   let conteneur = d.conteneur as string | null;
   if (!conteneur) {
     if (!urls.length) throw new Error("Instagram demande au moins un visuel");
-    if (p.format === "story") {
-      conteneur = await conteneurAvec(ig, jeton, { media_type: "STORIES", [types[0] === "video" ? "video_url" : "image_url"]: urls[0] }, avecTags(ex.tags(0, true)), avert);
-    } else if (types[0] === "video" && urls.length === 1) {
+    if (types[0] === "video" && urls.length === 1) {
       conteneur = await conteneurAvec(ig, jeton, { media_type: "REELS", video_url: urls[0], caption: legende, share_to_feed: "true" }, { ...avecTags(ex.tags(0, false)), ...ex.ajout }, avert);
     } else if (urls.length === 1) {
       conteneur = await conteneurAvec(ig, jeton, { image_url: urls[0], caption: legende }, { ...avecTags(ex.tags(0, true)), ...ex.ajout }, avert);
@@ -197,7 +224,9 @@ async function executer(db: any, d: any) {
     const definitif = /permission|autoris|token|jeton|expired|invalid|session|\(#?190\)|#10\b|#200\b/i.test(msg);
     if (definitif) await db.from("meta_liaison").update({ derniere_erreur: msg }).not("id", "is", null);
     await db.from("diffusions").update({ etat: (d.tentatives ?? 0) + 1 < 3 && !definitif ? "programmee" : "erreur", erreur: msg,
-      prevue_le: new Date(Date.now() + 10 * 60_000).toISOString(), conteneur: null }).eq("id", d.id);
+      prevue_le: new Date(Date.now() + 10 * 60_000).toISOString(),
+      // Stories déjà en ligne gardées : le nouvel essai reprend à la suivante au lieu de tout republier
+      conteneur: etatStories(d.conteneur).ids.length ? JSON.stringify({ ...etatStories(d.conteneur), c: null }) : null }).eq("id", d.id);
   }
 }
 
