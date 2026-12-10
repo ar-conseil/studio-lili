@@ -3140,3 +3140,8 @@ html.fx-glisse .fx-sel { visibility: hidden; }
 /* « Transformer mon prompt » (10/12/2026) : bouton mis en avant, terre cuite */
 .labo-micro.labo-pro { border-color: color-mix(in srgb, var(--terre) 45%, var(--filet)); color: var(--terre); background: color-mix(in srgb, var(--terre) 7%, var(--blanc)); font-weight: 600; }
 .labo-micro.labo-pro:hover { background: color-mix(in srgb, var(--terre) 14%, var(--blanc)); }
+/* Choix de la qualité de la version finale (10/12/2026) */
+.rv-qualites { gap: 8px; margin: 6px 0 10px; }
+.rv-qualite { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--filet); border-radius: 12px; background: var(--blanc); color: var(--encre); cursor: pointer; }
+.rv-qualite:has(input:checked) { border-color: var(--terre); box-shadow: 0 0 0 1px var(--terre); }
+.rv-qualite input { margin-top: 3px; accent-color: var(--terre); }

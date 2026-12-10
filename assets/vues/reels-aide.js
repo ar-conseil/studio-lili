@@ -20,7 +20,7 @@
       texte: "L'IA choisit une musique libre de droits. Le menu permet d'en prendre une autre, ou un son déposé dans la médiathèque, sans rien écrire et sans rien payer. « Sans musique » sert quand Lili veut poser un son à la mode directement dans Instagram.",
       ou: "Dans la page d'un Reel, sous la correction." },
     { id: "finale", titre: "5. Passez en version finale", scene: "finale",
-      texte: "Quand le brouillon vous plaît, « Version finale » transforme chaque image en vraie vidéo de qualité. C'est l'étape qui coûte : environ 0,06 $ la seconde, soit à peu près 0,60 $ pour 10 secondes. Le prix est affiché sur le bouton avant de cliquer.",
+      texte: "Quand le brouillon vous plaît, « Version finale » transforme chaque image en vraie vidéo de qualité. Deux boutons : « 2K », très net (environ 0,13 $ la seconde, 1,30 $ pour 10 secondes), ou « Standard 768p », moins cher (environ 0,06 $ la seconde, 0,60 $ pour 10 secondes). Le prix est affiché sur chaque bouton avant de cliquer.",
       ou: "Dans la page d'un Reel, une fois le brouillon prêt." },
     { id: "table", titre: "6. Retouchez si besoin, puis téléchargez", scene: "table",
       texte: "« Ouvrir dans la table de montage » met le Reel dans le Laboratoire : vous y déplacez un texte, coupez un plan ou changez le son à la main. Sinon, « Télécharger le MP4 » donne le fichier prêt pour Instagram. Rien n'est publié sans vous.",
@@ -65,7 +65,7 @@
       telephone([el("span", { class: "ra-img ra-i1 ra-fixe" }), el("span", { class: "ra-filigrane", text: "image fixe" })], "ra-avant-tel"),
       el("span", { class: "ra-fleche", text: "→" }),
       telephone([el("span", { class: "ra-img ra-i1 ra-vivant" }), el("span", { class: "ra-lecture" }), el("span", { class: "ra-hd", text: "vraie vidéo" })]),
-      el("span", { class: "ra-btn ra-bas", text: "Version finale (environ 0,60 $)" })
+      el("span", { class: "ra-btn ra-bas", text: "Version finale 2K (environ 1,30 $)" })
     ];
     else if (nom === "table") s = [
       el("div", { class: "ra-table" }, [
