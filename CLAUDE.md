@@ -234,8 +234,8 @@ et sa qualité ; **on ne touche jamais à ce dépôt ni à sa base Supabase**.
   commande) à l'identité Papier. Champs : `reglages.entreprise.nom_legal`, `.naf` ; `espaces_prive.tva_intra`,
   `factures.reference`, `devis.reference` (migration `20261122200000_factures_mentions.sql`). Les factures importées
   de Notion gardent leur PDF d'origine (`pdf_path`). Vérifier un rendu : node + `sips` (voir l'historique du 22/11).
-- **Comptabilité** (`#compta?mois=AAAA-MM`, Lili seule, 22/11/2026) : `assets/vues/compta.js`. URSSAF du mois (chiffre
-  encaissé HT = factures `payee_le` du mois ; taux 2026 : 25,6 % + CFP 0,2 %, versement libératoire 2,2 % en option,
+- **Comptabilité** (`#compta?mois=AAAA-MM`, Lili seule, 22/11/2026) : `assets/vues/compta.js`. URSSAF à déclarer (déclaration mensuelle : la carte du mois M montre le chiffre
+  encaissé HT du mois M-1, à déclarer avant la fin du mois M ; corrigé le 10/12/2026 ; chiffre = factures `payee_le` du mois ; taux 2026 : 25,6 % + CFP 0,2 %, versement libératoire 2,2 % en option,
   plafond 83 600 €), TVA à mettre de côté (collectée sur encaissements − déductible notée), total à mettre de côté,
   chiffre de l'année. Chiffre de l'année (05/12/2026) : `caAnnee()`, mois par mois le chiffre HT noté par Lili
   (`reglages.compta.ca_saisi` {"AAAA-MM": montant}, bouton « Chiffre par mois ») sinon les factures payées ; sert aux mois
