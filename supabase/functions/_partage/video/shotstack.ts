@@ -33,7 +33,7 @@ export class Shotstack {
     if (!r.ok || j?.success === false) {
       const m = String(j?.response?.error ?? j?.message ?? texte ?? r.statusText).slice(0, 300);
       const definitive = r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429;
-      throw new ErreurFournisseur(r.status === 401 || r.status === 403 ? `Shotstack refuse la clé (environnement ${this.env}) : vérifiez SHOTSTACK_API_KEY.` : r.status === 402 ? "Shotstack : crédit épuisé." : "Shotstack : " + m, r.status, definitive);
+      throw new ErreurFournisseur(r.status === 401 || r.status === 403 ? `Shotstack refuse la clé (environnement ${this.env}) : vérifiez ${this.env === "stage" ? "SHOTSTACK_STAGE_KEY (clé Sandbox)" : "SHOTSTACK_API_KEY (clé Production)"}.` : r.status === 402 ? "Shotstack : crédit épuisé." : "Shotstack : " + m, r.status, definitive);
     }
     return j;
   }
