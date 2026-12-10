@@ -218,8 +218,12 @@
     setTimeout(maj, 0);
     return champ;
   }
-  function blocLien(champ) {
-    return el("div", { class: "prop-lien" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]),
+  function blocLien(champ, agir) {
+    var go = el("button", { type: "button", class: "btn-plein petit", onclick: function (ev) {
+      if (!champ.value.trim()) { St.signaler("Collez d'abord le lien de la page", true); champ.focus(); return; }
+      agir(ev.currentTarget);
+    } }, [St.icone("etincelle"), "Rédiger la légende d'après ce lien"]);
+    return el("div", { class: "prop-lien" }, [el("div", { class: "prop-lien-rang" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), champ]), go]),
       el("small", { class: "aside", text: "L'agent lit la page et en reprend les informations utiles (modalités, dates, lots, lieu) dans le ton de la cliente. Seul le texte de la page est lu ; vous relisez avant tout usage." })]);
   }
   function refaire(pid, bouton, apres, lien) {
@@ -287,7 +291,7 @@
       zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: libelleContenu(p.format) }), zoneContenu]) : null,
       zone ? (zoneContenu ? el("div", { class: "prop-partie" }, [el("h4", { text: "Légende" }), zone]) : zone) : null,
       champTags,
-      lienCarte ? blocLien(lienCarte) : null,
+      lienCarte ? blocLien(lienCarte, function (b) { refaire(p.id, b, o.apres, lienCarte.value); }) : null,
       el("footer", { class: "prop-actions" }, [
         el("button", { type: "button", class: "btn-plein petit", onclick: function () { utiliser(x, zone ? zone.value : null, visuels ? garde.slice() : [], o.apres, zoneContenu ? zoneContenu.value : null, champTags ? champTags.value : null); } }, [St.icone("valider"), libelle]),
         refaireBtn,
@@ -302,7 +306,20 @@
     if (x && utile(x)) return el("section", { class: "groupe prop-fiche" }, [el("h3", {}, [St.icone("plume"), " Préparée par votre agent"]), carte(x, { fiche: true, apres: apres })]);
     var manque = [!String(p.legende || "").trim() ? "la légende" : null, AVEC_CONTENU.indexOf(p.format) >= 0 && !String(p.script || "").trim() ? "le " + libelleContenu(p.format).replace(/^./, function (l) { return l.toLowerCase(); }) : null,
       !St.mediasDe(p.id).length ? "les photos de la médiathèque" : null].filter(Boolean);
-    if (!manque.length || ["idee", "en-creation"].indexOf(p.statut) < 0) return null;
+    // Rien ne manque (ou étiquette déjà avancée) : seulement la ligne du lien, pour récrire la légende d'après une page
+    // (10/12/2026, retour d'Antonin : le champ disparaissait une fois la proposition utilisée).
+    if (!manque.length || ["idee", "en-creation"].indexOf(p.statut) < 0) {
+      if (p.statut === "publie") return null;
+      var lienSeul = null;
+      var recrire = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Rédiger la légende d'après un lien", "data-avec-lien": "Rédiger la légende d'après ce lien",
+        onclick: function (ev) {
+          if (!lienSeul.value.trim()) { St.signaler("Collez d'abord le lien de la page", true); lienSeul.focus(); return; }
+          refaire(p.id, ev.currentTarget, apres, lienSeul.value);
+        } }, [St.icone("etincelle"), el("span", { text: "Rédiger la légende d'après un lien" })]);
+      lienSeul = champLien(p.id, recrire);
+      return el("div", { class: "prop-demander" }, [el("label", { class: "prop-lien-ligne" }, [St.icone("lien"), lienSeul]), recrire,
+        el("small", { class: "aside", text: "Collez le lien d'un article, d'une actualité ou du site de la cliente : l'agent lit la page et propose une nouvelle légende. La légende actuelle ne change que si vous cliquez sur « Utiliser »." })]);
+    }
     var lienDem = null;
     var prep = el("button", { type: "button", class: "btn-plein petit", "data-sans-lien": "Préparer avec l'agent", "data-avec-lien": "Préparer d'après ce lien",
       onclick: function (ev) { refaire(p.id, ev.currentTarget, apres, lienDem.value); } }, [St.icone("etincelle"), el("span", { text: "Préparer avec l'agent" })]);
